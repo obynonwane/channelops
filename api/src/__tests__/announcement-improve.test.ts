@@ -5,7 +5,14 @@ import { getDb } from '../database.js';
 import { announcements, platformConnections, variants } from '../db/index.js';
 import { upsertChannel } from '../repositories/channels.js';
 import { AiCreditsError } from '../services/ai-credits.js';
-import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
+import {
+  addTestMember,
+  signUpTestOrg,
+  removeTestOrg,
+  testAudienceId,
+  type TestMember,
+  type TestOrg,
+} from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'job-1' }) },
@@ -16,6 +23,8 @@ const ai = vi.hoisted(() => ({ formatForPlatforms: vi.fn() }));
 vi.mock('../services/formatter.js', () => ai);
 
 let org: TestOrg;
+let viewer: TestMember;
+let drafter: TestMember;
 
 async function draft(source = 'Please **confirm** the [guide](https://x.io/g)'): Promise<string> {
   const res = await org.call('POST', '/api/announcements', { spaceId: org.spaceId, title: 'Hello', source });
@@ -30,6 +39,8 @@ const previews = async (id: string) =>
 
 beforeAll(async () => {
   org = await signUpTestOrg('improve');
+  viewer = await addTestMember(org, 'improve-viewer', 'space_viewer');
+  drafter = await addTestMember(org, 'improve-drafter', 'space_drafter');
   const [slack] = await getDb()
     .insert(platformConnections)
     .values({ orgId: org.orgId, platform: 'slack', name: 'Acme', status: 'active', meta: {} })
@@ -52,6 +63,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  await viewer.remove();
+  await drafter.remove();
   await removeTestOrg(org);
 });
 
@@ -133,6 +146,24 @@ describe('POST /api/announcements/:id/improve', () => {
     const res = await org.call('POST', `/api/announcements/${id}/improve`);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toContain('could not improve');
+  });
+});
+
+describe('who may use it', () => {
+  it('lets a drafter choose a version but not a viewer, who also cannot spend credits on improve', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    const id = await draft();
+    await org.call('POST', `/api/announcements/${id}/format`);
+    expect((await viewer.call('PUT', `/api/announcements/${id}/variants/slack`, { text: 'x' })).status).toBe(403);
+    expect((await viewer.call('POST', `/api/announcements/${id}/improve`)).status).toBe(403);
+    expect(ai.formatForPlatforms).not.toHaveBeenCalled();
+    expect((await drafter.call('PUT', `/api/announcements/${id}/variants/slack`, { text: 'Mine' })).status).toBe(200);
+  });
+
+  it('tells a missing announcement from a missing AI key', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    const res = await org.call('POST', '/api/announcements/00000000-0000-0000-0000-000000000000/improve');
+    expect(res.status).toBe(404);
   });
 });
 

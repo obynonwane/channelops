@@ -128,7 +128,7 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
   return { platforms };
 }
 
-export class ImproveUnavailable extends Error {}
+class ImproveUnavailable extends Error {}
 
 /**
  * Ask the AI for its version of the message on each platform. Nothing is saved: the customer chooses what to use.
@@ -139,10 +139,10 @@ export async function improveAnnouncement(
   id: string,
   orgId: string,
 ): Promise<{ platforms: { platform: Platform; text: string }[] }> {
+  const { announcement, platforms } = await draftToPreview(db, id, orgId);
   if (!process.env['ANTHROPIC_API_KEY']) {
     throw new ImproveUnavailable('AI is not set up for this workspace yet. You can send your message as it is.');
   }
-  const { announcement, platforms } = await draftToPreview(db, id, orgId);
   const results = await formatForPlatforms(announcement.source, announcement.title, platforms, {
     db,
     orgId,

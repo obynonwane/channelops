@@ -1,16 +1,19 @@
-export type Platform =
-  | 'slack'
-  | 'teams'
-  | 'telegram'
-  | 'whatsapp'
-  | 'discord'
-  | 'email'
-  | 'sms'
-  | 'line'
-  | 'viber'
-  | 'google_chat'
-  | 'mattermost'
-  | 'rocketchat';
+export const PLATFORMS = [
+  'slack',
+  'teams',
+  'telegram',
+  'whatsapp',
+  'discord',
+  'email',
+  'sms',
+  'line',
+  'viber',
+  'google_chat',
+  'mattermost',
+  'rocketchat',
+] as const;
+
+export type Platform = (typeof PLATFORMS)[number];
 
 export type AnnouncementStatus =
   'draft' | 'pending_approval' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled';

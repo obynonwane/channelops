@@ -95,4 +95,30 @@ describe('formatFixed', () => {
   it('formats an empty message to an empty message', () => {
     expect(text('telegram', '')).toBe('');
   });
+
+  it('keeps bold inside a heading from garbling the line', () => {
+    expect(text('slack', '# **Big** news')).toBe('*Big news*');
+    expect(text('telegram', '# **Big** news')).toBe('<b>Big news</b>');
+    expect(text('email', '# **Big** news')).toBe('BIG NEWS');
+  });
+
+  it('treats a one-line triple-backtick span as code', () => {
+    expect(text('telegram', 'Run ```npm i``` now')).toBe('Run <code>npm i</code> now');
+    expect(text('slack', 'Run ```npm i``` now')).toBe('Run `npm i` now');
+  });
+
+  it('keeps the indentation of nested lists', () => {
+    expect(text('slack', '- a\n  - b\n  - c')).toBe('• a\n  • b\n  • c');
+  });
+
+  it('keeps a quote a quote on Slack and a plain greater-than sign elsewhere', () => {
+    expect(text('slack', '> Important')).toBe('> Important');
+    expect(text('slack', 'a > b')).toBe('a &gt; b');
+    expect(text('telegram', '> Important')).toBe('&gt; Important');
+  });
+
+  it('does not italicise the middle of a bare address', () => {
+    expect(text('slack', 'See https://x.io/_docs_/start now')).toBe('See https://x.io/_docs_/start now');
+    expect(text('telegram', 'See https://x.io/*a*/b')).toBe('See https://x.io/*a*/b');
+  });
 });

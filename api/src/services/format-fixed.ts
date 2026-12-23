@@ -10,6 +10,7 @@ type Style = {
   block: (text: string) => string;
   heading: (text: string) => string;
   bullet: string;
+  quotes?: true;
 };
 
 const BOLD = '\u0001';
@@ -34,6 +35,7 @@ const SLACK: Style = {
   block: (t) => `\`\`\`\n${t}\n\`\`\``,
   heading: boldHeading,
   bullet: '• ',
+  quotes: true,
 };
 
 const TELEGRAM: Style = {
@@ -89,13 +91,17 @@ function convert(markdown: string, style: Style): string {
     .replace(/```[^\n]*\n([\s\S]*?)```/g, (_m, code: string) =>
       keep(style.block(style.escape(code.replace(/\n$/, '')))),
     )
+    .replace(/```([^\n`]+)```/g, (_m, code: string) => keep(style.code(style.escape(code))))
     .replace(/`([^`\n]+)`/g, (_m, code: string) => keep(style.code(style.escape(code))));
+  const shield = (html: string) => `${LINKED}${links.push(html) - 1}${LINKED}`;
   text = style
     .escape(text)
-    .replace(LINK, (_m, label: string, url: string) => `${LINKED}${links.push(style.link(url, label)) - 1}${LINKED}`);
+    .replace(LINK, (_m, label: string, url: string) => shield(style.link(url, label)))
+    .replace(/https?:\/\/[^\s<>]+/g, (url) => shield(url));
+  if (style.quotes) text = text.replace(/^&gt;/gm, '>');
   text = text
-    .replace(/^#{1,6}[ \t]+(.+)$/gm, (_m, heading: string) => style.heading(heading))
-    .replace(/^[ \t]*[-*][ \t]+/gm, style.bullet)
+    .replace(/^#{1,6}[ \t]+(.+)$/gm, (_m, heading: string) => style.heading(heading.replace(/\*\*|__/g, '')))
+    .replace(/^([ \t]*)[-*][ \t]+/gm, (_m, indent: string) => `${indent}${style.bullet}`)
     .replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_m, a?: string, b?: string) => `${BOLD}${a ?? b}${BOLD}`)
     .replace(/(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\w)/g, `${ITALIC}$1${ITALIC}`)
     .replace(/(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?!\w)/g, `${ITALIC}$1${ITALIC}`)

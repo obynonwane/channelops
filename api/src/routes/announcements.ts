@@ -58,6 +58,7 @@ import { checkCampaignFor, setAnnouncementCampaign } from '../services/campaign-
 import { getAnnouncementCampaign } from '../repositories/campaigns.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
+import { PLATFORMS } from '../types/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 export const announcementsRoute = new Hono<HonoEnv>();
@@ -316,8 +317,20 @@ announcementsRoute.post('/:id/format', async (c) => {
   }
 });
 
+async function draftingAnnouncement(c: Context<HonoEnv>) {
+  const db = getDb();
+  const announcement = await getAnnouncement(db, c.req.param('id') ?? '', c.get('orgId'));
+  if (!announcement) return { response: c.json({ error: 'Not found' }, 404) };
+  if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
+    return { response: c.json(NOT_DRAFTER, 403) };
+  }
+  return { announcement };
+}
+
 // Improve — the AI's version of the message per platform. Nothing is saved.
 announcementsRoute.post('/:id/improve', async (c) => {
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
   try {
     return c.json(await improveAnnouncement(getDb(), c.req.param('id'), c.get('orgId')));
   } catch (err) {
@@ -327,32 +340,20 @@ announcementsRoute.post('/:id/improve', async (c) => {
 });
 
 const previewTextSchema = z.object({ text: z.string().min(1).max(20000) });
-const previewPlatformSchema = z.enum([
-  'slack',
-  'teams',
-  'telegram',
-  'whatsapp',
-  'discord',
-  'email',
-  'sms',
-  'line',
-  'viber',
-  'google_chat',
-  'mattermost',
-  'rocketchat',
-]);
+const previewPlatformSchema = z.enum(PLATFORMS);
 
 // Use this text as one platform's Preview (how the improved version is chosen).
 announcementsRoute.put('/:id/variants/:platform', zValidator('json', previewTextSchema), async (c) => {
   const platform = previewPlatformSchema.safeParse(c.req.param('platform'));
   if (!platform.success) return c.json({ error: 'There is no preview for that platform' }, 404);
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
   try {
     await setPreviewText(getDb(), c.req.param('id'), c.get('orgId'), platform.data, c.req.valid('json').text);
     return c.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const missing = message === 'Announcement not found' || message === 'There is no preview for that platform';
-    return c.json({ error: message }, missing ? 404 : 400);
+    return c.json({ error: message }, message === 'There is no preview for that platform' ? 404 : 400);
   }
 });
 
