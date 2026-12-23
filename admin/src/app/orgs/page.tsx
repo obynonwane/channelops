@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { FLAG_LABELS } from '@/lib/constants';
+import { ShowMore } from '@/components/ShowMore';
+import { usePagedFetch } from '@/lib/use-paged-fetch';
+import { OrgMembersTab } from './members-tab';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -20,9 +23,7 @@ type Org = {
   createdAt: string;
 };
 
-type OrgDetail = Org & {
-  members: { id: string; email: string; name: string; orgRole: string | null; createdAt: string }[];
-};
+type OrgDetail = Org & { memberCount: number };
 
 type TrialEvent = {
   id: string;
@@ -158,11 +159,11 @@ function ActionMsg({ msg, isError }: { msg: string; isError?: boolean }) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function OrgsPage() {
-  const [orgs, setOrgs] = useState<Org[]>([]);
   const [selected, setSelected] = useState<OrgDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [applied, setApplied] = useState('');
+  const orgList = usePagedFetch<Org>(`/admin/orgs${applied ? `?search=${encodeURIComponent(applied)}` : ''}`, 'orgs');
+  const { rows: orgs, setRows: setOrgs, loading, error } = orgList;
   const [superAdmin, setSuperAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('overview');
 
@@ -212,11 +213,12 @@ export default function OrgsPage() {
 
   useEffect(() => {
     setSuperAdmin(isSuperAdmin());
-    adminFetch<{ orgs: Org[] }>('/admin/orgs')
-      .then((d) => setOrgs(d.orgs))
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    const wait = setTimeout(() => setApplied(search.trim()), 300);
+    return () => clearTimeout(wait);
+  }, [search]);
 
   const loadOrg = useCallback(async (id: string) => {
     setActionMsg('');
@@ -224,10 +226,10 @@ export default function OrgsPage() {
     setDeleteResult('');
     setImpersonateResult(null);
     const [d, t] = await Promise.all([
-      adminFetch<{ org: OrgDetail; members: OrgDetail['members'] }>(`/admin/orgs/${id}`),
+      adminFetch<{ org: Org; memberCount: number }>(`/admin/orgs/${id}`),
       adminFetch<{ events: TrialEvent[]; daysRemaining: number | null }>(`/admin/orgs/${id}/trial`),
     ]);
-    setSelected({ ...d.org, members: d.members });
+    setSelected({ ...d.org, memberCount: d.memberCount });
     setPatchPlan(d.org.plan);
     setOverrides({ channels: '', seats: '', spaces: '' });
     setOverrideReason('');
@@ -547,11 +549,7 @@ export default function OrgsPage() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
-  const filteredOrgs = search
-    ? orgs.filter((o) => o.name.toLowerCase().includes(search.toLowerCase()) || o.slug.includes(search.toLowerCase()))
-    : orgs;
-
-  if (loading)
+  if (loading && !orgList.loadedOnce)
     return (
       <div>
         <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
@@ -571,7 +569,6 @@ export default function OrgsPage() {
         </div>
       </div>
     );
-  if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
 
   return (
     <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
@@ -581,7 +578,8 @@ export default function OrgsPage() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#0F0E0C' }}>
-            Organisations <span style={{ color: '#888', fontWeight: 400, fontSize: 14 }}>({filteredOrgs.length})</span>
+            Organisations{' '}
+            <span style={{ color: '#888', fontWeight: 400, fontSize: 14 }}>({orgList.total ?? orgs.length})</span>
           </h1>
           <input
             type="text"
@@ -608,7 +606,7 @@ export default function OrgsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredOrgs.map((org) => {
+              {orgs.map((org) => {
                 const badge = PLAN_BADGES[org.plan] ?? { bg: '#999', label: org.plan };
                 const isSuspended = !!org.suspendedAt;
                 return (
@@ -654,16 +652,24 @@ export default function OrgsPage() {
                   </tr>
                 );
               })}
-              {filteredOrgs.length === 0 && (
+              {orgs.length === 0 && (
                 <tr>
                   <td colSpan={4} style={{ padding: '2rem', textAlign: 'center', color: '#888', fontSize: 13 }}>
-                    {search ? 'No organisations match that search' : 'No organisations yet'}
+                    {loading ? 'Loading…' : applied ? 'No organisations match that search' : 'No organisations yet'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {error && <p style={{ color: '#C84000', fontSize: 13, marginTop: '0.75rem' }}>{error}</p>}
+        <ShowMore
+          shown={orgs.length}
+          total={orgList.total}
+          hasMore={orgList.hasMore}
+          loading={orgList.loadingMore}
+          onMore={() => void orgList.loadMore()}
+        />
       </div>
 
       {/* ── Detail panel ─────────────────────────────────────────────────── */}
@@ -1618,45 +1624,7 @@ export default function OrgsPage() {
 
           {/* ── Tab: Members ──────────────────────────────────────────────── */}
           {activeTab === 'members' && (
-            <div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: '#555',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                Members ({selected.members.length})
-              </div>
-              {selected.members.length === 0 ? (
-                <p style={{ fontSize: 12, color: '#aaa', margin: 0 }}>No members</p>
-              ) : (
-                selected.members.map((m) => (
-                  <div
-                    key={m.id}
-                    style={{
-                      fontSize: 12,
-                      color: '#555',
-                      marginBottom: 6,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <div>
-                      <div>{m.email}</div>
-                      <div style={{ color: '#aaa', fontSize: 11 }}>
-                        Joined {new Date(m.createdAt).toLocaleDateString()}
-                      </div>
-                    </div>
-                    {m.orgRole && <span style={{ color: '#C84000', fontWeight: 600, fontSize: 11 }}>{m.orgRole}</span>}
-                  </div>
-                ))
-              )}
-            </div>
+            <OrgMembersTab key={selected.id} orgId={selected.id} memberCount={selected.memberCount} />
           )}
         </div>
       )}

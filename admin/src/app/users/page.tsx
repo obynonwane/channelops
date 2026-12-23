@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { adminFetch } from '@/lib/admin-fetch';
+import { useState } from 'react';
+import { ShowMore } from '@/components/ShowMore';
+import { usePagedFetch } from '@/lib/use-paged-fetch';
 
 type User = {
   id: string;
@@ -13,66 +14,90 @@ type User = {
   createdAt: string;
 };
 
-const PAGE_SIZE = 50;
-
 const ROLE_LABELS: Record<string, string> = {
   org_owner: 'Owner',
   org_admin: 'Admin',
 };
 
+function EmptyRow({ hasSearch }: { hasSearch: boolean }) {
+  return (
+    <tr>
+      <td colSpan={4} style={{ padding: '3rem', textAlign: 'center' }}>
+        <div style={{ fontSize: 28, marginBottom: 8 }}>👤</div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+          {hasSearch ? 'No users match your search' : 'No users yet'}
+        </div>
+        <div style={{ fontSize: 12, color: '#aaa' }}>
+          {hasSearch ? 'Try a different email or name.' : 'Users will appear here once orgs are created.'}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function UserRow({ user: u, striped }: { user: User; striped: boolean }) {
+  return (
+    <tr style={{ borderBottom: '1px solid #E5E3DF', background: striped ? '#FAFAF8' : '#fff' }}>
+      <td style={{ padding: '0.75rem 1rem' }}>
+        <div style={{ fontWeight: 600, color: '#0F0E0C' }}>
+          {u.name || <span style={{ color: '#aaa', fontWeight: 400 }}>—</span>}
+        </div>
+        <div style={{ fontSize: 11, color: '#888', fontFamily: 'monospace', marginTop: 1 }}>{u.email}</div>
+      </td>
+      <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>
+        {u.orgName ?? (
+          <span style={{ color: '#aaa', fontFamily: 'monospace', fontSize: 10 }}>{u.orgId.slice(0, 8)}…</span>
+        )}
+      </td>
+      <td style={{ padding: '0.75rem 1rem' }}>
+        {u.orgRole ? (
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: 20,
+              background: u.orgRole === 'org_owner' ? '#C84000' : '#374151',
+              color: '#fff',
+              display: 'inline-block',
+            }}
+          >
+            {ROLE_LABELS[u.orgRole] ?? u.orgRole}
+          </span>
+        ) : (
+          <span style={{ color: '#aaa', fontSize: 12 }}>Member</span>
+        )}
+      </td>
+      <td style={{ padding: '0.75rem 1rem', color: '#888', fontSize: 12 }}>
+        {new Date(u.createdAt).toLocaleDateString()}
+      </td>
+    </tr>
+  );
+}
+
 export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
   const [emailQuery, setEmailQuery] = useState('');
   const [nameQuery, setNameQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [page, setPage] = useState(0);
-  const [total, setTotal] = useState(0);
-
-  const search = useCallback(async (email: string, name: string, pageIdx: number) => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = new URLSearchParams();
-      if (email) params.set('email', email);
-      if (name) params.set('name', name);
-      params.set('limit', String(PAGE_SIZE));
-      params.set('offset', String(pageIdx * PAGE_SIZE));
-      const d = await adminFetch<{ users: User[]; total?: number }>(`/admin/users?${params.toString()}`);
-      setUsers(d.users);
-      setTotal(d.total ?? d.users.length);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void search('', '', 0);
-  }, [search]);
+  const [applied, setApplied] = useState({ email: '', name: '' });
+  const params = new URLSearchParams();
+  if (applied.email) params.set('email', applied.email);
+  if (applied.name) params.set('name', applied.name);
+  const query = params.toString();
+  const list = usePagedFetch<User>(`/admin/users${query ? `?${query}` : ''}`, 'users');
+  const { rows: users, loading, error } = list;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setPage(0);
-    void search(emailQuery, nameQuery, 0);
+    setApplied({ email: emailQuery.trim(), name: nameQuery.trim() });
   };
 
   const handleClear = () => {
     setEmailQuery('');
     setNameQuery('');
-    setPage(0);
-    void search('', '', 0);
+    setApplied({ email: '', name: '' });
   };
 
-  const handlePage = (dir: 1 | -1) => {
-    const next = page + dir;
-    setPage(next);
-    void search(emailQuery, nameQuery, next);
-  };
-
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-  const hasSearch = !!emailQuery || !!nameQuery;
+  const hasSearch = !!applied.email || !!applied.name;
 
   return (
     <div>
@@ -191,113 +216,20 @@ export default function UsersPage() {
               </thead>
               <tbody>
                 {users.map((u, i) => (
-                  <tr
-                    key={u.id}
-                    style={{ borderBottom: '1px solid #E5E3DF', background: i % 2 === 1 ? '#FAFAF8' : '#fff' }}
-                  >
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ fontWeight: 600, color: '#0F0E0C' }}>
-                        {u.name || <span style={{ color: '#aaa', fontWeight: 400 }}>—</span>}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#888', fontFamily: 'monospace', marginTop: 1 }}>
-                        {u.email}
-                      </div>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>
-                      {u.orgName ?? (
-                        <span style={{ color: '#aaa', fontFamily: 'monospace', fontSize: 10 }}>
-                          {u.orgId.slice(0, 8)}…
-                        </span>
-                      )}
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      {u.orgRole ? (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: 20,
-                            background: u.orgRole === 'org_owner' ? '#C84000' : '#374151',
-                            color: '#fff',
-                            display: 'inline-block',
-                          }}
-                        >
-                          {ROLE_LABELS[u.orgRole] ?? u.orgRole}
-                        </span>
-                      ) : (
-                        <span style={{ color: '#aaa', fontSize: 12 }}>Member</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#888', fontSize: 12 }}>
-                      {new Date(u.createdAt).toLocaleDateString()}
-                    </td>
-                  </tr>
+                  <UserRow key={u.id} user={u} striped={i % 2 === 1} />
                 ))}
-                {!users.length && (
-                  <tr>
-                    <td colSpan={4} style={{ padding: '3rem', textAlign: 'center' }}>
-                      <div style={{ fontSize: 28, marginBottom: 8 }}>👤</div>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: '#555', marginBottom: 4 }}>
-                        {hasSearch ? 'No users match your search' : 'No users yet'}
-                      </div>
-                      <div style={{ fontSize: 12, color: '#aaa' }}>
-                        {hasSearch ? 'Try a different email or name.' : 'Users will appear here once orgs are created.'}
-                      </div>
-                    </td>
-                  </tr>
-                )}
+                {!users.length && <EmptyRow hasSearch={hasSearch} />}
               </tbody>
             </table>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
-              <span style={{ fontSize: 12, color: '#6B7280' }}>
-                Page {page + 1} of {totalPages} · {total} total users
-              </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  onClick={() => handlePage(-1)}
-                  disabled={page === 0}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    background: '#fff',
-                    border: '1px solid #D1CEC9',
-                    borderRadius: 6,
-                    fontSize: 13,
-                    cursor: page === 0 ? 'not-allowed' : 'pointer',
-                    opacity: page === 0 ? 0.5 : 1,
-                    color: '#555',
-                  }}
-                >
-                  ← Prev
-                </button>
-                <button
-                  onClick={() => handlePage(1)}
-                  disabled={page >= totalPages - 1}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    background: '#C84000',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 6,
-                    fontSize: 13,
-                    cursor: page >= totalPages - 1 ? 'not-allowed' : 'pointer',
-                    opacity: page >= totalPages - 1 ? 0.5 : 1,
-                  }}
-                >
-                  Next →
-                </button>
-              </div>
-            </div>
-          )}
-          {users.length > 0 && total <= PAGE_SIZE && (
-            <p style={{ fontSize: 12, color: '#aaa', marginTop: '0.75rem' }}>
-              Showing {users.length} user{users.length !== 1 ? 's' : ''}
-            </p>
-          )}
+          <ShowMore
+            shown={users.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            onMore={() => void list.loadMore()}
+          />
         </>
       )}
     </div>
