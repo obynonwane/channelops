@@ -31,7 +31,7 @@ vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-s-1' }),
 }));
 
-import { buildSlackInstallUrl, syncSlackChannels, listSlackChannels } from '../services/slack-connector.js';
+import { buildSlackInstallUrl, syncSlackChannels, listSlackChannelsPage } from '../services/slack-connector.js';
 import { WebClient } from '@slack/web-api';
 import type { Db } from '../db/index.js';
 
@@ -77,7 +77,7 @@ describe('buildSlackInstallUrl', () => {
   });
 });
 
-describe('listSlackChannels', () => {
+describe('listSlackChannelsPage', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('returns channels', async () => {
@@ -88,24 +88,20 @@ describe('listSlackChannels', () => {
       ],
       response_metadata: { next_cursor: '' },
     });
-    const channelList = await listSlackChannels('enc:token');
+    const { channels: channelList } = await listSlackChannelsPage('enc:token', { limit: 50 });
     expect(channelList).toHaveLength(2);
     expect(channelList[0]).toMatchObject({ id: 'C001', name: 'general' });
   });
 
-  it('paginates through multiple pages', async () => {
-    mockConversationsList
-      .mockResolvedValueOnce({
-        channels: [{ id: 'C001', name: 'ch1', is_member: true, is_private: false }],
-        response_metadata: { next_cursor: 'cursor2' },
-      })
-      .mockResolvedValueOnce({
-        channels: [{ id: 'C002', name: 'ch2', is_member: true, is_private: false }],
-        response_metadata: { next_cursor: '' },
-      });
-    const channelList = await listSlackChannels('enc:token');
-    expect(channelList).toHaveLength(2);
-    expect(mockConversationsList).toHaveBeenCalledTimes(2);
+  it('gives back Slack’s cursor and reads one page when nothing is searched for', async () => {
+    mockConversationsList.mockResolvedValueOnce({
+      channels: [{ id: 'C001', name: 'ch1', is_member: true, is_private: false }],
+      response_metadata: { next_cursor: 'cursor2' },
+    });
+    const page = await listSlackChannelsPage('enc:token', { limit: 50 });
+    expect(page.channels).toHaveLength(1);
+    expect(page.nextCursor).toBe('cursor2');
+    expect(mockConversationsList).toHaveBeenCalledTimes(1);
   });
 
   it('skips channels with missing id or name', async () => {
@@ -117,7 +113,7 @@ describe('listSlackChannels', () => {
       ],
       response_metadata: { next_cursor: '' },
     });
-    const channelList = await listSlackChannels('enc:token');
+    const { channels: channelList } = await listSlackChannelsPage('enc:token', { limit: 50 });
     expect(channelList).toHaveLength(1);
     expect(channelList[0]!.id).toBe('C001');
   });
@@ -171,7 +167,7 @@ describe('syncSlackChannels', () => {
   });
 });
 
-describe('listSlackChannels - is_ext_shared', () => {
+describe('listSlackChannelsPage - is_ext_shared', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('returns is_ext_shared: true for Slack Connect channels', async () => {
@@ -179,7 +175,7 @@ describe('listSlackChannels - is_ext_shared', () => {
       channels: [{ id: 'C010', name: 'acme-shared', is_member: true, is_private: false, is_ext_shared: true }],
       response_metadata: { next_cursor: '' },
     });
-    const channelList = await listSlackChannels('tok');
+    const { channels: channelList } = await listSlackChannelsPage('tok', { limit: 50 });
     expect(channelList[0]).toMatchObject({ id: 'C010', is_ext_shared: true });
   });
 
@@ -188,7 +184,7 @@ describe('listSlackChannels - is_ext_shared', () => {
       channels: [{ id: 'C011', name: 'general', is_member: true, is_private: false }],
       response_metadata: { next_cursor: '' },
     });
-    const channelList = await listSlackChannels('tok');
+    const { channels: channelList } = await listSlackChannelsPage('tok', { limit: 50 });
     expect(channelList[0]).toMatchObject({ id: 'C011', is_ext_shared: false });
   });
 });

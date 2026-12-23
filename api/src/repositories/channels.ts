@@ -175,14 +175,6 @@ export const withHealth = <T extends { healthStatus: string | null }>(row: T) =>
   healthStatus: row.healthStatus ?? 'connected',
 });
 
-export async function listChannelExternalIdsOfConnection(db: Db, orgId: string, connectionId: string) {
-  const rows = await db
-    .select({ externalId: channels.externalId })
-    .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId), channelInUse));
-  return rows.map((r) => r.externalId);
-}
-
 export async function upsertChannelHealth(db: Db, channelId: string, status: string) {
   await db
     .insert(channelHealth)
@@ -434,22 +426,6 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
   return db.query.channels.findFirst({
     where: and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.externalId, externalId)),
   });
-}
-
-export async function listChannelSummariesByConnection(db: Db, orgId: string, platformConnectionId: string) {
-  const rows = await db
-    .select({
-      id: channels.id,
-      name: channels.name,
-      env: channels.env,
-      externalId: channels.externalId,
-      isShared: channels.isShared,
-      ...healthColumns(),
-    })
-    .from(channels)
-    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, platformConnectionId), channelInUse));
-  return rows.map(withHealth);
 }
 
 /** Cross-organisation: every channel on the platform with this external id. */

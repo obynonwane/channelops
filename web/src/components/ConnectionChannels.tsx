@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import ChannelStatus from './ChannelStatus';
+import ShowMore from './ShowMore';
+import { connectors } from '../lib/api';
+import { useDebounced } from '../lib/use-debounced';
+import { usePagedList } from '../lib/use-paged-list';
 import { SharedTag } from './SharedTag';
 
 export type ConnectionChannel = {
@@ -66,19 +70,15 @@ export function RemoveControl({
   );
 }
 
-/** The channels under one connection, each with whether it can be sent to. */
-export default function ConnectionChannels({
+type AllChannels = { platform: 'slack' | 'telegram'; connectionId: string; total: number };
+
+function ChannelList({
   channels,
-  emptyHint,
   onRemove,
 }: {
   channels: ConnectionChannel[];
-  emptyHint: string;
-  onRemove?: (channelId: string) => Promise<string | void> | void;
+  onRemove?: ((channelId: string) => Promise<string | void> | void) | undefined;
 }) {
-  if (channels.length === 0) {
-    return <p style={{ margin: '4px 0 0 18px', fontSize: 12, color: 'var(--color-text-secondary)' }}>{emptyHint}</p>;
-  }
   return (
     <ul style={{ listStyle: 'none', margin: '6px 0 0 18px', padding: 0, display: 'grid', gap: 4 }}>
       {channels.map((c) => (
@@ -91,5 +91,96 @@ export default function ConnectionChannels({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Every channel under the connection, a page at a time, with a search box. */
+function AllChannelsList({
+  all,
+  onRemove,
+  onClose,
+}: {
+  all: AllChannels;
+  onRemove?: ((channelId: string) => Promise<string | void> | void) | undefined;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim(), 300);
+  const list = usePagedList<ConnectionChannel>(async (cursor) => {
+    const page = await connectors.connectedChannels(all.platform, all.connectionId, { cursor, q });
+    return { items: page.channels, nextCursor: page.nextCursor, total: page.total };
+  }, `${all.connectionId}|${q}`);
+  const remove = onRemove
+    ? async (channelId: string) => {
+        const message = await onRemove(channelId);
+        void list.refresh();
+        return message;
+      }
+    : undefined;
+
+  return (
+    <div style={{ margin: '6px 0 0 18px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search channels"
+          aria-label="Search channels"
+          maxLength={100}
+          style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--color-border)', borderRadius: 6 }}
+        />
+        <button type="button" style={linkButton} onClick={onClose}>
+          Show fewer
+        </button>
+      </div>
+      {list.loading ? (
+        <p style={{ marginTop: 6, fontSize: 12, color: 'var(--color-text-secondary)' }}>Loading channels…</p>
+      ) : list.rows.length === 0 && !list.failed ? (
+        <p style={{ marginTop: 6, fontSize: 12, color: 'var(--color-text-secondary)' }}>No channels match.</p>
+      ) : (
+        <ChannelList channels={list.rows} onRemove={remove} />
+      )}
+      <ShowMore
+        shown={list.rows.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.failed}
+        noun="channels"
+        onMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+      />
+    </div>
+  );
+}
+
+/** The channels under one connection, each with whether it can be sent to. A connection with more than a few shows the first ones and "Show all". */
+export default function ConnectionChannels({
+  channels,
+  emptyHint,
+  onRemove,
+  all,
+}: {
+  channels: ConnectionChannel[];
+  emptyHint: string;
+  onRemove?: (channelId: string) => Promise<string | void> | void;
+  all?: AllChannels;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (channels.length === 0) {
+    if (!emptyHint) return null;
+    return <p style={{ margin: '4px 0 0 18px', fontSize: 12, color: 'var(--color-text-secondary)' }}>{emptyHint}</p>;
+  }
+  if (all && expanded) return <AllChannelsList all={all} onRemove={onRemove} onClose={() => setExpanded(false)} />;
+  return (
+    <>
+      <ChannelList channels={channels} onRemove={onRemove} />
+      {all && all.total > channels.length && (
+        <button type="button" style={{ ...linkButton, margin: '6px 0 0 18px' }} onClick={() => setExpanded(true)}>
+          {`Show all ${all.total.toLocaleString('en-US')} channels`}
+        </button>
+      )}
+    </>
   );
 }

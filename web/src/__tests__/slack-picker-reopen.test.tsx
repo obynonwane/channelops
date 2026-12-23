@@ -32,7 +32,10 @@ describe('Slack connect, second time', () => {
   it('says the workspace was already connected and ticks only the channels already added', async () => {
     render(<IntegrationsPage />);
     await screen.findByText('This Slack workspace was already connected. Its access has been refreshed.');
-    await waitFor(() => expect(screen.getByText('Import 1 channel')).toBeTruthy());
-    expect(screen.getByText('#general')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('#general')).toBeTruthy());
+    const [general, random] = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(general?.checked).toBe(true);
+    expect(random?.checked).toBe(false);
+    expect(screen.getByText('Import 0 channels')).toBeTruthy();
   });
 });

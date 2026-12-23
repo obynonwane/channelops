@@ -7,12 +7,12 @@ import { listChannelsPage } from '../repositories/channel-list.js';
 import {
   countChannelsByEnv,
   countOrgChannelsAmong,
-  listChannelExternalIdsOfConnection,
-  listChannelSummariesByConnection,
   listLiveChannelExternalIds,
   orgHasChannels,
   upsertChannel,
 } from '../repositories/channels.js';
+import { listConnectionChannelsPage } from '../repositories/connection-channels.js';
+import { externalIdsOfConnection } from '../services/connection-channels.js';
 import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -54,9 +54,11 @@ describe('a removed channel', () => {
     expect((await listChannelsPage(db, org.orgId, { scope: null }, { limit: 50 })).rows.map((c) => c.id)).toEqual([
       keptId,
     ]);
-    expect((await listChannelSummariesByConnection(db, org.orgId, connectionId)).map((c) => c.id)).toEqual([keptId]);
+    expect(
+      (await listConnectionChannelsPage(db, org.orgId, connectionId, { limit: 50 })).rows.map((c) => c.id),
+    ).toEqual([keptId]);
     expect(await countChannelsByEnv(db, org.orgId, 'live')).toBe(1);
-    expect(await listChannelExternalIdsOfConnection(db, org.orgId, connectionId)).toEqual(['kept']);
+    expect(await externalIdsOfConnection(db, org.orgId, connectionId)).toEqual(['kept']);
     expect((await listLiveChannelExternalIds(db, org.orgId, 'slack')).map((c) => c.externalId)).toEqual(['kept']);
     expect(await countOrgChannelsAmong(db, org.orgId, [keptId, removedId])).toBe(1);
   });

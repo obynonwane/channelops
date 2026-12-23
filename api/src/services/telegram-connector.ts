@@ -25,7 +25,6 @@ import {
   upsertChannel,
   findMonitoredChannelsAcrossOrgs,
   listChannelsOnPlatformAcrossOrgs,
-  listChannelSummariesByConnection,
   markChannelDisconnected,
   upsertChannelHealth,
   assignChannelToSpace,
@@ -43,6 +42,7 @@ import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { telegramGroupConnectedEmail } from './email-templates.js';
+import { channelIdsOfConnection } from './connection-channels.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -419,8 +419,8 @@ export async function disconnectOwnBot(
   }
   await removeCustomBotWebhook(token).catch(() => undefined);
 
-  const groups = await listChannelSummariesByConnection(db, orgId, conn.id);
-  if (groups.length === 0) {
+  const groupIds = await channelIdsOfConnection(db, orgId, conn.id);
+  if (groupIds.length === 0) {
     await deletePlatformConnection(db, conn.id, orgId);
     return { ok: true, groupsKept: false };
   }
@@ -434,7 +434,7 @@ export async function disconnectOwnBot(
     sharedBot: true,
     ...(shared && { botUsername: shared.username }),
   });
-  for (const group of groups) await upsertChannelHealth(db, group.id, 'disconnected');
+  for (const groupId of groupIds) await upsertChannelHealth(db, groupId, 'disconnected');
   return { ok: true, groupsKept: true };
 }
 

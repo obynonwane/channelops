@@ -113,25 +113,42 @@ function sharedWithAnotherWorkspace(ch: object): boolean {
   return flags['is_ext_shared'] === true || flags['is_pending_ext_shared'] === true;
 }
 
-/** List channels in a Slack workspace without writing to DB (for the selection UI). */
-export async function listSlackChannels(
-  token: string,
-): Promise<Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>> {
-  const client = new WebClient(token);
-  const result: Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }> =
-    [];
-  let cursor: string | undefined;
+const SLACK_SCAN_PAGES = 5;
+const SLACK_PAGE = 200;
 
-  do {
+/**
+ * One page of a workspace's channels for the selection list, nothing written. Slack cannot search by name, so with `q`
+ * the pages are read and filtered here, at most SLACK_SCAN_PAGES of them, and Slack's own cursor says where to go on.
+ */
+export async function listSlackChannelsPage(
+  token: string,
+  options: { limit: number; cursor?: string | undefined; q?: string | undefined },
+): Promise<{
+  channels: Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>;
+  nextCursor: string | null;
+}> {
+  const client = new WebClient(token);
+  const needle = options.q?.trim().toLowerCase();
+  const channels: Array<{
+    id: string;
+    name: string;
+    is_member: boolean;
+    is_private: boolean;
+    is_ext_shared: boolean;
+  }> = [];
+  let cursor = options.cursor;
+
+  for (let read = 0; read < SLACK_SCAN_PAGES; read++) {
     const response = await client.conversations.list({
       types: 'public_channel,private_channel',
       exclude_archived: true,
-      limit: 200,
+      limit: needle ? SLACK_PAGE : options.limit,
       ...(cursor && { cursor }),
     });
     for (const ch of response.channels ?? []) {
       if (!ch.id || !ch.name) continue;
-      result.push({
+      if (needle && !ch.name.toLowerCase().includes(needle)) continue;
+      channels.push({
         id: ch.id,
         name: ch.name,
         is_member: ch.is_member ?? false,
@@ -139,10 +156,11 @@ export async function listSlackChannels(
         is_ext_shared: sharedWithAnotherWorkspace(ch),
       });
     }
-    cursor = response.response_metadata?.next_cursor ?? undefined;
-  } while (cursor);
+    cursor = response.response_metadata?.next_cursor || undefined;
+    if (!cursor || !needle || channels.length >= options.limit) break;
+  }
 
-  return result;
+  return { channels, nextCursor: cursor ?? null };
 }
 
 /** Fetch Slack channels and upsert them into our DB. */
