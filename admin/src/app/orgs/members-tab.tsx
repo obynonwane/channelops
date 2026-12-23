@@ -46,6 +46,9 @@ export function OrgMembersTab({ orgId, memberCount }: { orgId: string; memberCou
           </div>
         ))
       )}
+      {members.rows.length > 0 && members.error && (
+        <p style={{ fontSize: 12, color: '#C84000', margin: '0.5rem 0 0' }}>{members.error}</p>
+      )}
       <ShowMore
         shown={members.rows.length}
         total={members.total}

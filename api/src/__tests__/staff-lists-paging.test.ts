@@ -136,7 +136,9 @@ describe('staff organisation people', () => {
     expect(seen.some((m) => m.email?.startsWith('elsewhere-'))).toBe(false);
   });
 
-  it('refuses a bad cursor', async () => {
+  it('refuses an id that is not an id, and a bad cursor', async () => {
+    expect((await read('/admin/orgs/not-an-id/members', '')).status).toBe(400);
+    expect((await read('/admin/orgs/not-an-id', '')).status).toBe(400);
     expect((await read(`/admin/orgs/${bigOrgId}/members`, 'cursor=garbage')).status).toBe(400);
   });
 });

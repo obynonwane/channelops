@@ -1623,7 +1623,9 @@ export default function OrgsPage() {
           )}
 
           {/* ── Tab: Members ──────────────────────────────────────────────── */}
-          {activeTab === 'members' && <OrgMembersTab orgId={selected.id} memberCount={selected.memberCount} />}
+          {activeTab === 'members' && (
+            <OrgMembersTab key={selected.id} orgId={selected.id} memberCount={selected.memberCount} />
+          )}
         </div>
       )}
     </div>

@@ -576,9 +576,11 @@ adminRoute.get('/orgs', zValidator('query', pageQuery.extend({ search: searchQue
   });
 });
 
+const orgIdParam = z.object({ id: z.string().uuid() });
+
 // ── GET /admin/orgs/:id ─────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id', async (c) => {
+adminRoute.get('/orgs/:id', zValidator('param', orgIdParam), async (c) => {
   const db = getDb();
   const org = await getOrgForStaff(db, c.req.param('id'));
   if (!org) return c.json({ error: 'Not found' }, 404);
@@ -587,7 +589,7 @@ adminRoute.get('/orgs/:id', async (c) => {
 
 // ── GET /admin/orgs/:id/members ─────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id/members', zValidator('query', pageQuery), async (c) => {
+adminRoute.get('/orgs/:id/members', zValidator('param', orgIdParam), zValidator('query', pageQuery), async (c) => {
   const db = getDb();
   const org = await getOrgForStaff(db, c.req.param('id'));
   if (!org) return c.json({ error: 'Not found' }, 404);

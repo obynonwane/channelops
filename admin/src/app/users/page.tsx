@@ -97,7 +97,7 @@ export default function UsersPage() {
     setApplied({ email: '', name: '' });
   };
 
-  const hasSearch = !!emailQuery || !!nameQuery;
+  const hasSearch = !!applied.email || !!applied.name;
 
   return (
     <div>

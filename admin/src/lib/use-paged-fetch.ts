@@ -54,6 +54,7 @@ export function usePagedFetch<T>(path: string | null, itemsKey: string) {
     if (!cursor || loadingMore) return;
     const mine = latest.current;
     setLoadingMore(true);
+    setError('');
     try {
       const d = await read(cursor);
       if (mine !== latest.current) return;

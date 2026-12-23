@@ -125,3 +125,16 @@ status: in-progress
 | 6 | The keyset block is repeated across the seven new reads | Accepted: measured duplicate share unchanged (0.34%), under the 0.4% threshold |
 | 7 | "more rows than can be read at once" is not plain language | Fixed: "This list is too long to show at once." |
 | 8 | A deactivated person was offered as a Space candidate and as a backup approver (as before) | Fixed in both reads; test totals updated |
+
+## PR 9: Staff admin (#521)
+
+`/code-review high 521`. 6 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | A failed "Show more" showed no message in the Members tab, and an old error stayed after a retry worked | Fixed: the error clears when a load starts, and the Members tab shows it under the rows |
+| 2 | After a new search or another organisation, the old rows showed for one frame | Partly fixed: the Members tab is keyed by organisation. The search list keeps the old rows for a frame while the new ones load; accepted |
+| 3 | `GET /admin/orgs/:id` (and the new members route) answered 500 for an id that is not a UUID | Fixed on both routes: a bad id answers 400; test added |
+| 4 | The partial-match search and first-page count scan the whole table | Accepted: staff-only, a handful of requests; add trigram indexes if staff lists ever slow down |
+| 5 | The Users empty message changed as the person typed | Fixed: it follows the applied filters |
+| 6 | The keyset block is repeated across the three new reads | Accepted: measured duplicate share is under the threshold |
