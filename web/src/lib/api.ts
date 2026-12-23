@@ -1539,11 +1539,6 @@ export type CnameDnsRecord = {
   purpose: string;
 };
 
-async function plainFailure(res: Response, fallback: string): Promise<never> {
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  throw new Error(body.error ?? fallback);
-}
-
 export const branding = {
   get: () => req<{ branding: OrgBranding }>('/api/branding'),
 
@@ -1551,13 +1546,13 @@ export const branding = {
     const form = new FormData();
     form.append('file', file);
     const res = await fetch(`${BASE}/api/branding/logo`, { method: 'POST', credentials: 'include', body: form });
-    if (!res.ok) return plainFailure(res, 'We could not upload the picture. Try again.');
+    if (!res.ok) return failed<{ logoUrl: string }>(res, '/api/branding/logo');
     return res.json() as Promise<{ logoUrl: string }>;
   },
 
   removeLogo: async (): Promise<void> => {
     const res = await fetch(`${BASE}/api/branding/logo`, { method: 'DELETE', credentials: 'include' });
-    if (!res.ok) await plainFailure(res, 'We could not remove the picture. Try again.');
+    if (!res.ok) await failed<void>(res, '/api/branding/logo');
   },
 
   getTelegram: () =>
@@ -1571,7 +1566,7 @@ export const branding = {
       method: 'POST',
       credentials: 'include',
     });
-    if (!res.ok) await plainFailure(res, 'Telegram did not accept the picture. Try again, or set it in BotFather.');
+    if (!res.ok) await failed<void>(res, '/api/connectors/telegram/branding/picture');
   },
 
   update: (body: Partial<Pick<OrgBranding, 'displayName' | 'logoUrl' | 'emailFromName' | 'customDomain'>>) =>

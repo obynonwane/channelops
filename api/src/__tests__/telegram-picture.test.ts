@@ -38,6 +38,12 @@ describe('setTelegramBotPicture', () => {
 });
 
 describe('setTelegramBotBranding', () => {
+  it('stops at the first refusal so Telegram is not left half changed', async () => {
+    mockFetch.mockResolvedValue({ json: async () => ({ ok: false, description: 'Too Many Requests' }) });
+    await expect(setTelegramBotBranding('Acme', 'Hello', 'own-token')).rejects.toThrow('Too Many Requests');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the name and About text to the bot', async () => {
     mockFetch.mockResolvedValue({ json: async () => ({ ok: true, result: true }) });
     await setTelegramBotBranding('Acme', 'Hello', 'own-token');

@@ -61,7 +61,7 @@ export function WhatPartnersSee({ hasLogo, slackNeedsReconnect }: Props) {
         >
           Your Slack connection was made before custom names and logos were supported. Reconnect Slack to show your name
           and logo.{' '}
-          <a href="/settings/integrations" style={{ color: '#C84000', fontWeight: 600 }}>
+          <a href="/settings/integrations" style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
             Go to connections
           </a>
         </p>

@@ -599,12 +599,13 @@ export async function addTelegramChannel(
 
 /** Update the bot's display name and About text. */
 export async function setTelegramBotBranding(displayName: string, aboutText: string, token?: string): Promise<void> {
-  const replies = await Promise.all([
-    telegramApi('setMyName', { name: displayName }, token),
-    telegramApi('setMyShortDescription', { short_description: aboutText }, token),
-  ]);
-  const refused = replies.find((r) => !r['ok']);
-  if (refused) throw new Error(String(refused['description'] ?? 'Telegram did not accept the bot name'));
+  for (const [method, body] of [
+    ['setMyName', { name: displayName }],
+    ['setMyShortDescription', { short_description: aboutText }],
+  ] as const) {
+    const reply = await telegramApi(method, body, token);
+    if (!reply['ok']) throw new Error(String(reply['description'] ?? 'Telegram did not accept the bot name'));
+  }
 }
 
 /** Set the bot's profile picture (Bot API 9.4 `setMyProfilePhoto`, JPG only). Throws a message without the token. */

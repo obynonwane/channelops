@@ -27,10 +27,12 @@ export function LogoField({ logoUrl, canEdit, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [broken, setBroken] = useState(false);
 
   async function run(action: () => Promise<string | null>) {
     setBusy(true);
     setError('');
+    setBroken(false);
     try {
       onChange(await action());
     } catch (err) {
@@ -55,6 +57,7 @@ export function LogoField({ logoUrl, canEdit, onChange }: Props) {
           <img
             src={logoUrl}
             alt="Your logo"
+            onError={() => setBroken(true)}
             style={{
               width: 56,
               height: 56,
@@ -115,6 +118,11 @@ export function LogoField({ logoUrl, canEdit, onChange }: Props) {
       <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', marginTop: 8, lineHeight: 1.5 }}>
         A square PNG or JPG, up to 1 MB. Partners see it next to your name in Slack and in Teams cards.
       </p>
+      {broken && !error && (
+        <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>
+          We could not load your saved logo. Upload it again.
+        </p>
+      )}
       {error && (
         <p role="alert" style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>
           {error}

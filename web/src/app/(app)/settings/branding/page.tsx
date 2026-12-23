@@ -577,7 +577,7 @@ export default function BrandingPage() {
         )}
       </div>
 
-      <TelegramBrandingSection logoUrl={values.logoUrl} />
+      <TelegramBrandingSection logoUrl={values.logoUrl} canEdit={orgRole === 'org_owner' || orgRole === 'org_admin'} />
 
       <WhatPartnersSee hasLogo={!!values.logoUrl} slackNeedsReconnect={values.slackNeedsReconnect === true} />
     </div>

@@ -46,6 +46,22 @@ describe('GET /branding', () => {
   });
 });
 
+describe('PATCH /branding', () => {
+  const patch = () =>
+    app.request('/t/branding', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Acme', aboutText: 'Hi' }),
+    });
+
+  it('does not pretend to save when Telegram is not connected', async () => {
+    findConnection.mockResolvedValue(undefined);
+    const res = await patch();
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe('Connect Telegram first, then set the bot name.');
+  });
+});
+
 describe('POST /branding/picture', () => {
   it('sets the saved JPG logo as the own bot picture with the bot token', async () => {
     const res = await post();

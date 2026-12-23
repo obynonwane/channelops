@@ -67,6 +67,12 @@ describe('LogoField', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(null));
   });
 
+  it('says so when the saved logo cannot be loaded', () => {
+    render(<LogoField logoUrl="https://gone.test/logo.png" canEdit onChange={vi.fn()} />);
+    fireEvent.error(screen.getByAltText('Your logo'));
+    expect(screen.getByText('We could not load your saved logo. Upload it again.')).toBeTruthy();
+  });
+
   it('shows no buttons to someone who cannot edit', () => {
     render(<LogoField logoUrl="https://files.test/logos/o/1.png" canEdit={false} onChange={vi.fn()} />);
     expect(screen.queryByText('Replace')).toBeNull();
@@ -112,6 +118,11 @@ describe('TelegramPicture', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('shows no button to someone who cannot edit branding', () => {
+    render(<TelegramPicture ownBot logoUrl="https://x/logos/o/1.jpg" jpeg canEdit={false} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('asks for a logo first when there is none', () => {
     render(<TelegramPicture ownBot logoUrl={null} jpeg={false} />);
     expect(screen.getByText(/Upload a logo above/)).toBeTruthy();
@@ -138,7 +149,7 @@ describe('TelegramBrandingSection', () => {
   it('loads and saves the bot name through the API client, not the web address', async () => {
     h.getTelegram.mockResolvedValue({ displayName: 'Acme', aboutText: 'Hi', ownBot: false });
     h.saveTelegram.mockResolvedValue({ ok: true });
-    render(<TelegramBrandingSection logoUrl={null} />);
+    render(<TelegramBrandingSection logoUrl={null} canEdit />);
     await waitFor(() => expect((screen.getByPlaceholderText(/Display name/) as HTMLInputElement).value).toBe('Acme'));
     fireEvent.click(screen.getByText('Save bot name'));
     await screen.findByText('Saved');
@@ -148,14 +159,20 @@ describe('TelegramBrandingSection', () => {
   it('shows the server message instead of Saved when saving fails', async () => {
     h.getTelegram.mockResolvedValue({ ownBot: false });
     h.saveTelegram.mockRejectedValue(new Error('Telegram did not accept the name.'));
-    render(<TelegramBrandingSection logoUrl={null} />);
+    render(<TelegramBrandingSection logoUrl={null} canEdit />);
     fireEvent.click(screen.getByText('Save bot name'));
     await screen.findByText('Telegram did not accept the name.');
   });
 
+  it('says nothing about the picture until the bot details have loaded', () => {
+    h.getTelegram.mockReturnValue(new Promise(() => {}));
+    render(<TelegramBrandingSection logoUrl={null} canEdit />);
+    expect(screen.queryByText(/needs your own Telegram bot/)).toBeNull();
+  });
+
   it('offers the picture button for an own bot with a stored JPG logo', async () => {
     h.getTelegram.mockResolvedValue({ ownBot: true });
-    render(<TelegramBrandingSection logoUrl="https://files.test/logos/o/1.jpg" />);
+    render(<TelegramBrandingSection logoUrl="https://files.test/logos/o/1.jpg" canEdit />);
     await screen.findByText('Use my logo as the bot’s picture');
   });
 });

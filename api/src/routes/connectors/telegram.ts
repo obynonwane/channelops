@@ -311,13 +311,20 @@ telegramRoute.patch(
     const db = getDb();
 
     const conn = await findConnectionForPlatform(db, orgId, 'telegram');
-    const ownToken = ownBotTokenOf(conn?.meta);
+    if (!conn) return c.json({ error: 'Connect Telegram first, then set the bot name.' }, 409);
+    const ownToken = ownBotTokenOf(conn.meta);
     if (ownToken) {
       try {
         await setTelegramBotBranding(displayName, aboutText, ownToken);
       } catch (err) {
         console.error('Telegram bot name failed', err instanceof Error ? err.message : 'unknown');
-        return c.json({ error: 'Telegram did not accept the bot name. Check it and try again.' }, 502);
+        return c.json(
+          {
+            error:
+              'We could not update the bot on Telegram. Check the name and that your bot is still connected, then try again.',
+          },
+          502,
+        );
       }
     }
 

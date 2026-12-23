@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { branding } from '../lib/api';
 import { TelegramPicture } from './TelegramPicture';
 
-type Props = { logoUrl: string | null };
+type Props = { logoUrl: string | null; canEdit: boolean };
 
 const isStoredJpeg = (url: string | null) => !!url && /\/logos\/[^/]+\/[^/]+\.jpg$/.test(url);
 
-export function TelegramBrandingSection({ logoUrl }: Props) {
+export function TelegramBrandingSection({ logoUrl, canEdit }: Props) {
   const [ownBot, setOwnBot] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [aboutText, setAboutText] = useState('');
   const [saving, setSaving] = useState(false);
@@ -22,6 +23,7 @@ export function TelegramBrandingSection({ logoUrl }: Props) {
         setDisplayName(d.displayName ?? '');
         setAboutText(d.aboutText ?? '');
         setOwnBot(d.ownBot === true);
+        setLoaded(true);
       })
       .catch(() => {});
   }, []);
@@ -53,7 +55,7 @@ export function TelegramBrandingSection({ logoUrl }: Props) {
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
         Shown as the bot name in Telegram groups.
       </p>
-      <TelegramPicture ownBot={ownBot} logoUrl={logoUrl} jpeg={isStoredJpeg(logoUrl)} />
+      {loaded && <TelegramPicture ownBot={ownBot} logoUrl={logoUrl} jpeg={isStoredJpeg(logoUrl)} canEdit={canEdit} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input
           style={{

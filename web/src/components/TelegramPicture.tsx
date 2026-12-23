@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { branding } from '../lib/api';
 
-type Props = { ownBot: boolean; logoUrl: string | null; jpeg: boolean };
+type Props = { ownBot: boolean; logoUrl: string | null; jpeg: boolean; canEdit?: boolean };
 
 const note: React.CSSProperties = {
   fontSize: 13,
@@ -12,7 +12,7 @@ const note: React.CSSProperties = {
   lineHeight: 1.5,
 };
 
-export function TelegramPicture({ ownBot, logoUrl, jpeg }: Props) {
+export function TelegramPicture({ ownBot, logoUrl, jpeg, canEdit = true }: Props) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -25,6 +25,7 @@ export function TelegramPicture({ ownBot, logoUrl, jpeg }: Props) {
     );
   }
   if (!logoUrl) return <p style={note}>Upload a logo above to use it as your bot&apos;s picture.</p>;
+  if (!canEdit) return null;
   if (!jpeg) {
     return <p style={note}>Telegram needs a JPG picture. Upload your logo as a JPG to use it for your bot.</p>;
   }
