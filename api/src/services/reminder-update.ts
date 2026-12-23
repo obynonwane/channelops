@@ -5,6 +5,7 @@ import {
   getReminderConfig,
   listReminderTargets,
   replaceReminderTargets,
+  restartStoppedTargets,
   updateReminderConfig,
   type ReminderPatch,
 } from '../repositories/reminders.js';
@@ -34,6 +35,8 @@ export type ReminderEditResult =
     }
   | { ok: false; status: 400 | 402 | 403 | 404 | 409; error: string };
 
+export const ENDED_MESSAGE = 'This reminder has ended and cannot be changed.';
+
 const fail = (status: 400 | 402 | 403 | 404 | 409, error: string) => ({ ok: false as const, status, error });
 
 function patchOf(edit: ReminderEdit): ReminderPatch {
@@ -48,9 +51,9 @@ function patchOf(edit: ReminderEdit): ReminderPatch {
   return patch;
 }
 
-/** Replaces the repeating job so a reminder never has two schedules; a paused reminder gets its job back on resume. */
+/** Moves the repeating job to the new interval. Adding is a no-op when the job exists, so a retry heals a lost job. */
 export async function rescheduleReminder(id: string, oldHours: number, newHours: number, active: boolean) {
-  await removeReminderJob(id, oldHours);
+  if (oldHours !== newHours) await removeReminderJob(id, oldHours);
   if (active) await addReminderJob(id, newHours);
 }
 
@@ -60,7 +63,7 @@ async function refusal(db: Db, caller: Caller, reminder: Existing) {
   if (!(await canOperateSpace(db, caller.userId, caller.orgRole, reminder.spaceId))) {
     return fail(403, 'You need to be an operator in this space to do this.');
   }
-  if (reminder.status === 'ended') return fail(409, 'This reminder has ended and cannot be changed.');
+  if (reminder.status === 'ended') return fail(409, ENDED_MESSAGE);
   const blocked = await readOnlyMessage(db, caller.orgId);
   return blocked ? fail(402, blocked) : null;
 }
@@ -92,11 +95,18 @@ export async function editReminder(
   if (recipients && !recipients.ok) return fail(recipients.status, recipients.error);
 
   const patch = patchOf(edit);
-  const updated = await updateReminderConfig(db, id, caller.orgId, patch);
+  const updated = await db.transaction(async (tx) => {
+    const row = await updateReminderConfig(tx, id, caller.orgId, patch);
+    if (!row) return undefined;
+    if (recipients) await replaceReminderTargets(tx, caller.orgId, id, recipients.channelIds);
+    if (patch.maxSends !== undefined || patch.deadlineAt !== undefined || recipients) {
+      await restartStoppedTargets(tx, caller.orgId, row, recipients?.channelIds);
+    }
+    return row;
+  });
   if (!updated) return fail(404, 'We could not find that reminder.');
-  if (recipients) await replaceReminderTargets(db, caller.orgId, id, recipients.channelIds);
-  if (patch.intervalHours !== undefined && patch.intervalHours !== reminder.intervalHours) {
-    await rescheduleReminder(id, reminder.intervalHours, patch.intervalHours, reminder.status === 'active');
+  if (patch.intervalHours !== undefined || reminder.status === 'active') {
+    await rescheduleReminder(id, reminder.intervalHours, updated.intervalHours, reminder.status === 'active');
   }
   const changed = [...Object.keys(patch), ...(recipients ? ['recipients'] : [])];
   return { ok: true, reminder: updated, targets: await listReminderTargets(db, id), changed };

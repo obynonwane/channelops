@@ -1,6 +1,7 @@
-import { eq, and, count, desc, ilike, inArray, notInArray, sql } from 'drizzle-orm';
+import { eq, and, count, desc, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { reminderConfigs, reminderTargets } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import type { SpaceScope } from '../lib/space-access.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
 
@@ -9,33 +10,18 @@ export type NewReminderConfig = {
   spaceId: string;
   title: string;
   message: string;
-  intervalHours?: number;
-  deadlineAt?: Date;
-  maxSends?: number;
-  timeZone?: string;
-  attachmentUrls?: string[];
+  intervalHours?: number | undefined;
+  deadlineAt?: Date | undefined;
+  maxSends?: number | undefined;
+  timeZone?: string | undefined;
+  attachmentUrls?: string[] | undefined;
   createdBy: string;
-  payerUserId?: string;
-  announcementId?: string;
+  announcementId?: string | undefined;
 };
 
+/** A value left undefined takes the column's default. */
 export async function createReminderConfig(db: Db, data: NewReminderConfig) {
-  const [row] = await db
-    .insert(reminderConfigs)
-    .values({
-      orgId: data.orgId,
-      spaceId: data.spaceId,
-      title: data.title,
-      message: data.message,
-      ...(data.intervalHours !== undefined && { intervalHours: data.intervalHours }),
-      ...(data.deadlineAt !== undefined && { deadlineAt: data.deadlineAt }),
-      ...(data.maxSends !== undefined && { maxSends: data.maxSends }),
-      ...(data.timeZone !== undefined && { timeZone: data.timeZone }),
-      ...(data.attachmentUrls !== undefined && { attachmentUrls: data.attachmentUrls }),
-      ...(data.announcementId !== undefined && { announcementId: data.announcementId }),
-      createdBy: data.createdBy,
-    })
-    .returning();
+  const [row] = await db.insert(reminderConfigs).values(data).returning();
   if (!row) throw new Error('insert returned no rows');
   return row;
 }
@@ -97,7 +83,7 @@ export async function updateReminderStatus(db: Db, id: string, orgId: string, st
   return row;
 }
 
-export async function addReminderTargets(db: Db, reminderId: string, channelIds: string[]) {
+export async function addReminderTargets(db: Db | Tx, reminderId: string, channelIds: string[]) {
   if (channelIds.length === 0) return [];
   return db
     .insert(reminderTargets)
@@ -147,7 +133,7 @@ export type ReminderPatch = {
   attachmentUrls?: string[];
 };
 
-export async function updateReminderConfig(db: Db, id: string, orgId: string, patch: ReminderPatch) {
+export async function updateReminderConfig(db: Db | Tx, id: string, orgId: string, patch: ReminderPatch) {
   const [row] = await db
     .update(reminderConfigs)
     .set({ ...patch, updatedAt: new Date() })
@@ -157,7 +143,7 @@ export async function updateReminderConfig(db: Db, id: string, orgId: string, pa
 }
 
 /** Stops reminding channels that are no longer chosen (confirmed ones stay as history) and adds the new ones. */
-export async function replaceReminderTargets(db: Db, orgId: string, reminderId: string, channelIds: string[]) {
+export async function replaceReminderTargets(db: Db | Tx, orgId: string, reminderId: string, channelIds: string[]) {
   const inOrg = db
     .select({ id: reminderConfigs.id })
     .from(reminderConfigs)
@@ -173,4 +159,34 @@ export async function replaceReminderTargets(db: Db, orgId: string, reminderId: 
     );
   const [owned] = await inOrg;
   return owned ? addReminderTargets(db, reminderId, channelIds) : [];
+}
+
+/**
+ * Brings back recipients the worker stopped for reaching the limit or the deadline, once the new limit or deadline
+ * allows another reminder, and recipients that were chosen again.
+ */
+export async function restartStoppedTargets(
+  db: Db | Tx,
+  orgId: string,
+  reminder: { id: string; maxSends: number; deadlineAt: Date | null },
+  chosenAgain: string[] = [],
+) {
+  if (reminder.deadlineAt !== null && reminder.deadlineAt <= new Date()) return;
+  const inOrg = db
+    .select({ id: reminderConfigs.id })
+    .from(reminderConfigs)
+    .where(and(eq(reminderConfigs.id, reminder.id), eq(reminderConfigs.orgId, orgId)));
+  await db
+    .update(reminderTargets)
+    .set({ status: 'pending' })
+    .where(
+      and(
+        inArray(reminderTargets.reminderId, inOrg),
+        eq(reminderTargets.status, 'opted_out'),
+        or(
+          sql`${reminderTargets.sendCount} < ${reminder.maxSends}`,
+          chosenAgain.length > 0 ? inArray(reminderTargets.channelId, chosenAgain) : undefined,
+        ),
+      ),
+    );
 }

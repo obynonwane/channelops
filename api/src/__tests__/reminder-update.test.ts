@@ -242,12 +242,11 @@ describe('PATCH /api/reminders/:id', () => {
     );
   });
 
-  it('does not touch the queue when the interval is unchanged', async () => {
+  it('keeps the existing job when the interval is unchanged', async () => {
     const id = await newReminder();
     vi.mocked(reminderQueue.add).mockClear();
     vi.mocked(reminderQueue.removeRepeatable).mockClear();
     await apiPatch(`/api/reminders/${id}`, { intervalHours: 24, title: 'Same schedule' });
-    expect(reminderQueue.add).not.toHaveBeenCalled();
     expect(reminderQueue.removeRepeatable).not.toHaveBeenCalled();
   });
 
@@ -277,35 +276,92 @@ describe('PATCH /api/reminders/:id', () => {
     );
   });
 
+  it('brings back a recipient stopped by the limit once the limit is raised', async () => {
+    const id = await newReminder({ maxSends: 3, channelIds: [createdChannelId, secondChannelId] });
+    await getDb()
+      .update(reminderTargets)
+      .set({ status: 'opted_out', sendCount: 3 })
+      .where(and(eq(reminderTargets.reminderId, id), eq(reminderTargets.channelId, createdChannelId)));
+    await apiPatch(`/api/reminders/${id}`, { title: 'Nothing else changes' });
+    expect((await targetsOf(id)).find((t) => t.channelId === createdChannelId)?.status).toBe('opted_out');
+    await apiPatch(`/api/reminders/${id}`, { maxSends: 10 });
+    expect((await targetsOf(id)).find((t) => t.channelId === createdChannelId)?.status).toBe('pending');
+  });
+
+  it('refuses a deadline that is already past, on create and on edit', async () => {
+    const past = '2020-01-01T00:00:00.000Z';
+    const created = await apiPost('/api/reminders', {
+      spaceId: createdSpaceId,
+      title: 'x',
+      message: 'y',
+      deadlineAt: past,
+      channelIds: [createdChannelId],
+    });
+    expect(created.status).toBe(400);
+    const id = await newReminder();
+    expect((await apiPatch(`/api/reminders/${id}`, { deadlineAt: past })).status).toBe(400);
+  });
+
+  it('refuses a change to only one half of the recipients', async () => {
+    const id = await newReminder();
+    expect((await apiPatch(`/api/reminders/${id}`, { audienceIds: [] })).status).toBe(400);
+    expect((await apiPatch(`/api/reminders/${id}`, { channelIds: [createdChannelId], audienceIds: [] })).status).toBe(
+      200,
+    );
+  });
+
+  it('refuses attachments pointing at an internal address', async () => {
+    const id = await newReminder();
+    const res = await apiPatch(`/api/reminders/${id}`, {
+      attachmentUrls: ['http://169.254.169.254/latest/meta-data/'],
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('does not let an ended reminder be paused or resumed', async () => {
+    const id = await newReminder();
+    await apiPost(`/api/reminders/${id}/end`, {});
+    vi.mocked(reminderQueue.add).mockClear();
+    expect((await apiPost(`/api/reminders/${id}/resume`, {})).status).toBe(409);
+    expect((await apiPost(`/api/reminders/${id}/pause`, {})).status).toBe(409);
+    expect(reminderQueue.add).not.toHaveBeenCalled();
+  });
+
   it('adds new recipients from zero, keeps counts, and stops removed ones', async () => {
     const id = await newReminder();
     await getDb().update(reminderTargets).set({ sendCount: 4 }).where(eq(reminderTargets.reminderId, id));
-    const add = await apiPatch(`/api/reminders/${id}`, { channelIds: [createdChannelId, secondChannelId] });
+    const add = await apiPatch(`/api/reminders/${id}`, {
+      channelIds: [createdChannelId, secondChannelId],
+      audienceIds: [],
+    });
     expect(add.status).toBe(200);
     const both = await targetsOf(id);
     expect(both).toHaveLength(2);
     expect(both.find((t) => t.channelId === createdChannelId)?.sendCount).toBe(4);
     expect(both.find((t) => t.channelId === secondChannelId)).toMatchObject({ sendCount: 0, status: 'pending' });
-    const drop = await apiPatch(`/api/reminders/${id}`, { channelIds: [secondChannelId] });
+    const drop = await apiPatch(`/api/reminders/${id}`, { channelIds: [secondChannelId], audienceIds: [] });
     expect(drop.status).toBe(200);
     expect((await targetsOf(id)).map((t) => t.channelId)).toEqual([secondChannelId]);
   });
 
   it('keeps a confirmed recipient as history when it is no longer chosen', async () => {
-    const id = await newReminder({ channelIds: [createdChannelId, secondChannelId] });
+    const id = await newReminder({ channelIds: [createdChannelId, secondChannelId], audienceIds: [] });
     await getDb()
       .update(reminderTargets)
       .set({ status: 'acknowledged' })
       .where(and(eq(reminderTargets.reminderId, id), eq(reminderTargets.channelId, createdChannelId)));
-    await apiPatch(`/api/reminders/${id}`, { channelIds: [secondChannelId] });
+    await apiPatch(`/api/reminders/${id}`, { channelIds: [secondChannelId], audienceIds: [] });
     expect(await targetsOf(id)).toHaveLength(2);
   });
 
   it('refuses a channel from outside the Space and an empty choice', async () => {
     const id = await newReminder();
-    const outside = await apiPatch(`/api/reminders/${id}`, { channelIds: ['00000000-0000-4000-8000-000000000000'] });
+    const outside = await apiPatch(`/api/reminders/${id}`, {
+      channelIds: ['00000000-0000-4000-8000-000000000000'],
+      audienceIds: [],
+    });
     expect(outside.status).toBe(400);
-    const none = await apiPatch(`/api/reminders/${id}`, { channelIds: [] });
+    const none = await apiPatch(`/api/reminders/${id}`, { channelIds: [], audienceIds: [] });
     expect(none.status).toBe(400);
   });
 

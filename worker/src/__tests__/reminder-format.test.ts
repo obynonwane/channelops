@@ -42,4 +42,10 @@ describe('formatReminderText', () => {
   it('refuses a link that is not http or https', () => {
     expect(formatReminderText('slack', '[x](javascript:alert(1))')).toBe('[x](javascript:alert(1))');
   });
+
+  it('keeps a blank line before a list and leaves fenced code alone', () => {
+    expect(formatReminderText('slack', 'Do:\n\n- one\n- two')).toBe('Do:\n\n• one\n• two');
+    expect(formatReminderText('slack', 'Run:\n```\n* x **y**\n```')).toBe('Run:\n```\n* x **y**\n```');
+    expect(formatReminderText('telegram', '```\na < b\n```')).toBe('<pre>a &lt; b</pre>');
+  });
 });

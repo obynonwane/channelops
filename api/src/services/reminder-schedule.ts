@@ -14,3 +14,9 @@ export function addReminderJob(id: string, intervalHours: number) {
     { repeat: { every: intervalHours * 3600000 }, jobId: jobName(id) },
   );
 }
+
+/** Ending removes the repeating job and resuming adds it back; pausing keeps it because the worker skips a paused reminder. */
+export async function syncReminderJob(reminder: { id: string; status: string; intervalHours: number }) {
+  if (reminder.status === 'ended') await removeReminderJob(reminder.id, reminder.intervalHours);
+  if (reminder.status === 'active') await addReminderJob(reminder.id, reminder.intervalHours);
+}
