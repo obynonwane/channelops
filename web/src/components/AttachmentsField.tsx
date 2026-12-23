@@ -1,6 +1,8 @@
 'use client';
 
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState } from 'react';
+
+const MAX_FILES = 5;
 
 export type Attachment = { name: string; size: number; type: string; url: string };
 
@@ -64,15 +66,15 @@ function AttachmentChip({ attachment: a, onRemove }: { attachment: Attachment; o
 
 export function AttachmentsField({
   value: attachments,
-  onChange: setAttachments,
+  onChange,
 }: {
   value: Attachment[];
-  onChange: Dispatch<SetStateAction<Attachment[]>>;
+  onChange: (next: Attachment[]) => void;
 }) {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const full = attachments.length >= 5;
+  const full = attachments.length >= MAX_FILES;
   const locked = uploadingFiles || full;
 
   return (
@@ -136,11 +138,14 @@ export function AttachmentsField({
           if (!files.length) return;
           setUploadingFiles(true);
           setUploadError('');
-          for (const file of files) {
-            if (attachments.length >= 5) break;
+          let current = attachments;
+          for (const file of files.slice(0, Math.max(0, MAX_FILES - attachments.length))) {
             const result = await uploadFile(file);
             if ('error' in result) setUploadError(result.error);
-            else setAttachments((prev) => [...prev, result.attachment]);
+            else {
+              current = [...current, result.attachment];
+              onChange(current);
+            }
           }
           setUploadingFiles(false);
           input.value = '';
@@ -150,11 +155,7 @@ export function AttachmentsField({
       {attachments.length > 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {attachments.map((a, i) => (
-            <AttachmentChip
-              key={i}
-              attachment={a}
-              onRemove={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
-            />
+            <AttachmentChip key={i} attachment={a} onRemove={() => onChange(attachments.filter((_, j) => j !== i))} />
           ))}
         </div>
       ) : (

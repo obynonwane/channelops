@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { CHAR_LIMITS, renderMarkdownPreview } from '../lib/message-preview';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../lib/platform';
 
@@ -84,7 +84,6 @@ function ResizeHandle({
         document.addEventListener('mouseup', onUp);
       }}
     >
-      {/* Grip indicator — 1px line with dots */}
       <div
         style={{
           position: 'relative',
@@ -405,18 +404,20 @@ export function LivePreviewPanel({
   onPlatform,
   loading,
   source,
+  width,
+  onWidth,
 }: {
   platforms: string[];
   platform: string;
   onPlatform: (platform: string) => void;
   loading: boolean;
   source: string;
+  width: number;
+  onWidth: (width: number) => void;
 }) {
-  const [width, setWidth] = useState(340);
-
   return (
     <>
-      <ResizeHandle width={width} onWidth={setWidth} />
+      <ResizeHandle width={width} onWidth={onWidth} />
       <div
         style={{
           width,

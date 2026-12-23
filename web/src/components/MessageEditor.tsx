@@ -248,7 +248,6 @@ function EditorFooter({
 }) {
   return (
     <>
-      {/* Platform warnings */}
       {warnings.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
           {warnings.map((w) => (
@@ -273,7 +272,6 @@ function EditorFooter({
         </div>
       )}
 
-      {/* Character counter */}
       {len > 0 && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
           <span
@@ -378,7 +376,6 @@ export function MessageEditor({
         {label}
       </label>
 
-      {/* Editor chrome wrapper */}
       <div
         style={{
           border: '1.5px solid var(--color-border)',
@@ -394,7 +391,6 @@ export function MessageEditor({
           (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--color-border)';
         }}
       >
-        {/* Toolbar row */}
         <div
           style={{
             display: 'flex',
@@ -430,7 +426,6 @@ export function MessageEditor({
 
         {aiPanel}
 
-        {/* Textarea */}
         <textarea
           ref={textareaRef}
           rows={rows}

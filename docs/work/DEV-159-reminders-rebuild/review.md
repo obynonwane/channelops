@@ -21,3 +21,17 @@ branch: feat/dev-159-reminders-rebuild
 | 5 | A PATCH with only `channelIds` or only `audienceIds` dropped the other half of the recipients | Nit | Fixed: both must be sent together (400 otherwise) |
 | 6 | Resume re-created the job for an ended reminder, which could restart it | Nit | Fixed: pause and resume on an ended reminder answer 409. Test added |
 | 7 | A past deadline was accepted and silently ended the reminder at the next round | Nit | Fixed: create and edit refuse a deadline that is not in the future |
+
+## PR 2: shared editor, live preview and attachments (#536)
+
+`/code-review high 536`. 7 findings, all verified in the code.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The preview width reset to 340 when the composer left the compose stage and came back | Important | Fixed: the page keeps the width and passes it down |
+| 2 | Clean-paste and the formatting highlights reset after a Preview-and-back round trip because that state moved into the editor | Nit | Accepted: the text is unchanged and the highlights return on the first click; recorded here |
+| 3 | The 5-file limit was checked against a stale value, so a multi-file pick could pass 5 | Pre-existing | Fixed in the shared component: the pick is cut to the room left |
+| 4 | `AttachmentsField` took a state setter, a poor contract for a shared component | Nit | Fixed: it takes `value` and `onChange(next)` |
+| 5 | Hard-coded hex and `rgba` colours in the moved code | Nit | Accepted: moved unchanged from the composer, which already uses them throughout; a colour clean-up is its own change |
+| 6 | Comments restating the JSX in the new files | Nit | Fixed: removed |
+| 7 | No test for `renderMarkdownPreview`, which feeds `dangerouslySetInnerHTML` | Nit | Fixed: `message-preview.test.ts` covers escaping in text and code, the code-block restore, bold, italic, links and warnings |

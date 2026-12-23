@@ -126,6 +126,7 @@ export default function NewAnnouncementPage() {
   const [spaceHasChannel, setSpaceHasChannel] = useState<boolean | null>(null);
   const [channelsElsewhere, setChannelsElsewhere] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [previewWidth, setPreviewWidth] = useState(340);
   const [aiMode, setAiMode] = useState<'draft' | 'improve'>('draft');
   const [aiBrief, setAiBrief] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -1340,6 +1341,8 @@ export default function NewAnnouncementPage() {
             onPlatform={setPreviewPlatform}
             loading={channelsLoading}
             source={source}
+            width={previewWidth}
+            onWidth={setPreviewWidth}
           />
         </div>
       )}
