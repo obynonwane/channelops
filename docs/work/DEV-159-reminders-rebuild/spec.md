@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
@@ -78,3 +78,6 @@ Web: the composer's inline editor (toolbar, textarea, AI Write button hidden for
 - Sending reminders to platforms other than Slack, Telegram and Discord.
 - AI formatting of reminders (unit E).
 - Fixing role checks on other routes (#528).
+
+## Owner decisions
+Accepted on 2026-12-23 with the recommendations as written: deterministic formatting in the worker (no AI for reminders), unsupported platforms listed in the form, shared editor extraction, no future start time.
