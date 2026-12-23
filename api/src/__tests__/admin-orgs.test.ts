@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 
 describe('organisations', () => {
-  it('lists organisations, filters by name, and shows one with its members', async () => {
+  it('lists organisations, filters by name, and shows one with its member count and members', async () => {
     const org = await makeOrg('listed');
     await getDb()
       .insert(users)
@@ -67,10 +67,14 @@ describe('organisations', () => {
 
     const one = (await (await asSupport('GET', `/admin/orgs/${org.id}`)).json()) as {
       org: { id: string };
-      members: { email: string }[];
+      memberCount: number;
     };
     expect(one.org.id).toBe(org.id);
-    expect(one.members.map((m) => m.email)).toEqual([`member-${suffix}@admin-orgs.test`]);
+    expect(one.memberCount).toBe(1);
+    const members = (await (await asSupport('GET', `/admin/orgs/${org.id}/members`)).json()) as {
+      members: { email: string }[];
+    };
+    expect(members.members.map((m) => m.email)).toEqual([`member-${suffix}@admin-orgs.test`]);
     expect((await asSupport('GET', `/admin/orgs/${randomUUID()}`)).status).toBe(404);
   });
 
