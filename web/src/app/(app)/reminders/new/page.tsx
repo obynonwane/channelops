@@ -10,6 +10,7 @@ import {
   type PickChannel,
 } from '../../../../lib/api';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
+import { DateTimePicker } from '../../../../components/DateTimePicker';
 
 type RecipientPickerProps = {
   announcementId: string;
@@ -185,11 +186,12 @@ export default function NewReminderPage() {
           </div>
           <div>
             <label className="block text-sm font-medium mb-1.5">Deadline (optional)</label>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              label="Reminder deadline"
               value={deadlineAt}
-              onChange={(e) => setDeadlineAt(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors text-sm"
+              onChange={setDeadlineAt}
+              min={new Date()}
+              clearable
             />
           </div>
         </div>

@@ -25,7 +25,7 @@ import {
 } from '../../../../lib/api';
 import { SendConfirmation } from '../../../../components/SendConfirmation';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
-import { toLocalInputValue } from '../../../../lib/fmt';
+import { DateTimePicker } from '../../../../components/DateTimePicker';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
 import RecipientSummary from '../../../../components/RecipientSummary';
@@ -143,6 +143,12 @@ function fileNameOf(url: string): string {
   } catch {
     return last;
   }
+}
+
+function nextHour(): string {
+  const at = new Date(Date.now() + 3600_000);
+  at.setMinutes(0, 0, 0);
+  return at.toISOString();
 }
 
 export default function NewAnnouncementPage() {
@@ -265,6 +271,7 @@ export default function NewAnnouncementPage() {
     setCampaignId(d.campaignId);
     campaignWas.current = d.campaignId;
     setAnnouncementId(d.id);
+    if (d.sendAt) setSendAt(d.sendAt);
   }
 
   useEffect(() => {
@@ -2704,9 +2711,7 @@ export default function NewAnnouncementPage() {
                 <input
                   type="checkbox"
                   checked={sendAt !== ''}
-                  onChange={(e) =>
-                    setSendAt(e.target.checked ? toLocalInputValue(new Date(Date.now() + 3600_000)) : '')
-                  }
+                  onChange={(e) => setSendAt(e.target.checked ? nextHour() : '')}
                   style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#C84000' }}
                 />
                 <div>
@@ -2729,21 +2734,7 @@ export default function NewAnnouncementPage() {
                   borderRadius: '0 0 10px 10px',
                 }}
               >
-                <input
-                  type="datetime-local"
-                  value={sendAt}
-                  onChange={(e) => setSendAt(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1.5px solid var(--color-border)',
-                    borderRadius: 7,
-                    fontSize: 13,
-                    background: 'var(--color-surface)',
-                    color: 'var(--color-text)',
-                    outline: 'none',
-                    fontFamily: 'inherit',
-                  }}
-                />
+                <DateTimePicker label="Send time" value={sendAt} onChange={setSendAt} min={new Date()} />
               </div>
             )}
           </div>
@@ -2834,20 +2825,12 @@ export default function NewAnnouncementPage() {
                 >
                   Deadline (optional)
                 </label>
-                <input
-                  type="datetime-local"
+                <DateTimePicker
+                  label="Confirmation deadline"
                   value={ackDeadline}
-                  onChange={(e) => setAckDeadline(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1.5px solid var(--color-border)',
-                    borderRadius: 7,
-                    fontSize: 13,
-                    background: 'var(--color-surface)',
-                    color: 'var(--color-text)',
-                    outline: 'none',
-                    fontFamily: 'inherit',
-                  }}
+                  onChange={setAckDeadline}
+                  min={new Date()}
+                  clearable
                 />
                 <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
                   ChannelOps follows up every 24 h until all targets confirm or the deadline passes.

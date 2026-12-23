@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 import { allZones, rememberedZone, rememberZone, utcToZoned, zonedToUtc, zoneName } from '../lib/zoned-time';
@@ -11,8 +11,8 @@ type Props = {
   onChange: (iso: string) => void;
   label: string;
   /** Earlier days are greyed out, and an earlier time is flagged. */
-  min?: Date;
-  clearable?: boolean;
+  min?: Date | undefined;
+  clearable?: boolean | undefined;
 };
 
 const TODAY_TIME = '09:00';
@@ -48,67 +48,113 @@ function fmtUtc(iso: string): string {
   return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${d.toISOString().slice(11, 16)}`;
 }
 
-export function DateTimePicker({ value, onChange, label, min, clearable = false }: Props) {
-  const id = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const [zone, setZone] = useState('UTC');
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<{ date: string; time: string }>({ date: '', time: '' });
-  const [notice, setNotice] = useState('');
-  const zones = useRef<string[]>([]);
-
-  useEffect(() => setZone(rememberedZone()), []);
+function useCloseOnOutside(open: boolean, box: React.RefObject<HTMLDivElement | null>, close: () => void) {
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false);
+    const onMouse = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) close();
     };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('mousedown', onMouse);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
+      document.removeEventListener('mousedown', onMouse);
+      document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, box, close]);
+}
 
-  const wall = value ? utcToZoned(value, zone) : '';
-  const date = wall ? wall.slice(0, 10) : draft.date;
-  const time = wall ? wall.slice(11, 16) : draft.time;
-  const past = Boolean(value && min && new Date(value) < min);
+type PanelProps = {
+  label: string;
+  date: string;
+  time: string;
+  zone: string;
+  min: Date | undefined;
+  canClear: boolean;
+  onDate: (day: Date) => void;
+  onTime: (time: string) => void;
+  onZone: (zone: string) => void;
+  onDone: () => void;
+  onClear: () => void;
+};
 
-  function change(next: { date: string; time: string }, nextZone = zone) {
-    setDraft(next);
-    if (!next.date || !next.time) return;
-    const result = zonedToUtc(`${next.date}T${next.time}`, nextZone);
-    if (!result) return;
-    setNotice(
-      result.movedForward
-        ? `That time does not exist on that day, because the clocks go forward. We used ${utcToZoned(result.iso, nextZone).slice(11, 16)}.`
-        : '',
-    );
-    onChange(result.iso);
-  }
-
-  function pickZone(next: string) {
-    rememberZone(next);
-    setZone(next);
-    change({ date, time }, next);
-  }
-
-  if (zones.current.length === 0 && open) zones.current = allZones();
-
+function PickerPanel(p: PanelProps) {
+  const selected = dayOf(p.date);
+  const zones = useMemo(() => allZones(), []);
+  const options = zones.includes(p.zone) ? zones : [p.zone, ...zones];
   return (
-    <div ref={box} className="relative inline-block" data-testid={`picker-${label}`}>
-      <button
-        type="button"
-        id={id}
-        aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        style={{ ...fieldStyle, minWidth: 240, textAlign: 'left', cursor: 'pointer' }}
-      >
-        {wall ? fmtWall(wall) : 'Choose a date and time'}
-      </button>
+    <div
+      role="dialog"
+      aria-label={`${p.label}: choose a date and time`}
+      className="absolute z-30 mt-1 rounded-xl p-3 shadow-lg"
+      style={
+        {
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          '--rdp-accent-color': 'var(--color-brand)',
+          '--rdp-accent-background-color': 'var(--color-brand-light)',
+          '--rdp-day-height': '36px',
+          '--rdp-day-width': '36px',
+          '--rdp-day_button-height': '34px',
+          '--rdp-day_button-width': '34px',
+        } as React.CSSProperties
+      }
+    >
+      <DayPicker
+        mode="single"
+        required={false}
+        {...(selected && { selected, defaultMonth: selected })}
+        onSelect={(day) => day && p.onDate(day)}
+        {...(p.min && { disabled: { before: p.min } })}
+      />
+      <div className="mt-2 flex flex-col gap-2">
+        <label className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+          Time
+          <input
+            type="time"
+            value={p.time}
+            onChange={(e) => p.onTime(e.target.value)}
+            style={{ ...fieldStyle, display: 'block', marginTop: 2 }}
+          />
+        </label>
+        <label className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+          Time zone
+          <select
+            value={p.zone}
+            onChange={(e) => p.onZone(e.target.value)}
+            style={{ ...fieldStyle, display: 'block', marginTop: 2, maxWidth: 280 }}
+          >
+            {options.map((z) => (
+              <option key={z} value={z}>
+                {z.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-2">
+          <button type="button" onClick={p.onDone} className="text-sm px-3 py-1.5 rounded-lg btn-primary">
+            Done
+          </button>
+          {p.canClear && (
+            <button
+              type="button"
+              onClick={p.onClear}
+              className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Notes({ value, zone, notice, past }: { value: string; zone: string; notice: string; past: boolean }) {
+  return (
+    <>
       {value && (
         <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 4 }}>
           {zoneName(zone, new Date(value))}. Same moment in UTC: {fmtUtc(value)}.
@@ -124,81 +170,73 @@ export function DateTimePicker({ value, onChange, label, min, clearable = false 
           That time has already passed. Choose a later time.
         </div>
       )}
+    </>
+  );
+}
+
+export function DateTimePicker({ value, onChange, label, min, clearable = false }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const [zone, setZone] = useState(() => (typeof window === 'undefined' ? 'UTC' : rememberedZone()));
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ date: '', time: '' });
+  const [notice, setNotice] = useState('');
+  const close = useCallback(() => setOpen(false), []);
+  useCloseOnOutside(open, box, close);
+
+  const wall = value ? utcToZoned(value, zone) : '';
+  const date = wall ? wall.slice(0, 10) : draft.date;
+  const time = wall ? wall.slice(11, 16) : draft.time;
+  const past = Boolean(value && min && new Date(value) < min);
+
+  function change(next: { date: string; time: string }, nextZone = zone) {
+    setDraft(next);
+    const result = next.date && next.time ? zonedToUtc(`${next.date}T${next.time}`, nextZone) : null;
+    if (!result) return;
+    setNotice(
+      result.movedForward
+        ? `That time does not exist on that day, because the clocks go forward. We used ${utcToZoned(result.iso, nextZone).slice(11, 16)}.`
+        : '',
+    );
+    onChange(result.iso);
+  }
+
+  function clear() {
+    setDraft({ date: '', time: '' });
+    setNotice('');
+    onChange('');
+    setOpen(false);
+  }
+
+  return (
+    <div ref={box} className="relative inline-block">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        style={{ ...fieldStyle, minWidth: 240, textAlign: 'left', cursor: 'pointer' }}
+      >
+        {wall ? fmtWall(wall) : 'Choose a date and time'}
+      </button>
+      <Notes value={value} zone={zone} notice={notice} past={past} />
       {open && (
-        <div
-          role="dialog"
-          aria-label={`${label}: choose a date and time`}
-          className="absolute z-30 mt-1 rounded-xl p-3 shadow-lg"
-          style={
-            {
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              '--rdp-accent-color': 'var(--color-brand)',
-              '--rdp-accent-background-color': 'var(--color-brand-light)',
-              '--rdp-day-height': '36px',
-              '--rdp-day-width': '36px',
-              '--rdp-day_button-height': '34px',
-              '--rdp-day_button-width': '34px',
-            } as React.CSSProperties
-          }
-        >
-          <DayPicker
-            mode="single"
-            required={false}
-            selected={dayOf(date)}
-            defaultMonth={dayOf(date)}
-            onSelect={(day) => day && change({ date: dayText(day), time: time || TODAY_TIME })}
-            disabled={min ? { before: min } : undefined}
-          />
-          <div className="mt-2 flex flex-col gap-2">
-            <label className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              Time
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => change({ date: date || dayText(new Date()), time: e.target.value })}
-                style={{ ...fieldStyle, display: 'block', marginTop: 2 }}
-              />
-            </label>
-            <label className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              Time zone
-              <select
-                value={zone}
-                onChange={(e) => pickZone(e.target.value)}
-                style={{ ...fieldStyle, display: 'block', marginTop: 2, maxWidth: 280 }}
-              >
-                {(zones.current.includes(zone) ? zones.current : [zone, ...zones.current]).map((z) => (
-                  <option key={z} value={z}>
-                    {z.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="text-sm px-3 py-1.5 rounded-lg btn-primary"
-              >
-                Done
-              </button>
-              {clearable && value && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft({ date: '', time: '' });
-                    setNotice('');
-                    onChange('');
-                    setOpen(false);
-                  }}
-                  className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <PickerPanel
+          label={label}
+          date={date}
+          time={time}
+          zone={zone}
+          min={min}
+          canClear={clearable && Boolean(value)}
+          onDate={(day) => change({ date: dayText(day), time: time || TODAY_TIME })}
+          onTime={(t) => change({ date: date || dayText(new Date()), time: t })}
+          onZone={(z) => {
+            rememberZone(z);
+            setZone(z);
+            change({ date, time }, z);
+          }}
+          onDone={close}
+          onClear={clear}
+        />
       )}
     </div>
   );
