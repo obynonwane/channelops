@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import ShowMore from '../../../../components/ShowMore';
 import { announcementTemplates, type AnnouncementTemplate } from '../../../../lib/api';
+import { usePagedList } from '../../../../lib/use-paged-list';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
@@ -43,8 +45,14 @@ const EMPTY_FORM: FormData = {
 
 export default function TemplatesPage() {
   const router = useRouter();
-  const [templates, setTemplates] = useState<AnnouncementTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
+  const list = usePagedList<AnnouncementTemplate>(
+    (cursor) =>
+      announcementTemplates
+        .list({ cursor })
+        .then((d) => ({ items: d.templates, nextCursor: d.nextCursor, total: d.total })),
+    'templates',
+  );
+  const { rows: templates, loading } = list;
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -52,19 +60,6 @@ export default function TemplatesPage() {
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  function load() {
-    setLoading(true);
-    announcementTemplates
-      .list()
-      .then((d) => setTemplates(d.templates))
-      .catch(() => setError('Failed to load templates'))
-      .finally(() => setLoading(false));
-  }
 
   function openCreate() {
     setForm(EMPTY_FORM);
@@ -106,7 +101,7 @@ export default function TemplatesPage() {
       setShowForm(false);
       setForm(EMPTY_FORM);
       setEditingId(null);
-      load();
+      void list.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save template');
     } finally {
@@ -119,7 +114,7 @@ export default function TemplatesPage() {
     setDeleteId(id);
     try {
       await announcementTemplates.delete(id);
-      setTemplates((prev) => prev.filter((t) => t.id !== id));
+      list.removeWhere((t) => t.id === id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete template');
     } finally {
@@ -268,7 +263,7 @@ export default function TemplatesPage() {
 
       {loading ? (
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Loading…</p>
-      ) : templates.length === 0 && !showForm ? (
+      ) : templates.length === 0 && !showForm && !list.failed ? (
         <div
           style={{
             textAlign: 'center',
@@ -412,6 +407,18 @@ export default function TemplatesPage() {
             </div>
           ))}
         </div>
+      )}
+      {!loading && (
+        <ShowMore
+          shown={templates.length}
+          total={list.total}
+          hasMore={list.hasMore}
+          loading={list.loadingMore}
+          failed={list.failed}
+          noun="templates"
+          onMore={list.loadMore}
+          onRetry={list.retry}
+        />
       )}
     </div>
   );

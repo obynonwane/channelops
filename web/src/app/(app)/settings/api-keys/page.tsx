@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import ShowMore from '../../../../components/ShowMore';
+import { listQueryString } from '../../../../lib/api';
+import { usePagedList } from '../../../../lib/use-paged-list';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -50,8 +53,6 @@ function ScopeBadge({ scope }: { scope: string }) {
 }
 
 export default function ApiKeysPage() {
-  const [keys, setKeys] = useState<ApiKey[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
@@ -61,13 +62,13 @@ export default function ApiKeysPage() {
   const [copied, setCopied] = useState(false);
   const [revokeConfirm, setRevokeConfirm] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`${BASE}/api/api-keys`, { credentials: 'include' })
-      .then((r) => r.json())
-      .then((d: { keys: ApiKey[] }) => setKeys(d.keys ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const list = usePagedList<ApiKey>(async (cursor) => {
+    const res = await fetch(`${BASE}/api/api-keys${listQueryString({ cursor })}`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Failed');
+    const d = (await res.json()) as { keys: ApiKey[]; nextCursor: string | null; total?: number };
+    return { items: d.keys, nextCursor: d.nextCursor, total: d.total };
+  }, 'keys');
+  const { rows: keys, loading } = list;
 
   function toggleScope(scope: string) {
     setSelectedScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
@@ -99,19 +100,7 @@ export default function ApiKeysPage() {
       };
       if (!res.ok) throw new Error(data.error ?? 'Failed');
       setNewKey(data.key ?? null);
-      if (data.id && data.name && data.scopes && data.keyPreview && data.createdAt) {
-        setKeys((prev) => [
-          ...prev,
-          {
-            id: data.id!,
-            name: data.name!,
-            scopes: data.scopes!,
-            keyPreview: data.keyPreview!,
-            lastUsedAt: null,
-            createdAt: data.createdAt!,
-          },
-        ]);
-      }
+      void list.refresh();
       setShowForm(false);
       setName('');
       setSelectedScopes([]);
@@ -124,7 +113,7 @@ export default function ApiKeysPage() {
 
   async function handleRevoke(id: string) {
     await fetch(`${BASE}/api/api-keys/${id}`, { method: 'DELETE', credentials: 'include' }).catch(() => {});
-    setKeys((prev) => prev.filter((k) => k.id !== id));
+    list.removeWhere((k) => k.id === id);
     setRevokeConfirm(null);
   }
 
@@ -392,6 +381,18 @@ export default function ApiKeysPage() {
               </div>
             </div>
           ))
+        )}
+        {!loading && (
+          <ShowMore
+            shown={keys.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            failed={list.failed}
+            noun="API keys"
+            onMore={list.loadMore}
+            onRetry={list.retry}
+          />
         )}
       </div>
 
