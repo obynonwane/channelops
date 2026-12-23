@@ -27,6 +27,7 @@ import {
   smsNumbers,
 } from '../db/index.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
+import { skipsLiveSend } from '../lib/send-guard.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -157,6 +158,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     where: eq(announcements.id, announcementId),
   });
   if (!announcement) throw new Error(`Announcement ${announcementId} not found`);
+  if (env === 'live' && skipsLiveSend(announcement)) return;
 
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
