@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { ScheduledActions } from './scheduled-actions';
 import {
   announcements as announcementsApi,
   announcementVersions,
@@ -93,7 +94,6 @@ export default function AnnouncementDetailPage() {
   const [acks, setAcks] = useState<AnnouncementAck[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState('');
-  const [cancelling, setCancelling] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
@@ -177,20 +177,6 @@ export default function AnnouncementDetailPage() {
       setActionError(err instanceof Error ? err.message : 'Could not reject. Please try again.');
     } finally {
       setRejecting(false);
-    }
-  }
-
-  async function handleCancel() {
-    if (!id || !ann) return;
-    setCancelling(true);
-    setActionError('');
-    try {
-      await announcementsApi.cancel(id);
-      setAnn({ ...ann, status: 'cancelled' });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not cancel. Please try again.');
-    } finally {
-      setCancelling(false);
     }
   }
 
@@ -422,16 +408,14 @@ export default function AnnouncementDetailPage() {
                 </button>
               </>
             )}
-            {ann.status === 'approved' && (
-              <button
-                onClick={handleCancel}
-                disabled={cancelling || operatorGate(ann).disabled}
+            {ann.status === 'scheduled' && (
+              <ScheduledActions
+                id={ann.id}
+                disabled={operatorGate(ann).disabled}
                 title={operatorGate(ann).title}
-                className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
-                style={{ border: '1px solid rgba(248,113,113,0.3)' }}
-              >
-                {cancelling ? 'Cancelling…' : 'Cancel scheduled'}
-              </button>
+                onStopped={() => setAnn({ ...ann, status: 'cancelled' })}
+                onEdit={() => router.push(`/announcements/new?draftId=${ann.id}`)}
+              />
             )}
             {ann.status === 'sent' && (
               <Link

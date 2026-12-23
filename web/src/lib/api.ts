@@ -280,6 +280,11 @@ export const announcements = {
       method: 'POST',
     }),
 
+  unschedule: (id: string) =>
+    req<{ status: string }>(`/api/announcements/${id}/unschedule`, {
+      method: 'POST',
+    }),
+
   delivery: (id: string) => req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
 
   acks: (id: string) => req<{ acks: AnnouncementAck[] }>(`/api/announcements/${id}/acks`),

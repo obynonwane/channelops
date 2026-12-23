@@ -65,3 +65,5 @@ Each: lint, format, typecheck, duplicates, tests, a browser walk-through, `/code
 - Manual: schedule a draft for a few minutes ahead, stop it, and confirm nothing is sent when the time passes; schedule another, Edit it, change the time and text, send again; pick a time in another zone in the composer, a reminder and a settings page and check the saved UTC value.
 
 ## Deviations log
+
+- PR 1: the queued job id is `send-live-<id>-<sendAtMs>`, not `send:live:<id>:<sendAtMs>`, because BullMQ rejects `:` in a custom job id.
