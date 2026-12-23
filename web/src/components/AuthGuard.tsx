@@ -63,6 +63,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           }
         } catch {
           /* non-fatal: never lock someone out because this check failed */
+          choiceChecked.current = true;
         }
 
         settled.current = !setupPending && choiceChecked.current;

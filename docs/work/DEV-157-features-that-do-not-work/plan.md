@@ -27,11 +27,11 @@ request stands alone, the unit can stop after any of them, and api, web and work
 - `api/src/routes/ack.ts` (modified): `GET /extend` before `GET /:token`.
 - `web/src/app/(app)/announcements/[id]/page.tsx`, `web/src/lib/api.ts` (modified): link clicks panel.
 - `worker/src/processors/reminder.ts` (modified): load the organisation, pass branding to Slack and Telegram.
-- `api/migrations/0111_ack_channel_confirmations.sql` (new): `announcement_acks.partner_id` nullable + partial unique index.
+- `api/migrations/0111_ack_channel_confirmations.sql` (new): `announcement_acks.partner_id` nullable, `channel_label`, partial unique index; `ack_escalation_events.partner_id` nullable with `channel_id`, `channel_label`.
 - `api/src/db/schema.ts`, `worker/src/db/schema.ts` (modified): the same column change in each app's inlined schema.
 - `api/src/services/announcement.ts` (modified): one ack row per partner and per partnerless live channel.
-- `api/src/repositories/ack.ts`, `ack-escalation.ts`, `ack-configs.ts`, `workspace-summaries.ts`, `api/src/routes/{announcements,mcp,ack-escalation}.ts`,
-  `api/src/services/ack-reminders.ts` (modified): channel name where a partner name was read.
+- `api/src/repositories/{ack,ack-escalation,ack-configs,analytics,announcements,channel-stats,workspace-summaries}.ts`, `api/src/routes/{announcements,mcp,ack-escalation}.ts`,
+  `api/src/services/ack-reminders.ts`, `worker/src/processors/{ack-escalation,ack-poll}.ts` (modified): channel label where a partner name was read; escalation handles a partnerless row.
 - `worker/src/lib/ack-token.ts`, `worker/src/senders/slack.ts`, `worker/src/processors/{channel-dispatch,announcement}.ts` (modified): token by
   channel when no partner; Slack blocks with the button; `Confirm: <link>` line for platforms without a control.
 - `api/src/routes/connectors/slack.ts`, `api/src/services/slack-ack.ts` (modified/new): `POST /interactions`, signature check, record, replace the button.
@@ -75,11 +75,13 @@ Slack button needs the owner to set the Interactivity Request URL on the platfor
 
 ### Risks and mitigations
 - `AuthGuard` redirects (choose a Space, two-factor setup) stop firing on path changes -> keep the redirect decisions, driven by what was loaded once and the current path; test each redirect.
+- A channel deleted after sending leaves a partnerless row with no channel -> `channel_label` snapshot keeps its name; `channel_id` stays `ON DELETE SET NULL`.
+- `PATCH /api/channels/monitor` is read as a channel id by `PATCH /:channelId` -> register it first; a test calls it and checks the per-channel handler is not hit.
 - Making `partner_id` nullable breaks a reader that assumes a partner -> search every reader of `announcement_acks` (listed above) and type the column as nullable so the compiler finds each one.
 - A Slack click is forged -> signature check with timestamp tolerance, token plus channel match, quiet 200 on anything else.
 - Slack message over 3,000 characters per section, or over 50 blocks -> split at line breaks, cap the blocks, fall back to plain text (no button) with the link line if the text cannot fit.
 - Worker `APP_URL` was a legacy fallback for the web address -> `webAppUrl()` keeps `WEB_APP_URL` first; the deploy sets both; `.env.example` explains.
-- Duplicate campaign links when the unique index is added -> migration keeps the newest per announcement and reports how many it removed.
+- Duplicate campaign links when the unique index is added -> migration keeps the link of the most recently created campaign per announcement (the join table has no timestamp) and logs how many it removed.
 
 ### Proof
 - Tests: requirement 1 and 2 by the navigation tests; 3 and 4 by the link tests; 5 by a web page test; 6 to 10 by the Slack interactions, ack channel and worker sender tests; 11 by the reminder branding test; 12 to 15 by the monitor tests; 16 to 18 by the campaign tests; the confirmation, link and signature tests fail on today's code (committed first on a branch where they would be fix-style).
@@ -87,3 +89,4 @@ Slack button needs the owner to set the Interactivity Request URL on the platfor
 
 ## Deviations log
 - 2026-12-23: the spec's single migration 0111 is split: 0111 (confirmations, PR 4) and 0112 (campaign index, PR 6), so each PR carries its own migration.
+- 2026-12-23: PR 1 review changed the spec's data rules: `channel_label` snapshot on acks, `ack_escalation_events` partner nullable, campaign duplicate rule uses the campaign's creation time, route order for `/monitor`.

@@ -100,31 +100,36 @@ The worker deploy env gains `APP_URL` (API address) in `deploy/ansible/roles/app
 - Composer note: when "Request confirmation" is on, the existing selected-channels summary lists nothing new for a channel with
   no partner (it confirms itself); it says "Slack, Telegram and email confirm with a button or link; other platforms get a link in
   the message."
-- Views: `listAcksWithPartner`, the export and the unconfirmed-reminder paths read the channel name when `partner_id` is null.
+- Views: `listAcksWithPartner`, the export, the analytics and channel-stats reads, the escalation (api repository and worker processor) and the
+  unconfirmed-reminder paths read `channel_label` when `partner_id` is null.
 
 **Reminders (11).** `worker/src/processors/reminder.ts` reads the organisation once per job (as `channel-dispatch.ts:189-194`
 does), builds the same `senderBranding`, and passes it at the Slack and Telegram calls. The shared-channel fallback is copied
 from `channel-dispatch.ts:214`.
 
 **Partner replies (12 to 15).** `PATCH /api/channels/:channelId` already accepts `monitor`. New
-`PATCH /api/channels/monitor` body `{ platform, spaceId, monitor }` sets it for that platform's channels in that Space (Space rule
+`PATCH /api/channels/monitor` (registered before `PATCH /:channelId`, which would otherwise read "monitor" as a channel id) body `{ platform, spaceId, monitor }` sets it for that platform's channels in that Space (Space rule
 ADR 0028; operators and above). The Channels screen row gets the switch, and a "See partner replies on all <platform> channels"
 action. The platform help is a panel shown on turning it on: for Slack it calls the existing `GET .../slack/connections/:id/scope-check`
 and, when missing, shows the re-authorise button (`/connections/:id/reauth`) and the events address
 `<APP_URL>/api/connectors/slack/events`; for Telegram it shows the Group Privacy step. The words "monitor" and "monitoring" do not
 reach the screen.
 
-**Campaigns (16 to 18).** The join table `campaign_announcements` exists. Migration 0111 adds a unique index on
-`campaign_announcements.announcement_id` (after removing duplicates, keeping the newest). `POST /api/campaigns/:id/announcements`
+**Campaigns (16 to 18).** The join table `campaign_announcements` exists. Migration 0112 adds a unique index on
+`campaign_announcements.announcement_id` (after removing duplicates, keeping the link of the most recently created campaign). `POST /api/campaigns/:id/announcements`
 becomes "move": it removes any earlier link in the same transaction. `GET /api/announcements/:id` answers
 `campaign: { id, name } | null`; `GET /api/campaigns/:id` answers `totals: { draft, scheduled, sent }` (counted in the
 database) beside `announcements`. `POST /api/announcements` and `PATCH` accept `campaignId` (checked to be in the same org and
 Space). The campaign list is read through the existing paged route.
 
 ### Data
-- Migration 0111 (one file, UP and DOWN): `announcement_acks.partner_id` nullable + partial unique index
-  `(announcement_id, channel_id) WHERE partner_id IS NULL`; unique index on `campaign_announcements(announcement_id)`.
-  The DOWN removes both indexes, deletes null-partner ack rows, restores NOT NULL. It replays on an empty database.
+- Migration 0111 (PR 4; UP and DOWN): `announcement_acks.partner_id` nullable; new column `announcement_acks.channel_label text` (the channel's
+  name when the row was made, so a deleted channel still has a name); partial unique index `(announcement_id, channel_id) WHERE partner_id IS NULL`;
+  `ack_escalation_events.partner_id` nullable with `channel_id` and `channel_label` beside it. The DOWN deletes the null-partner rows of both
+  tables, drops the indexes and columns, restores NOT NULL. It replays on an empty database.
+- Migration 0112 (PR 6; UP and DOWN): unique index on `campaign_announcements(announcement_id)`. That table has no timestamp, so where an
+  announcement is in several campaigns the migration keeps the link whose campaign was created last (ties: the highest link id) and logs how many
+  it removed. The DOWN drops the index.
 - No new table. All times stay UTC.
 
 ### Interfaces
@@ -144,7 +149,7 @@ Space). The campaign list is read through the existing paged route.
 | Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Slack interactivity follows the existing `/events` pattern in Hono |
 | CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | "Confirmation", "See partner replies"; the confirm line is added to the one rendered variant, not per channel. Test sends keep the `env` gate |
 | Layering: routes HTTP only, services logic, repositories queries | pass | Totals and the move are repository functions with `orgId`; the Slack route calls a service |
-| Migrations have a working DOWN and replay on an empty database | pass | 0111 |
+| Migrations have a working DOWN and replay on an empty database | pass | 0111 and 0112 |
 | Tenant isolation: no query can return another org's rows | pass | Every new read takes `orgId`; the Slack click is matched by token then channel; the bulk switch takes `spaceId` and checks it |
 | Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | `APP_URL` is not a secret; the signing secret is read from the environment and never logged |
 | API contract change: api and web released together | pass | Stated above; worker too |
@@ -160,7 +165,7 @@ All accepted by the owner on 2026-12-23 ("accepted with your recommendations"): 
   platform, with the help shown when switching on. Connecting a platform does not ask; the Slack permission is requested through the
   existing re-authorisation when needed.
 - **Campaign rule:** one campaign per announcement (a unique index); an announcement already linked to several campaigns, if any
-  exist, keeps only its newest link. Check on the live data is not possible from here; the migration logs how many it changed.
+  exist, keeps only the link of the most recently created campaign. Check on the live data is not possible from here; the migration logs how many it changed.
 - The Slack button works only after the owner sets the Interactivity Request URL on the platform Slack app. I cannot do that.
 
 ## Open questions resolved

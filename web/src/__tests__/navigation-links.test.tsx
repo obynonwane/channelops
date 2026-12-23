@@ -111,6 +111,16 @@ describe('the guard does not repeat its calls inside the app', () => {
     expect(screen.getByText('content')).toBeTruthy();
   });
 
+  it('does not repeat the calls after the profile read fails', async () => {
+    me.mockRejectedValue(new Error('offline'));
+    const { rerender } = render(<AuthGuard>content</AuthGuard>);
+    await screen.findByText('content');
+    pathname = '/reminders';
+    rerender(<AuthGuard>content</AuthGuard>);
+    expect(session).toHaveBeenCalledTimes(1);
+    expect(me).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps checking after a redirect, so choosing a Space lets the person in', async () => {
     me.mockResolvedValueOnce({ spaceChosen: false }).mockResolvedValue({ spaceChosen: true });
     const { rerender } = render(<AuthGuard>content</AuthGuard>);
