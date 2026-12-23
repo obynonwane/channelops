@@ -17,6 +17,7 @@ import {
   castApprovalVote,
   rejectAnnouncement,
   cancelAnnouncement,
+  unscheduleAnnouncement,
   recordMessageChange,
 } from '../services/announcement.js';
 import {
@@ -600,11 +601,12 @@ announcementsRoute.get('/:id/votes', async (c) => {
   }
 });
 
-// Cancel a scheduled announcement.
-announcementsRoute.post('/:id/cancel', async (c) => {
+async function changeScheduled(
+  c: Context<HonoEnv>,
+  change: { run: typeof cancelAnnouncement; action: string; status: 'cancelled' | 'draft' },
+) {
   const orgId = c.get('orgId');
-  const userId = c.get('userId');
-  const id = c.req.param('id');
+  const id = c.req.param('id') ?? '';
   const db = getDb();
 
   const ann = await getAnnouncement(db, id, orgId);
@@ -612,21 +614,31 @@ announcementsRoute.post('/:id/cancel', async (c) => {
   if (!(await mayOperate(c, ann.spaceId))) return c.json(NOT_OPERATOR, 403);
 
   try {
-    await cancelAnnouncement(db, id, orgId);
+    await change.run(db, id, orgId);
     await logActivity(db, {
       orgId,
-      actorId: userId,
-      action: 'announcement.cancelled',
+      actorId: c.get('userId'),
+      action: change.action,
       spaceId: ann.spaceId,
       targetType: 'announcement',
       targetId: id,
       metadata: { title: ann.title },
     });
-    return c.json({ status: 'cancelled' });
+    return c.json({ status: change.status });
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
-});
+}
+
+// Cancel a scheduled announcement.
+announcementsRoute.post('/:id/cancel', (c) =>
+  changeScheduled(c, { run: cancelAnnouncement, action: 'announcement.cancelled', status: 'cancelled' }),
+);
+
+// Take a scheduled announcement back to a draft so it can be changed.
+announcementsRoute.post('/:id/unschedule', (c) =>
+  changeScheduled(c, { run: unscheduleAnnouncement, action: 'announcement.unscheduled', status: 'draft' }),
+);
 
 // Get delivery status per channel.
 announcementsRoute.get('/:id/delivery', async (c) => {

@@ -253,3 +253,11 @@ export async function findRecentlySentWithTitle(db: Db, orgId: string, title: st
     .limit(1);
   return row;
 }
+
+/** A subquery of one announcement's id, only when it belongs to the organisation. */
+export function announcementIdInOrg(db: Db, orgId: string, announcementId: string) {
+  return db
+    .select({ id: announcements.id })
+    .from(announcements)
+    .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)));
+}

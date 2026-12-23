@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { announcementAckConfigs, announcementAcks, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { announcementIdInOrg } from './announcements.js';
 
 export type AckConfigValues = {
   intervalHours: number;
@@ -100,4 +101,15 @@ export async function listPartnerNamesByIds(db: Db, orgId: string, partnerIds: s
     .select({ id: partners.id, name: partners.name })
     .from(partners)
     .where(and(eq(partners.orgId, orgId), inArray(partners.id, partnerIds)));
+}
+
+export async function deleteConfirmationRows(db: Db, orgId: string, announcementId: string) {
+  await db
+    .delete(announcementAcks)
+    .where(
+      and(
+        eq(announcementAcks.announcementId, announcementId),
+        inArray(announcementAcks.announcementId, announcementIdInOrg(db, orgId, announcementId)),
+      ),
+    );
 }

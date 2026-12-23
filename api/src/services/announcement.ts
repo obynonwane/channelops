@@ -16,12 +16,13 @@ import {
   getAnnouncement,
   deleteVariants,
 } from '../repositories/announcements.js';
+import { deleteConfirmationRows } from '../repositories/ack-configs.js';
 import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
-import { initDeliveryRows } from '../repositories/delivery.js';
+import { initDeliveryRows, deleteDeliveryRows } from '../repositories/delivery.js';
 import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
 import { formatForPlatforms } from './formatter.js';
-import { dispatchAnnouncement } from './dispatcher.js';
+import { dispatchAnnouncement, removeScheduledJob } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
 import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
 import { assertPayerCanCover, creditsEnforced, payerOf } from './send-credits.js';
@@ -410,7 +411,7 @@ export async function approveAndSend(
   }
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
-  await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
+  await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined, delayMs > 0 ? sendAt! : undefined);
 
   return { status: newStatus, ...(warnings.length > 0 && { warnings }) };
 }
@@ -439,6 +440,21 @@ export async function cancelAnnouncement(db: Db, id: string, orgId: string): Pro
   }
   await updateAnnouncementStatus(db, id, orgId, 'cancelled');
   await releaseHolds(db, orgId, id);
+  await removeScheduledJob(id, announcement.sendAt);
+}
+
+/** Takes a scheduled announcement back to a draft: nothing is sent, credits are released and the send time is kept. */
+export async function unscheduleAnnouncement(db: Db, id: string, orgId: string): Promise<void> {
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) throw new Error('Announcement not found');
+  if (announcement.status !== 'scheduled') {
+    throw new Error('Only scheduled announcements can be edited');
+  }
+  await updateAnnouncementStatus(db, id, orgId, 'draft');
+  await releaseHolds(db, orgId, id);
+  await deleteDeliveryRows(db, orgId, id);
+  await deleteConfirmationRows(db, orgId, id);
+  await removeScheduledJob(id, announcement.sendAt);
 }
 
 type MessageChange = {
