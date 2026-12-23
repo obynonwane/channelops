@@ -1,7 +1,7 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { announcements, campaignAnnouncements, campaigns } from '../db/schema.js';
 import type { Db } from '../db/index.js';
-import type { PageCursor } from '../lib/paging.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export type CampaignChanges = {
   name?: string | undefined;
@@ -22,7 +22,7 @@ export async function listCampaignsPage(
   const after = page.after
     ? sql`(${campaigns.createdAt}, ${campaigns.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
     : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db
       .select({
         id: campaigns.id,
@@ -40,14 +40,14 @@ export async function listCampaignsPage(
       .groupBy(campaigns.id)
       .orderBy(asc(campaigns.createdAt), asc(campaigns.id))
       .limit(page.limit + 1),
-    page.after
-      ? Promise.resolve(undefined)
-      : db
-          .select({ n: sql<number>`count(*)::int` })
-          .from(campaigns)
-          .where(matching),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(campaigns)
+        .where(matching),
+    ),
   ]);
-  return { rows, total: totals?.[0]?.n };
+  return { rows, total };
 }
 
 export async function createCampaign(

@@ -1,27 +1,27 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { labels } from '../db/index.js';
 import type { Db } from '../db/index.js';
-import type { PageCursor } from '../lib/paging.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 /** One keyset page of labels by name; the total is counted on the first page only. */
 export async function listLabelsPage(db: Db, orgId: string, page: { limit: number; after?: PageCursor | undefined }) {
   const sortName = sql<string>`lower(${labels.name})`;
   const after = page.after ? sql`(${sortName}, ${labels.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db
       .select({ label: labels, sortKey: sortName })
       .from(labels)
       .where(and(eq(labels.orgId, orgId), after))
       .orderBy(asc(sortName), asc(labels.id))
       .limit(page.limit + 1),
-    page.after
-      ? Promise.resolve(undefined)
-      : db
-          .select({ n: sql<number>`count(*)::int` })
-          .from(labels)
-          .where(eq(labels.orgId, orgId)),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(labels)
+        .where(eq(labels.orgId, orgId)),
+    ),
   ]);
-  return { rows: rows.map(({ label, sortKey }) => ({ ...label, sortKey })), total: totals?.[0]?.n };
+  return { rows: rows.map(({ label, sortKey }) => ({ ...label, sortKey })), total };
 }
 
 /** Throws when the name already exists in the organisation (unique constraint). */

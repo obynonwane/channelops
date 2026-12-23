@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { audiences, channelAudiences, channels } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
-import type { PageCursor } from '../lib/paging.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export const PICK_AUDIENCE = 'Pick an audience for this channel.';
 
@@ -15,7 +15,7 @@ export async function listAudiencesPage(
   const after = page.after
     ? sql`(${sortName}, ${audiences.id}) > (${page.after.v}, ${page.after.id}::uuid)`
     : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db
       .select({ id: audiences.id, name: audiences.name, channelCount: count(channels.id), sortKey: sortName })
       .from(audiences)
@@ -25,14 +25,14 @@ export async function listAudiencesPage(
       .groupBy(audiences.id)
       .orderBy(asc(sortName), asc(audiences.id))
       .limit(page.limit + 1),
-    page.after
-      ? Promise.resolve(undefined)
-      : db
-          .select({ n: sql<number>`count(*)::int` })
-          .from(audiences)
-          .where(eq(audiences.orgId, orgId)),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(audiences)
+        .where(eq(audiences.orgId, orgId)),
+    ),
   ]);
-  return { rows, total: totals?.[0]?.n };
+  return { rows, total };
 }
 
 export async function getAudience(db: DbOrTx, orgId: string, id: string) {

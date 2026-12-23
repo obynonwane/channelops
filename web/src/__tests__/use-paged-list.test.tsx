@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { usePagedList, type PagedResult } from '../lib/use-paged-list';
@@ -125,5 +126,13 @@ describe('usePagedList after a change', () => {
     expect(result.current.rows).toEqual(['a', 'c']);
     expect(result.current.total).toBe(2);
     expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('lowers the total once per removed row when React runs updaters twice', async () => {
+    const fetchPage = vi.fn(async () => page(['a', 'b', 'c'], null, 3));
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'), { wrapper: StrictMode });
+    await waitFor(() => expect(result.current.rows).toHaveLength(3));
+    act(() => result.current.removeWhere((row) => row === 'b'));
+    expect(result.current.total).toBe(2);
   });
 });

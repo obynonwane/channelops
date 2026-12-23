@@ -10,8 +10,8 @@ export async function allAudiences(): Promise<Audience[]> {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = await audiences.list({ limit: PAGE, cursor });
     found.push(...result.audiences);
-    if (!result.nextCursor) break;
+    if (!result.nextCursor) return found;
     cursor = result.nextCursor;
   }
-  return found;
+  throw new Error('There are more audiences than can be read at once.');
 }

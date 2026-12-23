@@ -52,6 +52,8 @@ function ScopeBadge({ scope }: { scope: string }) {
   );
 }
 
+const noKeysYet = (count: number, failed: boolean) => count === 0 && !failed;
+
 export default function ApiKeysPage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
@@ -59,6 +61,7 @@ export default function ApiKeysPage() {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [newKeyName, setNewKeyName] = useState('');
   const [copied, setCopied] = useState(false);
   const [revokeConfirm, setRevokeConfirm] = useState<string | null>(null);
 
@@ -100,6 +103,7 @@ export default function ApiKeysPage() {
       };
       if (!res.ok) throw new Error(data.error ?? 'Failed');
       setNewKey(data.key ?? null);
+      setNewKeyName(data.name ?? '');
       void list.refresh();
       setShowForm(false);
       setName('');
@@ -157,7 +161,7 @@ export default function ApiKeysPage() {
           }}
         >
           <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: '#15803D' }}>
-            Key created — copy it now. It will not be shown again.
+            {`Key “${newKeyName}” created — copy it now. It will not be shown again.`}
           </p>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <code
@@ -289,7 +293,7 @@ export default function ApiKeysPage() {
               <div key={i} className="skeleton" style={{ height: 20, marginBottom: 10, borderRadius: 4 }} />
             ))}
           </div>
-        ) : keys.length === 0 ? (
+        ) : noKeysYet(keys.length, list.failed) ? (
           <p
             style={{
               padding: '28px 18px',

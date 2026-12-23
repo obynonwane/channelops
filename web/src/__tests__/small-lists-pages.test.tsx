@@ -104,6 +104,13 @@ describe('campaigns list', () => {
 });
 
 describe('API keys list', () => {
+  it('does not say there are no keys when the first page could not be read', async () => {
+    fetchMock.mockReturnValueOnce(Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+    render(<ApiKeysPage />);
+    expect(await screen.findByText(/Could not load API keys/)).toBeTruthy();
+    expect(screen.queryByText(/No API keys yet/)).toBeNull();
+  });
+
   it('shows a page with a total, then reaches the next page', async () => {
     fetchMock
       .mockReturnValueOnce(json({ keys: [key(1), key(2)], nextCursor: 'c', total: 3 }))
@@ -127,9 +134,9 @@ describe('all audiences', () => {
     expect(audienceList).toHaveBeenNthCalledWith(2, { limit: 100, cursor: 'next' });
   });
 
-  it('stops after 50 pages, so a broken answer cannot loop for ever', async () => {
+  it('stops after 50 pages and says so, rather than returning a partial list', async () => {
     audienceList.mockResolvedValue({ audiences: [], nextCursor: 'again' });
-    await allAudiences();
-    await waitFor(() => expect(audienceList).toHaveBeenCalledTimes(50));
+    await expect(allAudiences()).rejects.toThrow(/more audiences/);
+    expect(audienceList).toHaveBeenCalledTimes(50);
   });
 });

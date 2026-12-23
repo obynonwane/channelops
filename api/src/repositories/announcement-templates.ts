@@ -1,7 +1,7 @@
 import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { announcementTemplates } from '../db/index.js';
 import type { Db } from '../db/index.js';
-import type { PageCursor } from '../lib/paging.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export type NewAnnouncementTemplate = Omit<typeof announcementTemplates.$inferInsert, 'orgId' | 'createdBy'>;
 export type AnnouncementTemplateChanges = Partial<typeof announcementTemplates.$inferSelect>;
@@ -21,21 +21,21 @@ export async function listVisibleAnnouncementTemplatesPage(
   const after = page.after
     ? sql`(${sortName}, ${announcementTemplates.id}) > (${page.after.v}, ${page.after.id}::uuid)`
     : undefined;
-  const [rows, totals] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db
       .select({ template: announcementTemplates, sortKey: sortName })
       .from(announcementTemplates)
       .where(and(matching, after))
       .orderBy(asc(sortName), asc(announcementTemplates.id))
       .limit(page.limit + 1),
-    page.after
-      ? Promise.resolve(undefined)
-      : db
-          .select({ n: sql<number>`count(*)::int` })
-          .from(announcementTemplates)
-          .where(matching),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(announcementTemplates)
+        .where(matching),
+    ),
   ]);
-  return { rows: rows.map(({ template, sortKey }) => ({ ...template, sortKey })), total: totals?.[0]?.n };
+  return { rows: rows.map(({ template, sortKey }) => ({ ...template, sortKey })), total };
 }
 
 export async function getVisibleAnnouncementTemplate(db: Db, orgId: string, userId: string, id: string) {

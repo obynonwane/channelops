@@ -56,6 +56,11 @@ export function pageOf<T extends { id: string }>(rows: T[], limit: number, sortV
 
 export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
+/** The count that goes with a first page: nothing on later pages. */
+export function firstPageTotal(page: { after?: PageCursor | undefined }, count: () => Promise<{ n: number }[]>) {
+  return page.after ? Promise.resolve(undefined) : count().then((rows) => rows[0]?.n);
+}
+
 type PageRead<R> = (page: {
   limit: number;
   after: PageCursor | undefined;

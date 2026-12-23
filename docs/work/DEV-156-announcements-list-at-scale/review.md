@@ -98,3 +98,15 @@ status: in-progress
 | 5 | A name search can use up Slack's rate limit | Accepted: the picker says it could not load and offers Try again; a cache is later work if it shows up in use |
 | 6 | A stray full stop in the PRD paragraph | Fixed, HTML regenerated |
 | 7 | A connection with no channels rendered an empty paragraph on the Telegram card | Fixed: renders nothing |
+
+## PR 8: Settings lists (#516)
+
+`/code-review high 516`. 5 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | When the first page of API keys failed, the page said "No API keys yet" above the failure notice | Fixed: the empty message waits for a successful read; test added |
+| 2 | A key created on a list longer than one page did not appear until "Show more" reached the end | Fixed: the banner names the key that was created ("Key “name” created") |
+| 3 | `removeWhere` lowered the total inside a state updater, so React running it twice took off two | Fixed in the hook (computed from a ref); StrictMode test added |
+| 4 | `allAudiences` stopped at 50 pages silently, so past 5,000 audiences a name could look new and a duplicate be created | Fixed: it now throws, so the picker shows an error and no duplicate is made |
+| 5 | The first-page count block was copied into five repository reads | Fixed: `firstPageTotal` in `lib/paging.ts`; measured duplicate share unchanged at 0.34%, threshold kept |
