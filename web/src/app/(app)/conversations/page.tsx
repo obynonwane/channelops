@@ -228,7 +228,7 @@ export default function ConversationsPage() {
       });
       return { items: r.conversations, nextCursor: r.nextCursor, total: r.total };
     },
-    `${activeSpaceId}|${tab}|${typeFilter}`,
+    `${activeSpaceId}|${tab}|${tab === 'held' ? 'all' : typeFilter}`,
     Boolean(activeSpaceId),
   );
   const { loading } = list;

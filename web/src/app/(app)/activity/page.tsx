@@ -574,6 +574,7 @@ export default function ActivityPage() {
         ) : filteredEntries.length === 0 ? (
           <EmptyFeed
             filtered={filterMember !== null || filterCategory !== 'All'}
+            more={feed.hasMore}
             onClear={() => {
               setFilterMember(null);
               setFilterCategory('All');
@@ -878,7 +879,7 @@ function FeedSkeleton({ last }: { last?: boolean }) {
   );
 }
 
-function EmptyFeed({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+function EmptyFeed({ filtered, more, onClear }: { filtered: boolean; more: boolean; onClear: () => void }) {
   return (
     <div
       style={{
@@ -899,13 +900,15 @@ function EmptyFeed({ filtered, onClear }: { filtered: boolean; onClear: () => vo
         />
       </svg>
       <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)', marginBottom: 6 }}>
-        {filtered ? 'No matching activity' : 'No activity yet'}
+        {filtered ? (more ? 'No match in the activity loaded so far' : 'No matching activity') : 'No activity yet'}
       </div>
       <div
         style={{ fontSize: 13, color: 'var(--color-text-secondary)', maxWidth: 280, margin: '0 auto', lineHeight: 1.6 }}
       >
         {filtered
-          ? 'Try removing filters to see all activity in this space.'
+          ? more
+            ? 'Show more to look further back, or remove the filters.'
+            : 'Try removing filters to see all activity in this space.'
           : 'Every action your team takes — announcements, partners, reminders — will show up here.'}
       </div>
       {filtered && (

@@ -77,4 +77,11 @@ describe('GET /api/audit paging', () => {
   it('refuses a bad cursor', async () => {
     expect((await read('cursor=nonsense')).status).toBe(400);
   });
+
+  it('refuses input that is not a number, is too long or is not an id', async () => {
+    expect((await read('offset=abc')).status).toBe(400);
+    expect((await read('offset=-5')).status).toBe(400);
+    expect((await read(`search=${'x'.repeat(101)}`)).status).toBe(400);
+    expect((await read('spaceId=not-an-id')).status).toBe(400);
+  });
 });
