@@ -1,4 +1,4 @@
-import { listSpacesForUser, removeSpaceMember } from '../repositories/spaces.js';
+import { countSpacesForUser, isInActiveSpace, removeSpaceMember } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
 export const LAST_SPACE = 'You need to be in at least one Space. Join another first.';
@@ -10,8 +10,9 @@ export async function leaveSpace(
   userId: string,
   spaceId: string,
 ): Promise<'left' | 'last_space'> {
-  const mine = await listSpacesForUser(db, userId, orgId);
-  if (mine.length <= 1 && mine.some((s) => s.id === spaceId)) return 'last_space';
+  if ((await countSpacesForUser(db, userId, orgId)) <= 1 && (await isInActiveSpace(db, userId, orgId, spaceId))) {
+    return 'last_space';
+  }
   await removeSpaceMember(db, spaceId, userId);
   return 'left';
 }

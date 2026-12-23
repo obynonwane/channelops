@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import { createDraftCopy, getAnnouncement } from '../repositories/announcements.js';
 import { getEmailDomain } from '../repositories/org-email-domains.js';
-import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/users.js';
+import { getUserInOrg, getUserOrgRole } from '../repositories/users.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { directoryPage, mySpacesPage, nonMembersPage, spaceMembersPage } from '../services/small-lists.js';
 import { canManageSpace, isOrgOwner } from '../lib/space-access.js';
 import {
   requireOrgAdmin,
@@ -24,11 +26,8 @@ import {
   getSpace,
   getSpaceMember,
   joinSpace,
-  listActiveSpaces,
+  countNonArchivedSpaces,
   listNonArchivedSpaces,
-  listSpaceMembers,
-  listSpacesForUser,
-  listNonMembers,
   listUserSpaceIds,
   removeSpaceMember,
   spaceExistsInOrg,
@@ -43,28 +42,32 @@ export const spacesRoute = new Hono<HonoEnv>();
 
 spacesRoute.use(orgContext);
 
-spacesRoute.get('/', async (c) => {
+spacesRoute.get('/', zValidator('query', pageQuery), async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const db = getDb();
-  const items = await listSpacesForUser(db, userId, orgId);
-  const activeSpaceCount = await countActiveSpaces(db, orgId);
-  return c.json({ spaces: items, activeSpaceCount });
+  const page = await mySpacesPage(db, userId, orgId, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ spaces: items, activeSpaceCount: await countActiveSpaces(db, orgId), ...rest });
 });
 
 // ── GET /spaces/directory — all org spaces with caller's membership status ────
 
-spacesRoute.get('/directory', async (c) => {
+spacesRoute.get('/directory', zValidator('query', pageQuery), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const db = getDb();
 
-  const allSpaces = await listActiveSpaces(db, orgId);
+  const page = await directoryPage(db, orgId, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items: allSpaces, ...rest } = page;
+  const spaceIds = allSpaces.map((s) => s.id);
 
   const memberships = await listUserSpaceIds(db, userId);
   const roleBySpace = new Map(memberships.map((m) => [m.spaceId, m.role]));
   const [summaries, adders, myPending] = await Promise.all([
-    summariseSpaces(db, orgId),
-    listAdderNames(db, orgId, userId),
+    summariseSpaces(db, orgId, spaceIds),
+    listAdderNames(db, orgId, userId, spaceIds),
     listMyPendingRequests(db, orgId, userId),
   ]);
   const myRequests = new Map(myPending.map((r) => [r.spaceId, r]));
@@ -79,6 +82,7 @@ spacesRoute.get('/directory', async (c) => {
       myRequest: myRequests.get(s.id) ?? null,
       addedByName: adders.get(s.id) ?? null,
     })),
+    ...rest,
   });
 });
 
@@ -130,7 +134,7 @@ const updateSpaceSchema = z.object({
 
 /** True when archiving would leave the organisation without an active Space. */
 async function isLastActiveSpace(db: ReturnType<typeof getDb>, orgId: string): Promise<boolean> {
-  return (await listNonArchivedSpaces(db, orgId)).length <= 1;
+  return (await countNonArchivedSpaces(db, orgId)) <= 1;
 }
 
 spacesRoute.patch('/:id', requireSpaceUpdateAccess, zValidator('json', updateSpaceSchema), async (c) => {
@@ -207,7 +211,7 @@ spacesRoute.post('/:id/leave', async (c) => {
 const VALID_SPACE_ROLES = ['space_admin', 'space_operator', 'space_drafter', 'space_viewer'] as const;
 
 // GET /spaces/:id/members
-spacesRoute.get('/:id/members', async (c) => {
+spacesRoute.get('/:id/members', zValidator('query', pageQuery), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const db = getDb();
@@ -215,36 +219,25 @@ spacesRoute.get('/:id/members', async (c) => {
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const members = await listSpaceMembers(db, spaceId);
-
-  const userIds = members.map((m) => m.userId);
-  const memberUsers = userIds.length > 0 ? await listOrgUsers(db, orgId) : [];
-  const userMap = new Map(memberUsers.map((u) => [u.id, u]));
-
-  const result = members.map((m) => {
-    const u = userMap.get(m.userId);
-    return {
-      userId: m.userId,
-      name: u?.name ?? '',
-      email: u?.email ?? '',
-      role: m.role,
-      addedAt: m.addedAt,
-    };
-  });
-
-  return c.json({ members: result });
+  const page = await spaceMembersPage(db, orgId, spaceId, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ members: items.map(({ id: _id, ...member }) => member), ...rest });
 });
 
 // GET /spaces/:id/member-candidates — the organisation's people who could be added to this Space
 spacesRoute.get(
   '/:id/member-candidates',
   requireSpaceRunner('Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can add people'),
+  zValidator('query', pageQuery),
   async (c) => {
     const db = getDb();
     const space = await getSpace(db, c.req.param('id'), c.get('orgId'));
     if (!space) return c.json({ error: 'Not found' }, 404);
-    const candidates = await listNonMembers(db, c.get('orgId'), space.id);
-    return c.json({ users: candidates.map((u) => ({ id: u.id, name: u.name, email: u.email })) });
+    const page = await nonMembersPage(db, c.get('orgId'), space.id, c.req.valid('query'));
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    const { items, ...rest } = page;
+    return c.json({ users: items, ...rest });
   },
 );
 
@@ -417,8 +410,7 @@ spacesRoute.post(
     if (space.status === 'archived') return c.json({ error: 'Space is already archived' }, 400);
 
     // Cannot archive the last active space
-    const activeSpaces = await listNonArchivedSpaces(db, orgId);
-    if (activeSpaces.length <= 1) {
+    if ((await countNonArchivedSpaces(db, orgId)) <= 1) {
       return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
     }
 

@@ -201,7 +201,7 @@ export default function SpacesDirectoryPage() {
       const { spaces } = await api.directory();
       setList(spaces);
     } catch {
-      /* silent */
+      setError('Could not load all the Spaces. Please refresh the page.');
     }
     setLoading(false);
   };

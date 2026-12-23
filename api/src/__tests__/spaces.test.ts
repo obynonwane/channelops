@@ -73,7 +73,9 @@ vi.mock('../middleware/org-context.js', () => ({
 
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  listSpacesForUser: vi.fn().mockResolvedValue([]),
+  countSpacesForUser: vi.fn().mockResolvedValue(2),
+  isInActiveSpace: vi.fn().mockResolvedValue(true),
+  listActiveSpacesPage: vi.fn(),
   createSpace: vi.fn(),
   getSpace: vi.fn(),
 }));
@@ -89,11 +91,19 @@ async function buildApp() {
 
 // ── GET /api/spaces/directory ─────────────────────────────────────────────────
 
+async function inDirectory(found: (typeof mockSpace)[]) {
+  const { listActiveSpacesPage } = await import('../repositories/spaces.js');
+  vi.mocked(listActiveSpacesPage).mockResolvedValueOnce({
+    rows: found.map((space) => ({ ...space, sortKey: space.createdAt.toISOString() })),
+    total: found.length,
+  } as never);
+}
+
 describe('GET /api/spaces/directory', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('returns all active org spaces with isMember flag', async () => {
-    db.query.spaces.findMany.mockResolvedValueOnce([mockSpace]);
+    await inDirectory([mockSpace]);
     db.query.spaceMembers.findMany.mockResolvedValueOnce([{ spaceId: mockSpace.id }]);
 
     const app = await buildApp();
@@ -106,7 +116,7 @@ describe('GET /api/spaces/directory', () => {
   });
 
   it('returns isMember=false for spaces the user has not joined', async () => {
-    db.query.spaces.findMany.mockResolvedValueOnce([mockSpace]);
+    await inDirectory([mockSpace]);
     db.query.spaceMembers.findMany.mockResolvedValueOnce([]);
 
     const app = await buildApp();

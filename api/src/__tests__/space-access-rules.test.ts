@@ -12,8 +12,9 @@ const q = {
 const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
+const select = vi.fn();
 
-vi.mock('../database.js', () => ({ getDb: () => ({ query: q, insert, update, delete: del }) }));
+vi.mock('../database.js', () => ({ getDb: () => ({ query: q, insert, update, delete: del, select }) }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string | null) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -68,6 +69,7 @@ beforeEach(() => {
   update.mockImplementation(() => chain([{ id: 's-1' }]).builder);
   insert.mockImplementation(() => chain([{ id: 'x' }]).builder);
   del.mockImplementation(() => chain(undefined).builder);
+  select.mockImplementation(() => chain([{ n: 2 }]).builder);
 });
 
 const runCalls: [string, string, string, unknown?][] = [
@@ -167,7 +169,7 @@ describe('who may archive or unarchive a space', () => {
 describe('archiving through the update call', () => {
   it('refuses to archive the last active space, like the archive endpoint', async () => {
     as(orgAdmin);
-    q.spaces.findMany.mockResolvedValue([{ id: 's-1' }]);
+    select.mockImplementation(() => chain([{ n: 1 }]).builder);
     expect((await send('PATCH', '/s-1', { status: 'archived' })).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
   });
@@ -231,13 +233,13 @@ describe('joining and leaving', () => {
 
   it('lets a member of two spaces leave one', async () => {
     as(members[1]!);
-    q.spaceMembers.findMany.mockResolvedValue([membership('space_viewer', 's-1'), membership('space_viewer', 's-2')]);
     expect((await send('POST', '/s-1/leave')).status).toBe(200);
     expect(del).toHaveBeenCalledTimes(1);
   });
 
   it('does not let a member leave their only space', async () => {
     as(members[1]!);
+    select.mockImplementation(() => chain([{ n: 1 }]).builder);
     const res = await send('POST', '/s-1/leave');
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe(

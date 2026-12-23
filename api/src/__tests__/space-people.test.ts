@@ -99,7 +99,7 @@ describe('the Spaces directory', () => {
       spaceAssignments: [{ spaceId: org.spaceId, role: 'space_operator' }],
     });
     try {
-      const names = await listAdderNames(db, org.orgId, invitee.userId);
+      const names = await listAdderNames(db, org.orgId, invitee.userId, [org.spaceId]);
       expect(names.get(org.spaceId)).toBe('people');
     } finally {
       await db.delete(orgInviteSpaces).where(eq(orgInviteSpaces.inviteId, invite.id));

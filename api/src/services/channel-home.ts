@@ -2,7 +2,7 @@ import type { Db } from '../db/index.js';
 import { readOAuthStateSpace } from '../lib/oauth-state-space.js';
 import { assignUnplacedChannelsOfConnection } from '../repositories/channels.js';
 import { getPlatformConnection, mergePlatformConnectionMeta } from '../repositories/platform-connections.js';
-import { getActiveSpace, listActiveSpaces } from '../repositories/spaces.js';
+import { getActiveSpace, listActiveSpacesPage } from '../repositories/spaces.js';
 
 /** Remembers the space a connection was made for, so the channels it brings in land there. */
 export async function setConnectionHomeSpace(db: Db, orgId: string, connectionId: string, spaceId: string) {
@@ -33,8 +33,8 @@ export async function placeConnectionChannelsInHomeSpace(
 }
 
 async function onlyActiveSpace(db: Db, orgId: string) {
-  const all = await listActiveSpaces(db, orgId);
-  return all.length === 1 ? all[0] : undefined;
+  const { rows } = await listActiveSpacesPage(db, orgId, { limit: 2, skipTotal: true });
+  return rows.length === 1 ? rows[0] : undefined;
 }
 
 /** After a verified OAuth callback: the space the person was working in when they started becomes the home space. */

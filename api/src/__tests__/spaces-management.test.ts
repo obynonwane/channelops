@@ -11,8 +11,9 @@ const q = {
 const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
+const select = vi.fn();
 
-vi.mock('../database.js', () => ({ getDb: () => ({ query: q, insert, update, delete: del }) }));
+vi.mock('../database.js', () => ({ getDb: () => ({ query: q, insert, update, delete: del, select }) }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -42,10 +43,11 @@ beforeEach(() => {
 
 describe('members', () => {
   it('lists members with their names, and 404s for a space outside the organisation', async () => {
-    q.spaceMembers.findMany.mockResolvedValueOnce([{ userId: 'u-2', role: 'space_viewer', addedAt: 'x' }]);
-    q.users.findMany.mockResolvedValueOnce([{ id: 'u-2', name: 'Sam', email: 'sam@example.com' }]);
+    const row = { id: 'u-2', userId: 'u-2', name: 'Sam', email: 'sam@example.com', role: 'space_viewer', addedAt: 'x' };
+    select.mockImplementation(() => chain([{ ...row, sortKey: 'sam' }]).builder);
     expect(await (await send('GET', '/s-1/members')).json()).toEqual({
       members: [{ userId: 'u-2', name: 'Sam', email: 'sam@example.com', role: 'space_viewer', addedAt: 'x' }],
+      nextCursor: null,
     });
     q.spaces.findFirst.mockResolvedValueOnce(undefined);
     expect((await send('GET', '/s-9/members')).status).toBe(404);
@@ -121,11 +123,11 @@ describe('archive and unarchive', () => {
   it('archives a space with who and when, but never the last active one or an archived one', async () => {
     q.spaces.findFirst.mockResolvedValueOnce({ id: 's-1', status: 'archived' });
     expect((await send('POST', '/s-1/archive')).status).toBe(400);
-    q.spaces.findMany.mockResolvedValueOnce([{ id: 's-1' }]);
+    select.mockReturnValueOnce(chain([{ n: 1 }]).builder);
     expect((await send('POST', '/s-1/archive')).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
 
-    q.spaces.findMany.mockResolvedValueOnce([{ id: 's-1' }, { id: 's-2' }]);
+    select.mockReturnValueOnce(chain([{ n: 2 }]).builder);
     const { builder, calls } = chain([{ id: 's-1', status: 'archived' }]);
     update.mockReturnValueOnce(builder);
     expect((await send('POST', '/s-1/archive')).status).toBe(200);

@@ -58,7 +58,6 @@ vi.mock('../middleware/org-context.js', () => ({
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSpace: vi.fn(),
-  listSpacesForUser: vi.fn(),
   createSpace: vi.fn(),
 }));
 

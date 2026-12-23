@@ -190,13 +190,14 @@ export async function listSpacePeople(db: Db, orgId: string, spaceId: string) {
 }
 
 /** Per Space of the organisation: how many people it has and the names of its admins. */
-export async function summariseSpaces(db: Db, orgId: string) {
+export async function summariseSpaces(db: Db, orgId: string, spaceIds: string[]) {
+  if (spaceIds.length === 0) return new Map<string, { memberCount: number; admins: string[] }>();
   const rows = await db
     .select({ spaceId: spaceMembers.spaceId, role: spaceMembers.role, name: users.name })
     .from(spaceMembers)
     .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
     .innerJoin(users, eq(users.id, spaceMembers.userId))
-    .where(and(eq(spaces.orgId, orgId), isNull(users.deactivatedAt)))
+    .where(and(eq(spaces.orgId, orgId), inArray(spaces.id, spaceIds), isNull(users.deactivatedAt)))
     .orderBy(desc(spaceMembers.role), asc(users.name));
   const bySpace = new Map<string, { memberCount: number; admins: string[] }>();
   for (const r of rows) {
@@ -209,12 +210,20 @@ export async function summariseSpaces(db: Db, orgId: string) {
 }
 
 /** For each Space the person is in, the name of whoever added them, left out when they added themselves. */
-export async function listAdderNames(db: Db, orgId: string, userId: string) {
+export async function listAdderNames(db: Db, orgId: string, userId: string, spaceIds: string[]) {
+  if (spaceIds.length === 0) return new Map<string, string>();
   const rows = await db
     .select({ spaceId: spaceMembers.spaceId, name: users.name })
     .from(spaceMembers)
     .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
     .innerJoin(users, eq(users.id, spaceMembers.addedBy))
-    .where(and(eq(spaces.orgId, orgId), eq(spaceMembers.userId, userId), ne(spaceMembers.addedBy, userId)));
+    .where(
+      and(
+        eq(spaces.orgId, orgId),
+        inArray(spaces.id, spaceIds),
+        eq(spaceMembers.userId, userId),
+        ne(spaceMembers.addedBy, userId),
+      ),
+    );
   return new Map(rows.map((r) => [r.spaceId, r.name]));
 }
