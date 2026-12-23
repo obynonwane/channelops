@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-23
 branch: feat/dev-157-features-that-do-not-work
@@ -70,18 +70,13 @@ Operators feel all six; the first one on every click.
 - I cannot reach the live server, so the live address layout and the Slack app settings are not checked here.
 
 ## Open questions
-- [ ] Link address: build tracked and confirmation links from the API's public address (one change in the worker, no web or nginx
-  change), or keep the web address and add a route that forwards them? Recommendation: the API address.
-- [ ] Slack confirmation: add a "Confirm" button to the message and receive its click at a new Slack interactivity address (the
-  default platform app gets the setting once; a customer's own app needs it too), or keep emoji reactions and say so in the message?
-  Recommendation: the button, with the reaction as a fallback.
-- [ ] Channels with no partner: count the channel itself as the confirming party, or show a warning in the composer and send
-  without confirmation? Recommendation: the channel confirms for itself.
-- [ ] Partner replies: a switch on each channel, on the connection, or both? Should connecting a platform ask once whether to see
-  replies, and request the extra Slack permissions then?
-- [ ] Campaign scope for this unit: attach from the composer and from the campaign, show the campaign on the announcement, status
-  change, simple totals (sent, scheduled, draft). Timeline with conflict detection and campaign templates (PRD 27.2 and 27.4) later?
-- [ ] Reminder sender name on Telegram: add the organisation name as the first line, as announcements do?
+Resolved by the owner on 2026-12-23 ("accepted with your recommendations"):
+- [x] Link address: tracked and confirmation links are built from the API's public address.
+- [x] Slack confirmation: a "Confirm" button in the message, received at a new Slack interactivity address; emoji reactions stay as a fallback.
+- [x] Channels with no partner: the channel confirms for itself.
+- [x] Partner replies: carried to the spec with a recommendation (a switch on each channel, plus one "see replies on all channels of this connection" action, and a note on what each platform needs). The owner may change it at the spec gate.
+- [x] Campaign scope: attach from the composer and from the campaign, show the campaign on the announcement, status change, simple totals. Timeline with conflict detection and campaign templates are a later unit.
+- [x] Reminder sender name on Telegram: the organisation name as the first line, as announcements do.
 
 ## Acceptance
 - The owner can click through Reminders, Announcements and the in-app links with no reload, and clicks a tracked link and an email
