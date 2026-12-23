@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -51,3 +51,7 @@ First, the api: picture storage becomes a shared helper, two new routes upload a
 - Manual: the browser walk-through in step 7.
 
 ## Deviations log
+- 2026-12-23: Logo upload and remove use `requireOrgAdmin` (same Org Owner and Org Admin rule) instead of `requireBrandingEditAccess`, because that middleware reads the body as JSON and would consume a multipart upload.
+- 2026-12-23: The route cases for the Telegram picture live in `telegram-picture-route.test.ts` and the logo routes and Slack warning in `branding-logo-route.test.ts`, next to `org-logo.test.ts` and `telegram-picture.test.ts`; `branding-slack-warning.test.ts` is folded into the last.
+- 2026-12-23: The worker test `logo-senders.test.ts` adds the Teams case only; the Slack sender already has a test for the logo (`slack-sender.test.ts`, "passes branding username and icon_url").
+- 2026-12-23: `branding-access-rules.test.ts` fake database gained the Slack connection lookup (own commit, no assertion changed).

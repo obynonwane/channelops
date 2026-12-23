@@ -1,0 +1,55 @@
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+
+const REQUIRED = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'] as const;
+
+export function storageConfigured(): boolean {
+  return REQUIRED.every((k) => !!process.env[k]);
+}
+
+export function getR2Client(): S3Client {
+  const accountId = process.env['R2_ACCOUNT_ID'];
+  const accessKeyId = process.env['R2_ACCESS_KEY_ID'];
+  const secretAccessKey = process.env['R2_SECRET_ACCESS_KEY'];
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    throw new Error('R2_NOT_CONFIGURED');
+  }
+  return new S3Client({
+    region: 'auto',
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+}
+
+/** The address a browser or Slack can fetch the object from; needs a public bucket or `R2_PUBLIC_URL`. */
+export function publicUrlFor(key: string): string {
+  const publicBase = process.env['R2_PUBLIC_URL'];
+  if (publicBase) return `${publicBase}/${key}`;
+  return `https://${process.env['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com/${process.env['R2_BUCKET_NAME']}/${key}`;
+}
+
+export async function putObject(
+  key: string,
+  body: Buffer,
+  contentType: string,
+  contentDisposition?: string,
+): Promise<void> {
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: process.env['R2_BUCKET_NAME']!,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ...(contentDisposition && { ContentDisposition: contentDisposition }),
+    }),
+  );
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: process.env['R2_BUCKET_NAME']!, Key: key }));
+}
+
+export async function getObjectBytes(key: string): Promise<Buffer> {
+  const out = await getR2Client().send(new GetObjectCommand({ Bucket: process.env['R2_BUCKET_NAME']!, Key: key }));
+  if (!out.Body) throw new Error('Empty object');
+  return Buffer.from(await out.Body.transformToByteArray());
+}

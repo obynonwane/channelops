@@ -13,6 +13,8 @@ import {
   setOrgEmailDomainVerified,
   updateOrgBranding,
 } from '../repositories/orgs.js';
+import { getPlatformConnectionsByOrg } from '../repositories/platform-connections.js';
+import { logoIsStoredJpeg, removeOrgLogo, slackNeedsReconnect, uploadOrgLogo } from '../services/org-logo.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -40,8 +42,37 @@ brandingRoute.get('/', async (c) => {
       emailDomainVerified: org.emailDomainVerified,
       customDomain: org.customDomain,
       plan: org.plan,
+      logoIsJpeg: logoIsStoredJpeg(orgId, org.logoUrl),
+      slackNeedsReconnect: slackNeedsReconnect(await getPlatformConnectionsByOrg(db, orgId, 'slack')),
     },
   });
+});
+
+// ── POST / DELETE /api/branding/logo ─────────────────────────────────────────
+
+const requireLogoEditor = requireOrgAdmin('Only Org Owners and Org Admins can change branding');
+
+brandingRoute.post('/logo', requireLogoEditor, async (c) => {
+  let form: FormData;
+  try {
+    form = await c.req.formData();
+  } catch {
+    return c.json({ error: 'Choose a picture to upload.' }, 400);
+  }
+  const file = form.get('file');
+  if (!(file instanceof File)) return c.json({ error: 'Choose a picture to upload.' }, 400);
+  const result = await uploadOrgLogo(getDb(), c.get('orgId'), {
+    type: file.type,
+    size: file.size,
+    bytes: Buffer.from(await file.arrayBuffer()),
+  });
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  return c.json({ logoUrl: result.logoUrl }, 201);
+});
+
+brandingRoute.delete('/logo', requireLogoEditor, async (c) => {
+  await removeOrgLogo(getDb(), c.get('orgId'));
+  return c.body(null, 204);
 });
 
 // ── PATCH /api/branding ──────────────────────────────────────────────────────

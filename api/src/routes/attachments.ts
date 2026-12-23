@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import type { S3Client } from '@aws-sdk/client-s3';
+import { PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getR2Client, publicUrlFor } from '../lib/object-storage.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -19,20 +21,6 @@ const ALLOWED_TYPES = new Set([
   'text/plain',
 ]);
 const MAX_SIZE = 25 * 1024 * 1024; // 25MB per PRD §8.7
-
-function getR2Client(): S3Client {
-  const accountId = process.env['R2_ACCOUNT_ID'];
-  const accessKeyId = process.env['R2_ACCESS_KEY_ID'];
-  const secretAccessKey = process.env['R2_SECRET_ACCESS_KEY'];
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    throw new Error('R2_NOT_CONFIGURED');
-  }
-  return new S3Client({
-    region: 'auto',
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-}
 
 // POST /api/attachments/upload
 attachmentsRoute.post('/upload', async (c) => {
@@ -103,11 +91,7 @@ attachmentsRoute.post('/upload', async (c) => {
     return c.json({ error: 'Upload failed — please try again' }, 500);
   }
 
-  // Public URL — requires R2 bucket to have public access or a custom domain
-  const accountId = process.env['R2_ACCOUNT_ID']!;
-  const url = process.env['R2_PUBLIC_URL']
-    ? `${process.env['R2_PUBLIC_URL']}/${key}`
-    : `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`;
+  const url = publicUrlFor(key);
 
   return c.json(
     {
