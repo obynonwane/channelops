@@ -5,15 +5,17 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { logActivity } from '../services/activity.js';
-import { campaignsPage } from '../services/small-lists.js';
+import { announcementsWithoutCampaignPage, campaignsPage } from '../services/small-lists.js';
+import { CAMPAIGN_OTHER_SPACE } from '../services/campaign-links.js';
 import type { HonoEnv } from '../hono-types.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import {
-  addCampaignAnnouncement,
+  campaignTotals,
   createCampaign,
   deleteCampaign,
   getCampaign,
   listCampaignAnnouncements,
+  moveCampaignAnnouncement,
   removeCampaignAnnouncement,
   updateCampaign,
 } from '../repositories/campaigns.js';
@@ -81,8 +83,20 @@ campaignsRoute.get('/:id', async (c) => {
   const campaign = await getCampaign(db, orgId, id);
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  const items = await listCampaignAnnouncements(db, orgId, id);
-  return c.json({ campaign, announcements: items });
+  const [items, totals] = await Promise.all([listCampaignAnnouncements(db, orgId, id), campaignTotals(db, orgId, id)]);
+  return c.json({ campaign, announcements: items, totals });
+});
+
+// GET /api/campaigns/:id/available-announcements — drafts and sent announcements in the campaign's Space that are in no campaign.
+campaignsRoute.get('/:id/available-announcements', zValidator('query', pageQuery), async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const campaign = await getCampaign(db, orgId, c.req.param('id'));
+  if (!campaign) return c.json({ error: 'Not found' }, 404);
+  const page = await announcementsWithoutCampaignPage(db, orgId, campaign.spaceId, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ announcements: items, ...rest });
 });
 
 // PUT /api/campaigns/:id
@@ -145,7 +159,9 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
   const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
 
-  const item = await addCampaignAnnouncement(db, campaignId, announcementId, sendOrder ?? 0);
+  if (ann.spaceId !== campaign.spaceId) return c.json({ error: CAMPAIGN_OTHER_SPACE }, 400);
+
+  const item = await moveCampaignAnnouncement(db, campaignId, announcementId, sendOrder);
   return c.json({ item }, 201);
 });
 

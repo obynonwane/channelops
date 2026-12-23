@@ -50,6 +50,8 @@ import {
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
+import { checkCampaignFor, setAnnouncementCampaign } from '../services/campaign-links.js';
+import { getAnnouncementCampaign } from '../repositories/campaigns.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
@@ -102,14 +104,21 @@ const createSchema = z.object({
   emailSubject: z.string().max(200).optional(),
   emailDomainId: z.string().uuid().optional(),
   attachmentUrls: z.array(z.string().url()).max(5).optional(),
+  campaignId: z.string().uuid().optional(),
 });
 
 // Create a draft.
 announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls } = c.req.valid('json');
+  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls, campaignId } =
+    c.req.valid('json');
   const db = getDb();
+
+  if (campaignId) {
+    const refused = await checkCampaignFor(db, orgId, spaceId, campaignId);
+    if (refused) return c.json({ error: refused.error }, refused.status);
+  }
 
   try {
     const announcement = await createDraft(db, {
@@ -123,6 +132,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
+    if (campaignId) await setAnnouncementCampaign(db, announcement.id, campaignId);
     await logActivity(db, {
       orgId,
       actorId: userId,
@@ -178,8 +188,9 @@ announcementsRoute.get('/:id', async (c) => {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
     const canDraft = await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
+    const campaign = await getAnnouncementCampaign(db, orgId, id);
     return c.json({
-      announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId), canDraft },
+      announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId), canDraft, campaign },
     });
   } catch {
     return c.json({ error: 'Failed to load announcement' }, 500);
@@ -200,6 +211,7 @@ const updateSchema = z.object({
   audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),
   audienceIds: z.array(z.string().uuid()).max(500).optional(),
   channelIds: z.array(z.string().uuid()).max(5000).optional(),
+  campaignId: z.string().uuid().nullable().optional(),
 });
 
 type DraftUpdate = z.infer<typeof updateSchema>;
@@ -241,10 +253,15 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   }
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);
+  if (body.campaignId) {
+    const wrong = await checkCampaignFor(db, orgId, announcement.spaceId, body.campaignId);
+    if (wrong) return c.json({ error: wrong.error }, wrong.status);
+  }
 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
   const updated = await updateAnnouncement(db, id, orgId, draftChanges(body));
+  if (body.campaignId !== undefined) await setAnnouncementCampaign(db, id, body.campaignId);
   await logActivity(db, {
     orgId,
     actorId: userId,

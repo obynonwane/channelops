@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { campaigns as campaignsApi } from '../../../lib/api';
 import { usePagedList } from '../../../lib/use-paged-list';
 import ShowMore from '../../../components/ShowMore';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
+import CampaignDetailView, { type CampaignDetail } from '../../../components/CampaignDetailView';
 
 type Campaign = {
   id: string;
@@ -15,18 +16,6 @@ type Campaign = {
   spaceId: string;
   createdAt: string;
   announcementCount: number;
-};
-
-type CampaignDetail = {
-  campaign: { id: string; name: string; description: string | null; status: string };
-  announcements: {
-    id: string;
-    announcementId: string;
-    sendOrder: number;
-    title: string;
-    status: string;
-    createdAt: string;
-  }[];
 };
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
@@ -95,6 +84,12 @@ export default function CampaignsPage() {
     }
   }
 
+  useEffect(() => {
+    const open = new URLSearchParams(window.location.search).get('open');
+    if (open) void openDetail(open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the campaign named in the address once, on arrival
+  }, []);
+
   async function create() {
     if (!form.name.trim()) {
       setFormError('Campaign name is required.');
@@ -118,186 +113,21 @@ export default function CampaignsPage() {
     }
   }
 
-  async function moveItem(campaignId: string, annId: string, direction: 'up' | 'down') {
-    if (!selected) return;
-    const idx = selected.announcements.findIndex((a) => a.id === annId);
-    const newOrder = direction === 'up' ? idx - 1 : idx + 1;
-    if (newOrder < 0 || newOrder >= selected.announcements.length) return;
-    await campaignsApi.addAnnouncement(campaignId, selected.announcements[idx]!.announcementId, newOrder);
-    openDetail(campaignId);
-  }
-
-  async function removeItem(campaignId: string, annId: string) {
-    await campaignsApi.removeAnnouncement(campaignId, annId);
-    openDetail(campaignId);
-  }
-
   if (selected) {
-    const { campaign, announcements } = selected;
-    const badge = STATUS_COLORS[campaign.status] ?? STATUS_COLORS['draft']!;
     return (
       <PageContainer>
-        <button
-          onClick={() => setSelected(null)}
-          style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            color: '#6B7280',
-            fontSize: 13,
-            marginBottom: '1rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: 0,
+        <CampaignDetailView
+          detail={selected}
+          onBack={() => {
+            setSelected(null);
+            void paged.refresh();
           }}
-        >
-          ← Back to campaigns
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: 0 }}>{campaign.name}</h1>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 10px',
-              borderRadius: 20,
-              background: badge.bg,
-              color: badge.color,
-              textTransform: 'capitalize',
-            }}
-          >
-            {campaign.status}
-          </span>
-        </div>
-        {campaign.description && (
-          <p style={{ color: '#6B7280', fontSize: 14, marginBottom: '1.5rem' }}>{campaign.description}</p>
-        )}
-
-        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
-          <div
-            style={{
-              padding: '1rem 1.5rem',
-              borderBottom: '1px solid #E5E3DF',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <h2 style={{ fontSize: 15, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>
-              Announcements ({announcements.length})
-            </h2>
-          </div>
-          {announcements.length === 0 && (
-            <div style={{ padding: '3rem', textAlign: 'center' }}>
-              <p style={{ fontSize: 14, color: '#6B7280', margin: '0 0 4px' }}>
-                No announcements in this campaign yet.
-              </p>
-              <p style={{ fontSize: 13, color: '#9CA3AF', margin: 0 }}>
-                Go to Announcements, open one, and add it to this campaign.
-              </p>
-            </div>
-          )}
-          {announcements.map((item, i) => (
-            <div
-              key={item.id}
-              style={{
-                padding: '12px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                borderBottom: i < announcements.length - 1 ? '1px solid #F0EEE9' : 'none',
-              }}
-            >
-              <span
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 6,
-                  background: '#F7F6F3',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: '#6B7280',
-                  flexShrink: 0,
-                }}
-              >
-                {i + 1}
-              </span>
-              <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 13, fontWeight: 500, color: '#0F0E0C', margin: '0 0 2px' }}>{item.title}</p>
-                <p style={{ fontSize: 12, color: '#6B7280', margin: 0, textTransform: 'capitalize' }}>{item.status}</p>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  disabled={i === 0}
-                  onClick={() => moveItem(campaign.id, item.id, 'up')}
-                  title="Move up"
-                  style={{
-                    background: '#F7F6F3',
-                    border: '1px solid #E5E3DF',
-                    borderRadius: 4,
-                    width: 28,
-                    height: 28,
-                    cursor: 'pointer',
-                    fontSize: 13,
-                    color: '#6B7280',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: i === 0 ? 0.4 : 1,
-                  }}
-                >
-                  ↑
-                </button>
-                <button
-                  disabled={i === announcements.length - 1}
-                  onClick={() => moveItem(campaign.id, item.id, 'down')}
-                  title="Move down"
-                  style={{
-                    background: '#F7F6F3',
-                    border: '1px solid #E5E3DF',
-                    borderRadius: 4,
-                    width: 28,
-                    height: 28,
-                    cursor: 'pointer',
-                    fontSize: 13,
-                    color: '#6B7280',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: i === announcements.length - 1 ? 0.4 : 1,
-                  }}
-                >
-                  ↓
-                </button>
-                <button
-                  onClick={() => removeItem(campaign.id, item.id)}
-                  title="Remove from campaign"
-                  style={{
-                    background: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    borderRadius: 4,
-                    width: 28,
-                    height: 28,
-                    cursor: 'pointer',
-                    fontSize: 13,
-                    color: '#dc2626',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+          onChanged={() => void openDetail(selected.campaign.id)}
+        />
         {detailLoading && (
-          <div style={{ textAlign: 'center', padding: '1rem', color: '#6B7280', fontSize: 13 }}>Refreshing…</div>
+          <div style={{ textAlign: 'center', padding: '1rem', color: 'var(--color-text-secondary)', fontSize: 13 }}>
+            Refreshing…
+          </div>
         )}
       </PageContainer>
     );
@@ -311,7 +141,7 @@ export default function CampaignsPage() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: '0 0 4px' }}>Campaigns</h1>
           <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>
-            Group announcements into sequences to structure ongoing communication programmes.
+            Group announcements that belong together. An announcement is in one campaign at a time.
           </p>
         </div>
         <button

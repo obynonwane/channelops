@@ -369,6 +369,18 @@ export default function AnnouncementDetailPage() {
             {ANN_STATUS_LABEL[ann.status] ?? ann.status}
             {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
           </p>
+          {ann.campaign && (
+            <p className="text-sm text-slate-600">
+              In campaign:{' '}
+              <Link
+                href={`/campaigns?open=${ann.campaign.id}`}
+                className="underline"
+                style={{ color: 'var(--color-brand)' }}
+              >
+                {ann.campaign.name}
+              </Link>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 md:shrink-0">
           {ann.status === 'draft' && id && currentUserId && (

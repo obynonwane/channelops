@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -95,3 +95,7 @@ Slack button needs the owner to set the Interactivity Request URL on the platfor
 - 2026-12-23 (PR 4): the `deploy/RUNBOOK.md` Slack section is not edited here because it has uncommitted changes of the owner's in their checkout; the Interactivity step is in the PRD and the PR body instead.
 - 2026-12-23 (PR 4): a bad Slack signature on `/interactions` answers 401 as the spec says; the existing `/events` keeps its 403. Both share `lib/slack-signature.ts`.
 - 2026-12-23 (PR 4 review): a channel with no partner has no email address, so the manual "Remind unconfirmed" and the overdue email do not reach it; it is named in the list, the export and the escalation email. Re-posting the confirm control in the channel is not part of this unit.
+- 2026-12-23 (PR 6): the campaign totals count only draft, scheduled and sent announcements (as the spec says); a message waiting for approval, sending, failed or cancelled is in the list but in no total.
+- 2026-12-23 (PR 6): the campaign page's "take out" button sent the link id where the route reads the announcement id, so it never removed anything, and "move" wrote the position over equal values. Both are fixed here (the button sends the announcement id; a move gives every item its own place; additions go to the end).
+- 2026-12-23 (PR 6): the "add an announcement" list is its own paged route, `GET /api/campaigns/:id/available-announcements`, since "in no campaign" cannot be asked of the announcements list.
+- 2026-12-23 (PR 6): the campaign routes check the organisation and, now, the Space, but not the caller's role in the Space, as before; that gap is the same as #528 and is left to it.
