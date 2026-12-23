@@ -13,6 +13,8 @@ import {
   createDraft,
   formatAnnouncement,
   testSendAnnouncement,
+  improveAnnouncement,
+  setPreviewText,
   submitAnnouncement,
   castApprovalVote,
   rejectAnnouncement,
@@ -56,6 +58,7 @@ import { checkCampaignFor, setAnnouncementCampaign } from '../services/campaign-
 import { getAnnouncementCampaign } from '../repositories/campaigns.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
+import { PLATFORMS } from '../types/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 export const announcementsRoute = new Hono<HonoEnv>();
@@ -299,7 +302,7 @@ announcementsRoute.delete('/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// Format — call Claude for all platforms in the space.
+// Format — one Preview per platform from the customer's own text, by fixed rules (no AI).
 announcementsRoute.post('/:id/format', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
@@ -311,6 +314,46 @@ announcementsRoute.post('/:id/format', async (c) => {
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
+});
+
+async function draftingAnnouncement(c: Context<HonoEnv>) {
+  const db = getDb();
+  const announcement = await getAnnouncement(db, c.req.param('id') ?? '', c.get('orgId'));
+  if (!announcement) return { response: c.json({ error: 'Not found' }, 404) };
+  if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
+    return { response: c.json(NOT_DRAFTER, 403) };
+  }
+  return { announcement };
+}
+
+// Improve — the AI's version of the message per platform. Nothing is saved.
+announcementsRoute.post('/:id/improve', async (c) => {
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
+  try {
+    return c.json(await improveAnnouncement(getDb(), c.req.param('id'), c.get('orgId')));
+  } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
+});
+
+const previewTextSchema = z.object({ text: z.string().min(1).max(20000) });
+const previewPlatformSchema = z.enum(PLATFORMS);
+
+// Use this text as one platform's Preview (how the improved version is chosen).
+announcementsRoute.put('/:id/variants/:platform', zValidator('json', previewTextSchema), async (c) => {
+  const platform = previewPlatformSchema.safeParse(c.req.param('platform'));
+  if (!platform.success) return c.json({ error: 'There is no preview for that platform' }, 404);
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
+  try {
+    await setPreviewText(getDb(), c.req.param('id'), c.get('orgId'), platform.data, c.req.valid('json').text);
+    return c.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return c.json({ error: message }, message === 'There is no preview for that platform' ? 404 : 400);
   }
 });
 
