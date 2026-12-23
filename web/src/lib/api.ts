@@ -329,6 +329,17 @@ export type TelegramChannelSummary = {
   isShared?: boolean;
 };
 
+export type ConnectedChannelsOptions = { cursor?: string | undefined; q?: string | undefined };
+
+export type SlackPickerChannel = {
+  id: string;
+  name: string;
+  is_member: boolean;
+  is_private: boolean;
+  is_ext_shared: boolean;
+  added: boolean;
+};
+
 export type PickChannel = {
   id: string;
   name: string;
@@ -433,8 +444,21 @@ export const audiences = {
 // ─── Connectors ────────────────────────────────────────────────────────────
 
 export const connectors = {
+  connectedChannels: (platform: 'slack' | 'telegram', connectionId: string, options: ConnectedChannelsOptions = {}) =>
+    req<{ channels: TelegramChannelSummary[]; nextCursor: string | null; total?: number }>(
+      `/api/connectors/${platform}/connections/${connectionId}/connected-channels${listQueryString(options)}`,
+    ),
   slack: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
+    pickerPage: (connectionId: string, options: ConnectedChannelsOptions = {}) =>
+      req<{ channels: SlackPickerChannel[]; nextCursor: string | null }>(
+        `/api/connectors/slack/connections/${connectionId}/channels${listQueryString(options)}`,
+      ),
+    importChannels: (connectionId: string, body: { channelIds: string[]; audiences: string[] }) =>
+      req<{ imported?: number; skipped?: number }>(`/api/connectors/slack/connections/${connectionId}/channels`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     disconnect: (id: string) =>
       req<{ ok: boolean; tokenRevoked?: boolean; keptForOthers?: boolean }>(`/api/connectors/slack/connections/${id}`, {
         method: 'DELETE',
@@ -471,9 +495,9 @@ export const connectors = {
         sharedWithOthers?: boolean;
       }>(`/api/connectors/telegram/pending/${code}`),
     connections: () =>
-      req<{ connections: { id: string; name: string; channels: TelegramChannelSummary[] }[] }>(
-        '/api/connectors/telegram/connections',
-      ),
+      req<{
+        connections: { id: string; name: string; channels: TelegramChannelSummary[]; channelCount: number }[];
+      }>('/api/connectors/telegram/connections'),
     addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test'; audiences: string[] }) =>
       req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
         method: 'POST',
