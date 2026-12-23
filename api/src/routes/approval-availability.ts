@@ -6,9 +6,10 @@ import {
   findOtherMemberId,
   getApprovalAvailability,
   getUserContact,
-  listOtherMembers,
   setApprovalAvailability,
 } from '../repositories/users.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { otherMembersPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -72,11 +73,9 @@ approvalAvailabilityRoute.patch('/', zValidator('json', patchSchema), async (c) 
 });
 
 // GET /api/approval-availability/org-members — list users that can be set as backup
-approvalAvailabilityRoute.get('/org-members', async (c) => {
-  const userId = c.get('userId');
-  const orgId = c.get('orgId');
-  const db = getDb();
-
-  const members = await listOtherMembers(db, orgId, userId);
-  return c.json({ members });
+approvalAvailabilityRoute.get('/org-members', zValidator('query', pageQuery), async (c) => {
+  const page = await otherMembersPage(getDb(), c.get('orgId'), c.get('userId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ members: items, ...rest });
 });

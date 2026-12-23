@@ -1,15 +1,59 @@
-import { eq, and, ne, asc, sql } from 'drizzle-orm';
+import { eq, and, ne, asc, notExists, sql } from 'drizzle-orm';
 import { spaces, spaceMembers, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
-export async function listSpacesForUser(db: Db, userId: string, orgId: string) {
-  const memberships = await db.query.spaceMembers.findMany({
-    where: eq(spaceMembers.userId, userId),
-    with: { space: true },
-  });
-  return memberships
-    .filter((m) => m.space.orgId === orgId && m.space.status === 'active')
-    .map((m) => ({ ...m.space, myRole: m.role }));
+type Page = { limit: number; after?: PageCursor | undefined };
+
+/** One keyset page of the active Spaces a person belongs to, oldest first, with their role in each. */
+export async function listSpacesForUserPage(db: Db, userId: string, orgId: string, page: Page) {
+  const matching = and(eq(spaceMembers.userId, userId), eq(spaces.orgId, orgId), eq(spaces.status, 'active'));
+  const after = page.after
+    ? sql`(${spaces.createdAt}, ${spaces.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ space: spaces, myRole: spaceMembers.role, sortKey: sql<string>`${spaces.createdAt}::text` })
+      .from(spaceMembers)
+      .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+      .where(and(matching, after))
+      .orderBy(asc(spaces.createdAt), asc(spaces.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(spaceMembers)
+        .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+        .where(matching),
+    ),
+  ]);
+  return { rows: rows.map(({ space, myRole, sortKey }) => ({ ...space, myRole, sortKey })), total };
+}
+
+export async function countSpacesForUser(db: Db, userId: string, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(spaceMembers)
+    .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+    .where(and(eq(spaceMembers.userId, userId), eq(spaces.orgId, orgId), eq(spaces.status, 'active')));
+  return row?.n ?? 0;
+}
+
+export async function isInActiveSpace(db: Db, userId: string, orgId: string, spaceId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: spaces.id })
+    .from(spaceMembers)
+    .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+    .where(
+      and(
+        eq(spaceMembers.userId, userId),
+        eq(spaces.orgId, orgId),
+        eq(spaces.status, 'active'),
+        eq(spaces.id, spaceId),
+      ),
+    )
+    .limit(1);
+  return !!row;
 }
 
 export async function getSpace(db: Db, id: string, orgId: string) {
@@ -44,11 +88,27 @@ export async function createSpace(
   return row;
 }
 
-export async function listActiveSpaces(db: Db, orgId: string) {
-  return db.query.spaces.findMany({
-    where: and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
-    orderBy: asc(spaces.createdAt),
-  });
+/** One keyset page of the organisation's active Spaces, oldest first. */
+export async function listActiveSpacesPage(db: Db, orgId: string, page: Page) {
+  const matching = and(eq(spaces.orgId, orgId), eq(spaces.status, 'active'));
+  const after = page.after
+    ? sql`(${spaces.createdAt}, ${spaces.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ space: spaces, sortKey: sql<string>`${spaces.createdAt}::text` })
+      .from(spaces)
+      .where(and(matching, after))
+      .orderBy(asc(spaces.createdAt), asc(spaces.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(spaces)
+        .where(matching),
+    ),
+  ]);
+  return { rows: rows.map(({ space, sortKey }) => ({ ...space, sortKey })), total };
 }
 
 export async function countActiveSpaces(db: Db, orgId: string): Promise<number> {
@@ -63,6 +123,14 @@ export async function getActiveSpace(db: Db, orgId: string, id: string) {
   return db.query.spaces.findFirst({
     where: and(eq(spaces.id, id), eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
   });
+}
+
+export async function countNonArchivedSpaces(db: Db, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), ne(spaces.status, 'archived')));
+  return row?.n ?? 0;
 }
 
 /** Spaces that are not archived (id and name only). */
@@ -107,8 +175,36 @@ export async function listUserSpaceIds(db: Db, userId: string) {
   });
 }
 
-export async function listSpaceMembers(db: Db, spaceId: string) {
-  return db.query.spaceMembers.findMany({ where: eq(spaceMembers.spaceId, spaceId) });
+/** One keyset page of a Space's people by name, with the name and address of each. */
+export async function listSpaceMembersPage(db: Db, orgId: string, spaceId: string, page: Page) {
+  const sortName = sql<string>`lower(${users.name})`;
+  const matching = and(eq(spaceMembers.spaceId, spaceId), eq(users.orgId, orgId));
+  const after = page.after ? sql`(${sortName}, ${users.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        userId: users.id,
+        name: users.name,
+        email: users.email,
+        role: spaceMembers.role,
+        addedAt: spaceMembers.addedAt,
+        sortKey: sortName,
+      })
+      .from(spaceMembers)
+      .innerJoin(users, eq(users.id, spaceMembers.userId))
+      .where(and(matching, after))
+      .orderBy(asc(sortName), asc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(spaceMembers)
+        .innerJoin(users, eq(users.id, spaceMembers.userId))
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getSpaceMember(db: Db, spaceId: string, userId: string) {
@@ -117,12 +213,34 @@ export async function getSpaceMember(db: Db, spaceId: string, userId: string) {
   });
 }
 
-/** The organisation's people who are not members of the space. */
-export async function listNonMembers(db: Db, orgId: string, spaceId: string) {
-  const members = await listSpaceMembers(db, spaceId);
-  const inSpace = new Set(members.map((m) => m.userId));
-  const everyone = await db.query.users.findMany({ where: eq(users.orgId, orgId) });
-  return everyone.filter((u) => !inSpace.has(u.id));
+/** One keyset page, by name, of the organisation's people who are not members of the space. */
+export async function listNonMembersPage(db: Db, orgId: string, spaceId: string, page: Page) {
+  const sortName = sql<string>`lower(${users.name})`;
+  const matching = and(
+    eq(users.orgId, orgId),
+    notExists(
+      db
+        .select({ id: spaceMembers.id })
+        .from(spaceMembers)
+        .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, users.id))),
+    ),
+  );
+  const after = page.after ? sql`(${sortName}, ${users.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ id: users.id, name: users.name, email: users.email, sortKey: sortName })
+      .from(users)
+      .where(and(matching, after))
+      .orderBy(asc(sortName), asc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
 /** Adds the user to the space with `role`; already being a member is not an error. */

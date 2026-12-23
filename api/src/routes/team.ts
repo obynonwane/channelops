@@ -5,14 +5,9 @@ import { requireOrgAdmin } from '../middleware/space-access.js';
 import { randomBytes } from 'crypto';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb, getOwnerDb } from '../database.js';
-import {
-  listOrgMembers,
-  listPendingInvites,
-  createInvite,
-  revokeInvite,
-  getInviteByToken,
-  getPendingInvite,
-} from '../repositories/team.js';
+import { createInvite, revokeInvite, getInviteByToken, getPendingInvite } from '../repositories/team.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { pendingInvitesPage, teamMembersPage } from '../services/small-lists.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getSpace } from '../repositories/spaces.js';
 import { getUserById, transferOrgOwnership } from '../repositories/users.js';
@@ -45,19 +40,19 @@ async function resolveInviteSpaces(
 }
 
 // GET /api/team — list org members
-teamRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const members = await listOrgMembers(db, orgId);
-  return c.json({ members });
+teamRoute.get('/', zValidator('query', pageQuery), async (c) => {
+  const page = await teamMembersPage(getDb(), c.get('orgId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ members: items, ...rest });
 });
 
 // GET /api/team/invites — list pending invites
-teamRoute.get('/invites', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const invites = await listPendingInvites(db, orgId);
-  return c.json({ invites });
+teamRoute.get('/invites', zValidator('query', pageQuery), async (c) => {
+  const page = await pendingInvitesPage(getDb(), c.get('orgId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ invites: items, ...rest });
 });
 
 const inviteSchema = z.object({

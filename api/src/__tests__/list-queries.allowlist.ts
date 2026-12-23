@@ -5,17 +5,7 @@ export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
   'The connections of one platform in one org: one per workspace or bot, a handful by nature': [
     'listConnectionSummariesByOrg',
   ],
-  'Capped and paged in DEV-156 PR 8b (Spaces and Team)': [
-    'listActiveSpaces',
-    'listNonArchivedSpaces',
-    'listNonMembers',
-    'listOrgMembers',
-    'listOrgUsers',
-    'listOtherMembers',
-    'listPendingInvites',
-    'listSpaceMembers',
-    'listSpacesForUser',
-  ],
+  'Acts on every active Space of the organisation (cross-Space send)': ['listNonArchivedSpaces'],
   'Paged in DEV-156 PR 9 (staff admin)': ['listOrgMembersForStaff', 'listOrgsForStaff'],
   'Rows that belong to one parent (an announcement, reminder, partner, connection or hold) and can still be large: reviewed in the follow-up issue':
     [

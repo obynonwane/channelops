@@ -1,33 +1,72 @@
-import { eq, and, isNull, gt } from 'drizzle-orm';
+import { eq, and, asc, desc, isNull, gt, sql } from 'drizzle-orm';
 import { users, baUser, orgs, spaces, orgInvites, orgInviteSpaces, spaceMembers } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
-export async function listOrgMembers(db: Db, orgId: string) {
-  return db.query.users.findMany({
-    where: and(eq(users.orgId, orgId), isNull(users.deactivatedAt)),
-    columns: {
-      id: true,
-      name: true,
-      email: true,
-      orgRole: true,
-      createdAt: true,
-    },
-  });
+type Page = { limit: number; after?: PageCursor | undefined };
+
+/** One keyset page of the organisation's active people by name. */
+export async function listOrgMembersPage(db: Db, orgId: string, page: Page) {
+  const sortName = sql<string>`lower(${users.name})`;
+  const matching = and(eq(users.orgId, orgId), isNull(users.deactivatedAt));
+  const after = page.after ? sql`(${sortName}, ${users.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        orgRole: users.orgRole,
+        createdAt: users.createdAt,
+        sortKey: sortName,
+      })
+      .from(users)
+      .where(and(matching, after))
+      .orderBy(asc(sortName), asc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
-export async function listPendingInvites(db: Db, orgId: string) {
-  const now = new Date();
-  return db
-    .select({
-      id: orgInvites.id,
-      email: orgInvites.email,
-      orgRole: orgInvites.orgRole,
-      invitedBy: orgInvites.invitedBy,
-      expiresAt: orgInvites.expiresAt,
-      createdAt: orgInvites.createdAt,
-    })
-    .from(orgInvites)
-    .where(and(eq(orgInvites.orgId, orgId), isNull(orgInvites.acceptedAt), gt(orgInvites.expiresAt, now)));
+/** One keyset page of invitations that are neither accepted nor expired, newest first. */
+export async function listPendingInvitesPage(db: Db, orgId: string, page: Page) {
+  const matching = and(
+    eq(orgInvites.orgId, orgId),
+    isNull(orgInvites.acceptedAt),
+    gt(orgInvites.expiresAt, new Date()),
+  );
+  const after = page.after
+    ? sql`(${orgInvites.createdAt}, ${orgInvites.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: orgInvites.id,
+        email: orgInvites.email,
+        orgRole: orgInvites.orgRole,
+        invitedBy: orgInvites.invitedBy,
+        expiresAt: orgInvites.expiresAt,
+        createdAt: orgInvites.createdAt,
+        sortKey: sql<string>`${orgInvites.createdAt}::text`,
+      })
+      .from(orgInvites)
+      .where(and(matching, after))
+      .orderBy(desc(orgInvites.createdAt), desc(orgInvites.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(orgInvites)
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getInviteByToken(db: Db, token: string) {

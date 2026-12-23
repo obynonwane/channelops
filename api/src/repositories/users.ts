@@ -1,7 +1,8 @@
-import { eq, and, ilike, isNull, ne, sql, TransactionRollbackError } from 'drizzle-orm';
+import { eq, and, asc, ilike, isNull, ne, sql, TransactionRollbackError } from 'drizzle-orm';
 import { users } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
 import type { Db } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export async function getUserOrgRole(db: Db, userId: string, orgId: string) {
   return db.query.users.findFirst({
@@ -105,11 +106,31 @@ export async function setApprovalAvailability(
     .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
 }
 
-export async function listOtherMembers(db: Db, orgId: string, exceptUserId: string) {
-  return db.query.users.findMany({
-    where: and(eq(users.orgId, orgId), ne(users.id, exceptUserId)),
-    columns: { id: true, name: true, email: true, orgRole: true },
-  });
+/** One keyset page, by name, of everyone in the organisation except one person. */
+export async function listOtherMembersPage(
+  db: Db,
+  orgId: string,
+  exceptUserId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const sortName = sql<string>`lower(${users.name})`;
+  const matching = and(eq(users.orgId, orgId), ne(users.id, exceptUserId));
+  const after = page.after ? sql`(${sortName}, ${users.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ id: users.id, name: users.name, email: users.email, orgRole: users.orgRole, sortKey: sortName })
+      .from(users)
+      .where(and(matching, after))
+      .orderBy(asc(sortName), asc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
 /** Both role changes or neither; false when the roles are no longer owner and admin. */
@@ -139,11 +160,27 @@ export async function getUserInOrg(db: Db, orgId: string, userId: string) {
   return db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.orgId, orgId)) });
 }
 
-/** Users of the organisation, or only the one whose email matches (case-insensitive) when `email` is given. */
-export async function listOrgUsers(db: Db, orgId: string, email?: string) {
-  return db.query.users.findMany({
-    where: email ? and(eq(users.orgId, orgId), ilike(users.email, email)) : eq(users.orgId, orgId),
-  });
+/** SCIM reads by position: `count` users from `offset` (by creation time), with how many match in all. */
+export async function listOrgUsersForScim(
+  db: Db,
+  orgId: string,
+  page: { offset: number; limit: number; email?: string | undefined },
+) {
+  const matching = page.email ? and(eq(users.orgId, orgId), ilike(users.email, page.email)) : eq(users.orgId, orgId);
+  const [rows, [totals]] = await Promise.all([
+    db
+      .select()
+      .from(users)
+      .where(matching)
+      .orderBy(asc(users.createdAt), asc(users.id))
+      .limit(page.limit)
+      .offset(page.offset),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(matching),
+  ]);
+  return { rows, total: totals?.n ?? 0 };
 }
 
 /** Cross-organisation: the user with this email in any organisation. SCIM provisioning uses it to refuse an address another organisation owns. */

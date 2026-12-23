@@ -9,7 +9,7 @@ import {
   listPendingRequests,
   markNotified,
 } from '../repositories/space-join-requests.js';
-import { getSpaceMember, listSpacesForUser, listUserSpaceIds } from '../repositories/spaces.js';
+import { getSpaceMember, isInActiveSpace, listUserSpaceIds } from '../repositories/spaces.js';
 import { getUserInOrg, markSpaceChosen } from '../repositories/users.js';
 import { isOrgAdmin } from '../lib/space-access.js';
 import type { Db } from '../db/index.js';
@@ -113,8 +113,7 @@ export async function listRequestsToDecide(db: Db, orgId: string, userId: string
 
 /** Records the first-sign-in choice. False when the person is not in that Space. */
 export async function chooseSpace(db: Db, orgId: string, userId: string, spaceId: string): Promise<boolean> {
-  const mine = await listSpacesForUser(db, userId, orgId);
-  if (!mine.some((s) => s.id === spaceId)) return false;
+  if (!(await isInActiveSpace(db, userId, orgId, spaceId))) return false;
   await markSpaceChosen(db, userId, orgId);
   return true;
 }

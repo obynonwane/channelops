@@ -21,7 +21,7 @@ import {
   createOrgUser,
   findUserByEmailAcrossOrgs,
   getUserInOrg,
-  listOrgUsers,
+  listOrgUsersForScim,
   updateOrgUser,
 } from '../repositories/users.js';
 import { startSeatAllowance } from '../services/allowance.js';
@@ -94,19 +94,22 @@ scimRoute.get('/', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const db = getDb();
 
-  const startIndex = parseInt(c.req.query('startIndex') ?? '1', 10);
-  const count = parseInt(c.req.query('count') ?? '100', 10);
+  const startIndex = Math.max(1, parseInt(c.req.query('startIndex') ?? '1', 10) || 1);
+  const count = Math.min(200, Math.max(0, parseInt(c.req.query('count') ?? '100', 10) || 0));
   const filter = c.req.query('filter') ?? '';
 
   // Basic filter: userName eq "email@example.com"
   const emailMatch = filter.match(/userName\s+eq\s+"([^"]+)"/i);
 
-  const allUsers = await listOrgUsers(db, orgId, emailMatch?.[1]);
-  const page = allUsers.slice(startIndex - 1, startIndex - 1 + count);
+  const { rows: page, total } = await listOrgUsersForScim(db, orgId, {
+    offset: startIndex - 1,
+    limit: count,
+    email: emailMatch?.[1],
+  });
 
   return c.json({
     schemas: [SCIM_LIST_SCHEMA],
-    totalResults: allUsers.length,
+    totalResults: total,
     startIndex,
     itemsPerPage: page.length,
     Resources: page.map(toScimUser),

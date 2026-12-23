@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getDb, getOwnerDb } from '../database.js';
 import { getSpaceChosenAt, getUserOrgRole, getUserTourSeen, markTourSeen } from '../repositories/users.js';
 import { mfaSetupRequired } from '../repositories/two-factor.js';
-import { listSpacesForUser } from '../repositories/spaces.js';
+import { countSpacesForUser } from '../repositories/spaces.js';
 import { chooseSpace } from '../services/space-join-requests.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -18,7 +18,7 @@ meRoute.get('/', async (c) => {
   const db = getDb();
   const user = await getUserOrgRole(db, userId, orgId);
   const chosenAt = await getSpaceChosenAt(db, userId, orgId);
-  const hasSpace = (await listSpacesForUser(db, userId, orgId)).length > 0;
+  const hasSpace = (await countSpacesForUser(db, userId, orgId)) > 0;
   return c.json({
     orgRole: user?.orgRole ?? null,
     tourSeen: await getUserTourSeen(db, userId, orgId),
