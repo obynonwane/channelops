@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { reminders as api, type ReminderConfig } from '../../../lib/api';
 import { fmtDate } from '../../../lib/fmt';
 import { useSpace } from '../../../contexts/SpaceContext';
@@ -58,12 +59,13 @@ function fmtInterval(hours: number): string {
 }
 
 function ReminderRow({ reminder: r }: { reminder: ReminderConfig }) {
+  const router = useRouter();
   return (
     <tr
       className="table-row"
       style={{ cursor: 'pointer' }}
       onClick={() => {
-        window.location.href = `/reminders/${r.id}`;
+        router.push(`/reminders/${r.id}`);
       }}
     >
       <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>
@@ -76,7 +78,9 @@ function ReminderRow({ reminder: r }: { reminder: ReminderConfig }) {
             maxWidth: 320,
           }}
         >
-          {r.title}
+          <Link href={`/reminders/${r.id}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}>
+            {r.title}
+          </Link>
         </span>
       </td>
       <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>

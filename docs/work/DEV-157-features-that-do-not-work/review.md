@@ -1,0 +1,22 @@
+---
+stage: review
+status: in-progress
+author: Claude (for the owner)
+created: 2026-12-23
+---
+
+# Review: Features that look finished but do not work
+
+## PR 1: Navigation (#523)
+
+`/code-review high 523`. 7 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The campaign migration cannot keep "the newest" link: the join table has no timestamp | Fixed in the spec and plan: keep the link of the most recently created campaign, tie-break by link id, log the count |
+| 2 | A nullable `partner_id` also breaks `ack_escalation_events.partner_id` (NOT NULL) and readers in analytics, channel-stats and the worker | Fixed in the spec and plan: the escalation table gets a nullable partner with a channel; the reader list is complete |
+| 3 | A deleted channel (`ON DELETE SET NULL`) leaves a partnerless row with no name | Fixed in the spec and plan: `channel_label` snapshot on the row |
+| 4 | `PATCH /api/channels/monitor` would be read as a channel id by `PATCH /:channelId` | Fixed in the spec and plan: registered first, with a test |
+| 5 | After the first check `AuthGuard` no longer checks the session on page changes; raw-`fetch` pages would not redirect on 401 | Accepted: the api client redirects on any 401, which covers the app; the few raw-fetch pages show their own error. The session is still checked on a first load |
+| 6 | A failed `auth.me()` kept the guard unsettled, so every click repeated the calls | Fixed: a failed profile read counts as checked for the rest of the mount |
+| 7 | The spec still named one migration 0111 where the plan has 0111 and 0112 | Fixed in the spec |

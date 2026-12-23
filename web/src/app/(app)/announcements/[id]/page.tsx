@@ -57,9 +57,9 @@ function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS;
         </p>
         <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
           The delivery log below shows each channel. Partner replies are in{' '}
-          <a href="/conversations" style={{ color: 'var(--color-brand)', textDecoration: 'underline' }}>
+          <Link href="/conversations" style={{ color: 'var(--color-brand)', textDecoration: 'underline' }}>
             Conversations
-          </a>
+          </Link>
           .
         </p>
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { announcements as api, type Announcement } from '../../../lib/api';
 import { fmtDate } from '../../../lib/fmt';
 import { useSpace } from '../../../contexts/SpaceContext';
@@ -83,12 +84,13 @@ function DeliveryLine({ row }: { row: Announcement }) {
 }
 
 function AnnouncementRow({ row }: { row: Announcement }) {
+  const router = useRouter();
   return (
     <tr
       className="table-row"
       style={{ cursor: 'pointer' }}
       onClick={() => {
-        window.location.href = `/announcements/${row.id}`;
+        router.push(`/announcements/${row.id}`);
       }}
     >
       <td
@@ -96,7 +98,9 @@ function AnnouncementRow({ row }: { row: Announcement }) {
         style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}
       >
         <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {row.title}
+          <Link href={`/announcements/${row.id}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit' }}>
+            {row.title}
+          </Link>
         </span>
         <DeliveryLine row={row} />
       </td>

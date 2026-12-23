@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { brandedReach } from '../../../../lib/api';
 import type { BrandedReachSubscription } from '../../../../lib/api';
@@ -303,9 +304,9 @@ export default function BrandedReachPage() {
           ) : (
             <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
               Manage in{' '}
-              <a href="/settings/billing" style={{ color: 'var(--color-brand)' }}>
+              <Link href="/settings/billing" style={{ color: 'var(--color-brand)' }}>
                 Billing settings
-              </a>
+              </Link>
             </span>
           )}
         </div>
@@ -335,9 +336,9 @@ export default function BrandedReachPage() {
             <div style={{ fontSize: 14, color: 'var(--color-text)', fontWeight: 500 }}>Show logo in header</div>
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
               Displays your logo (set in{' '}
-              <a href="/settings/branding" style={{ color: 'var(--color-brand)' }}>
+              <Link href="/settings/branding" style={{ color: 'var(--color-brand)' }}>
                 Branding
-              </a>
+              </Link>
               )
             </div>
           </div>

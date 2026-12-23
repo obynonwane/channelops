@@ -17,8 +17,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const choiceChecked = useRef(false);
+  const settled = useRef(false);
 
   useEffect(() => {
+    if (settled.current) return;
+    let setupPending = false;
     auth
       .session()
       .then(async (s) => {
@@ -36,9 +39,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           });
           if (res.ok) {
             const data = (await res.json()) as { orgSetupComplete: boolean };
-            if (!data.orgSetupComplete && pathname !== '/setup') {
-              router.replace('/setup');
-              return;
+            if (!data.orgSetupComplete) {
+              setupPending = true;
+              if (pathname !== '/setup') {
+                router.replace('/setup');
+                return;
+              }
             }
           }
         } catch {
@@ -57,8 +63,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           }
         } catch {
           /* non-fatal: never lock someone out because this check failed */
+          choiceChecked.current = true;
         }
 
+        settled.current = !setupPending && choiceChecked.current;
         setReady(true);
       })
       .catch(() => {
