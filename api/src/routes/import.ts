@@ -1,3 +1,4 @@
+import { normaliseTags } from '../services/partner-tags.js';
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -112,10 +113,7 @@ importRoute.post('/:spaceId/partners', requireSpaceInOrg, async (c) => {
           ...(col(headers, row, 'email') && { contactEmail: col(headers, row, 'email') }),
           ...(col(headers, row, 'phone') && { phone: col(headers, row, 'phone') }),
           ...(col(headers, row, 'tags') && {
-            tags: col(headers, row, 'tags')
-              .split(';')
-              .map((t) => t.trim())
-              .filter(Boolean),
+            tags: normaliseTags(col(headers, row, 'tags')),
           }),
         },
       });

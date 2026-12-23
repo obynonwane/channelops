@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getDb } from '../database.js';
 import { partners } from '../db/index.js';
+import { findPartnersByContactEmail } from '../repositories/dsar.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -77,6 +78,19 @@ describe('GET /api/partners/tags', () => {
     expect((await suggestions(org, other.spaceId)).status).toBe(404);
   });
 
+  it('counts a partner once per tag, whatever the capitals, and skips empty entries', async () => {
+    await getDb()
+      .insert(partners)
+      .values([
+        { orgId: org.orgId, spaceId: org.spaceId, name: 'D1', meta: { tags: ['dup', 'dup', null, ' '] } },
+        { orgId: org.orgId, spaceId: org.spaceId, name: 'D2', meta: { tags: ['Dup'] } },
+      ]);
+    const tags = (await suggestions()).body.tags;
+    expect(tags.filter((t) => t.tag.toLowerCase() === 'dup')).toHaveLength(1);
+    expect(tags.find((t) => t.tag.toLowerCase() === 'dup')?.count).toBe(2);
+    expect(tags.every((t) => typeof t.tag === 'string' && t.tag.trim() !== '')).toBe(true);
+  });
+
   it('returns at most 50 tags', async () => {
     await getDb()
       .insert(partners)
@@ -93,6 +107,11 @@ describe('GET /api/partners/tags', () => {
 });
 
 describe('contact email of imported partners', () => {
+  it('finds an earlier-imported partner by email for a data request', async () => {
+    const found = await findPartnersByContactEmail(getDb(), org.orgId, 'old@acme.com');
+    expect(found.map((p) => p.name)).toEqual(['Old']);
+  });
+
   it('shows an email that an earlier import stored as "email"', async () => {
     const res = await org.call('GET', `/api/partners?spaceId=${org.spaceId}&q=Old`);
     const body = (await res.json()) as { partners: { name: string; contactEmail: string | null }[] };

@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { getSpace } from '../repositories/spaces.js';
+import { canSeeSpace } from '../lib/space-access.js';
 import {
   countPartnerSendsSince,
   createPartner,
@@ -111,7 +112,8 @@ partnersRoute.get('/tags', zValidator('query', z.object({ spaceId: z.string().uu
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
   const db = getDb();
-  if (!(await getSpace(db, spaceId, orgId))) return c.json({ error: 'Space not found' }, 404);
+  const caller = { orgId, userId: c.get('userId'), orgRole: c.get('orgRole') };
+  if (!(await canSeeSpace(db, caller, spaceId))) return c.json({ error: 'Space not found' }, 404);
   return c.json({ tags: await topPartnerTags(db, orgId, spaceId) });
 });
 
@@ -123,7 +125,10 @@ partnersRoute.get(
     const orgId = c.get('orgId');
     const db = getDb();
     const partner = await getVisiblePartner(db, orgId, c.req.param('id'));
-    if (!partner) return c.json({ error: 'Partner not found' }, 404);
+    const caller = { orgId, userId: c.get('userId'), orgRole: c.get('orgRole') };
+    if (!partner || !(await canSeeSpace(db, caller, partner.spaceId))) {
+      return c.json({ error: 'Partner not found' }, 404);
+    }
     const { limit, cursor, q } = c.req.valid('query');
     const after = cursorOf(cursor);
     if (after === 'bad') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);

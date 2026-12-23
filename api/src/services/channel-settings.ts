@@ -31,8 +31,14 @@ export async function refusePatchChannel(
       return { error: 'You do not have access to change this channel.', status: 403 };
     }
   }
-  if (body.partnerId && !(await getPartner(db, orgId, body.partnerId))) {
+  if (body.partnerId && !(await partnerFitsChannel(db, orgId, channelId, body.partnerId))) {
     return { error: 'Partner not found', status: 404 };
   }
   return null;
+}
+
+async function partnerFitsChannel(db: Db, orgId: string, channelId: string, partnerId: string): Promise<boolean> {
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner || (partner.meta as { suppressed?: unknown } | null)?.suppressed === true) return false;
+  return (await listChannelSpaceIds(db, channelId)).includes(partner.spaceId);
 }

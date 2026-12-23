@@ -161,14 +161,15 @@ export const TAG_SUGGESTION_LIMIT = 50;
 /** The tags used by a Space's partners, most used first. Removed partners and metadata that is not a list are left out. */
 export async function topPartnerTags(db: Db, orgId: string, spaceId: string) {
   const rows = await db.execute(sql`
-    select t.tag as tag, count(*)::int as count
+    select min(t.tag) as tag, count(distinct ${partners.id})::int as count
     from ${partners}
     cross join lateral jsonb_array_elements_text(
       case when jsonb_typeof(${partners.meta}->'tags') = 'array' then ${partners.meta}->'tags' else '[]'::jsonb end
     ) as t(tag)
     where ${partners.orgId} = ${orgId} and ${partners.spaceId} = ${spaceId} and ${partnerNotRemoved()}
-    group by t.tag
-    order by count(*) desc, t.tag asc
+      and btrim(t.tag) <> ''
+    group by lower(btrim(t.tag))
+    order by count(distinct ${partners.id}) desc, lower(btrim(t.tag)) asc
     limit ${TAG_SUGGESTION_LIMIT}`);
   return rows as unknown as { tag: string; count: number }[];
 }

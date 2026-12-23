@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getDb } from '../database.js';
-import { channelSpaceAssignments, channels, platformConnections } from '../db/index.js';
+import { channelSpaceAssignments, channels, partners, platformConnections, spaces } from '../db/index.js';
 import {
   addTestMember,
   createTestPartner,
@@ -43,6 +43,31 @@ afterAll(async () => {
   await removeTestOrg(org);
 }, 60_000);
 
+describe('linking a partner', () => {
+  it('refuses a partner of another Space of the organisation, and a removed partner', async () => {
+    const db = getDb();
+    const [space2] = await db
+      .insert(spaces)
+      .values({ orgId: org.orgId, name: 'Second', createdBy: org.userId })
+      .returning({ id: spaces.id });
+    const [elsewhere] = await db
+      .insert(partners)
+      .values({ orgId: org.orgId, spaceId: space2!.id, name: 'Elsewhere' })
+      .returning({ id: partners.id });
+    const [gone] = await db
+      .insert(partners)
+      .values({ orgId: org.orgId, spaceId: org.spaceId, name: 'Gone', meta: { suppressed: true } })
+      .returning({ id: partners.id });
+    expect((await patch(org.call, { partnerId: elsewhere!.id })).status).toBe(404);
+    expect((await patch(org.call, { partnerId: gone!.id })).status).toBe(404);
+
+    const tags = await members['space_viewer']!.call('GET', `/api/partners/tags?spaceId=${space2!.id}`);
+    expect(tags.status).toBe(404);
+    const linkable = await members['space_viewer']!.call('GET', `/api/partners/${elsewhere!.id}/linkable-channels`);
+    expect(linkable.status).toBe(404);
+  });
+});
+
 describe('PATCH /api/channels/:id env and partnerId', () => {
   it('lets the Org Owner make a channel a test channel and back', async () => {
     expect((await patch(org.call, { env: 'test' })).status).toBe(200);
@@ -62,7 +87,7 @@ describe('PATCH /api/channels/:id env and partnerId', () => {
     expect((await patch(members[role]!.call, { partnerId })).status).toBe(403);
   });
 
-  it('leaves the other fields as they are today', async () => {
+  it('known gap, backlog #528: any member can still change the other fields', async () => {
     expect((await patch(members['space_viewer']!.call, { name: 'renamed' })).status).toBe(200);
   });
 });
