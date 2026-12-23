@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -228,9 +229,9 @@ export default function WhatsAppTemplatesPage() {
         </h1>
         <p style={{ color: '#6B7280' }}>
           No WhatsApp connections found. Connect a WhatsApp number in{' '}
-          <a href="/settings/integrations" style={{ color: '#C84000' }}>
+          <Link href="/settings/integrations" style={{ color: '#C84000' }}>
             Integrations
-          </a>{' '}
+          </Link>{' '}
           first.
         </p>
       </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -61,9 +62,9 @@ export default function NotionPickPage() {
 
   return (
     <div className="p-8 max-w-lg">
-      <a href="/settings/crm" className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 mb-6">
+      <Link href="/settings/crm" className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 mb-6">
         ← Back to CRM settings
-      </a>
+      </Link>
 
       <h1 className="text-2xl font-bold mb-1">Choose a Notion database</h1>
       <p className="text-sm text-slate-600 mb-8">
