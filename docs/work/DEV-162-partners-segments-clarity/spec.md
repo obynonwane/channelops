@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
@@ -91,3 +91,7 @@ API and web released together (new route and role check). No worker change, no m
 - Letting a send pick a segment; segment alerts; new segment rules.
 - Role checks on the other fields of the channel route (backlog #528).
 - Changing how test sends are delivered or how credits are charged.
+
+## Owner decisions
+
+Accepted on 2026-12-23 with my recommendations: keep the Live or Test control (requirements 11 to 14) and the "Link a channel" control (requirement 6). Letting a send pick a segment, and segment alerts, go to the backlog.
