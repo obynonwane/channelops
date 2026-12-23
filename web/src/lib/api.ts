@@ -1518,6 +1518,7 @@ export type OrgBranding = {
   emailDomainVerified: boolean;
   customDomain: string | null;
   plan?: string | null;
+  slackNeedsReconnect?: boolean;
 };
 
 export type DnsRecord = {
@@ -1538,8 +1539,40 @@ export type CnameDnsRecord = {
   purpose: string;
 };
 
+async function plainFailure(res: Response, fallback: string): Promise<never> {
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(body.error ?? fallback);
+}
+
 export const branding = {
   get: () => req<{ branding: OrgBranding }>('/api/branding'),
+
+  uploadLogo: async (file: File): Promise<{ logoUrl: string }> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${BASE}/api/branding/logo`, { method: 'POST', credentials: 'include', body: form });
+    if (!res.ok) return plainFailure(res, 'We could not upload the picture. Try again.');
+    return res.json() as Promise<{ logoUrl: string }>;
+  },
+
+  removeLogo: async (): Promise<void> => {
+    const res = await fetch(`${BASE}/api/branding/logo`, { method: 'DELETE', credentials: 'include' });
+    if (!res.ok) await plainFailure(res, 'We could not remove the picture. Try again.');
+  },
+
+  getTelegram: () =>
+    req<{ displayName?: string; aboutText?: string; ownBot?: boolean }>('/api/connectors/telegram/branding'),
+
+  saveTelegram: (body: { displayName: string; aboutText: string }) =>
+    req<{ ok: boolean }>('/api/connectors/telegram/branding', { method: 'PATCH', body: JSON.stringify(body) }),
+
+  setTelegramPicture: async (): Promise<void> => {
+    const res = await fetch(`${BASE}/api/connectors/telegram/branding/picture`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!res.ok) await plainFailure(res, 'Telegram did not accept the picture. Try again, or set it in BotFather.');
+  },
 
   update: (body: Partial<Pick<OrgBranding, 'displayName' | 'logoUrl' | 'emailFromName' | 'customDomain'>>) =>
     req<{ branding: OrgBranding }>('/api/branding', {

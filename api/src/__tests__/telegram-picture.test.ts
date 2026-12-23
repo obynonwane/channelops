@@ -4,7 +4,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 vi.stubEnv('TELEGRAM_BOT_TOKEN', 'shared-token');
 
-const { setTelegramBotPicture } = await import('../services/telegram-connector.js');
+const { setTelegramBotPicture, setTelegramBotBranding } = await import('../services/telegram-connector.js');
 
 beforeEach(() => mockFetch.mockReset());
 
@@ -34,5 +34,24 @@ describe('setTelegramBotPicture', () => {
     });
     const err = await setTelegramBotPicture(Buffer.from('x'), 't').catch((e: unknown) => e);
     expect((err as Error).message).toBe('network down');
+  });
+});
+
+describe('setTelegramBotBranding', () => {
+  it('sends the name and About text to the bot', async () => {
+    mockFetch.mockResolvedValue({ json: async () => ({ ok: true, result: true }) });
+    await setTelegramBotBranding('Acme', 'Hello', 'own-token');
+    const urls = mockFetch.mock.calls.map((c) => String(c[0]));
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        'https://api.telegram.org/botown-token/setMyName',
+        'https://api.telegram.org/botown-token/setMyShortDescription',
+      ]),
+    );
+  });
+
+  it('throws when Telegram refuses either one, so the page does not say Saved', async () => {
+    mockFetch.mockResolvedValue({ json: async () => ({ ok: false, description: 'Unauthorized' }) });
+    await expect(setTelegramBotBranding('Acme', 'Hello', 'own-token')).rejects.toThrow('Unauthorized');
   });
 });

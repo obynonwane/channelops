@@ -37,6 +37,15 @@ beforeEach(() => {
   readStoredLogo.mockResolvedValue({ ok: true, bytes: Buffer.from('jpg'), isJpeg: true });
 });
 
+describe('GET /branding', () => {
+  const get = () => app.request('/t/branding');
+  it('says whether the connection is the organisation’s own bot', async () => {
+    expect(((await (await get()).json()) as { ownBot: boolean }).ownBot).toBe(true);
+    findConnection.mockResolvedValue({ meta: {} });
+    expect(((await (await get()).json()) as { ownBot: boolean }).ownBot).toBe(false);
+  });
+});
+
 describe('POST /branding/picture', () => {
   it('sets the saved JPG logo as the own bot picture with the bot token', async () => {
     const res = await post();

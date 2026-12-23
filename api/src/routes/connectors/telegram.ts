@@ -293,7 +293,11 @@ telegramRoute.get('/branding', orgContext, async (c) => {
 
   const conn = await findConnectionForPlatform(db, orgId, 'telegram');
   const meta = (conn?.meta ?? {}) as Record<string, string>;
-  return c.json({ displayName: meta['brandDisplayName'] ?? '', aboutText: meta['brandAboutText'] ?? '' });
+  return c.json({
+    displayName: meta['brandDisplayName'] ?? '',
+    aboutText: meta['brandAboutText'] ?? '',
+    ownBot: !!ownBotTokenOf(conn?.meta),
+  });
 });
 
 // ── PATCH /branding — update bot branding ──────────────────────
@@ -312,7 +316,8 @@ telegramRoute.patch(
       try {
         await setTelegramBotBranding(displayName, aboutText, ownToken);
       } catch (err) {
-        return c.json({ error: `Failed to update bot name: ${String(err)}` }, 502);
+        console.error('Telegram bot name failed', err instanceof Error ? err.message : 'unknown');
+        return c.json({ error: 'Telegram did not accept the bot name. Check it and try again.' }, 502);
       }
     }
 

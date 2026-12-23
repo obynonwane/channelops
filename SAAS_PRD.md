@@ -1372,6 +1372,20 @@ Bot avatar:        Acme Corp logo             ← set from branding settings
 
 This is enough for most use cases. A bot with its own username is not built yet.
 
+**Logo upload and what partners see (Settings → Branding):**
+
+- A customer uploads one logo (PNG or JPG, up to 1 MB) with a preview, and can replace or remove it. It is stored in
+  object storage under the org's own folder and the saved address is `orgs.logo_url`. A public storage address
+  (`R2_PUBLIC_URL`) is required, because Slack fetches the logo by its address. Addresses saved before upload existed
+  keep working.
+- Slack messages carry the org display name and the logo. When a Slack connection was made before the
+  `chat:write.customize` permission was requested, Branding says so and asks the customer to reconnect Slack.
+- Telegram, shared bot: the bot's picture stays the ChannelOps picture; the org display name is the first line of each
+  message. Branding says so in plain words and sends no picture with messages.
+- Telegram, the customer's own bot: a button "Use my logo as the bot's picture" sets the logo as the bot's picture
+  (Bot API `setMyProfilePhoto`, JPG only). With a PNG logo the page asks for a JPG instead.
+- One plain line says a Slack app under the customer's own name is planned.
+
 **Self-serve branding add-on:**
 
 Any customer can optionally purchase a "Branded Reach" add-on for $49/mo that includes:

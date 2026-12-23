@@ -1,11 +1,11 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
-branch: feat/dev-161-bot-logo
+branch: feat/dev-161-bot-logo (PR 1), feat/dev-161-bot-logo-web (PR 2)
 ---
 
 # Plan: Upload a logo once, show it where partners can see it
@@ -55,3 +55,6 @@ First, the api: picture storage becomes a shared helper, two new routes upload a
 - 2026-12-23: The route cases for the Telegram picture live in `telegram-picture-route.test.ts` and the logo routes and Slack warning in `branding-logo-route.test.ts`, next to `org-logo.test.ts` and `telegram-picture.test.ts`; `branding-slack-warning.test.ts` is folded into the last.
 - 2026-12-23: The worker test `logo-senders.test.ts` adds the Teams case only; the Slack sender already has a test for the logo (`slack-sender.test.ts`, "passes branding username and icon_url").
 - 2026-12-23: `branding-access-rules.test.ts` fake database gained the Slack connection lookup (own commit, no assertion changed).
+- 2026-12-23 (PR 2): The Branding page called the Telegram name and About text at a relative web address, so those calls never reached the API and "Saved" showed whatever happened. They now go through the API client (`branding.getTelegram`, `saveTelegram`), and the api checks Telegram's reply. Found in the browser check; the Telegram card moved into `TelegramBrandingSection.tsx` with the picture button.
+- 2026-12-23 (PR 2): `GET /api/connectors/telegram/branding` returns `ownBot` so the page knows whether to offer the picture button (own commit for the one test whose expected body gained the field).
+- 2026-12-23 (PR 2): The old "What partners see" table (current and "upgraded" columns) is replaced by `WhatPartnersSee`, which states what partners see now and carries the Slack reconnect warning.

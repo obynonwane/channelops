@@ -2,118 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { auth, branding as api, type OrgBranding, type DnsRecord, type CnameDnsRecord } from '../../../../lib/api';
-
-function TelegramBrandingSection() {
-  const [displayName, setDisplayName] = useState('');
-  const [aboutText, setAboutText] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState('');
-
-  useEffect(() => {
-    fetch('/api/connectors/telegram/branding', { credentials: 'include' })
-      .then((r) => r.json() as Promise<{ displayName?: string; aboutText?: string }>)
-      .then((d) => {
-        setDisplayName(d.displayName ?? '');
-        setAboutText(d.aboutText ?? '');
-      })
-      .catch(() => {});
-  }, []);
-
-  const save = async () => {
-    setSaving(true);
-    setMsg('');
-    try {
-      await fetch('/api/connectors/telegram/branding', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ displayName, aboutText }),
-      });
-      setMsg('Saved');
-    } catch {
-      setMsg('Failed to save');
-    }
-    setSaving(false);
-  };
-
-  return (
-    <div
-      style={{
-        marginTop: 24,
-        padding: '20px 24px',
-        borderRadius: 10,
-        border: '1px solid var(--color-border)',
-        background: 'var(--color-surface)',
-      }}
-    >
-      <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name</p>
-      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
-        Shown as the bot name in Telegram groups.
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input
-          style={{
-            padding: '8px 12px',
-            border: '1px solid var(--color-border)',
-            borderRadius: 6,
-            fontSize: 14,
-            background: 'var(--color-surface-subtle)',
-            color: 'var(--color-text)',
-          }}
-          placeholder="Display name (max 64 chars)"
-          maxLength={64}
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-        />
-        <input
-          style={{
-            padding: '8px 12px',
-            border: '1px solid var(--color-border)',
-            borderRadius: 6,
-            fontSize: 14,
-            background: 'var(--color-surface-subtle)',
-            color: 'var(--color-text)',
-          }}
-          placeholder="About text (max 120 chars)"
-          maxLength={120}
-          value={aboutText}
-          onChange={(e) => setAboutText(e.target.value)}
-        />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button
-            onClick={save}
-            disabled={saving}
-            style={{
-              padding: '8px 18px',
-              background: '#C84000',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 6,
-              fontSize: 13,
-              cursor: saving ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {saving ? 'Saving…' : 'Save bot name'}
-          </button>
-          {msg && (
-            <span style={{ fontSize: 13, color: msg === 'Saved' ? 'var(--color-success)' : 'var(--color-error)' }}>
-              {msg}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const PLATFORM_ROWS = [
-  { platform: 'Slack', current: 'ChannelOps app', upgraded: 'Display name in messages' },
-  { platform: 'Telegram', current: '@ChannelOpsBot', upgraded: 'Display name prefixed in messages' },
-  { platform: 'Discord', current: 'ChannelOps#0000', upgraded: 'Display name in messages' },
-  { platform: 'Teams', current: 'ChannelOps connector', upgraded: 'Display name + logo in cards' },
-  { platform: 'WhatsApp', current: 'Shared virtual number', upgraded: 'Dedicated number' },
-  { platform: 'Email', current: 'noreply@channelops.io', upgraded: 'noreply@yourdomain.com (custom domain)' },
-];
+import { LogoField } from '../../../../components/LogoField';
+import { TelegramBrandingSection } from '../../../../components/TelegramBrandingSection';
+import { WhatPartnersSee } from '../../../../components/WhatPartnersSee';
 
 const STATUS_COLOR: Record<string, string> = {
   verified: 'var(--color-success)',
@@ -197,7 +88,6 @@ export default function BrandingPage() {
     try {
       const r = await api.update({
         displayName: values.displayName || null,
-        logoUrl: values.logoUrl || null,
         emailFromName: values.emailFromName || null,
         customDomain: values.customDomain || null,
       });
@@ -367,34 +257,12 @@ export default function BrandingPage() {
 
         {/* Logo */}
         <div style={card}>
-          <p style={sectionTitle}>Logo URL</p>
-          <input
-            type="url"
-            value={values.logoUrl ?? ''}
-            onChange={(e) => setValues((prev) => ({ ...prev, logoUrl: e.target.value || null }))}
-            placeholder="https://your-domain.com/logo.png"
-            style={field}
+          <p style={sectionTitle}>Logo</p>
+          <LogoField
+            logoUrl={values.logoUrl}
+            canEdit={orgRole === 'org_owner' || orgRole === 'org_admin'}
+            onChange={(url) => setValues((prev) => ({ ...prev, logoUrl: url }))}
           />
-          <p style={hint}>Square PNG or JPG, 200×200 px or larger. Shown in Teams Adaptive Cards and Slack messages.</p>
-          {values.logoUrl && (
-            <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
-              <img
-                src={values.logoUrl}
-                alt="Logo preview"
-                style={{
-                  width: 48,
-                  height: 48,
-                  objectFit: 'contain',
-                  borderRadius: 8,
-                  border: '1px solid var(--color-border)',
-                }}
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Preview</span>
-            </div>
-          )}
         </div>
 
         {/* Custom domain — only the Org Owner can change it */}
@@ -709,23 +577,9 @@ export default function BrandingPage() {
         )}
       </div>
 
-      <TelegramBrandingSection />
+      <TelegramBrandingSection logoUrl={values.logoUrl} />
 
-      {/* What partners see */}
-      <div style={card}>
-        <p style={sectionTitle}>What partners see</p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {PLATFORM_ROWS.map((row) => (
-            <div key={row.platform} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
-              <span style={{ width: 76, fontWeight: 600, color: 'var(--color-text-secondary)', flexShrink: 0 }}>
-                {row.platform}
-              </span>
-              <span style={{ flex: 1, color: 'var(--color-text-disabled)' }}>{row.current}</span>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>→ {row.upgraded}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <WhatPartnersSee hasLogo={!!values.logoUrl} slackNeedsReconnect={values.slackNeedsReconnect === true} />
     </div>
   );
 }
