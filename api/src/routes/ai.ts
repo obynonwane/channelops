@@ -37,7 +37,7 @@ aiRoute.post('/announcements/:id/review', async (c) => {
   const orgId = c.get('orgId') as string;
   const id = c.req.param('id');
   const apiKey = process.env['ANTHROPIC_API_KEY'];
-  if (!apiKey) return c.json({ suggestions: [] });
+  if (!apiKey) return c.json({ suggestions: [], checked: false });
 
   const db = getDb();
   const ann = await getAnnouncement(db, id, orgId);
@@ -82,10 +82,10 @@ If the announcement is good, return [].`;
       const jsonMatch = raw.match(/\[[\s\S]*\]/);
       return jsonMatch ? (JSON.parse(jsonMatch[0]) as unknown[]) : [];
     });
-    return c.json({ suggestions });
+    return c.json({ suggestions, checked: true });
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
-    return c.json({ suggestions: [] });
+    return c.json({ suggestions: [], checked: false });
   }
 });
 

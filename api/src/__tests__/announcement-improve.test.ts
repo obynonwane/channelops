@@ -149,6 +149,16 @@ describe('POST /api/announcements/:id/improve', () => {
   });
 });
 
+describe('POST /api/ai/announcements/:id/review', () => {
+  it('says the message was not checked when no AI key is set, instead of an empty clean review', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    const id = await draft();
+    const res = await org.call('POST', `/api/ai/announcements/${id}/review`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ suggestions: [], checked: false });
+  });
+});
+
 describe('who may use it', () => {
   it('lets a drafter choose a version but not a viewer, who also cannot spend credits on improve', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
