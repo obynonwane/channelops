@@ -7,6 +7,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   announcements: { list: (...a: unknown[]) => list(...a) },
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: 'space-1' }) }));
 vi.mock('../components/DiscoveryBanner', () => ({ DiscoveryBanner: () => null }));
 
