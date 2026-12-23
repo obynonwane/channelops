@@ -15,15 +15,19 @@ function scheduledJobId(announcementId: string, sendAt: Date): string {
   return `send-live-${announcementId}-${sendAt.getTime()}`;
 }
 
-/** Removes the queued send of a scheduled announcement. A job that is already gone is not an error. */
+/** Removes the queued send of a scheduled announcement, including one queued before jobs had an id. Best effort: the worker skips a message that is no longer scheduled. */
 export async function removeScheduledJob(announcementId: string, sendAt: Date | null): Promise<void> {
-  if (!sendAt) return;
-  const job = await announcementQueue.getJob(scheduledJobId(announcementId, sendAt));
-  if (!job) return;
   try {
-    await job.remove();
-  } catch {
-    // Already picked up by the worker, which skips a cancelled or draft message.
+    const job = sendAt ? await announcementQueue.getJob(scheduledJobId(announcementId, sendAt)) : null;
+    if (job) {
+      await job.remove();
+      return;
+    }
+    for (const delayed of await announcementQueue.getDelayed(0, 999)) {
+      if (delayed.data.announcementId === announcementId && delayed.data.env === 'live') await delayed.remove();
+    }
+  } catch (err) {
+    console.error('Could not remove the queued send', announcementId, err);
   }
 }
 

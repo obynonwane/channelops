@@ -158,7 +158,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     return;
   }
 
-  if (env === 'live') await releaseHolds(db, announcementId);
+  if (env === 'live') {
+    const claimed = await db
+      .update(announcements)
+      .set({ status: 'sending', updatedAt: new Date() })
+      .where(and(eq(announcements.id, announcementId), eq(announcements.status, 'scheduled')))
+      .returning({ id: announcements.id });
+    if (claimed.length === 0 && announcement.status === 'scheduled') return;
+    await releaseHolds(db, announcementId);
+  }
 
   const branding = {
     displayName: org?.displayName ?? null,

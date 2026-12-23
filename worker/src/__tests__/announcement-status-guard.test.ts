@@ -83,7 +83,9 @@ const started = () => h.dispatch.mock.calls.length > 0;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  h.set.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+  h.set.mockReturnValue({
+    where: vi.fn(() => Object.assign(Promise.resolve([]), { returning: vi.fn().mockResolvedValue([{ id: 'ann-1' }]) })),
+  });
   h.dispatch.mockResolvedValue(undefined);
 });
 
@@ -105,6 +107,16 @@ describe('which announcements a live send goes out for', () => {
     arrange('scheduled', new Date(Date.now() - 1000));
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' });
     expect(started()).toBe(true);
+  });
+
+  it('stops when the message was stopped just after the check', async () => {
+    arrange('scheduled', new Date(Date.now() - 1000));
+    h.set.mockReturnValue({
+      where: vi.fn(() => Object.assign(Promise.resolve([]), { returning: vi.fn().mockResolvedValue([]) })),
+    });
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' });
+    expect(started()).toBe(false);
+    expect(h.release).not.toHaveBeenCalled();
   });
 
   it('sends one that is already sending', async () => {

@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import {
   announcementAcks,
   announcements,
+  approvalVotes,
   auditLog,
   channels,
   creditHolds,
@@ -16,8 +17,13 @@ import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type Test
 
 const remove = vi.fn();
 const getJob = vi.fn();
+const getDelayed = vi.fn();
 vi.mock('../queues.js', () => ({
-  announcementQueue: { add: vi.fn(), getJob: (...args: unknown[]) => getJob(...args) },
+  announcementQueue: {
+    add: vi.fn(),
+    getJob: (...args: unknown[]) => getJob(...args),
+    getDelayed: (...args: unknown[]) => getDelayed(...args),
+  },
   reminderQueue: { add: vi.fn() },
   correctionQueue: { add: vi.fn() },
 }));
@@ -35,6 +41,7 @@ async function scheduled(title: string, status = 'scheduled') {
   await db.update(announcements).set({ status, sendAt }).where(eq(announcements.id, id));
   await db.insert(deliveryLog).values({ announcementId: id, channelId });
   await db.insert(announcementAcks).values({ announcementId: id, channelId, channelLabel: 'General' });
+  await db.insert(approvalVotes).values({ announcementId: id, approverId: org.userId, vote: 'approved' });
   await db.insert(creditHolds).values({
     orgId: org.orgId,
     announcementId: id,
@@ -54,7 +61,8 @@ const state = async (id: string) => {
     .select()
     .from(creditHolds)
     .where(and(eq(creditHolds.announcementId, id), eq(creditHolds.status, 'held')));
-  return { row: row!, deliveries: deliveries.length, acks: acks.length, held: held.length };
+  const votes = await db.select().from(approvalVotes).where(eq(approvalVotes.announcementId, id));
+  return { row: row!, deliveries: deliveries.length, acks: acks.length, held: held.length, votes: votes.length };
 };
 
 beforeAll(async () => {
@@ -82,6 +90,7 @@ beforeAll(async () => {
 beforeEach(() => {
   remove.mockReset().mockResolvedValue(undefined);
   getJob.mockReset().mockResolvedValue({ remove });
+  getDelayed.mockReset().mockResolvedValue([]);
 });
 
 afterAll(async () => {
@@ -100,9 +109,23 @@ describe('POST /api/announcements/:id/unschedule', () => {
     const after = await state(id);
     expect(after.row.status).toBe('draft');
     expect(after.row.sendAt?.getTime()).toBe(sendAt.getTime());
-    expect(after).toMatchObject({ deliveries: 0, acks: 0, held: 0 });
+    expect(after).toMatchObject({ deliveries: 0, acks: 0, held: 0, votes: 0 });
     expect(getJob).toHaveBeenCalledWith(`send-live-${id}-${sendAt.getTime()}`);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a send that has already started alone', async () => {
+    const id = await scheduled('Sending now', 'sending');
+    expect((await org.call('POST', `/api/announcements/${id}/unschedule`)).status).toBe(400);
+    expect((await org.call('POST', `/api/announcements/${id}/cancel`)).status).toBe(400);
+    expect(await state(id)).toMatchObject({ deliveries: 1, acks: 1, held: 1, votes: 1 });
+  });
+
+  it('still works when the queue cannot be reached', async () => {
+    getJob.mockRejectedValue(new Error('connect ECONNREFUSED'));
+    const id = await scheduled('Queue down');
+    expect((await org.call('POST', `/api/announcements/${id}/unschedule`)).status).toBe(200);
+    expect((await state(id)).row.status).toBe('draft');
   });
 
   it('still works when the queued send is already gone', async () => {
@@ -129,6 +152,16 @@ describe('POST /api/announcements/:id/unschedule', () => {
     const id = await scheduled('Not yours');
     expect((await other.call('POST', `/api/announcements/${id}/unschedule`)).status).toBe(404);
     expect(await state(id)).toMatchObject({ deliveries: 1, acks: 1, held: 1 });
+  });
+});
+
+describe('a send queued before jobs had an id', () => {
+  it('is found by its announcement and removed', async () => {
+    const id = await scheduled('Old job');
+    getJob.mockResolvedValue(undefined);
+    getDelayed.mockResolvedValue([{ data: { announcementId: id, env: 'live' }, remove }]);
+    expect((await org.call('POST', `/api/announcements/${id}/unschedule`)).status).toBe(200);
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });
 

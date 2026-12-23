@@ -18,6 +18,7 @@ import {
   rejectAnnouncement,
   cancelAnnouncement,
   unscheduleAnnouncement,
+  NOT_SCHEDULED,
   recordMessageChange,
 } from '../services/announcement.js';
 import {
@@ -626,7 +627,9 @@ async function changeScheduled(
     });
     return c.json({ status: change.status });
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    if (err instanceof Error && err.message === NOT_SCHEDULED) return c.json({ error: NOT_SCHEDULED }, 400);
+    console.error('Could not change the scheduled announcement', id, err);
+    return c.json({ error: 'Something went wrong. Please try again.' }, 500);
   }
 }
 

@@ -15,7 +15,9 @@ import {
   getVariants,
   getAnnouncement,
   deleteVariants,
+  leaveScheduled,
 } from '../repositories/announcements.js';
+import { deleteApprovalVotes } from '../repositories/approval-votes.js';
 import { deleteConfirmationRows } from '../repositories/ack-configs.js';
 import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
@@ -429,17 +431,18 @@ export async function rejectAnnouncement(db: Db, id: string, orgId: string, _not
   await updateAnnouncementStatus(db, id, orgId, 'draft');
 }
 
+export const NOT_SCHEDULED = 'Only a scheduled message can be stopped or edited.';
+
 /**
  * Cancel a scheduled announcement.
  */
 export async function cancelAnnouncement(db: Db, id: string, orgId: string): Promise<void> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
-  if (announcement.status !== 'scheduled') {
-    throw new Error('Only scheduled announcements can be cancelled');
-  }
-  await updateAnnouncementStatus(db, id, orgId, 'cancelled');
-  await releaseHolds(db, orgId, id);
+  await db.transaction(async (tx) => {
+    if (!(await leaveScheduled(tx, id, orgId, 'cancelled'))) throw new Error(NOT_SCHEDULED);
+    await releaseHolds(tx, orgId, id);
+  });
   await removeScheduledJob(id, announcement.sendAt);
 }
 
@@ -447,13 +450,13 @@ export async function cancelAnnouncement(db: Db, id: string, orgId: string): Pro
 export async function unscheduleAnnouncement(db: Db, id: string, orgId: string): Promise<void> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
-  if (announcement.status !== 'scheduled') {
-    throw new Error('Only scheduled announcements can be edited');
-  }
-  await updateAnnouncementStatus(db, id, orgId, 'draft');
-  await releaseHolds(db, orgId, id);
-  await deleteDeliveryRows(db, orgId, id);
-  await deleteConfirmationRows(db, orgId, id);
+  await db.transaction(async (tx) => {
+    if (!(await leaveScheduled(tx, id, orgId, 'draft'))) throw new Error(NOT_SCHEDULED);
+    await releaseHolds(tx, orgId, id);
+    await deleteDeliveryRows(tx, orgId, id);
+    await deleteConfirmationRows(tx, orgId, id);
+    await deleteApprovalVotes(tx, orgId, id);
+  });
   await removeScheduledJob(id, announcement.sendAt);
 }
 

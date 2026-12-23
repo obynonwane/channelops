@@ -79,7 +79,7 @@ const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
 const ANN_STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
   pending_approval: 'Pending approval',
-  approved: 'Scheduled',
+  scheduled: 'Scheduled',
   sending: 'Sending…',
   sent: 'Sent',
   failed: 'Failed',

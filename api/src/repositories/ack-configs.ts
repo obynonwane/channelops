@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { announcementAckConfigs, announcementAcks, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import { announcementIdInOrg } from './announcements.js';
 
 export type AckConfigValues = {
@@ -103,7 +104,7 @@ export async function listPartnerNamesByIds(db: Db, orgId: string, partnerIds: s
     .where(and(eq(partners.orgId, orgId), inArray(partners.id, partnerIds)));
 }
 
-export async function deleteConfirmationRows(db: Db, orgId: string, announcementId: string) {
+export async function deleteConfirmationRows(db: Db | Tx, orgId: string, announcementId: string) {
   await db
     .delete(announcementAcks)
     .where(

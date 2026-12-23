@@ -1,6 +1,7 @@
 import { eq, and, count, gte, inArray, sql } from 'drizzle-orm';
 import { announcements, deliveryLog } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import { announcementIdInOrg } from './announcements.js';
 import type { DeliveryStatus } from '../types/index.js';
 
@@ -10,7 +11,7 @@ export async function initDeliveryRows(db: Db, announcementId: string, channelId
   return db.insert(deliveryLog).values(rows).onConflictDoNothing().returning();
 }
 
-export async function deleteDeliveryRows(db: Db, orgId: string, announcementId: string) {
+export async function deleteDeliveryRows(db: Db | Tx, orgId: string, announcementId: string) {
   await db
     .delete(deliveryLog)
     .where(
