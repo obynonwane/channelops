@@ -3,6 +3,8 @@ import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
 import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
+import { withChannelPreviews } from '../../services/connection-channels.js';
+import { addConnectedChannelsRoute } from './connected-channels.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -14,7 +16,6 @@ import {
 } from '../../repositories/platform-connections.js';
 import {
   getChannel,
-  listChannelSummariesByConnection,
   listChannelsOnPlatformAcrossOrgs,
   findMonitoredChannelsAcrossOrgs,
   markChannelDisconnected,
@@ -52,6 +53,8 @@ function logFailure(what: string, err: unknown): void {
 
 export const telegramRoute = new Hono<HonoEnv>();
 
+addConnectedChannelsRoute(telegramRoute);
+
 // ── GET /connections — list org's Telegram channels ──────────────────────────
 telegramRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
@@ -59,12 +62,10 @@ telegramRoute.get('/connections', orgContext, async (c) => {
 
   const conns = await listConnectionSummariesByOrg(db, orgId, 'telegram');
 
-  // Attach channel count
-  const result = await Promise.all(
-    conns.map(async (conn) => {
-      const chans = await listChannelSummariesByConnection(db, orgId, conn.id);
-      return { ...conn, meta: publicConnectionMeta(conn.meta), channels: chans };
-    }),
+  const result = await withChannelPreviews(
+    db,
+    orgId,
+    conns.map((conn) => ({ ...conn, meta: publicConnectionMeta(conn.meta) })),
   );
 
   return c.json({ connections: result });
