@@ -56,3 +56,18 @@ created: 2026-12-23
 | 4 | A channel with no partner counts in "Remind unconfirmed" but cannot be emailed | Accepted: recorded in the plan; re-posting the control in the channel is out of scope |
 | 5 | The announcement list counts channel confirmations; partner analytics do not | Accepted: recorded in the plan and the PRD; analytics are per partner by design |
 | 6 | A missing or unreadable token sends the message without a control and without a note | Accepted: same behaviour as the Telegram and email paths before; the message matters more than its button |
+
+## PR 5: Partner replies (#527)
+
+`/code-review high 527`. 8 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | "Re-authorize with Slack" fails silently for anyone who is not an Org Owner or Org Admin (the route needs a connector admin) | Fixed: the click is caught and says only an Org Owner or Org Admin can do it. Test added |
+| 2 | After the bulk bar the help box had no connection, so the missing-permission warning never showed | Fixed: the bulk route returns the connections it changed and the help checks each one. Test added |
+| 3 | Bulk change also touched channels shared into the Space as view only | Fixed: those are left alone, the owning Space decides. Test added |
+| 4 | The per-channel switch uses `PATCH /:channelId`, which has no role check, so a Viewer can flip it (pre-existing for every field of that route) | Accepted here: the route predates this unit and checks nothing for any field. Recorded as a follow-up to put the Space role check on it |
+| 5 | The changed count included channels already in the target state | Fixed: only changed rows are counted and returned. Test added |
+| 6 | The bulk list includes platforms that cannot read replies (email, SMS) | Accepted: the setting is harmless there and unused; narrowing the list needs a single list of reply-capable platforms, which does not exist yet |
+| 7 | Hardcoded colours in the new components | Fixed: CSS variables from `globals.css` |
+| 8 | The "not read as a channel id" test repeated the first test | Fixed: removed; the first test's `{ changed, connectionIds }` shape and the 200 already prove the route order |

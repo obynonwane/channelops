@@ -46,14 +46,14 @@ describe('bulk bar', () => {
   });
 
   it('turns replies on for one platform in the Space and says how many changed', async () => {
-    setRepliesForPlatform.mockResolvedValue({ changed: 3 });
+    setRepliesForPlatform.mockResolvedValue({ changed: 3, connectionIds: ['c1'] });
     const onDone = vi.fn();
     render(<PartnerRepliesBulk platforms={['slack', 'telegram']} spaceId="s1" onDone={onDone} />);
     fireEvent.change(screen.getByLabelText('Platform for partner replies'), { target: { value: 'slack' } });
     fireEvent.click(screen.getByText('Turn on'));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('for 3'));
     expect(setRepliesForPlatform).toHaveBeenCalledWith({ platform: 'slack', spaceId: 's1', monitor: true });
-    expect(onDone).toHaveBeenCalledWith({ platform: 'slack', monitor: true, changed: 3 });
+    expect(onDone).toHaveBeenCalledWith({ platform: 'slack', monitor: true, changed: 3, connectionIds: ['c1'] });
   });
 
   it('shows the plain reason when it fails', async () => {
@@ -73,14 +73,29 @@ describe('bulk bar', () => {
 describe('platform help', () => {
   it('Slack: shows the events address, and the re-authorise button only when a permission is missing', async () => {
     slackScopes.mockResolvedValue({ hasMonitoring: false });
-    render(<PartnerRepliesHelp platform="slack" connectionId="c1" onClose={vi.fn()} />);
+    render(<PartnerRepliesHelp platform="slack" connectionIds={['c1']} onClose={vi.fn()} />);
     expect(screen.getByText('https://api.example.com/api/connectors/slack/events')).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/Re-authorize with Slack/)).toBeTruthy());
   });
 
+  it('Slack: says who can re-authorise when the click is refused', async () => {
+    slackScopes.mockResolvedValue({ hasMonitoring: false });
+    slackReauthUrl.mockRejectedValue(new Error('forbidden'));
+    render(<PartnerRepliesHelp platform="slack" connectionIds={['c1']} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText(/Re-authorize with Slack/));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Org Admin'));
+  });
+
+  it('Slack: checks every connection the bulk change touched', async () => {
+    slackScopes.mockImplementation((id: string) => Promise.resolve({ hasMonitoring: id !== 'c2' }));
+    render(<PartnerRepliesHelp platform="slack" connectionIds={['c1', 'c2']} onClose={vi.fn()} />);
+    expect(await screen.findByText(/Re-authorize with Slack/)).toBeTruthy();
+    expect(slackScopes).toHaveBeenCalledTimes(2);
+  });
+
   it('Slack: no re-authorise button when the permission is there', async () => {
     slackScopes.mockResolvedValue({ hasMonitoring: true });
-    render(<PartnerRepliesHelp platform="slack" connectionId="c1" onClose={vi.fn()} />);
+    render(<PartnerRepliesHelp platform="slack" connectionIds={['c1']} onClose={vi.fn()} />);
     await waitFor(() => expect(slackScopes).toHaveBeenCalledWith('c1'));
     expect(screen.queryByText(/Re-authorize with Slack/)).toBeNull();
   });
@@ -97,7 +112,7 @@ describe('platform help', () => {
 
   it('never uses the words monitor or monitoring', () => {
     slackScopes.mockResolvedValue({ hasMonitoring: false });
-    const { container } = render(<PartnerRepliesHelp platform="slack" connectionId="c1" onClose={vi.fn()} />);
+    const { container } = render(<PartnerRepliesHelp platform="slack" connectionIds={['c1']} onClose={vi.fn()} />);
     expect(container.textContent?.toLowerCase()).not.toContain('monitor');
   });
 });

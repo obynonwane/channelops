@@ -1,4 +1,4 @@
-import { eq, and, inArray, isNull, notExists, sql } from 'drizzle-orm';
+import { eq, and, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, platformConnections, spaces } from '../db/index.js';
 import {
   addChannelAudiences,
@@ -318,8 +318,9 @@ export async function getChannel(db: Db, orgId: string, id: string) {
 }
 
 /**
- * Turns "See partner replies" on or off for every channel of one platform in one Space, and returns how many changed. Turning
- * it on skips send-only channels, which never read replies.
+ * Turns "See partner replies" on or off for every channel of one platform in one Space, and returns the ones that changed with
+ * their connections. Turning it on skips send-only channels, which never read replies. A channel only shared into the Space
+ * to look at (view only) is left alone: its own Space decides.
  */
 export async function setMonitorForPlatform(
   db: Db,
@@ -329,7 +330,12 @@ export async function setMonitorForPlatform(
   const inSpace = db
     .select({ id: channelSpaceAssignments.channelId })
     .from(channelSpaceAssignments)
-    .where(eq(channelSpaceAssignments.spaceId, scope.spaceId));
+    .where(
+      and(
+        eq(channelSpaceAssignments.spaceId, scope.spaceId),
+        or(isNull(channelSpaceAssignments.shareMode), ne(channelSpaceAssignments.shareMode, 'view_only')),
+      ),
+    );
   const updated = await db
     .update(channels)
     .set({ monitor: scope.monitor })
@@ -339,11 +345,12 @@ export async function setMonitorForPlatform(
         eq(channels.platform, scope.platform),
         channelInUse,
         inArray(channels.id, inSpace),
+        ne(channels.monitor, scope.monitor),
         scope.monitor ? eq(channels.sendOnly, false) : undefined,
       ),
     )
-    .returning({ id: channels.id });
-  return updated.length;
+    .returning({ connectionId: channels.platformConnectionId });
+  return { changed: updated.length, connectionIds: [...new Set(updated.map((row) => row.connectionId))] };
 }
 
 export async function updateChannel(

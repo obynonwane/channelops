@@ -12,7 +12,7 @@ export default function PartnerRepliesBulk({
 }: {
   platforms: string[];
   spaceId: string;
-  onDone: (result: { platform: string; monitor: boolean; changed: number }) => void;
+  onDone: (result: { platform: string; monitor: boolean; changed: number; connectionIds: string[] }) => void;
 }) {
   const [platform, setPlatform] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,14 +23,14 @@ export default function PartnerRepliesBulk({
     setBusy(true);
     setMessage('');
     try {
-      const { changed } = await channels.setRepliesForPlatform({ platform, spaceId, monitor });
+      const { changed, connectionIds } = await channels.setRepliesForPlatform({ platform, spaceId, monitor });
       const label = PLATFORM_LABELS[platform] ?? platform;
       setMessage(
         changed === 0
           ? `No ${label} channels changed.`
           : `Partner replies ${monitor ? 'on' : 'off'} for ${changed} ${label} channel${changed === 1 ? '' : 's'}.`,
       );
-      onDone({ platform, monitor, changed });
+      onDone({ platform, monitor, changed, connectionIds });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Could not change partner replies. Please try again.');
     } finally {

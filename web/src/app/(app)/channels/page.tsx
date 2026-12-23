@@ -965,7 +965,7 @@ export default function ChannelsPage() {
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
   const [reloadKey, setReloadKey] = useState(0);
-  const [help, setHelp] = useState<{ platform: string; connectionId?: string | undefined } | null>(null);
+  const [help, setHelp] = useState<{ platform: string; connectionIds: string[] } | null>(null);
   const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
   const [repliesError, setRepliesError] = useState('');
   const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
@@ -979,7 +979,8 @@ export default function ChannelsPage() {
     setRepliesError('');
     try {
       await api.update(ch.id, { monitor: next });
-      if (next) setHelp({ platform: ch.platform, connectionId: ch.platformConnectionId });
+      if (next)
+        setHelp({ platform: ch.platform, connectionIds: ch.platformConnectionId ? [ch.platformConnectionId] : [] });
       reload();
     } catch (e) {
       setRepliesError(e instanceof Error ? e.message : 'Could not change partner replies. Please try again.');
@@ -1181,20 +1182,20 @@ export default function ChannelsPage() {
         </div>
       )}
       {activeTab === 'channels' && help && (
-        <PartnerRepliesHelp platform={help.platform} connectionId={help.connectionId} onClose={() => setHelp(null)} />
+        <PartnerRepliesHelp platform={help.platform} connectionIds={help.connectionIds} onClose={() => setHelp(null)} />
       )}
       {activeTab === 'channels' && defaultSpaceId && (
         <PartnerRepliesBulk
           platforms={platformOptions}
           spaceId={defaultSpaceId}
-          onDone={({ platform, monitor, changed }) => {
-            if (monitor && changed > 0) setHelp({ platform });
+          onDone={({ platform, monitor, changed, connectionIds }) => {
+            if (monitor && changed > 0) setHelp({ platform, connectionIds });
             reload();
           }}
         />
       )}
       {repliesError && (
-        <p role="alert" style={{ color: '#B91C1C', fontSize: 13, margin: '0 0 12px' }}>
+        <p role="alert" style={{ color: 'var(--color-error)', fontSize: 13, margin: '0 0 12px' }}>
           {repliesError}
         </p>
       )}

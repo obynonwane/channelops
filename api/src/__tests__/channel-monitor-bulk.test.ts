@@ -1,6 +1,6 @@
 /**
  * "See partner replies" for every channel of one platform in a Space: only that platform, only that Space, only people who
- * may operate the Space, send-only channels skipped on the way in, and the route is not read as a channel id.
+ * may operate the Space, send-only channels skipped on the way in, and a channel shared in view-only is left alone, and only changed channels are counted.
  * Requires a live DATABASE_URL (throwaway users, organisations and channels are created and removed).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -58,7 +58,7 @@ describe('PATCH /api/channels/monitor', () => {
   it('turns replies on for one platform in the Space only, skipping send-only channels', async () => {
     const res = await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: true });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ changed: 2 });
+    expect(await res.json()).toEqual({ changed: 2, connectionIds: [connectionId] });
     expect(await flag('slack-a')).toBe(true);
     expect(await flag('slack-b')).toBe(true);
     expect(await flag('slack-send-only')).toBe(false);
@@ -67,8 +67,25 @@ describe('PATCH /api/channels/monitor', () => {
 
   it('turns them off again, send-only channels included', async () => {
     const res = await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: false });
-    expect(await res.json()).toEqual({ changed: 3 });
+    expect(await res.json()).toEqual({ changed: 2, connectionIds: [connectionId] });
     expect(await flag('slack-a')).toBe(false);
+  });
+
+  it('counts only channels whose setting changed', async () => {
+    const res = await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: false });
+    expect(await res.json()).toEqual({ changed: 0, connectionIds: [] });
+  });
+
+  it('leaves a channel that is only shared in to look at', async () => {
+    const id = await addChannel('slack-shared', 'slack');
+    await getDb()
+      .update(channelSpaceAssignments)
+      .set({ shareMode: 'view_only' })
+      .where(eq(channelSpaceAssignments.channelId, id));
+    const res = await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: true });
+    expect(((await res.json()) as { changed: number }).changed).toBe(2);
+    expect(await flag('slack-shared')).toBe(false);
+    await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: false });
   });
 
   it('lets a Space Operator do it and refuses a Viewer', async () => {
@@ -83,11 +100,6 @@ describe('PATCH /api/channels/monitor', () => {
     const res = await bulk(other, { platform: 'slack', spaceId: org.spaceId, monitor: true });
     expect(res.status).toBe(404);
     expect(await flag('slack-a')).toBe(false);
-  });
-
-  it('is not read as a channel id', async () => {
-    const res = await bulk(org, { platform: 'slack', spaceId: org.spaceId, monitor: false });
-    expect(res.status).toBe(200);
   });
 
   it('refuses a body that is not valid', async () => {

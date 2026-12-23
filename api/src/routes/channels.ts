@@ -153,8 +153,7 @@ channelsRoute.patch('/monitor', zValidator('json', monitorPlatformSchema), async
   if (!(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) {
     return c.json({ error: 'You do not have access to change channels in that Space.' }, 403);
   }
-  const changed = await setMonitorForPlatform(db, orgId, { spaceId, platform, monitor });
-  return c.json({ changed });
+  return c.json(await setMonitorForPlatform(db, orgId, { spaceId, platform, monitor }));
 });
 
 // Update channel settings.

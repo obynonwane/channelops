@@ -28,7 +28,7 @@ export default function PartnerRepliesSwitch({
         border: 'none',
         padding: 2,
         cursor: disabled ? 'not-allowed' : 'pointer',
-        background: on ? 'var(--color-accent, #C84000)' : 'var(--color-border)',
+        background: on ? 'var(--color-brand)' : 'var(--color-border)',
         opacity: disabled || busy ? 0.5 : 1,
         display: 'flex',
         justifyContent: on ? 'flex-end' : 'flex-start',

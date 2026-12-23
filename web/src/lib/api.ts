@@ -433,7 +433,10 @@ export const channels = {
   delete: (channelId: string) => req(`/api/channels/${channelId}`, { method: 'DELETE' }),
 
   setRepliesForPlatform: (body: { platform: string; spaceId: string; monitor: boolean }) =>
-    req<{ changed: number }>('/api/channels/monitor', { method: 'PATCH', body: JSON.stringify(body) }),
+    req<{ changed: number; connectionIds: string[] }>('/api/channels/monitor', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 
   slackScopes: (connectionId: string) =>
     req<{ hasMonitoring: boolean }>(`/api/connectors/slack/connections/${connectionId}/scope-check`),

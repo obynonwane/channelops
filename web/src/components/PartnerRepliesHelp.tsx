@@ -28,31 +28,49 @@ function Steps({ title, children, onClose }: { title: string; children: React.Re
   );
 }
 
-function SlackHelp({ connectionId, onClose }: { connectionId: string | undefined; onClose: () => void }) {
-  const [missing, setMissing] = useState(false);
+function SlackHelp({ connectionIds, onClose }: { connectionIds: string[]; onClose: () => void }) {
+  const [missingId, setMissingId] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  const key = connectionIds.join(',');
   useEffect(() => {
-    if (!connectionId) return;
-    channels
-      .slackScopes(connectionId)
-      .then((r) => setMissing(!r.hasMonitoring))
-      .catch(() => setMissing(false));
-  }, [connectionId]);
+    setMissingId(null);
+    let cancelled = false;
+    void Promise.all(
+      connectionIds.map((id) =>
+        channels
+          .slackScopes(id)
+          .then((r) => (r.hasMonitoring ? null : id))
+          .catch(() => null),
+      ),
+    ).then((ids) => {
+      if (!cancelled) setMissingId(ids.find((id) => id !== null) ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for connectionIds
+  }, [key]);
 
   async function reauthorise() {
-    if (!connectionId) return;
-    const r = await channels.slackReauthUrl(connectionId);
-    if (r.url) window.location.href = r.url;
+    if (!missingId) return;
+    setProblem('');
+    try {
+      const r = await channels.slackReauthUrl(missingId);
+      if (r.url) window.location.href = r.url;
+    } catch {
+      setProblem('Only an Org Owner or Org Admin can do this. Ask one of them to re-authorize Slack.');
+    }
   }
 
   return (
     <Steps title="To see partner replies from Slack" onClose={onClose}>
-      {missing && (
-        <p style={{ margin: '8px 0', color: '#B45309' }}>
+      {missingId && (
+        <p style={{ margin: '8px 0', color: 'var(--color-warning)' }}>
           Slack needs one more permission to read replies.{' '}
           <button
             onClick={() => void reauthorise()}
             style={{
-              color: '#C84000',
+              color: 'var(--color-brand)',
               fontWeight: 600,
               background: 'none',
               border: 'none',
@@ -63,6 +81,11 @@ function SlackHelp({ connectionId, onClose }: { connectionId: string | undefined
           >
             Re-authorize with Slack →
           </button>
+        </p>
+      )}
+      {problem && (
+        <p role="alert" style={{ margin: '8px 0', color: 'var(--color-error)' }}>
+          {problem}
         </p>
       )}
       <p style={{ margin: '8px 0 4px' }}>One-time step, done once for your Slack app:</p>
@@ -85,14 +108,14 @@ function SlackHelp({ connectionId, onClose }: { connectionId: string | undefined
 /** What a platform needs before partner replies arrive. Shown after turning replies on; nothing for a platform that needs nothing. */
 export default function PartnerRepliesHelp({
   platform,
-  connectionId,
+  connectionIds = [],
   onClose,
 }: {
   platform: string;
-  connectionId?: string | undefined;
+  connectionIds?: string[];
   onClose: () => void;
 }) {
-  if (platform === 'slack') return <SlackHelp connectionId={connectionId} onClose={onClose} />;
+  if (platform === 'slack') return <SlackHelp connectionIds={connectionIds} onClose={onClose} />;
   if (platform === 'telegram') {
     return (
       <Steps title="To see partner replies from Telegram" onClose={onClose}>
