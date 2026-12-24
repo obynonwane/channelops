@@ -65,6 +65,7 @@ describe('SendToPicker in a large Space', () => {
   it('sends the search about 250 ms after the last keystroke, not on every key', async () => {
     render(<Harness />);
     const box = await screen.findByRole('searchbox', { name: 'Search channels' });
+    await screen.findByText('Showing 50 of 120');
     api.pick.mockClear();
     fireEvent.change(box, { target: { value: 'a' } });
     fireEvent.change(box, { target: { value: 'ab' } });
