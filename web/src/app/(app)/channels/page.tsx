@@ -921,7 +921,7 @@ function SmsBadge({ reg }: { reg: SmsRegistration | null }) {
 
 type ClassificationStat = { channelId: string; platform: string; total: number; correct: number; accuracy: number };
 
-const NO_FILTERS: ChannelFilterValues = { q: '', audienceId: '', platform: '', status: '' };
+const NO_FILTERS: ChannelFilterValues = { q: '', audienceId: '', platform: '', connectionId: '', status: '' };
 const SEARCH_WAIT_MS = 250;
 
 function ScoreBadge({ score }: { score: number | undefined }) {

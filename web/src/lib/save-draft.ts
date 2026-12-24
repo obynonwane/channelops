@@ -9,6 +9,7 @@ export type DraftFields = {
   emailDomainId: string;
   attachmentUrls: string[];
   sendTo: SendTo;
+  via?: Record<string, string>;
   /** The campaign chosen ('' for none), and the one the draft was last saved with: a draft's campaign is only sent when it changed. */
   campaignId?: string;
   campaignWas?: string;
@@ -29,6 +30,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
       emailDomainId: f.emailDomainId || null,
       attachmentUrls: f.attachmentUrls,
       ...(f.campaignId !== undefined && f.campaignId !== (f.campaignWas ?? '') && { campaignId: f.campaignId || null }),
+      ...(f.via !== undefined && { viaConnections: f.via }),
       ...recipients,
     });
     return existingId;
@@ -41,6 +43,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
     ...(f.emailDomainId && { emailDomainId: f.emailDomainId }),
     ...(f.attachmentUrls.length > 0 && { attachmentUrls: f.attachmentUrls }),
     ...(f.campaignId && { campaignId: f.campaignId }),
+    ...(f.via && Object.keys(f.via).length > 0 && { viaConnections: f.via }),
   });
   if (f.sendTo.mode !== 'all') await announcements.update(announcement.id, recipients);
   return announcement.id;

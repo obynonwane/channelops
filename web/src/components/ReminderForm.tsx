@@ -17,6 +17,7 @@ import { DateTimePicker } from './DateTimePicker';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { MessageEditor } from './MessageEditor';
 import SendToPicker, { type SendTo } from './SendToPicker';
+import SendThrough, { type Via } from './SendThrough';
 
 const PLATFORMS = ['slack', 'telegram', 'discord'];
 const EMPTY_TARGET: SendTo = { mode: 'channels', audienceIds: [], channelIds: [] };
@@ -31,6 +32,7 @@ type Fields = {
   timeZone: string;
   attachments: Attachment[];
   target: SendTo;
+  via: Via;
 };
 
 export type ExistingReminder = { reminder: ReminderConfig; targets: ReminderTarget[] };
@@ -76,6 +78,7 @@ function initialFields(existing: ExistingReminder | undefined): Fields {
       timeZone: rememberedZone(),
       attachments: [],
       target: EMPTY_TARGET,
+      via: {},
     };
   }
   const { reminder, targets } = existing;
@@ -89,6 +92,7 @@ function initialFields(existing: ExistingReminder | undefined): Fields {
     timeZone: reminder.timeZone,
     attachments: reminder.attachmentUrls.map((url) => ({ url, name: fileNameOf(url), size: 0, type: '' })),
     target: { mode: 'channels', audienceIds: [], channelIds: targets.map((t) => t.channelId) },
+    via: reminder.viaConnections ?? {},
   };
 }
 
@@ -239,6 +243,9 @@ function Recipients({
               {...(known && { knownChannels: known })}
             />
           )}
+      <div style={{ marginTop: 16 }}>
+        <SendThrough value={f.via} onChange={(via) => set({ via })} />
+      </div>
     </Labelled>
   );
 }
@@ -252,6 +259,11 @@ function recipientsChanged(target: SendTo, targets: ReminderTarget[]) {
   return target.channelIds.length !== before.size || target.channelIds.some((id) => !before.has(id));
 }
 
+const sameVia = (a: Via, b: Via) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 function changedFields(f: Fields, existing: ExistingReminder, deadline: string | null) {
   const { reminder, targets } = existing;
   const urls = f.attachments.map((a) => a.url);
@@ -264,6 +276,7 @@ function changedFields(f: Fields, existing: ExistingReminder, deadline: string |
     [urls.join('\n') !== reminder.attachmentUrls.join('\n'), { attachmentUrls: urls }],
     [!sameInstant(deadline, reminder.deadlineAt), { deadlineAt: deadline }],
     [recipientsChanged(f.target, targets), recipientsOf(f.target)],
+    [!sameVia(f.via, reminder.viaConnections ?? {}), { viaConnections: f.via }],
   ];
   return Object.assign({}, ...changes.filter(([changed]) => changed).map(([, patch]) => patch));
 }
@@ -298,6 +311,7 @@ async function saveReminder(
         spaceId: f.spaceId,
         ...(deadline && { deadlineAt: deadline }),
         ...(announcementId && { announcementId }),
+        ...(Object.keys(f.via).length > 0 && { viaConnections: f.via }),
         ...(f.target.mode === 'audiences'
           ? { audienceIds: f.target.audienceIds }
           : { channelIds: f.target.channelIds }),

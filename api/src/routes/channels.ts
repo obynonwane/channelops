@@ -39,6 +39,7 @@ const listQuery = pageQuery.extend({
   q: searchQuery,
   audienceId: z.string().uuid().optional(),
   platform: z.string().max(40).optional(),
+  connectionId: z.string().uuid().optional(),
   status: z.enum(['connected', 'disconnected']).optional(),
 });
 
