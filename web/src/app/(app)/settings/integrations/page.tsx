@@ -960,7 +960,8 @@ export default function IntegrationsPage() {
                 <>
                   <p className="text-slate-600 text-sm mb-3">
                     Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
-                    link we give you, and make it an admin. No chat ID needed.
+                    link we give you, and make it an admin. No chat ID needed. If you are not an admin of the group, we
+                    give you a message to send to one.
                   </p>
                   <div className="mb-3">
                     <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
