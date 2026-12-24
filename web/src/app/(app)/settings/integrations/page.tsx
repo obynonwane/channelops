@@ -836,17 +836,19 @@ export default function IntegrationsPage() {
               />
 
               {/* Already-connected groups */}
-              {tgConns.map((c) => (
-                <ConnectionChannels
-                  key={c.id}
-                  platform="telegram"
-                  connectionId={c.id}
-                  count={c.channelCount}
-                  noun="groups"
-                  {...(tgConns.length > 1 && { label: c.name })}
-                  needsAttention={c.channels.some((ch) => ch.disconnectedAt)}
-                />
-              ))}
+              {tgConns.map((c) =>
+                c.channelCount === 0 ? null : (
+                  <ConnectionChannels
+                    key={c.id}
+                    platform="telegram"
+                    connectionId={c.id}
+                    count={c.channelCount}
+                    noun="groups"
+                    {...(tgConns.length > 1 && { label: c.name })}
+                    needsAttention={c.channels.some((ch) => ch.disconnectedAt)}
+                  />
+                ),
+              )}
 
               {/* Step idle — first CTA */}
               {tgStep === 'idle' && (

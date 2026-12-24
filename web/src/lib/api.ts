@@ -503,10 +503,6 @@ export const audiences = {
 // ─── Connectors ────────────────────────────────────────────────────────────
 
 export const connectors = {
-  connectedChannels: (platform: 'slack' | 'telegram', connectionId: string, options: ConnectedChannelsOptions = {}) =>
-    req<{ channels: TelegramChannelSummary[]; nextCursor: string | null; total?: number }>(
-      `/api/connectors/${platform}/connections/${connectionId}/connected-channels${listQueryString(options)}`,
-    ),
   slack: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
     pickerPage: (connectionId: string, options: ConnectedChannelsOptions = {}) =>

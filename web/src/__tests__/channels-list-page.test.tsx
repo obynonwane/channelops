@@ -10,6 +10,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   channels: { list: (...a: unknown[]) => list(...a), healthSummary: (...a: unknown[]) => healthSummary(...a) },
   audiences: { list: (...a: unknown[]) => audienceList(...a) },
+  auth: { me: vi.fn().mockResolvedValue({ orgRole: 'org_admin' }) },
   smsRegistration: { get: vi.fn().mockResolvedValue(null) },
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
@@ -21,6 +22,7 @@ vi.mock('../components/UnplacedChannels', () => ({ UnplacedChannels: () => null 
 vi.mock('../components/ActiveSpaceLine', () => ({ ActiveSpaceLine: () => null }));
 vi.mock('../components/ChannelAudiences', () => ({ default: () => null }));
 
+import * as api from '../lib/api';
 import ChannelsPage from '../app/(app)/channels/page';
 
 const channel = (n: number, extra: object = {}) => ({
@@ -96,18 +98,28 @@ describe('channels list', () => {
     await screen.findByText('Channel 1');
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ platform: 'slack', connectionId: 'conn-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ connectionId: '' })));
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ platform: '', connectionId: '' })),
+    );
   });
 
   it('offers Remove for a Slack or Telegram channel only', async () => {
     list.mockResolvedValue({
-      channels: [channel(1), channel(2), channel(3, { platform: 'email' })],
+      channels: [channel(1, { platformConnectionId: 'p1' }), channel(2), channel(3, { platform: 'email' })],
       nextCursor: null,
       total: 3,
     });
     render(<ChannelsPage />);
     await screen.findByText('Channel 1');
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+  });
+
+  it('hides Remove from anyone who is not an organisation admin', async () => {
+    (api.auth.me as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ orgRole: null });
+    list.mockResolvedValue({ channels: [channel(2)], nextCursor: null, total: 1 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 2');
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 
   it('says when nothing matches, and when there are no channels yet', async () => {

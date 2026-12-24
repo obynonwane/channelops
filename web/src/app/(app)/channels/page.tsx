@@ -16,6 +16,7 @@ import { useSearchParams } from 'next/navigation';
 import { RemoveControl } from '../../../components/ConnectionChannels';
 import { canRemoveChannel, removeChannelOf } from '../../../lib/remove-channel';
 import {
+  auth,
   channels as api,
   csvImport,
   smsRegistration,
@@ -947,6 +948,17 @@ function ScoreBadge({ score }: { score: number | undefined }) {
   );
 }
 
+function useIsOrgAdmin() {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    auth
+      .me()
+      .then((r) => setAdmin(r.orgRole === 'org_admin' || r.orgRole === 'org_owner'))
+      .catch(() => setAdmin(false));
+  }, []);
+  return admin;
+}
+
 function useChannelList(spaceId: string | null) {
   const [draft, setDraft] = useState('');
   const params = useSearchParams();
@@ -981,8 +993,11 @@ function ChannelsContent() {
   const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
   const [repliesError, setRepliesError] = useState('');
   const [notice, setNotice] = useState('');
+  const isOrgAdmin = useIsOrgAdmin();
   const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
   const { rows, loading } = list;
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => setNotice(''), [filterKey]);
   const reload = () => {
     setReloadKey((k) => k + 1);
     void list.refresh();
@@ -1231,10 +1246,10 @@ function ChannelsContent() {
       )}
       {activeTab === 'channels' && filters.connectionId && (
         <p style={{ fontSize: 13, margin: '0 0 8px', color: 'var(--color-text-secondary)' }}>
-          Showing the channels of one connection.{' '}
+          Showing this connection's channels in this Space.{' '}
           <button
             type="button"
-            onClick={() => setFilters((old) => ({ ...old, connectionId: '' }))}
+            onClick={() => setFilters((old) => ({ ...old, platform: '', connectionId: '' }))}
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-accent)' }}
           >
             Show all
@@ -1357,7 +1372,7 @@ function ChannelsContent() {
                       <td style={{ padding: '0 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
                           {ch.platform === 'sms' && <SmsBadge reg={smsReg} />}
-                          {canRun && canRemoveChannel(ch.platform) && (
+                          {isOrgAdmin && canRemoveChannel(ch) && (
                             <RemoveControl
                               channel={ch}
                               onRemove={async (id) => {

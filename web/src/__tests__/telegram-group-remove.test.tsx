@@ -51,8 +51,9 @@ describe('removing a Slack channel', () => {
   });
 
   it('can be removed only for Slack and Telegram', () => {
-    expect(canRemoveChannel('slack')).toBe(true);
-    expect(canRemoveChannel('telegram')).toBe(true);
-    expect(canRemoveChannel('discord')).toBe(false);
+    expect(canRemoveChannel({ platform: 'slack', platformConnectionId: 'c' })).toBe(true);
+    expect(canRemoveChannel({ platform: 'slack' })).toBe(false);
+    expect(canRemoveChannel({ platform: 'telegram' })).toBe(true);
+    expect(canRemoveChannel({ platform: 'discord' })).toBe(false);
   });
 });
