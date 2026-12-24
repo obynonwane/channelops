@@ -13,8 +13,7 @@ import PartnerRepliesHelp from '@/components/PartnerRepliesHelp';
 import PartnerRepliesSwitch from '@/components/PartnerRepliesSwitch';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { RemoveControl } from '../../../components/ConnectionChannels';
-import { canRemoveChannel, removeChannelOf } from '../../../lib/remove-channel';
+import ChannelRow from '../../../components/ChannelRow';
 import {
   auth,
   channels as api,
@@ -1224,16 +1223,6 @@ function ChannelsContent() {
       {activeTab === 'channels' && help && (
         <PartnerRepliesHelp platform={help.platform} connectionIds={help.connectionIds} onClose={() => setHelp(null)} />
       )}
-      {activeTab === 'channels' && defaultSpaceId && (
-        <PartnerRepliesBulk
-          platforms={platformOptions}
-          spaceId={defaultSpaceId}
-          onDone={({ platform, monitor, changed, connectionIds }) => {
-            if (monitor && changed > 0) setHelp({ platform, connectionIds });
-            reload();
-          }}
-        />
-      )}
       {repliesError && (
         <p role="alert" style={{ color: 'var(--color-error)', fontSize: 13, margin: '0 0 12px' }}>
           {repliesError}
@@ -1265,6 +1254,19 @@ function ChannelsContent() {
           onDraft={setDraft}
           onChange={(patch) => setFilters((old) => ({ ...old, ...patch }))}
         />
+      )}
+      {activeTab === 'channels' && defaultSpaceId && platformOptions.length > 0 && (
+        <details className="mb-3 text-sm">
+          <summary style={{ cursor: 'pointer', color: 'var(--color-text-secondary)' }}>Bulk actions</summary>
+          <PartnerRepliesBulk
+            platforms={platformOptions}
+            spaceId={defaultSpaceId}
+            onDone={({ platform, monitor, changed, connectionIds }) => {
+              if (monitor && changed > 0) setHelp({ platform, connectionIds });
+              reload();
+            }}
+          />
+        </details>
       )}
       {activeTab === 'channels' && (
         <div className="card" style={{ overflow: 'hidden' }}>
@@ -1298,16 +1300,7 @@ function ChannelsContent() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {[
-                    'Channel',
-                    'Platform',
-                    'Audiences',
-                    'Live or test',
-                    'Status',
-                    'Score',
-                    'See partner replies',
-                    '',
-                  ].map((h) => (
+                  {['Channel', 'Audiences', 'Live or test', 'Status', ''].map((h) => (
                     <th key={h} style={TH}>
                       {h}
                     </th>
@@ -1319,80 +1312,18 @@ function ChannelsContent() {
                   <SkeletonRows />
                 ) : (
                   rows.map((ch) => (
-                    <tr key={ch.id} className="table-row">
-                      <td style={{ padding: '0 16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
-                              background: PLATFORM_COLORS[ch.platform] ?? '#94A3B8',
-                              flexShrink: 0,
-                            }}
-                          />
-                          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{ch.name}</span>
-                        </div>
-                      </td>
-                      <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                        <PlatformWithWorkspace platform={ch.platform} workspaceName={ch.workspaceName} />
-                      </td>
-                      <td style={{ padding: '4px 16px' }}>
-                        <ChannelAudiences
-                          channelId={ch.id}
-                          env={ch.env}
-                          audiences={ch.audiences ?? []}
-                          onChanged={reload}
-                        />
-                      </td>
-                      <td style={{ padding: '0 16px' }}>
-                        <ChannelEnvControl
-                          channelId={ch.id}
-                          env={ch.env}
-                          canChange={canRun}
-                          hasAudience={(ch.audiences ?? []).length > 0}
-                          onChanged={reload}
-                        />
-                      </td>
-                      <td style={{ padding: '0 16px' }}>
-                        <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />
-                        {ch.isShared && <SharedTag />}
-                      </td>
-                      <td style={{ padding: '0 16px' }}>
-                        <ScoreBadge score={ch.score} />
-                      </td>
-                      <td style={{ padding: '0 16px' }}>
-                        <PartnerRepliesSwitch
-                          on={Boolean(ch.monitor)}
-                          disabled={Boolean(ch.sendOnly)}
-                          busy={repliesBusy === ch.id}
-                          onChange={(next) => void setReplies(ch, next)}
-                        />
-                      </td>
-                      <td style={{ padding: '0 16px', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                          {ch.platform === 'sms' && <SmsBadge reg={smsReg} />}
-                          {isOrgAdmin && canRemoveChannel(ch) && (
-                            <RemoveControl
-                              channel={ch}
-                              onRemove={async (id) => {
-                                const message = await removeChannelOf({ ...ch, id });
-                                setNotice(message);
-                                reload();
-                                return message;
-                              }}
-                            />
-                          )}
-                          <button
-                            onClick={() => setKitChannelId(ch.id)}
-                            className="btn btn-ghost"
-                            style={{ fontSize: 12, padding: '4px 10px' }}
-                          >
-                            Partner kit
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                    <ChannelRow
+                      key={ch.id}
+                      channel={ch}
+                      canRun={canRun}
+                      isOrgAdmin={isOrgAdmin}
+                      repliesBusy={repliesBusy === ch.id}
+                      badge={ch.platform === 'sms' ? <SmsBadge reg={smsReg} /> : null}
+                      onChanged={reload}
+                      onNotice={setNotice}
+                      onSetReplies={(next) => void setReplies(ch, next)}
+                      onPartnerKit={() => setKitChannelId(ch.id)}
+                    />
                   ))
                 )}
               </tbody>
