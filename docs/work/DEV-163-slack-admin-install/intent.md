@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-24
 branch: feat/dev-163-slack-admin-install
@@ -52,3 +52,14 @@ This was found while adding the same help for Telegram (a message the owner copi
 - A person who is not a Slack admin can copy a message and link from Integrations, send it themselves, and a workspace admin with no ChannelOps login can finish the install from it.
 - The owner can see the connected workspace and cancel a link that has not been used.
 - The page never says a request was sent when it was not.
+
+## Owner decisions
+
+Accepted on 2026-12-24 with my recommendation on every open question:
+
+1. The card offers both: copy link and message first, email second.
+2. The link lasts 7 days, can be used once, and the owner can cancel it.
+3. The workspace connects as soon as the admin finishes; the owner sees it in the list with a note and can disconnect it.
+4. The link carries the Space the owner is in.
+5. Slack only; Discord and the other connectors that need an admin become backlog issues.
+6. The false "Request sent!" message and the ignored email failure are fixed in this unit.
