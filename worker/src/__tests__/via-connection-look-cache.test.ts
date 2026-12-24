@@ -26,7 +26,7 @@ describe('resolveLook cache', () => {
 
   it('reads again after the cache has expired', async () => {
     await resolveLook(db, ids, org);
-    vi.advanceTimersByTime(31_000);
+    vi.advanceTimersByTime(6_000);
     await resolveLook(db, ids, org);
     expect(where).toHaveBeenCalledTimes(2);
   });

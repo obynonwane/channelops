@@ -93,12 +93,17 @@ describe('fulfil a Slack request', () => {
     getPending.mockResolvedValue(slack);
     const res = await post('fulfil', keys);
     expect(res.status).toBe(200);
-    expect(saveSlack).toHaveBeenCalledWith({}, 'org-1', {
-      name: 'Acme Slack',
-      clientId: 'cid',
-      clientSecret: 'cs',
-      signingSecret: 'ss',
-    });
+    expect(saveSlack).toHaveBeenCalledWith(
+      {},
+      'org-1',
+      {
+        name: 'Acme Slack',
+        clientId: 'cid',
+        clientSecret: 'cs',
+        signingSecret: 'ss',
+      },
+      { reuse: false },
+    );
     expect(markFulfilled).toHaveBeenCalledWith({}, 'req-1', expect.objectContaining({ encryptedToken: null }));
     expect(send.mock.calls[0]?.[0].text).toContain('Install in Slack');
     expect(send.mock.calls[0]?.[0].text).not.toContain('ss');

@@ -172,7 +172,11 @@ function PickerActions(props: {
           People from another company can read what you send to shared channels.
         </span>
       )}
-      {message && <span style={{ fontSize: 12, color: 'var(--color-error)', flexBasis: '100%' }}>{message}</span>}
+      {message && (
+        <span style={{ fontSize: 12, color: 'var(--color-error)', flexBasis: '100%', whiteSpace: 'pre-line' }}>
+          {message}
+        </span>
+      )}
     </div>
   );
 }
@@ -212,8 +216,12 @@ export default function SlackChannelPicker({
         ...envAndAudiences(env, audienceNames),
       });
       if (result.refused?.length) {
+        const refusedNames = new Set(result.refused.map((r) => r.name));
+        setTicked((prev) => new Map([...prev].filter(([, t]) => refusedNames.has(t.channel.name))));
         setMessage(
-          `Added ${result.imported ?? 0}. Not added: ${result.refused.map((r) => `${r.name} (${r.reason})`).join(' ')}`,
+          [`Added ${result.imported ?? 0}. Not added:`, ...result.refused.map((r) => `${r.name}: ${r.reason}`)].join(
+            '\n',
+          ),
         );
         return;
       }

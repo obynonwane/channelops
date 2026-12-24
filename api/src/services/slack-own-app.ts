@@ -40,14 +40,14 @@ export const eventsUrlOf = (connectionId: string) =>
   `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/events`;
 
 /** Saves a customer's own Slack app. Its keys are encrypted and never returned; it connects once the app is installed. */
-export async function saveOwnSlackApp(db: Db, orgId: string, input: OwnAppInput) {
+export async function saveOwnSlackApp(db: Db, orgId: string, input: OwnAppInput, options?: { reuse?: boolean }) {
   const meta = {
     ownApp: true,
     clientId: input.clientId,
     clientSecret: encryptSecret(input.clientSecret),
     signingSecret: encryptSecret(input.signingSecret),
   };
-  const waiting = await findPendingOwnSlackApp(db, orgId, input.clientId);
+  const waiting = options?.reuse === false ? undefined : await findPendingOwnSlackApp(db, orgId, input.clientId);
   const connection = waiting
     ? await refreshPlatformConnection(db, waiting.id, orgId, { name: input.name, status: 'pending', meta })
     : await createPlatformConnection(db, { orgId, platform: 'slack', name: input.name, status: 'pending', meta });

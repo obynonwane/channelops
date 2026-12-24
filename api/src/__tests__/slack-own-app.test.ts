@@ -87,6 +87,19 @@ describe('saveOwnSlackApp', () => {
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
+  it('always adds a new row when asked not to reuse (staff fulfilling a request)', async () => {
+    findPending.mockResolvedValue({ id: 'conn-old' });
+    create.mockResolvedValue({ id: 'conn-new' });
+    const result = await saveOwnSlackApp(
+      db,
+      'org-a',
+      { name: 'Acme', clientId: 'client-1', clientSecret: 'c', signingSecret: 's' },
+      { reuse: false },
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(result.redirectUrl).toContain('/apps/conn-new/callback');
+  });
+
   it('updates the app that is already saved and not installed instead of adding another', async () => {
     findPending.mockResolvedValue({ id: 'conn-old' });
     refresh.mockResolvedValue({ id: 'conn-old' });

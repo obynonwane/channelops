@@ -24,7 +24,7 @@ export type SlackKeys = { clientId: string; clientSecret: string; signingSecret:
 const appName = () => process.env['APP_NAME'] ?? 'ChannelOps';
 
 async function tellCustomer(db: Db, orgId: string, subject: string, lines: string[]) {
-  const user = await getNewestOrgUserContactForStaff(db, orgId);
+  const user = await getNewestOrgUserContactForStaff(db, orgId).catch(() => null);
   if (!user?.email) return;
   sendEmail({
     to: user.email,
@@ -104,7 +104,7 @@ export async function fulfilSlackRequest(
   keys: SlackKeys,
   adminNotes: string,
 ): Promise<Outcome> {
-  const saved = await saveOwnSlackApp(db, request.orgId, { name: request.botDisplayName, ...keys });
+  const saved = await saveOwnSlackApp(db, request.orgId, { name: request.botDisplayName, ...keys }, { reuse: false });
   const claimed = await markManagedBotRequestFulfilled(db, request.id, {
     encryptedToken: null,
     channelId: null,
@@ -152,8 +152,8 @@ async function audit(db: Db, actor: StaffActor, request: Request, action: string
       targetName: request.botDisplayName,
       afterState: { orgId: request.orgId, platform: request.platform, ...after },
     });
-  } catch {
-    // an audit failure must not undo a finished request
+  } catch (err) {
+    console.error('[managed bot request] could not write the audit entry:', err instanceof Error ? err.message : err);
   }
 }
 

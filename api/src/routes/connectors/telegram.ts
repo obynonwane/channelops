@@ -81,14 +81,14 @@ telegramRoute.get(
   orgContext,
   zValidator('query', z.object({ connectionId: z.string().uuid().optional() })),
   async (c) => {
+    const db = getDb();
+    const { connectionId } = c.req.valid('query');
+    if (connectionId) {
+      const bot = await telegramBotOfOrg(db, c.get('orgId'), connectionId);
+      if (!bot) return c.json({ error: 'We could not find that bot.' }, 404);
+      return c.json({ botUsername: bot.username, startgroupBase: `https://t.me/${bot.username}?startgroup=` });
+    }
     try {
-      const db = getDb();
-      const { connectionId } = c.req.valid('query');
-      if (connectionId) {
-        const bot = await telegramBotOfOrg(db, c.get('orgId'), connectionId);
-        if (!bot) return c.json({ error: 'We could not find that bot.' }, 404);
-        return c.json({ botUsername: bot.username, startgroupBase: `https://t.me/${bot.username}?startgroup=` });
-      }
       const conn = await findConnectionForPlatform(db, c.get('orgId'), 'telegram');
       const username = ownBotUsernameOf(conn?.meta) ?? (await getSharedBotInfo()).username;
       return c.json({ botUsername: username, startgroupBase: `https://t.me/${username}?startgroup=` });

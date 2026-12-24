@@ -21,7 +21,7 @@ const pick = (...values: Array<string | null | undefined>) => values.find((v) =>
 type LookRow = { spaceId: string | null; displayName: string | null; logoUrl: string | null };
 
 // One announcement asks for the same bot's looks once per channel; a short cache keeps that to one query.
-const LOOK_TTL_MS = 30_000;
+const LOOK_TTL_MS = 5_000;
 const lookCache = new Map<string, { at: number; rows: LookRow[] }>();
 
 export function clearLookCache(): void {
@@ -40,7 +40,9 @@ async function lookRows(db: Db, orgId: string, connectionId: string): Promise<Lo
     })
     .from(connectionBrandings)
     .where(and(eq(connectionBrandings.orgId, orgId), eq(connectionBrandings.connectionId, connectionId)));
-  lookCache.set(key, { at: Date.now(), rows });
+  const now = Date.now();
+  for (const [k, v] of lookCache) if (now - v.at >= LOOK_TTL_MS) lookCache.delete(k);
+  lookCache.set(key, { at: now, rows });
   return rows;
 }
 
