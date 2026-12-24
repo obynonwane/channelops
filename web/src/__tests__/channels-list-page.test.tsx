@@ -3,12 +3,17 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 
 let query = '';
 const list = vi.fn();
+const update = vi.fn().mockResolvedValue({});
 const healthSummary = vi.fn();
 const audienceList = vi.fn();
 
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
-  channels: { list: (...a: unknown[]) => list(...a), healthSummary: (...a: unknown[]) => healthSummary(...a) },
+  channels: {
+    list: (...a: unknown[]) => list(...a),
+    update: (...a: unknown[]) => update(...a),
+    healthSummary: (...a: unknown[]) => healthSummary(...a),
+  },
   audiences: { list: (...a: unknown[]) => audienceList(...a) },
   auth: { me: vi.fn().mockResolvedValue({ orgRole: 'org_admin' }) },
   smsRegistration: { get: vi.fn().mockResolvedValue(null) },
@@ -61,7 +66,7 @@ describe('channels list', () => {
       .mockResolvedValueOnce({ channels: [channel(3)], nextCursor: null });
     render(<ChannelsPage />);
     expect(await screen.findByText('Channel 2')).toBeTruthy();
-    expect(screen.getAllByText('60/100')).toHaveLength(2);
+    expect(screen.getAllByText(/Score 60\/100/)).toHaveLength(2);
     expect(screen.getByText('Showing 2 of 3')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByText('Channel 3')).toBeTruthy();
@@ -103,15 +108,46 @@ describe('channels list', () => {
     );
   });
 
-  it('offers Remove for a Slack or Telegram channel only', async () => {
+  const actionsOf = (row: number) => fireEvent.click(screen.getAllByRole('button', { name: /^Actions/ })[row]!);
+
+  it('offers Remove in the row menu for a Slack or Telegram channel only, and asks first', async () => {
     list.mockResolvedValue({
-      channels: [channel(1, { platformConnectionId: 'p1' }), channel(2), channel(3, { platform: 'email' })],
+      channels: [channel(1, { platformConnectionId: 'p1' }), channel(3, { platform: 'email' })],
+      nextCursor: null,
+      total: 2,
+    });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 1');
+    actionsOf(0);
+    expect(screen.getByRole('menuitem', { name: 'Remove…' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    expect(screen.getByText(/ChannelOps will stop sending to Channel 1 and leave it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/will stop sending/)).toBeNull();
+    actionsOf(1);
+    expect(screen.queryByRole('menuitem', { name: 'Remove…' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Partner kit' })).toBeTruthy();
+  });
+
+  it('shows on the row whether partner replies are on, or the channel is send only', async () => {
+    list.mockResolvedValue({
+      channels: [channel(1, { monitor: true }), channel(2, { sendOnly: true }), channel(4)],
       nextCursor: null,
       total: 3,
     });
     render(<ChannelsPage />);
     await screen.findByText('Channel 1');
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+    expect(screen.getByText(/Replies on/)).toBeTruthy();
+    expect(screen.getByText(/Send only/)).toBeTruthy();
+  });
+
+  it('turns partner replies on from the row menu', async () => {
+    list.mockResolvedValue({ channels: [channel(2)], nextCursor: null, total: 1 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 2');
+    actionsOf(0);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'See partner replies' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('c2', { monitor: true }));
   });
 
   it('hides Remove from anyone who is not an organisation admin', async () => {
@@ -119,7 +155,8 @@ describe('channels list', () => {
     list.mockResolvedValue({ channels: [channel(2)], nextCursor: null, total: 1 });
     render(<ChannelsPage />);
     await screen.findByText('Channel 2');
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    actionsOf(0);
+    expect(screen.queryByRole('menuitem', { name: 'Remove…' })).toBeNull();
   });
 
   it('says when nothing matches, and when there are no channels yet', async () => {

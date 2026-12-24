@@ -31,4 +31,20 @@ describe('RemoveControl', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     await waitFor(() => expect(screen.getByText('Could not remove this channel. Try again.')).toBeTruthy());
   });
+
+  it('lets the owner close the row again after a failed removal', async () => {
+    const onClose = vi.fn();
+    render(
+      <RemoveControl
+        channel={channel}
+        startAsking
+        onClose={onClose}
+        onRemove={vi.fn().mockRejectedValue(new Error('x'))}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await waitFor(() => expect(screen.getByText('Could not remove this channel. Try again.')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalled();
+  });
 });

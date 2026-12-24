@@ -15,11 +15,15 @@ const linkButton = {
 export function RemoveControl({
   channel,
   onRemove,
+  startAsking = false,
+  onClose,
 }: {
   channel: { id: string; name: string };
   onRemove: (channelId: string) => Promise<string | void> | void;
+  startAsking?: boolean;
+  onClose?: () => void;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(startAsking);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -35,7 +39,25 @@ export function RemoveControl({
     }
   }
 
-  if (message) return <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{message}</span>;
+  if (message) {
+    return (
+      <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'inline-flex', gap: 8 }}>
+        {message}
+        {onClose && (
+          <button
+            type="button"
+            style={linkButton}
+            onClick={() => {
+              setMessage('');
+              onClose();
+            }}
+          >
+            Close
+          </button>
+        )}
+      </span>
+    );
+  }
   if (!asking) {
     return (
       <button type="button" style={linkButton} onClick={() => setAsking(true)}>
@@ -49,7 +71,15 @@ export function RemoveControl({
       <button type="button" style={linkButton} disabled={busy} onClick={() => void confirm()}>
         Yes, remove
       </button>
-      <button type="button" style={linkButton} disabled={busy} onClick={() => setAsking(false)}>
+      <button
+        type="button"
+        style={linkButton}
+        disabled={busy}
+        onClick={() => {
+          setAsking(false);
+          onClose?.();
+        }}
+      >
         Cancel
       </button>
     </span>
