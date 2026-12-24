@@ -454,6 +454,7 @@ export const channels = {
       sendOnly?: boolean;
       noiseThreshold?: 'strict' | 'balanced' | 'permissive';
       partnerId?: string | null;
+      audiences?: string[];
     },
   ) =>
     req<{ channel: Channel }>(`/api/channels/${channelId}`, {
@@ -508,7 +509,10 @@ export const connectors = {
       req<{ channels: SlackPickerChannel[]; nextCursor: string | null }>(
         `/api/connectors/slack/connections/${connectionId}/channels${listQueryString(options)}`,
       ),
-    importChannels: (connectionId: string, body: { channelIds: string[]; audiences: string[] }) =>
+    importChannels: (
+      connectionId: string,
+      body: { channelIds: string[]; audiences: string[]; env?: 'live' | 'test' },
+    ) =>
       req<{ imported?: number; skipped?: number }>(`/api/connectors/slack/connections/${connectionId}/channels`, {
         method: 'POST',
         body: JSON.stringify(body),
@@ -536,10 +540,10 @@ export const connectors = {
         },
       ),
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
-    invite: (spaceId: string | undefined, audiences: string[]) =>
+    invite: (spaceId: string | undefined, audiences: string[], env: 'live' | 'test' = 'live') =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
-        body: JSON.stringify({ spaceId, audiences }),
+        body: JSON.stringify({ spaceId, audiences, env }),
       }),
     pollPending: (code: string) =>
       req<{

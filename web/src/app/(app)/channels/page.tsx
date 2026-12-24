@@ -1297,10 +1297,21 @@ export default function ChannelsPage() {
                         <PlatformWithWorkspace platform={ch.platform} workspaceName={ch.workspaceName} />
                       </td>
                       <td style={{ padding: '4px 16px' }}>
-                        <ChannelAudiences channelId={ch.id} audiences={ch.audiences ?? []} onChanged={reload} />
+                        <ChannelAudiences
+                          channelId={ch.id}
+                          env={ch.env}
+                          audiences={ch.audiences ?? []}
+                          onChanged={reload}
+                        />
                       </td>
                       <td style={{ padding: '0 16px' }}>
-                        <ChannelEnvControl channelId={ch.id} env={ch.env} canChange={canRun} onChanged={reload} />
+                        <ChannelEnvControl
+                          channelId={ch.id}
+                          env={ch.env}
+                          canChange={canRun}
+                          hasAudience={(ch.audiences ?? []).length > 0}
+                          onChanged={reload}
+                        />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />

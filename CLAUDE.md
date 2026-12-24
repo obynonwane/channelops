@@ -172,7 +172,7 @@ spaces                — isolated operational contexts within an org
 space_members         — user ↔ space with a role (space_admin|operator|drafter|viewer)
 platform_connections  — one row per connected workspace/account per platform
 channels              — one row per connected channel/group (linked to platform_connection)
-audiences, channel_audiences — named labels on channels (at least one per channel)
+audiences, channel_audiences — named labels on channels (at least one per live channel; a test channel needs none, ADR 0032)
 partners              — external stakeholder entities (company or individual)
 announcements         — one row per announcement (source markdown, status, send_at)
 announcement_audiences, announcement_channels — who an announcement goes to (fixed at approval, ADR 0027)

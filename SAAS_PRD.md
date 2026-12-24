@@ -3217,7 +3217,8 @@ page title: "A test channel only receives test sends, so you can check a message
 test never mix." "What is a test channel?" explains how to make one, that "Send test" in the composer goes only to the
 Space's test channels, and that a test channel never receives a real send. With no test channel in the Space, "Send test"
 says "Make one of your channels a test channel first." with a link to Channels. The setup checklist step is "Make a test
-channel". Changing a channel's Live or Test setting, or the partner it is linked to, needs permission to operate a Space
+channel". A test channel shows "No audience" and does not count in an audience's channel numbers; making a live channel a test channel
+keeps its audiences, and making a test channel live asks "Pick an audience before making this channel live." Changing a channel's Live or Test setting, or the partner it is linked to, needs permission to operate a Space
 the channel is in (Org Owner, Org Admin, Space Admin, Space Operator); others see "You do not have access to change this
 channel."
 
@@ -15241,10 +15242,11 @@ API → API Keys.
 
 > Unit: DEV-114 (#411). Decision: ADR 0027.
 
-An audience is a named label on channels (for example Validators, Exchanges). Every channel
-has at least one; a channel can have several. Audiences belong to the organisation.
+An audience is a named label on channels (for example Validators, Exchanges). Every live channel
+has at least one; a channel can have several. A test channel needs none (DEV-164, ADR 0032). Audiences belong to the organisation.
 
-- **Adding a channel** (Slack, Telegram, Discord, WhatsApp, Teams, and the rest) asks for at least one audience.
+- **Adding a channel** (Slack, Telegram, Discord, WhatsApp, Teams, and the rest) asks "Live or Test?" first. Live asks for at
+  least one audience; Test asks for none and hides the audience picker, the same on every platform.
 - **Sending** an announcement asks "Send to": Everyone (all live channels in the Space), Audiences, or Specific channels.
   "One from each audience" picks one channel per audience, the server preferring a channel that covers several.
 - **Specific channels works at any size.** It is one list: each channel once, with its platform and audiences beside it.

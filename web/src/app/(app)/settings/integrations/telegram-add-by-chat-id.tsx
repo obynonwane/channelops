@@ -2,12 +2,17 @@
 
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
-import AudiencePicker from '@/components/AudiencePicker';
+import ChannelEnvAndAudience, {
+  audienceReady,
+  envAndAudiences,
+  type ChannelEnv,
+} from '@/components/ChannelEnvAndAudience';
 
 export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [chatId, setChatId] = useState('');
   const [chatName, setChatName] = useState('');
+  const [env, setEnv] = useState<ChannelEnv>('live');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,8 +25,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
       const { channel } = await connectors.telegram.addChannel({
         chatId: chatId.trim(),
         chatName: chatName.trim(),
-        env: 'live',
-        audiences: audienceNames,
+        ...envAndAudiences(env, audienceNames),
       });
       setAdded(channel.name);
       setChatId('');
@@ -87,12 +91,17 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
           className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
-      <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+      <ChannelEnvAndAudience
+        env={env}
+        onEnvChange={setEnv}
+        audienceNames={audienceNames}
+        onAudienceNamesChange={setAudienceNames}
+      />
       {error && <p className="text-red-600">{error}</p>}
       <div className="flex items-center gap-3">
         <button
           onClick={submit}
-          disabled={busy || !chatId.trim() || !chatName.trim() || audienceNames.length === 0}
+          disabled={busy || !chatId.trim() || !chatName.trim() || !audienceReady(env, audienceNames)}
           className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add'}

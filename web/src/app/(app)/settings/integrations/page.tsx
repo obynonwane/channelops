@@ -11,6 +11,7 @@ import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSu
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { SlackInstallHelp } from './slack-install-help';
+import ChannelEnvAndAudience, { audienceReady, type ChannelEnv } from '../../../../components/ChannelEnvAndAudience';
 import { ConnectedViaLinkNote } from './connected-via-link-note';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
@@ -103,6 +104,8 @@ export default function IntegrationsPage() {
 
   // Discord webhook (send-only) connect modal
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const [channelEnv, setChannelEnv] = useState<ChannelEnv>('live');
+  const [slackEnv, setSlackEnv] = useState<ChannelEnv>('live');
   const [discordSyncFor, setDiscordSyncFor] = useState<string | null>(null);
   const [discordWebhookModal, setDiscordWebhookModal] = useState(false);
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
@@ -415,7 +418,8 @@ export default function IntegrationsPage() {
     try {
       const { code, botUsername, startgroupLink } = await connectors.telegram.invite(
         activeSpaceId ?? undefined,
-        audienceNames,
+        channelEnv === 'test' ? [] : audienceNames,
+        channelEnv,
       );
       setTgInviteCode(code);
       setTgBotUsername(botUsername);
@@ -884,11 +888,16 @@ export default function IntegrationsPage() {
                     give you a message to send to one.
                   </p>
                   <div className="mb-3">
-                    <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+                    <ChannelEnvAndAudience
+                      env={channelEnv}
+                      onEnvChange={setChannelEnv}
+                      audienceNames={audienceNames}
+                      onAudienceNamesChange={setAudienceNames}
+                    />
                   </div>
                   <button
                     onClick={startTelegramInvite}
-                    disabled={tgInviteLoading || audienceNames.length === 0}
+                    disabled={tgInviteLoading || !audienceReady(channelEnv, audienceNames)}
                     className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {tgInviteLoading
@@ -2076,6 +2085,8 @@ export default function IntegrationsPage() {
       {slackPickerConn && (
         <SlackChannelPicker
           connectionId={slackPickerConn}
+          env={slackEnv}
+          onEnvChange={setSlackEnv}
           audienceNames={audienceNames}
           onAudienceChange={setAudienceNames}
           onClose={closeSlackPicker}

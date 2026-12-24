@@ -119,6 +119,8 @@ describe('the Slack channel picker', () => {
     render(
       <SlackChannelPicker
         connectionId="conn-1"
+        env="live"
+        onEnvChange={() => {}}
         audienceNames={['Partners']}
         onAudienceChange={() => {}}
         onClose={onClose}
@@ -147,7 +149,11 @@ describe('the Slack channel picker', () => {
     fireEvent.click(boxes[2]!);
     fireEvent.click(screen.getByRole('button', { name: 'Import 2 channels' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(importChannels).toHaveBeenCalledWith('conn-1', { channelIds: ['S1', 'S3'], audiences: ['Partners'] });
+    expect(importChannels).toHaveBeenCalledWith('conn-1', {
+      channelIds: ['S1', 'S3'],
+      env: 'live',
+      audiences: ['Partners'],
+    });
   });
 
   it('searches Slack by name and starts again from the first page', async () => {
@@ -166,6 +172,8 @@ describe('the Slack channel picker', () => {
     render(
       <SlackChannelPicker
         connectionId="conn-1"
+        env="live"
+        onEnvChange={() => {}}
         audienceNames={[]}
         onAudienceChange={() => {}}
         onClose={() => {}}
