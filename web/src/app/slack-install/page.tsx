@@ -11,7 +11,6 @@ export default function SlackInstallPage() {
 
   useEffect(() => {
     const secret = window.location.hash.slice(1);
-    window.history.replaceState(null, '', window.location.pathname);
     if (!secret) {
       setState('expired');
       return;
@@ -19,8 +18,14 @@ export default function SlackInstallPage() {
     slackInstallLink
       .open(secret)
       .then((r) => {
-        if ('url' in r) window.location.assign(r.url);
-        else setState(r.status === 503 ? 'unavailable' : 'expired');
+        if ('url' in r) {
+          window.location.assign(r.url);
+          return;
+        }
+        if (r.status === 404 || r.status === 400) {
+          window.history.replaceState(null, '', window.location.pathname);
+          setState('expired');
+        } else setState('unavailable');
       })
       .catch(() => setState('unavailable'));
   }, []);
@@ -35,7 +40,13 @@ export default function SlackInstallPage() {
   if (state === 'unavailable') {
     return (
       <SlackInstallStatus tone="problem" title="We could not open this link">
-        <p>Something went wrong on our side. Try the link again in a few minutes.</p>
+        <p>Something went wrong on our side. Your link is still good, so try again in a few minutes.</p>
+        <button
+          className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </button>
       </SlackInstallStatus>
     );
   }

@@ -685,12 +685,12 @@ In-app re-auth prompt when additional scopes are needed — one click, not a new
 
 ```
 Not a Slack admin? Get your admin to connect it
-[Copy link and message]   a message with a link the admin opens; no ChannelOps login
+[Make link and message]   a message with a link the admin opens; no ChannelOps login
 [Send email]              the same link, emailed to the admin
 ```
 
 - The link is `<web>/slack-install#<secret>`. It works once, for 7 days, and the owner can cancel it from the list of
-  links waiting. The secret is stored as a hash and never appears in a request log. At most 5 links wait at a time.
+  links waiting. The secret is stored as a hash. It is after the `#` in the link, so the first request never carries it; Slack's return step does carry it to the api. At most 5 links wait at a time.
 - The admin approves the app in Slack and lands on a plain "Slack is connected" page. The workspace connects at once
   to the owner's Space; it shows "Connected through a link you sent" and can be disconnected like any other.
 - An existing connection keeps its Space and origin. If Slack, the email or the link fails, the owner sees the real

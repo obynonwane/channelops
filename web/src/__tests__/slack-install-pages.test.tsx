@@ -5,6 +5,7 @@ import SlackInstallPage from '../app/slack-install/page';
 import SlackInstallDonePage from '../app/slack-install-done/page';
 
 const assign = vi.fn();
+const originalLocation = Object.getOwnPropertyDescriptor(window, 'location')!;
 const replaceState = vi.spyOn(window.history, 'replaceState');
 
 function at(hash: string) {
@@ -15,7 +16,10 @@ function at(hash: string) {
 }
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Object.defineProperty(window, 'location', originalLocation);
+});
 
 describe('/slack-install', () => {
   it('sends the secret in a body, clears it from the address, and goes to Slack', async () => {
@@ -26,9 +30,19 @@ describe('/slack-install', () => {
     at('#abcdefghijklmnopqrstuvwx');
     render(<SlackInstallPage />);
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://slack.test/o'));
-    expect(replaceState).toHaveBeenCalledWith(null, '', '/slack-install');
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ secret: 'abcdefghijklmnopqrstuvwx' });
     expect(String(fetchMock.mock.calls[0]![0])).not.toContain('abcdefghijklmnopqrstuvwx');
+  });
+
+  it('clears the secret from the address once the server says the link is dead', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({ error: 'expired' }) }),
+    );
+    at('#abcdefghijklmnopqrstuvwx');
+    render(<SlackInstallPage />);
+    await screen.findByText('This link no longer works');
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/slack-install');
   });
 
   it('says the link no longer works when the server says expired', async () => {
@@ -39,6 +53,15 @@ describe('/slack-install', () => {
     at('#abcdefghijklmnopqrstuvwx');
     render(<SlackInstallPage />);
     expect(await screen.findByText('This link no longer works')).toBeTruthy();
+  });
+
+  it('does not call a live link dead when the server is busy, and keeps the secret for a retry', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429, json: () => Promise.resolve({}) }));
+    at('#abcdefghijklmnopqrstuvwx');
+    render(<SlackInstallPage />);
+    expect(await screen.findByText('We could not open this link')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
   it('says the link no longer works when there is no secret', async () => {
@@ -64,6 +87,15 @@ describe('/slack-install-done', () => {
     await show({ status: 'done', workspace: 'Acme' });
     expect(screen.getByText('Slack is connected')).toBeTruthy();
     expect(screen.getByText('Acme')).toBeTruthy();
+  });
+
+  it('shows only a short, plain workspace name', async () => {
+    await show({
+      status: 'done',
+      workspace: 'Acme <b>call +1 555</b> support line that is far too long to be a real workspace name at all',
+    });
+    expect(document.body.textContent).not.toContain('<b>');
+    expect(document.body.textContent).not.toContain('too long to be a real workspace name at all');
   });
 
   it('explains an expired link', async () => {

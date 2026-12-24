@@ -33,14 +33,21 @@ function EmailForm({ spaceId, onSent }: { spaceId: string | null | undefined; on
   const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
 
   const send = async () => {
+    if (sending) return;
     setSending(true);
     setState(null);
     try {
       await req(`${BASE_PATH}/install-request`, {
         method: 'POST',
-        body: JSON.stringify({ adminEmail, workspaceName: workspaceName || undefined, spaceId: spaceId ?? undefined }),
+        body: JSON.stringify({
+          adminEmail: adminEmail.trim(),
+          workspaceName: workspaceName.trim() || undefined,
+          spaceId: spaceId ?? undefined,
+        }),
       });
       setState({ ok: true, text: 'Email sent.' });
+      setAdminEmail('');
+      setWorkspaceName('');
       onSent();
     } catch (e) {
       setState({ ok: false, text: messageOf(e) });
@@ -101,7 +108,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
       const r = await req<{ links: WaitingLink[] }>(`${BASE_PATH}/install-links?limit=20`);
       setWaiting(r.links);
     } catch {
-      setWaiting([]);
+      return;
     }
   }, []);
 
@@ -127,6 +134,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
   };
 
   const copy = async () => {
+    setProblem('');
     try {
       await navigator.clipboard.writeText(message);
       setCopied(true);
@@ -136,6 +144,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
   };
 
   const cancel = async (id: string) => {
+    setProblem('');
     try {
       await req(`${BASE_PATH}/install-links/${id}`, { method: 'DELETE' });
       setWaiting((w) => w.filter((l) => l.id !== id));
@@ -174,7 +183,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
               disabled={working}
               onClick={() => void makeLink()}
             >
-              {message ? 'Make another link' : 'Copy link and message'}
+              {message ? 'Make another link' : 'Make link and message'}
             </button>
             {message && (
               <div className="space-y-2">

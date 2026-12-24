@@ -35,7 +35,7 @@ already promises ("admin does not need a ChannelOps account"); it needs one new 
 ## Design
 Flow:
 1. Owner clicks Copy link and message. `POST /api/connectors/slack/install-links` creates a row and returns the link
-   `<web address>/slack-install#<secret>`. The secret is after the `#`, which a browser never sends, so it is in no request log.
+   `<web address>/slack-install#<secret>`. The secret is after the `#`, which a browser never sends, so the first request does not log it. Slack's return step carries it in `state`, so the api's access log sees it on that step.
 2. The admin opens it. The public web page `/slack-install` reads the secret from the address and posts it to
    `POST /api/connectors/slack/install-link/open`. The api looks up the hash. If live, it answers Slack's authorize URL with
    `state = "link." + secret` and the page goes there. If not (404), the page says the link expired.

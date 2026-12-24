@@ -3,7 +3,8 @@ import { SlackInstallStatus } from '../../components/SlackInstallStatus';
 type Search = { status?: string; workspace?: string };
 
 export default async function SlackInstallDonePage({ searchParams }: { searchParams: Promise<Search> }) {
-  const { status, workspace } = await searchParams;
+  const { status, workspace: rawWorkspace } = await searchParams;
+  const workspace = rawWorkspace?.replace(/[^\p{L}\p{N} ._&'-]/gu, '').slice(0, 60);
   if (status === 'done') {
     return (
       <SlackInstallStatus tone="done" title="Slack is connected">

@@ -24,15 +24,15 @@ const open = () => fireEvent.click(screen.getByText(/Not a Slack admin/));
 describe('SlackInstallHelp', () => {
   it('is collapsed until opened', () => {
     render(<SlackInstallHelp />);
-    expect(screen.queryByText('Copy link and message')).toBeNull();
+    expect(screen.queryByText('Make link and message')).toBeNull();
     open();
-    expect(screen.getByText('Copy link and message')).toBeTruthy();
+    expect(screen.getByText('Make link and message')).toBeTruthy();
   });
 
   it('makes a link for the Space and shows a message with the link and a workspace placeholder', async () => {
     render(<SlackInstallHelp spaceId="11111111-1111-4111-8111-111111111111" />);
     open();
-    fireEvent.click(screen.getByText('Copy link and message'));
+    fireEvent.click(screen.getByText('Make link and message'));
     const box = (await screen.findByLabelText(/Message to send/)) as HTMLTextAreaElement;
     expect(box.value).toContain(URL_);
     expect(box.value).toContain('[workspace name]');
@@ -44,7 +44,7 @@ describe('SlackInstallHelp', () => {
   it('copies the message', async () => {
     render(<SlackInstallHelp />);
     open();
-    fireEvent.click(screen.getByText('Copy link and message'));
+    fireEvent.click(screen.getByText('Make link and message'));
     await screen.findByLabelText(/Message to send/);
     fireEvent.click(screen.getByText('Copy message'));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(URL_)));
@@ -59,7 +59,7 @@ describe('SlackInstallHelp', () => {
     );
     render(<SlackInstallHelp />);
     open();
-    fireEvent.click(screen.getByText('Copy link and message'));
+    fireEvent.click(screen.getByText('Make link and message'));
     expect((await screen.findByRole('alert')).textContent).toContain('5 links waiting');
   });
 
