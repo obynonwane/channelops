@@ -35,9 +35,10 @@ already promises ("admin does not need a ChannelOps account"); it needs one new 
 ## Design
 Flow:
 1. Owner clicks Copy link and message. `POST /api/connectors/slack/install-links` creates a row and returns the link
-   `<API address>/api/connectors/slack/install-link/<secret>`.
-2. The admin opens it. `GET .../install-link/:secret` (public) looks up the hash. If live, it redirects to Slack's authorize URL with
-   `state = "link." + secret`. If not, it redirects to the web page with `status=expired`.
+   `<web address>/slack-install#<secret>`. The secret is after the `#`, which a browser never sends, so it is in no request log.
+2. The admin opens it. The public web page `/slack-install` reads the secret from the address and posts it to
+   `POST /api/connectors/slack/install-link/open`. The api looks up the hash. If live, it answers Slack's authorize URL with
+   `state = "link." + secret` and the page goes there. If not (404), the page says the link expired.
 3. Slack redirects to the existing `GET /api/connectors/slack/callback`. A `state` that starts with `link.` takes the link path (no session);
    any other state takes today's session path.
 4. The link path claims the row (`UPDATE ... SET used_at = now() WHERE hash = $1 AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
@@ -71,11 +72,12 @@ An index on `(org_id, created_at desc)`. `connectedVia` is a key in the existing
 - `POST /api/connectors/slack/install-links` (org admin) body `{ spaceId?: uuid }` answers `{ id, url, expiresAt }`; 409 with a plain message at 5 waiting.
 - `GET /api/connectors/slack/install-links` (org admin) answers `{ links, nextCursor }` for waiting links, paged per ADR 0030.
 - `DELETE /api/connectors/slack/install-links/:id` (org admin) cancels a waiting link; 404 if not this organisation's.
-- `GET /api/connectors/slack/install-link/:secret` (public, rate limited) redirects as above.
+- `POST /api/connectors/slack/install-link/open` (public, rate limited) body `{ secret }` (base64url, 20 to 64 characters) answers `{ url }`, or 404 when the
+  link is used, cancelled, expired or unknown, or 503 when Slack is not set up on the server.
 - `POST /api/connectors/slack/install-request` now creates a link and emails it; answers 503 `We could not send the email because email is not set up.` or
   502 `We could not send the email. Please copy the link and send it yourself.` on failure.
-- Web: a new component beside the Slack card (like `telegram-waiting-steps.tsx`); a public page `web/src/app/slack-install-done/page.tsx`
-  (`?status=done|expired|failed&workspace=`), light theme, CSS variables.
+- Web: a new component beside the Slack card (like `telegram-waiting-steps.tsx`); two public pages, `web/src/app/slack-install/page.tsx` (opens the
+  link) and `web/src/app/slack-install-done/page.tsx` (`?status=done|expired|failed&workspace=`), light theme, CSS variables.
 - No new environment variable. Slack app settings are unchanged.
 
 ## Policy check
@@ -91,6 +93,14 @@ An index on `(org_id, created_at desc)`. `connectedVia` is a key in the existing
 | API contract change: api and web released together | pass | New routes and a changed `install-request` answer: api, web and migration 0114 together. |
 | CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD section 7 and the work-folder notes; RUNBOOK mentions the Slack steps only if the redirect changes, which it does not. |
 | Decision made or changed (write the ADR now) | yes | ADR 0031, status Proposed. |
+
+## Changes after review of PR 1
+Found by `/code-review` on PR 1 and recorded here and in the plan's Deviations log; none changes a requirement, and each serves one.
+- The link secret moved from the address path to the part after `#` (requirement 9: never logged; the api logger and the web server log request paths).
+- A link also stops working when its maker is no longer an Org Owner or Org Admin, and refuses to make or open a link when Slack is not set up.
+- A link installing a workspace that is already connected does not change that connection's Space or origin.
+- A link can be cancelled while an admin is using it, and then stays cancelled.
+- Accepted: the cap of 5 waiting links is a courtesy limit checked before insert, so two requests at the same instant can leave 6.
 
 ## Flagged concerns
 - **A live link is a bearer secret.** Anyone holding it can connect a Slack workspace of their choosing to the organisation until it is used,

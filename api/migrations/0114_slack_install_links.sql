@@ -16,6 +16,7 @@ CREATE INDEX IF NOT EXISTS slack_install_links_org_created
   ON slack_install_links (org_id, created_at DESC);
 
 ALTER TABLE slack_install_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS slack_install_links_isolation ON slack_install_links;
 CREATE POLICY slack_install_links_isolation ON slack_install_links USING (org_id = current_org_id());
 
 DO $$

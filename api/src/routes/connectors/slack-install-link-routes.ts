@@ -13,6 +13,8 @@ import {
   createInstallLink,
   connectViaLink,
   isInstallLinkLive,
+  slackConfigured,
+  SLACK_NOT_SET_UP,
   linkSecretFromState,
   linkStateFor,
   requestInstallByEmail,
@@ -22,6 +24,13 @@ import type { HonoEnv } from '../../hono-types.js';
 import { refuseSpaceTheCallerCannotManage } from './home-space.js';
 
 const createBody = z.object({ spaceId: z.string().uuid().optional() });
+const openBody = z.object({
+  secret: z
+    .string()
+    .min(20)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/),
+});
 const requestBody = createBody.extend({
   adminEmail: z.string().email(),
   workspaceName: z.string().max(100).optional(),
@@ -36,8 +45,13 @@ export async function handleLinkCallback(c: Context, next: Next) {
   const secret = state ? linkSecretFromState(state) : undefined;
   if (!secret) return next();
   if (error || !code) return c.redirect(donePage('failed'));
-  const done = await connectViaLink(getDb(), code, secret);
-  return c.redirect(done.ok ? donePage('done', done.workspaceName) : donePage('failed'));
+  try {
+    const done = await connectViaLink(getDb(), code, secret);
+    return c.redirect(done.ok ? donePage('done', done.workspaceName) : donePage('failed'));
+  } catch (err) {
+    console.error('[Slack install link] callback failed:', err);
+    return c.redirect(donePage('failed'));
+  }
 }
 
 /** Install links for Slack: made by an Org Owner or Org Admin, opened by a workspace admin with no sign-in. */
@@ -48,7 +62,7 @@ export function addInstallLinkRoutes(route: Hono<HonoEnv>) {
     const refused = await refuseSpaceTheCallerCannotManage({ ...caller, orgRole: c.get('orgRole') }, spaceId);
     if (refused) return c.json({ error: refused.error }, refused.status);
     const made = await createInstallLink(getDb(), caller, spaceId ?? null);
-    if (!made.ok) return c.json({ error: made.error }, 409);
+    if (!made.ok) return c.json({ error: made.error }, made.status);
     return c.json({ id: made.id, url: made.url, expiresAt: made.expiresAt.toISOString() }, 201);
   });
 
@@ -83,10 +97,11 @@ export function addInstallLinkRoutes(route: Hono<HonoEnv>) {
     },
   );
 
-  route.get('/install-link/:secret', rateLimit(30), async (c) => {
-    const secret = c.req.param('secret') ?? '';
-    if (!(await isInstallLinkLive(getDb(), secret))) return c.redirect(donePage('expired'));
-    return c.redirect(buildSlackInstallUrl(linkStateFor(secret)));
+  route.post('/install-link/open', rateLimit(30), zValidator('json', openBody), async (c) => {
+    if (!slackConfigured()) return c.json({ error: SLACK_NOT_SET_UP }, 503);
+    const { secret } = c.req.valid('json');
+    if (!(await isInstallLinkLive(getDb(), secret))) return c.json({ error: 'expired' }, 404);
+    return c.json({ url: buildSlackInstallUrl(linkStateFor(secret)) });
   });
 
   route.post('/install-request', orgContext, requireConnectorAdmin, zValidator('json', requestBody), async (c) => {

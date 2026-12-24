@@ -34,6 +34,13 @@ describe('Slack callback for an install that began with a link', () => {
     expect(res.headers.get('location')).toContain('/slack-install-done?status=failed');
   });
 
+  it('shows the failed page, not an error, when something unexpected goes wrong', async () => {
+    connect.mockRejectedValue(new Error('database down'));
+    const res = await callback('code=abc&state=link.secret-1');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('/slack-install-done?status=failed');
+  });
+
   it('shows the failed page, and uses nothing, when the admin says no in Slack', async () => {
     const res = await callback('error=access_denied&state=link.secret-1');
     expect(connect).not.toHaveBeenCalled();

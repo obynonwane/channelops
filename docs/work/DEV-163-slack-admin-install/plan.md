@@ -27,8 +27,9 @@ Slack install cannot be run here, so it is listed as not verified for you to try
 - `api/src/__tests__/repository-org-scope.test.ts` (modified): one allowlist entry for the claim by hash, with its reason.
 - Tests (new): `slack-install-links.test.ts` (service and repository), `slack-install-link-routes.test.ts` (routes), `slack-callback-link.test.ts` (callback).
 - `web/src/app/(app)/settings/integrations/slack-install-help.tsx` (new): the option, the message with `[workspace name]`, the waiting list. `page.tsx` (modified): the old collapsed email form is replaced by it; the page does not grow.
+- `web/src/app/slack-install/page.tsx` (new): public page that opens a link (reads the secret after `#`, asks the api for the Slack address, goes there, or says the link expired).
 - `web/src/app/slack-install-done/page.tsx` (new): public page for `done`, `expired` and `failed`.
-- `web/src/__tests__/slack-install-help.test.tsx`, `slack-install-done.test.tsx` (new).
+- `web/src/__tests__/slack-install-help.test.tsx`, `slack-install-open.test.tsx`, `slack-install-done.test.tsx` (new).
 - `SAAS_PRD.md`, `SAAS_PRD.html` (modified): section 7, "User is not the workspace admin".
 - `docs/adr/README.md` and ADR 0031 (modified at plan approval: indexed and set to Accepted).
 - Lint ceilings and duplicate thresholds only lowered, never raised.
@@ -69,4 +70,6 @@ Slack install cannot be run here, so it is listed as not verified for you to try
 - PR 1: the link branch of the callback is a middleware, `handleLinkCallback`, in `slack-install-link-routes.ts`, and `/install-request` moved into that file too; an inline branch pushed the callback over the complexity ceiling.
 - PR 1: the repository and route tests share two organisations (and one member) per file, because the test sign-up is limited to 10 a minute.
 - PR 1: `connectedViaLink` was added to the public connection fields so the web can say a workspace connected through a link.
+- PR 1 (review): the link is `<web address>/slack-install#<secret>` and the api route is `POST /install-link/open` (was `GET /install-link/:secret`), so the secret never appears in a request log; the web gains the public page `slack-install` in PR 2. The spec's Design and Interfaces are updated to match and listed under "Changes after review".
+- PR 1 (review): creating or opening a link answers 503 when Slack is not set up; a link stops working when its maker is no longer an Org Owner or Org Admin; a link for an already connected workspace leaves that connection's Space and origin alone; cancel also works on a link in use and the link then stays cancelled; the callback answers the failed page on any unexpected error; migration 0114 drops the policy before creating it.
 

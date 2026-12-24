@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from '../db/index.js';
-import { apiPublicUrl } from '../lib/public-url.js';
+import { webAppUrl } from '../lib/web-url.js';
+import { isOrgAdmin } from '../lib/space-access.js';
 import {
   attachConnectionToLink,
   cancelSlackInstallLink,
@@ -14,7 +15,7 @@ import { getPlatformConnection, mergePlatformConnectionMeta } from '../repositor
 import { exchangeSlackCode } from './slack-connector.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { slackInstallRequestEmail } from './email-templates.js';
-import { getUserContact } from '../repositories/users.js';
+import { getUserById, getUserContact } from '../repositories/users.js';
 import { setConnectionHomeSpace } from './channel-home.js';
 import { logActivity } from './activity.js';
 
@@ -31,8 +32,11 @@ export function linkSecretFromState(state: string): string | undefined {
   return state.startsWith(STATE_PREFIX) ? state.slice(STATE_PREFIX.length) : undefined;
 }
 
-export const linkUrlFor = (secret: string) =>
-  `${apiPublicUrl().replace(/\/+$/, '')}/api/connectors/slack/install-link/${secret}`;
+/** The secret sits after the `#`, which a browser never sends, so it stays out of every request log. */
+export const linkUrlFor = (secret: string) => `${webAppUrl().replace(/\/+$/, '')}/slack-install#${secret}`;
+
+export const slackConfigured = () => Boolean(process.env['SLACK_CLIENT_ID'] && process.env['SLACK_CLIENT_SECRET']);
+export const SLACK_NOT_SET_UP = 'Slack is not set up on this server, so a link cannot be made.';
 
 export const TOO_MANY_LINKS = `You already have ${MAX_WAITING_LINKS} links waiting. Cancel one to make a new one.`;
 
@@ -40,9 +44,10 @@ export async function createInstallLink(
   db: Db,
   caller: { orgId: string; userId: string },
   spaceId: string | null,
-): Promise<{ ok: true; id: string; url: string; expiresAt: Date } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string; url: string; expiresAt: Date } | { ok: false; status: 409 | 503; error: string }> {
+  if (!slackConfigured()) return { ok: false, status: 503, error: SLACK_NOT_SET_UP };
   if ((await countWaitingSlackInstallLinks(db, caller.orgId)) >= MAX_WAITING_LINKS) {
-    return { ok: false, error: TOO_MANY_LINKS };
+    return { ok: false, status: 409, error: TOO_MANY_LINKS };
   }
   const secret = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + LINK_DAYS * 24 * 3600_000);
@@ -88,28 +93,37 @@ export type LinkConnect = { ok: true; connectionId: string; workspaceName: strin
 export async function connectViaLink(db: Db, code: string, secret: string): Promise<LinkConnect> {
   const link = await claimSlackInstallLink(db, hashLinkSecret(secret));
   if (!link) return { ok: false };
-  let connectionId: string;
+  if (!(await creatorMayStillConnect(db, link))) return { ok: false };
+  let result: { connectionId: string; already: boolean };
   try {
-    ({ connectionId } = await exchangeSlackCode(db, code, link.orgId));
+    result = await exchangeSlackCode(db, code, link.orgId);
   } catch {
     await releaseSlackInstallLink(db, link.id);
     return { ok: false };
   }
-  await recordLinkConnection(db, link, connectionId);
-  const connection = await getPlatformConnection(db, connectionId, link.orgId);
-  return { ok: true, connectionId, workspaceName: connection?.name ?? '' };
+  await recordLinkConnection(db, link, result);
+  const connection = await getPlatformConnection(db, result.connectionId, link.orgId);
+  return { ok: true, connectionId: result.connectionId, workspaceName: connection?.name ?? '' };
+}
+
+/** A link carries its maker's authority: it stops working when that person is no longer an Org Owner or Org Admin of the organisation. */
+async function creatorMayStillConnect(db: Db, link: { orgId: string; createdBy: string }): Promise<boolean> {
+  const creator = await getUserById(db, link.createdBy);
+  return creator !== undefined && creator.orgId === link.orgId && isOrgAdmin(creator.orgRole);
 }
 
 /** The workspace is already connected; a failure here must not turn it into a failed install. */
 async function recordLinkConnection(
   db: Db,
   link: { id: string; orgId: string; spaceId: string | null; createdBy: string },
-  connectionId: string,
+  { connectionId, already }: { connectionId: string; already: boolean },
 ): Promise<void> {
   try {
     await attachConnectionToLink(db, link.id, connectionId);
-    await mergePlatformConnectionMeta(db, connectionId, link.orgId, { connectedViaLink: true });
-    if (link.spaceId) await setConnectionHomeSpace(db, link.orgId, connectionId, link.spaceId);
+    if (!already) {
+      await mergePlatformConnectionMeta(db, connectionId, link.orgId, { connectedViaLink: true });
+      if (link.spaceId) await setConnectionHomeSpace(db, link.orgId, connectionId, link.spaceId);
+    }
     await logActivity(db, {
       orgId: link.orgId,
       actorId: link.createdBy,
@@ -137,7 +151,7 @@ export async function requestInstallByEmail(
 ): Promise<EmailRequest> {
   if (!emailConfigured()) return { ok: false, status: 503, error: EMAIL_NOT_SET_UP };
   const made = await createInstallLink(db, caller, request.spaceId);
-  if (!made.ok) return { ok: false, status: 409, error: made.error };
+  if (!made.ok) return { ok: false, status: made.status, error: made.error };
   const user = await getUserContact(db, caller.orgId, caller.userId);
   const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
   try {

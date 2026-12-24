@@ -17,10 +17,17 @@ let mine: TestOrg;
 let other: TestOrg;
 let viewer: TestMember;
 const PATH = '/api/connectors/slack';
-const secretOf = (url: string) => url.split('/').pop() as string;
+const secretOf = (url: string) => url.split('#')[1] as string;
+const open = (secret: string) =>
+  app.request(`${PATH}/install-link/open`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret }),
+  });
 
 beforeAll(async () => {
   vi.stubEnv('SLACK_CLIENT_ID', 'client-id');
+  vi.stubEnv('SLACK_CLIENT_SECRET', 'client-secret');
   mine = await signUpTestOrg('silr-a');
   other = await signUpTestOrg('silr-b');
   viewer = await addTestMember(mine, 'silr-v', 'space_viewer');
@@ -46,7 +53,7 @@ describe('Slack install links: routes', () => {
   it('makes a link for an Org Owner and answers its id, address and expiry', async () => {
     const { res, json } = await makeLink(mine, { spaceId: mine.spaceId });
     expect(res.status).toBe(201);
-    expect(json.url).toContain('/api/connectors/slack/install-link/');
+    expect(json.url).toMatch(/\/slack-install#[A-Za-z0-9_-]{20,}$/);
     expect(new Date(json.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
   });
 
@@ -75,7 +82,7 @@ describe('Slack install links: routes', () => {
     const body = (await res.json()) as { links: Record<string, unknown>[]; total: number };
     expect(body.links).toHaveLength(1);
     expect(body.total).toBe(1);
-    expect(JSON.stringify(body)).not.toMatch(/token|secret|install-link\//);
+    expect(JSON.stringify(body)).not.toMatch(/token|secret|slack-install#/);
   });
 
   it('cancels a link, and answers 404 for one that is not this organisation’s', async () => {
@@ -85,20 +92,32 @@ describe('Slack install links: routes', () => {
     expect((await other.call('DELETE', `${PATH}/install-links/${made.json.id}`)).status).toBe(404);
   });
 
-  it('sends a person with a live link on to Slack, with no sign-in', async () => {
+  it('gives a person with a live link the Slack address, with no sign-in', async () => {
     const made = await makeLink();
-    const res = await app.request(`${PATH}/install-link/${secretOf(made.json.url)}`);
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toMatch(/^https:\/\/slack\.com\/oauth\/v2\/authorize\?/);
-    expect(decodeURIComponent(res.headers.get('location') ?? '')).toContain(`state=link.${secretOf(made.json.url)}`);
+    const res = await open(secretOf(made.json.url));
+    expect(res.status).toBe(200);
+    const { url } = (await res.json()) as { url: string };
+    expect(url).toMatch(/^https:\/\/slack\.com\/oauth\/v2\/authorize\?/);
+    expect(decodeURIComponent(url)).toContain(`state=link.${secretOf(made.json.url)}`);
   });
 
-  it('sends a person with a cancelled or unknown link to the expired page', async () => {
+  it('answers expired for a cancelled or unknown link, and refuses a malformed secret', async () => {
     const made = await makeLink();
     await mine.call('DELETE', `${PATH}/install-links/${made.json.id}`);
-    for (const secret of [secretOf(made.json.url), 'not-a-real-secret']) {
-      const res = await app.request(`${PATH}/install-link/${secret}`);
-      expect(res.headers.get('location')).toContain('/slack-install-done?status=expired');
+    expect((await open(secretOf(made.json.url))).status).toBe(404);
+    expect((await open('a'.repeat(30))).status).toBe(404);
+    expect((await open('short')).status).toBe(400);
+    expect((await open('has spaces and / slashes in it, long enough')).status).toBe(400);
+  });
+
+  it('makes no link, and opens none, when Slack is not set up on the server', async () => {
+    const made = await makeLink();
+    vi.stubEnv('SLACK_CLIENT_SECRET', '');
+    try {
+      expect((await makeLink()).res.status).toBe(503);
+      expect((await open(secretOf(made.json.url))).status).toBe(503);
+    } finally {
+      vi.stubEnv('SLACK_CLIENT_SECRET', 'client-secret');
     }
   });
 });
@@ -111,7 +130,7 @@ describe('Slack install request by email', () => {
     mail.send.mockResolvedValue('id');
     const res = await mine.call('POST', `${PATH}/install-request`, request);
     expect(res.status).toBe(200);
-    expect(mail.send.mock.calls[0]?.[0].html).toContain('/api/connectors/slack/install-link/');
+    expect(mail.send.mock.calls[0]?.[0].html).toContain('/slack-install#');
     expect(
       ((await (await mine.call('GET', `${PATH}/install-links`)).json()) as { links: unknown[] }).links,
     ).toHaveLength(1);

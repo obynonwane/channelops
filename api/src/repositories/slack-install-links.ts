@@ -68,12 +68,19 @@ export async function listSlackInstallLinksPage(
   return { rows, total };
 }
 
-/** Cancels a waiting link of this organisation. False when it is not waiting or not this organisation's. */
+/** Cancels a link of this organisation that has not made a connection, also one an admin is using this moment. */
 export async function cancelSlackInstallLink(db: Db, orgId: string, id: string): Promise<boolean> {
   const rows = await db
     .update(slackInstallLinks)
     .set({ cancelledAt: new Date() })
-    .where(and(eq(slackInstallLinks.id, id), waiting(orgId)))
+    .where(
+      and(
+        eq(slackInstallLinks.id, id),
+        eq(slackInstallLinks.orgId, orgId),
+        isNull(slackInstallLinks.cancelledAt),
+        isNull(slackInstallLinks.connectionId),
+      ),
+    )
     .returning({ id: slackInstallLinks.id });
   return rows.length > 0;
 }
