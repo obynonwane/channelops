@@ -1,0 +1,145 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Hono } from 'hono';
+
+const getSession = vi.fn();
+const consume = vi.fn();
+const getUser = vi.fn();
+const finish = vi.fn();
+const getConn = vi.fn();
+const handleEvent = vi.fn();
+const save = vi.fn();
+
+vi.mock('../database.js', () => ({ getDb: () => ({}) }));
+vi.mock('../auth.js', () => ({ getAuth: () => ({ api: { getSession } }) }));
+vi.mock('../lib/oauth-state.js', () => ({ generateOAuthState: () => 'state-1', consumeOAuthState: consume }));
+vi.mock('../repositories/users.js', async (orig) => ({ ...(await orig<object>()), getUserById: getUser }));
+vi.mock('../repositories/platform-connections.js', async (orig) => ({
+  ...(await orig<object>()),
+  getPlatformConnection: getConn,
+}));
+vi.mock('../middleware/org-context.js', () => ({
+  orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+    c.set('orgId', 'org-1');
+    c.set('userId', 'user-1');
+    await next();
+  },
+}));
+vi.mock('../middleware/space-access.js', () => ({
+  requireConnectorAdmin: async (_c: unknown, next: () => Promise<void>) => next(),
+}));
+vi.mock('../services/slack-own-app-events.js', () => ({ handleOwnAppEvent: handleEvent }));
+vi.mock('../services/slack-own-app.js', async (orig) => ({
+  ...(await orig<object>()),
+  finishOwnAppInstall: finish,
+  saveOwnSlackApp: save,
+}));
+
+const { slackAppsRoute } = await import('../routes/connectors/slack-own-apps.js');
+const { encryptSecret } = await import('../lib/secrets.js');
+const app = new Hono().route('/apps', slackAppsRoute);
+const ID = '11111111-1111-4111-8111-111111111111';
+const location = (res: Response) => res.headers.get('location') ?? '';
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv('BETTER_AUTH_SECRET', 'route-test-secret');
+  vi.stubEnv('APP_URL', 'https://api.example.test');
+  getSession.mockResolvedValue({ user: { id: 'user-1' } });
+  getUser.mockResolvedValue({ orgId: 'org-1', orgRole: 'org_admin' });
+  consume.mockResolvedValue(true);
+  finish.mockResolvedValue(true);
+});
+
+describe('POST /apps', () => {
+  const post = (body: unknown) =>
+    app.request('/apps', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  it('saves the app and answers with the two addresses', async () => {
+    save.mockResolvedValue({ connectionId: ID, redirectUrl: 'r', eventsUrl: 'e' });
+    const res = await post({ name: 'Acme', clientId: 'c', clientSecret: 's', signingSecret: 'x' });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ connectionId: ID, redirectUrl: 'r', eventsUrl: 'e' });
+  });
+
+  it('refuses a body without the signing secret', async () => {
+    expect((await post({ name: 'Acme', clientId: 'c', clientSecret: 's' })).status).toBe(400);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /apps/:id/install', () => {
+  it("sends the person to Slack with that app's own client id", async () => {
+    getConn.mockResolvedValue({
+      id: ID,
+      meta: { ownApp: true, clientId: 'client-9', clientSecret: encryptSecret('a'), signingSecret: encryptSecret('b') },
+    });
+    const res = await app.request(`/apps/${ID}/install`);
+    const url = new URL(location(res));
+    expect(url.host).toBe('slack.com');
+    expect(url.searchParams.get('client_id')).toBe('client-9');
+    expect(url.searchParams.get('state')).toBe('state-1');
+  });
+
+  it('answers not found for a connection that is not an own app', async () => {
+    getConn.mockResolvedValue({ id: ID, meta: { token: 'x' } });
+    expect((await app.request(`/apps/${ID}/install`)).status).toBe(404);
+  });
+});
+
+describe('GET /apps/:id/callback', () => {
+  const callback = (query: string) => app.request(`/apps/${ID}/callback${query}`);
+
+  it('connects the app for an admin with a fresh state', async () => {
+    expect(location(await callback('?code=c&state=s'))).toContain(`connected=slack&id=${ID}`);
+    expect(finish).toHaveBeenCalledWith(expect.anything(), 'org-1', ID, 'c');
+  });
+
+  it.each([null, 'space_admin'])('refuses a person whose organisation role is %s', async (orgRole) => {
+    getUser.mockResolvedValue({ orgId: 'org-1', orgRole });
+    expect(location(await callback('?code=c&state=s'))).toContain('error=slack_forbidden');
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('refuses a state that was already used', async () => {
+    consume.mockResolvedValue(false);
+    expect(location(await callback('?code=c&state=s'))).toContain('error=slack_state');
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('shows an error when Slack refuses the code', async () => {
+    finish.mockResolvedValue(false);
+    expect(location(await callback('?code=c&state=s'))).toContain('error=slack_token');
+  });
+
+  it('reports a denied approval', async () => {
+    expect(location(await callback('?error=access_denied'))).toContain('error=slack_denied');
+  });
+});
+
+describe('POST /apps/:id/events', () => {
+  it('hands the address, headers and raw body to the handler', async () => {
+    handleEvent.mockResolvedValue({ status: 200, body: { ok: true } });
+    const res = await app.request(`/apps/${ID}/events`, {
+      method: 'POST',
+      body: '{"a":1}',
+      headers: { 'x-slack-request-timestamp': '1', 'x-slack-signature': 'v0=z' },
+    });
+    expect(res.status).toBe(200);
+    expect(handleEvent).toHaveBeenCalledWith(expect.anything(), {
+      connectionId: ID,
+      timestamp: '1',
+      signature: 'v0=z',
+      rawBody: '{"a":1}',
+    });
+  });
+
+  it("passes the handler's refusal on", async () => {
+    handleEvent.mockResolvedValue({ status: 403, body: { error: 'Invalid signature' } });
+    const res = await app.request(`/apps/${ID}/events`, { method: 'POST', body: '{}' });
+    expect(res.status).toBe(403);
+  });
+});

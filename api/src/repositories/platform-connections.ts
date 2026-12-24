@@ -169,6 +169,13 @@ export async function getPlatformConnectionMetaAcrossOrgs(db: Db, id: string) {
   return row?.meta ?? null;
 }
 
+/** Cross-organisation: a Slack app's events name the connection but not the organisation; its signing secret is checked before anything else is read. */
+export async function getSlackConnectionAcrossOrgs(db: Db, id: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(eq(platformConnections.id, id), eq(platformConnections.platform, 'slack'), IN_USE),
+  });
+}
+
 /** Cross-organisation: a Telegram bot's webhook names the connection but not the organisation, which is read from it after the secret is checked. */
 export async function getTelegramConnectionAcrossOrgs(db: Db, id: string) {
   return db.query.platformConnections.findFirst({

@@ -34,6 +34,7 @@ import { addInstallLinkRoutes, handleLinkCallback } from './slack-install-link-r
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
+import { slackAppsRoute } from './slack-own-apps.js';
 import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
@@ -48,6 +49,8 @@ const REAUTH_FEATURE_SCOPES: Record<string, string[]> = {
 const pickerQuery = pageQuery.extend({ q: searchQuery });
 
 export const slackRoute = new Hono<HonoEnv>();
+
+slackRoute.route('/apps', slackAppsRoute);
 
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 

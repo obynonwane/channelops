@@ -176,4 +176,27 @@ describe('channel-dispatch — through a chosen bot', () => {
 
     expect(asks.mock.calls.some((c) => String(c[0]).includes('getChatMember'))).toBe(false);
   });
+
+  it('fails a Slack channel the chosen app is not in, asking Slack with that app token', async () => {
+    answerTelegram({ ok: true, channel: { is_member: false } });
+    const found = [
+      { ...announcement, viaConnections: { slack: 'pc-2' } },
+      org,
+      { ...channel, platform: 'slack', externalId: 'C1' },
+      null,
+      { ...variant, platform: 'slack' },
+      { ...secondBot, platform: 'slack', meta: { ownApp: true, token: 'xoxb-own' } },
+    ];
+    let n = 0;
+    mockFindFirst.mockImplementation(() => Promise.resolve(found[n++] ?? null));
+
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
+
+    expect(asks.mock.calls[0]?.[0]).toBe('https://slack.com/api/conversations.info?channel=C1');
+    expect(asks.mock.calls[0]?.[1].headers.Authorization).toBe('Bearer xoxb-own');
+    expect(deliverySet).toHaveBeenCalledWith({
+      status: 'failed',
+      error: 'The bot is not in this group. Add it there, then try again.',
+    });
+  });
 });

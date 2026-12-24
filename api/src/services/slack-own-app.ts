@@ -1,0 +1,130 @@
+import { z } from 'zod';
+import type { Db } from '../db/index.js';
+import { apiPublicUrl } from '../lib/public-url.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
+import {
+  createPlatformConnection,
+  getPlatformConnection,
+  refreshPlatformConnection,
+} from '../repositories/platform-connections.js';
+
+export const OWN_APP_SCOPES = [
+  'channels:read',
+  'groups:read',
+  'channels:join',
+  'chat:write',
+  'chat:write.public',
+  'chat:write.customize',
+  'users:read',
+  'files:write',
+].join(',');
+
+export const ownAppBody = z.object({
+  name: z.string().trim().min(1).max(64),
+  clientId: z.string().trim().min(1).max(100),
+  clientSecret: z.string().trim().min(1).max(200),
+  signingSecret: z.string().trim().min(1).max(200),
+});
+
+export type OwnAppInput = z.infer<typeof ownAppBody>;
+
+type Meta = Record<string, unknown>;
+
+export const redirectUrlOf = (connectionId: string) =>
+  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/callback`;
+export const eventsUrlOf = (connectionId: string) =>
+  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/events`;
+
+/** Saves a customer's own Slack app. Its keys are encrypted and never returned; it connects once the app is installed. */
+export async function saveOwnSlackApp(db: Db, orgId: string, input: OwnAppInput) {
+  const connection = await createPlatformConnection(db, {
+    orgId,
+    platform: 'slack',
+    name: input.name,
+    status: 'pending',
+    meta: {
+      ownApp: true,
+      clientId: input.clientId,
+      clientSecret: encryptSecret(input.clientSecret),
+      signingSecret: encryptSecret(input.signingSecret),
+    },
+  });
+  return {
+    connectionId: connection.id,
+    redirectUrl: redirectUrlOf(connection.id),
+    eventsUrl: eventsUrlOf(connection.id),
+  };
+}
+
+export type OwnApp = { clientId: string; clientSecret: string; signingSecret: string };
+
+/** The app's keys, or null when this is not an own app or its keys cannot be read. */
+export function ownAppKeys(meta: unknown): OwnApp | null {
+  const m = (meta ?? {}) as Meta;
+  if (m['ownApp'] !== true) return null;
+  try {
+    const { clientId, clientSecret, signingSecret } = m;
+    if (typeof clientId !== 'string' || typeof clientSecret !== 'string' || typeof signingSecret !== 'string')
+      return null;
+    return { clientId, clientSecret: decryptSecret(clientSecret), signingSecret: decryptSecret(signingSecret) };
+  } catch {
+    return null;
+  }
+}
+
+export function ownAppInstallUrl(connectionId: string, keys: OwnApp, state: string): string {
+  const params = new URLSearchParams({
+    client_id: keys.clientId,
+    scope: OWN_APP_SCOPES,
+    redirect_uri: redirectUrlOf(connectionId),
+    state,
+  });
+  return `https://slack.com/oauth/v2/authorize?${params.toString()}`;
+}
+
+const asObject = (value: unknown): Meta => (value && typeof value === 'object' ? (value as Meta) : {});
+
+function installedMeta(data: Meta): Meta {
+  const team = asObject(data['team']);
+  return {
+    teamId: String(team['id'] ?? ''),
+    teamName: String(team['name'] ?? ''),
+    botUserId: String(data['bot_user_id'] ?? ''),
+    appId: String(data['app_id'] ?? ''),
+    grantedScopes: String(data['scope'] ?? OWN_APP_SCOPES)
+      .split(',')
+      .filter(Boolean),
+    token: encryptSecret(String(data['access_token'])),
+  };
+}
+
+/** Exchanges the code with this app's own keys and stores its bot token and workspace. Returns false when it fails. */
+export async function finishOwnAppInstall(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+  code: string,
+  ask: typeof fetch = fetch,
+): Promise<boolean> {
+  const conn = await getPlatformConnection(db, connectionId, orgId);
+  const keys = conn ? ownAppKeys(conn.meta) : null;
+  if (!conn || !keys) return false;
+  const res = await ask('https://slack.com/api/oauth.v2.access', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: keys.clientId,
+      client_secret: keys.clientSecret,
+      code,
+      redirect_uri: redirectUrlOf(connectionId),
+    }),
+  });
+  const data = asObject(await res.json().catch(() => ({})));
+  if (data['ok'] !== true || typeof data['access_token'] !== 'string') return false;
+  await refreshPlatformConnection(db, connectionId, orgId, {
+    name: conn.name,
+    status: 'active',
+    meta: { ...asObject(conn.meta), ...installedMeta(data) },
+  });
+  return true;
+}
