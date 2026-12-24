@@ -74,7 +74,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     });
     if (!conn || (connectionId !== ch.platformConnectionId && !ownsChannelsOf(conn, reminder.orgId, ch))) continue;
 
-    if (await skipsChosenBot(db, reminder.viaConnections, ch, conn)) continue;
+    if (await skipsChosenBot(db, reminder.viaConnections, ch, conn, target)) continue;
     const lookFor = async () =>
       lookOrOrg(db, {
         orgId: reminder.orgId,

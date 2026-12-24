@@ -17,6 +17,8 @@ vi.mock('../repositories/connection-audiences.js', () => ({
 vi.mock('../repositories/audiences.js', () => ({
   audiencesOfChannels: (...a: unknown[]) => channelAudiences(...a),
 }));
+const links = vi.fn();
+vi.mock('../repositories/channel-connections.js', () => ({ linksOfPairs: (...a: unknown[]) => links(...a) }));
 vi.mock('../services/bot-presence.js', () => ({ checkPresence: (...a: unknown[]) => check(...a) }));
 
 const { assertViaReady, checkViaChoice, connectionOf, viaRefusalFor } = await import('../services/via-connections.js');
@@ -28,6 +30,7 @@ const B = { id: 'c2', name: 'Beta', platform: 'telegram', platformConnectionId: 
 beforeEach(() => {
   vi.clearAllMocks();
   findChannels.mockResolvedValue([A, B]);
+  links.mockResolvedValue([]);
   connAudiences.mockResolvedValue([]);
   channelAudiences.mockResolvedValue(new Map());
   check.mockImplementation(async (_d, _o, pairs: Array<{ channelId: string; connectionId: string }>) =>
@@ -64,13 +67,13 @@ describe('checkViaChoice', () => {
 
 describe('viaRefusalFor', () => {
   it('lets a send through when the bot is in every group', async () => {
-    expect(await viaRefusalFor(db, 'o', ['c1', 'c2'], {})).toBeNull();
+    expect(await viaRefusalFor(db, 'o', ['c1', 'c2'], { telegram: 'second' })).toBeNull();
     expect(check).toHaveBeenCalledWith(
       db,
       'o',
       [
-        { channelId: 'c1', connectionId: 'home' },
-        { channelId: 'c2', connectionId: 'home' },
+        { channelId: 'c1', connectionId: 'second' },
+        { channelId: 'c2', connectionId: 'second' },
       ],
       { fresh: true },
     );
@@ -78,10 +81,10 @@ describe('viaRefusalFor', () => {
 
   it('names the groups the bot is not in', async () => {
     check.mockResolvedValue([
-      { channelId: 'c1', connectionId: 'home', presence: 'absent' },
-      { channelId: 'c2', connectionId: 'home', presence: 'present' },
+      { channelId: 'c1', connectionId: 'second', presence: 'absent' },
+      { channelId: 'c2', connectionId: 'second', presence: 'present' },
     ]);
-    expect(await viaRefusalFor(db, 'o', ['c1', 'c2'], {})).toBe(
+    expect(await viaRefusalFor(db, 'o', ['c1', 'c2'], { telegram: 'second' })).toBe(
       'The bot is not in these groups: Alpha. Add it there, then try again.',
     );
   });
@@ -107,6 +110,18 @@ describe('viaRefusalFor', () => {
     expect(check.mock.calls[0]?.[2]).toEqual([{ channelId: 'c1', connectionId: 'second' }]);
   });
 
+  it('does not ask Telegram when no bot was chosen', async () => {
+    expect(await viaRefusalFor(db, 'o', ['c1', 'c2'], {})).toBeNull();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('refuses a chosen app of another platform that was never linked to the channel', async () => {
+    findChannels.mockResolvedValue([{ ...A, platform: 'slack', name: 'General' }]);
+    expect(await viaRefusalFor(db, 'o', ['c1'], { slack: 'app2' })).toBe('No bot or app can send here: General.');
+    links.mockResolvedValue([{ channelId: 'c1', connectionId: 'app2', presence: 'present' }]);
+    expect(await viaRefusalFor(db, 'o', ['c1'], { slack: 'app2' })).toBeNull();
+  });
+
   it('has nothing to refuse without channels', async () => {
     findChannels.mockResolvedValue([]);
     expect(await viaRefusalFor(db, 'o', [], {})).toBeNull();
@@ -117,7 +132,7 @@ describe('viaRefusalFor', () => {
 describe('assertViaReady', () => {
   it('throws the plain refusal as a recipient error', async () => {
     check.mockResolvedValue([{ channelId: 'c2', connectionId: 'home', presence: 'absent' }]);
-    await expect(assertViaReady(db, 'o', ['c1', 'c2'], {})).rejects.toThrow(
+    await expect(assertViaReady(db, 'o', ['c1', 'c2'], { telegram: 'second' })).rejects.toThrow(
       'The bot is not in these groups: Beta. Add it there, then try again.',
     );
   });

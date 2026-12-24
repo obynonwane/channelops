@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { channelConnections, connectionBrandings, decryptSecret, type createDb } from '../db/index.js';
+import { channelConnections, connectionBrandings, decryptSecret, reminderTargets, type createDb } from '../db/index.js';
 import { connectionToken } from './telegram-token.js';
 
 type Db = ReturnType<typeof createDb>;
@@ -65,6 +65,7 @@ const refusedMembership = (data: MemberAnswer) =>
 
 function presenceOf(data: MemberAnswer): 'present' | 'absent' | 'unknown' {
   if (!data.ok) return refusedMembership(data) ? 'absent' : 'unknown';
+  if (!data.result) return 'unknown';
   const status = data.result?.status ?? '';
   const member = status === 'restricted' && data.result?.is_member === true;
   return IN_GROUP.includes(status) || member ? 'present' : 'absent';
@@ -158,8 +159,14 @@ export async function skipsChosenBot(
   via: Via,
   channel: { id: string; orgId: string; platform: string; externalId: string },
   conn: { id: string; meta: unknown },
+  target: { id: string; sendCount: number },
 ): Promise<boolean> {
   const reason = await chosenBotProblem(db, via, channel, conn);
-  if (reason) console.error(`[reminders] not sending to channel ${channel.id}: ${reason}`);
-  return reason !== null;
+  if (!reason) return false;
+  console.error(`[reminders] not sending to channel ${channel.id}: ${reason}`);
+  await db
+    .update(reminderTargets)
+    .set({ sendCount: target.sendCount + 1 })
+    .where(eq(reminderTargets.id, target.id));
+  return true;
 }

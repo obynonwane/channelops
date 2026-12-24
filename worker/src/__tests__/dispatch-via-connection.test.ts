@@ -149,6 +149,15 @@ describe('channel-dispatch — through a chosen bot', () => {
     );
   });
 
+  it('sends when Telegram answers ok without saying who the member is', async () => {
+    answerTelegram({ ok: true });
+    setup(announcement, secondBot);
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' }).catch(() => undefined);
+    expect(deliverySet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.stringContaining('not in this group') }),
+    );
+  });
+
   it('refuses a chosen bot of another organisation', async () => {
     answerTelegram({ ok: true, result: { status: 'member' } });
     setup(announcement, { ...secondBot, orgId: 'org-2' });
