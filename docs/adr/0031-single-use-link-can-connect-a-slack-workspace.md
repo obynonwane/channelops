@@ -1,6 +1,6 @@
 # 0031. A single-use link can connect a Slack workspace without a ChannelOps login
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Issue: #559
 
