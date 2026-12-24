@@ -31,15 +31,19 @@ What the product does today:
   channel or announcement uses, and a way to ask us to create one.
 
 ## Proposed outcome
-- A customer can connect more than one Telegram bot, and more than one Slack app, to the same organisation, and see
-  them listed with a name each.
-- Each bot or app has its own display name, picture and description, set from one place, and partners see that bot's own
-  look (not the organisation's single one).
-- A customer can ask us to create another bot or app for them. They give the name, picture and description; we create it
-  (or tell them plainly what only they can do) and it appears in their list, ready to use.
-- Every channel belongs to exactly one bot or app, shown on the Channels page, and a customer can say which one a new
-  channel is added through. An announcement goes out through each channel's own bot or app, with no change to how
-  operators write and send.
+- A customer can connect more than one Telegram bot, and more than one Slack app, and see them listed with a name each.
+- Each bot or app has its own display name, picture and description. The organisation's branding is the default; a Space
+  can set its own for a bot or app when it does not want the default. Partners see the look that applies.
+- A customer can ask us to create another bot or app. They give the name, picture and description; we create it by hand
+  (or tell them plainly what only they can do) and it appears in their list.
+- When a Space has more than one bot or app, the person sending chooses which to send through. Before it goes out, the
+  product checks that the chosen bot or app is really in each group or channel. Where it is not, the person is told
+  plainly which groups or channels it is missing from and nothing is sent to those.
+- A customer can organise by bot or app (see the channels of one bot or app) and by channel (see which bots or apps
+  reach it).
+- A customer can limit a bot or app to certain audiences, so it only sends to those.
+- A customer can delete a bot or app they no longer want, with what belongs to it (its look, its link to groups and
+  channels, its stored keys), after being told what goes with it. Past messages and delivery history stay readable.
 - Customers who never add a second one see no change.
 
 ## Affected users and systems
@@ -66,24 +70,38 @@ What the product does today:
 - A schema change is a migration with a working DOWN; additive first (ADR migration rules).
 - API contract change: api and web are released together.
 
+## Owner decisions (2026-12-24)
+1. The customer creates the bot or app with step-by-step help and gives us the token or keys; we set the look for Telegram.
+   "Create it for me" stays a request we fulfil by hand in the admin app.
+2. The person sending chooses which bot or app to use when a Space has several. The product checks the bot or app is in
+   each group or channel before sending and says plainly where it is not.
+3. One announcement can go out through bots or apps with different looks; each channel uses the one chosen for it.
+4. A bot or app's look sits on its connection with the organisation's branding as the default, and a Space can brand it
+   differently when it does not want the default.
+5. No limit on how many. Customers can delete a bot or app they no longer want, including its artifacts.
+6. Telegram first, then Slack.
+7. Channels and groups can be organised by bot or app, and the other way round.
+8. A bot or app can be assigned to audiences, and then only sends to those audiences.
+
 ## Open questions
-- [ ] "Create for them": for Telegram, do we create the bot ourselves (needs our own Telegram account to run BotFather, and
-  hand the bot over later) or does the customer create it and we only set its look? For Slack, do we create a second app
-  in a ChannelOps-owned Slack account, or does the customer create their own app and give us its keys? Recommendation:
-  customer creates it with step-by-step help in the page and gives us the token or keys; we set its look for Telegram;
-  "create it for me" stays a request we do by hand in the admin app (as the custom bot request does today) until the
-  volume justifies automating it. Owner: owner.
-- [ ] Which bot or app does a new channel use when there are several? Recommendation: the connection it was added through,
-  fixed for that channel; changing it means removing the channel and adding it again. Owner: owner.
-- [ ] Can one announcement go out through bots or apps with different looks at the same time? Recommendation: yes, each
-  channel uses its own bot or app, nothing else changes. Owner: owner.
-- [ ] Where does the look of each bot or app live: on its connection (recommended, so the organisation's own branding
-  remains the default for connections without one) or as separate "brands" an organisation defines and attaches to
-  connections? Recommendation: on the connection, no separate brand object. Owner: owner.
-- [ ] Is there a limit on how many bots or apps one organisation can add? Recommendation: none beyond a sensible
-  technical ceiling (for example 20) to protect the system, not a price lever. Owner: owner.
-- [ ] Priority and split: Telegram first (own bots already exist and the picture call is known), then Slack? Recommendation:
-  yes, two units or two phases. Owner: owner.
+- [ ] Decision 2 means one group or channel can be reached by more than one bot or app (for example two Slack apps in the
+  same channel), so a channel is no longer tied to the one connection it was added through. Is that what you want? If so,
+  the product records which bots or apps are in each channel (found by asking Telegram or Slack, and refreshed when
+  someone sends or on a "Check again" button). Recommendation: yes. Owner: owner.
+- [ ] Per-Space look (decision 4): is it only name, picture and description for a bot or app, set by a Space Admin in that
+  Space? Recommendation: yes; Org Owner and Org Admin set the default. Owner: owner.
+- [ ] Audience limit (decision 8): when an announcement is sent to an audience and the chosen bot or app is limited to other
+  audiences, should the product refuse that bot or app for those channels, or skip them with a plain message?
+  Recommendation: the bot or app is not offered for them, and a channel with no allowed bot or app is reported as
+  "no bot or app can send here". Owner: owner.
+- [ ] Deleting a bot or app: what happens to channels that only that bot or app reached? Recommendation: the product lists
+  them and asks the customer to confirm; those channels are removed with it, history stays. Owner: owner.
+- [ ] Reminders and scheduled sends go out later and unattended. Which bot or app do they use? Recommendation: the one
+  chosen when they were set up, re-checked at send time, with a plain failure if it was removed from the group.
+  Owner: owner.
+- [ ] Slack and Telegram can each tell us whether a bot is in a group or channel only in some cases (Slack: channels the
+  app can see; Telegram: groups the bot can query). To be verified before the spec; where a check is not possible the
+  product says "could not check" and lets the person decide. Owner: me, then owner.
 
 ## Acceptance
 - A customer adds a second Telegram bot, gives it its own name, picture and description, and a group connected through it
@@ -91,4 +109,8 @@ What the product does today:
 - A customer adds a second Slack app and a workspace connected through it posts under that app's own name and picture.
 - A customer asks us to create a bot or app and sees the request, its status and, when done, the finished bot or app in the
   list.
+- When a Space has several bots or apps, the sender picks one, and a bot that is missing from a group or channel is named
+  before anything goes out.
+- A customer can see channels by bot or app and bots or apps by channel, limit a bot or app to audiences, and delete one with
+  a clear list of what goes with it.
 - A customer with one bot or app sees no change and is not asked anything new.
