@@ -5,7 +5,8 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getDb } from '../database.js';
-import { reminderConfigs, spaces } from '../db/index.js';
+import { eq } from 'drizzle-orm';
+import { auditLog, reminderConfigs, spaces } from '../db/index.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -35,6 +36,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  await getDb().delete(auditLog).where(eq(auditLog.orgId, org.orgId));
+  await getDb().delete(reminderConfigs).where(eq(reminderConfigs.orgId, org.orgId));
   await viewer.remove();
   await operator.remove();
   await removeTestOrg(org);

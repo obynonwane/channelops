@@ -1,6 +1,6 @@
 import type { Db } from '../db/index.js';
 import { addReminderJob, removeReminderJob } from './reminder-schedule.js';
-import { canOperateSpace } from '../lib/space-access.js';
+import { canOperateSpace, canSeeSpace } from '../lib/space-access.js';
 import {
   getReminderConfig,
   listReminderTargets,
@@ -60,6 +60,7 @@ export async function rescheduleReminder(id: string, oldHours: number, newHours:
 type Existing = NonNullable<Awaited<ReturnType<typeof getReminderConfig>>>;
 
 async function refusal(db: Db, caller: Caller, reminder: Existing) {
+  if (!(await canSeeSpace(db, caller, reminder.spaceId))) return fail(404, 'Not found');
   if (!(await canOperateSpace(db, caller.userId, caller.orgRole, reminder.spaceId))) {
     return fail(403, 'You need to be an operator in this space to do this.');
   }
