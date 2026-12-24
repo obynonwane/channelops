@@ -43,25 +43,8 @@ vi.stubGlobal(
   }),
 );
 
-import ConnectionChannels from '../components/ConnectionChannels';
 import { SharedGroupNotice } from '../components/SharedGroupNotice';
 import IntegrationsPage from '../app/(app)/settings/integrations/page';
-
-describe('Shared tag on a connection', () => {
-  it('marks a shared channel and no other', () => {
-    render(
-      <ConnectionChannels
-        channels={[
-          { id: '1', name: '#polygon-binance', env: 'live', isShared: true },
-          { id: '2', name: '#own', env: 'live', isShared: false },
-        ]}
-        emptyHint="none"
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /2 channels/ }));
-    expect(screen.getAllByText('Shared')).toHaveLength(1);
-  });
-});
 
 describe('Telegram group another customer uses', () => {
   it('says so in plain words and never names the other customer', () => {
@@ -69,15 +52,6 @@ describe('Telegram group another customer uses', () => {
     expect(
       screen.getByText('Another ChannelOps customer also uses this group. Messages you send show your company name.'),
     ).toBeTruthy();
-  });
-});
-
-describe('Telegram card on the Integrations page', () => {
-  it('tags a group another customer also uses', async () => {
-    render(<IntegrationsPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
-    await screen.findByText('Binance and Polygon');
-    expect(screen.getAllByText('Shared').length).toBeGreaterThan(0);
   });
 });
 

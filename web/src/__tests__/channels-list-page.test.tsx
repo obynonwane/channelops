@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
+let query = '';
 const list = vi.fn();
 const healthSummary = vi.fn();
 const audienceList = vi.fn();
@@ -11,9 +12,11 @@ vi.mock('../lib/api', async (importOriginal) => ({
   audiences: { list: (...a: unknown[]) => audienceList(...a) },
   smsRegistration: { get: vi.fn().mockResolvedValue(null) },
 }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({ activeSpaceId: 'space-1', showSpaces: false, joinedSpaces: [] }),
 }));
+vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => true }));
 vi.mock('../components/UnplacedChannels', () => ({ UnplacedChannels: () => null }));
 vi.mock('../components/ActiveSpaceLine', () => ({ ActiveSpaceLine: () => null }));
 vi.mock('../components/ChannelAudiences', () => ({ default: () => null }));
@@ -33,6 +36,7 @@ const channel = (n: number, extra: object = {}) => ({
 });
 
 beforeEach(() => {
+  query = '';
   list.mockReset();
   healthSummary.mockResolvedValue({
     platforms: [
@@ -83,6 +87,27 @@ describe('channels list', () => {
         }),
       ),
     );
+  });
+
+  it('opens already filtered to one connection when a card links here, and can show all', async () => {
+    query = 'platform=slack&connectionId=conn-1';
+    list.mockResolvedValue({ channels: [channel(1)], nextCursor: null, total: 1 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 1');
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ platform: 'slack', connectionId: 'conn-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ connectionId: '' })));
+  });
+
+  it('offers Remove for a Slack or Telegram channel only', async () => {
+    list.mockResolvedValue({
+      channels: [channel(1), channel(2), channel(3, { platform: 'email' })],
+      nextCursor: null,
+      total: 3,
+    });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 1');
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
   });
 
   it('says when nothing matches, and when there are no channels yet', async () => {
