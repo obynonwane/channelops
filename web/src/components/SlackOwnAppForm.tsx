@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import CopyField from './CopyField';
+import StepCard from './StepCard';
 import { useSpace } from '../contexts/SpaceContext';
 import { connectionsApi, slackAppInstallUrl, type OwnSlackAppSaved } from '../lib/connections-api';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
 const field = 'w-full rounded-lg px-3 py-2 text-sm';
 const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
-const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 
 const FIELDS = [
   { key: 'name', label: 'Name for this app here', type: 'text', max: 64 },
@@ -19,38 +20,37 @@ const FIELDS = [
 type Values = Record<(typeof FIELDS)[number]['key'], string>;
 const EMPTY: Values = { name: '', clientId: '', clientSecret: '', signingSecret: '' };
 
-function Address({ label, value }: { label: string; value: string }) {
-  return (
-    <label className="block text-sm">
-      <span style={muted}>{label}</span>
-      <input className={field} style={fieldStyle} value={value} readOnly onFocus={(e) => e.currentTarget.select()} />
-    </label>
-  );
-}
-
 function Saved({ saved, onDone }: { saved: OwnSlackAppSaved; onDone: () => void }) {
   const { activeSpaceId } = useSpace();
   return (
-    <div className="space-y-2" role="status">
-      <p className="text-sm font-semibold">Saved. Two more steps in Slack, then install.</p>
-      <ol className="text-sm list-decimal ml-5 space-y-1" style={muted}>
-        <li>In your Slack app, open OAuth &amp; Permissions, then Redirect URLs, and add the first address below.</li>
-        <li>
-          Open Event Subscriptions, turn it on, and paste the second address as the Request URL. Slack will say it is
+    <div className="space-y-3" role="status">
+      <p className="text-sm font-semibold">Saved. Two things to set in Slack, then install.</p>
+      <StepCard n={1} title="Add the Redirect URL">
+        <p className="text-sm" style={muted}>
+          In your Slack app, open OAuth &amp; Permissions, then Redirect URLs, and add this address.
+        </p>
+        <CopyField label="Redirect URL" value={saved.redirectUrl} />
+      </StepCard>
+      <StepCard n={2} title="Turn on events">
+        <p className="text-sm" style={muted}>
+          Open Event Subscriptions, turn it on, and paste this address as the Request URL. Slack will say it is
           verified.
-        </li>
-      </ol>
-      <Address label="Redirect URL" value={saved.redirectUrl} />
-      <Address label="Request URL for events" value={saved.eventsUrl} />
-      <a
-        className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
-        href={slackAppInstallUrl(saved.connectionId, activeSpaceId)}
-      >
-        Install in Slack
-      </a>
-      <button type="button" className="text-sm underline ml-3" style={muted} onClick={onDone}>
-        Done
-      </button>
+        </p>
+        <CopyField label="Request URL for events" value={saved.eventsUrl} />
+      </StepCard>
+      <StepCard n={3} title="Install it">
+        <div className="flex items-center gap-3">
+          <a
+            className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
+            href={slackAppInstallUrl(saved.connectionId, activeSpaceId)}
+          >
+            Install in Slack
+          </a>
+          <button type="button" className="text-sm underline" style={muted} onClick={onDone}>
+            Done
+          </button>
+        </div>
+      </StepCard>
     </div>
   );
 }
@@ -88,7 +88,10 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
   }
 
   return (
-    <div className="mt-3 rounded-lg p-3 space-y-2" style={box}>
+    <div
+      className="mt-3 rounded-xl p-4 space-y-3"
+      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
+    >
       {saved ? (
         <Saved
           saved={saved}
@@ -100,29 +103,31 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
       ) : (
         <>
           <p className="text-sm font-semibold">Add your own Slack app</p>
-          <ol className="text-sm list-decimal ml-5 space-y-1" style={muted}>
-            <li>
+          <StepCard n={1} title="Make the app in Slack">
+            <p className="text-sm" style={muted}>
               Go to api.slack.com/apps, choose Create New App, then From scratch. Give it the name and picture you want
               partners to see.
-            </li>
-            <li>
+            </p>
+          </StepCard>
+          <StepCard n={2} title="Copy its keys here">
+            <p className="text-sm" style={muted}>
               Open Basic Information and copy the Client ID, Client Secret and Signing Secret into the boxes below.
-            </li>
-          </ol>
-          {FIELDS.map((f) => (
-            <label key={f.key} className="block text-sm">
-              <span style={muted}>{f.label}</span>
-              <input
-                className={field}
-                style={fieldStyle}
-                type={f.type}
-                value={values[f.key]}
-                maxLength={f.max}
-                autoComplete={f.type === 'password' ? 'new-password' : 'off'}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              />
-            </label>
-          ))}
+            </p>
+            {FIELDS.map((f) => (
+              <label key={f.key} className="block text-sm">
+                <span style={muted}>{f.label}</span>
+                <input
+                  className={field}
+                  style={fieldStyle}
+                  type={f.type}
+                  value={values[f.key]}
+                  maxLength={f.max}
+                  autoComplete={f.type === 'password' ? 'new-password' : 'off'}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                />
+              </label>
+            ))}
+          </StepCard>
           {error && (
             <p className="text-sm text-red-600" role="alert">
               {error}
