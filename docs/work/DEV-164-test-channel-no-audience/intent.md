@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-24
 branch: feat/dev-164-test-channel-no-audience
@@ -35,9 +35,9 @@ The owner found this importing a Slack channel and a Telegram group, and asked f
 - No new platform-specific behaviour: one shared step, reused everywhere.
 
 ## Open questions
-- [ ] Exempt a test channel from audiences, or give it a default "Test" audience? My recommendation, accepted in chat: exempt it, and ask for an audience when it is made live. Owner: owner.
-- [ ] When a live channel is made a test channel, keep its audiences or clear them? Owner: owner.
-- [ ] Are there other places that count channels by audience (counts, reports, the audience page) that should show test channels separately? Found in the spec's search. Owner: owner.
+- [x] Exempt a test channel from audiences, or give it a default "Test" audience? Decided by the owner: exempt it, and ask for an audience when it is made live.
+- [x] When a live channel is made a test channel, keep its audiences or clear them? Decided: keep them.
+- [x] Counts and reports by audience: test channels are left out of audience counts. The spec lists every place affected.
 
 ## Acceptance
 - Adding a Slack channel and a Telegram group as test channels needs no audience, and the same step works on every other platform.
