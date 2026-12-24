@@ -53,6 +53,42 @@ describe('TelegramWaitingSteps', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('/connect abc123'));
   });
 
+  it('gives a message for the group admin with the link and the /connect line, and copies it', async () => {
+    renderSteps();
+    expect(screen.getByText(/Not the admin of the group\?/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Copy message'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const sent = String(writeText.mock.calls[0]?.[0]);
+    expect(sent).toContain('https://t.me/channelops_bot?startgroup=abc123');
+    expect(sent).toContain('/connect abc123');
+    expect(sent).toContain('admin');
+    await waitFor(() => expect(screen.getByText('Message copied')).toBeTruthy());
+    expect(screen.getByText('Copy')).toBeTruthy();
+    fireEvent.click(screen.getByText('Copy'));
+    await waitFor(() => expect(screen.getByText('Copied')).toBeTruthy());
+    expect(screen.getByText('Copy message')).toBeTruthy();
+  });
+
+  it('leaves the bot name out of the admin message when it is not known', async () => {
+    renderSteps({ botUsername: '' });
+    fireEvent.click(screen.getByText('Copy message'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const sent = String(writeText.mock.calls[0]?.[0]);
+    expect(sent).not.toContain('(@');
+    expect(sent).toContain('Edit > Administrators');
+  });
+
+  it('says who can add the bot and who can make it an admin', () => {
+    renderSteps();
+    expect(screen.getByText(/Anyone who is allowed to add members/)).toBeTruthy();
+    expect(screen.getByText(/Only a group admin can make the bot an/)).toBeTruthy();
+  });
+
+  it('tells a non-admin to ask an admin when the group is not detected', () => {
+    renderSteps({ showHelp: true });
+    expect(screen.getByText(/ask one if you are not an admin/)).toBeTruthy();
+  });
+
   it('hides the troubleshooting box until asked, then shows it with Retry', () => {
     const { rerender } = renderSteps();
     expect(screen.queryByText('Still not detected?')).toBeNull();
@@ -78,6 +114,11 @@ describe('TelegramWaitingSteps', () => {
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns that Retry makes the code already sent stop working', () => {
+    renderSteps({ showHelp: true });
+    expect(screen.getByText(/one you already sent stops working/)).toBeTruthy();
   });
 
   it('says the code lasts 24 hours, not that it works once', () => {
