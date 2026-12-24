@@ -26,13 +26,14 @@ export async function brandingsOfConnections(db: DbOrTx, orgId: string, connecti
 const keep = (given: string | null | undefined, saved: string | null | undefined) =>
   given !== undefined ? given : (saved ?? null);
 
-const conflictTarget = (spaceId: string | null) =>
-  spaceId
-    ? {
-        target: [connectionBrandings.connectionId, connectionBrandings.spaceId],
-        targetWhere: sql`${connectionBrandings.spaceId} is not null`,
-      }
-    : { target: connectionBrandings.connectionId, targetWhere: sql`${connectionBrandings.spaceId} is null` };
+const DEFAULT_LOOK_TARGET = {
+  target: connectionBrandings.connectionId,
+  targetWhere: sql`${connectionBrandings.spaceId} is null`,
+};
+const SPACE_LOOK_TARGET = {
+  target: [connectionBrandings.connectionId, connectionBrandings.spaceId],
+  targetWhere: sql`${connectionBrandings.spaceId} is not null`,
+};
 
 /** Fields left out keep what was saved; a field sent as null is cleared. */
 export async function saveConnectionBranding(
@@ -52,7 +53,10 @@ export async function saveConnectionBranding(
     await tx
       .insert(connectionBrandings)
       .values({ orgId, connectionId, spaceId, ...merged })
-      .onConflictDoUpdate({ ...conflictTarget(spaceId), set: { ...merged, updatedAt: new Date() } });
+      .onConflictDoUpdate({
+        ...(spaceId ? SPACE_LOOK_TARGET : DEFAULT_LOOK_TARGET),
+        set: { ...merged, updatedAt: new Date() },
+      });
   });
 }
 
