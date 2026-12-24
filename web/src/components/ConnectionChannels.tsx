@@ -39,7 +39,25 @@ export function RemoveControl({
     }
   }
 
-  if (message) return <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{message}</span>;
+  if (message) {
+    return (
+      <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'inline-flex', gap: 8 }}>
+        {message}
+        {onClose && (
+          <button
+            type="button"
+            style={linkButton}
+            onClick={() => {
+              setMessage('');
+              onClose();
+            }}
+          >
+            Close
+          </button>
+        )}
+      </span>
+    );
+  }
   if (!asking) {
     return (
       <button type="button" style={linkButton} onClick={() => setAsking(true)}>

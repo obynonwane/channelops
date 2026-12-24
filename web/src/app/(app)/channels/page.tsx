@@ -1,16 +1,12 @@
 'use client';
 
-import ChannelStatus from '../../../components/ChannelStatus';
-import { SharedTag } from '../../../components/SharedTag';
 import { Suspense, useEffect, useState } from 'react';
 import AudiencePicker from '@/components/AudiencePicker';
 import ChannelFilters, { type ChannelFilterValues } from '@/components/ChannelFilters';
 import ShowMore from '@/components/ShowMore';
 import { usePagedList } from '@/lib/use-paged-list';
-import ChannelAudiences from '@/components/ChannelAudiences';
 import PartnerRepliesBulk from '@/components/PartnerRepliesBulk';
 import PartnerRepliesHelp from '@/components/PartnerRepliesHelp';
-import PartnerRepliesSwitch from '@/components/PartnerRepliesSwitch';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import ChannelRow from '../../../components/ChannelRow';
@@ -25,12 +21,10 @@ import {
 } from '../../../lib/api';
 import { allAudiences } from '../../../lib/all-audiences';
 import { useSpace } from '../../../contexts/SpaceContext';
-import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
-import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
+import { PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { ActiveSpaceLine } from '../../../components/ActiveSpaceLine';
 import { useCanRunActiveSpace } from '../../../lib/use-can-run-space';
-import { ChannelEnvControl } from '../../../components/ChannelEnvControl';
 import { WhatIsThis } from '../../../components/WhatIsThis';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
@@ -847,15 +841,11 @@ function SkeletonRows() {
     <>
       {Array.from({ length: 4 }).map((_, i) => (
         <tr key={i} className="table-row">
-          <td style={{ padding: '0 16px' }}>
-            <div className="skeleton" style={{ width: '50%', height: 13 }} />
-          </td>
-          <td style={{ padding: '0 16px' }}>
-            <div className="skeleton" style={{ width: 60, height: 13 }} />
-          </td>
-          <td style={{ padding: '0 16px' }}>
-            <div className="skeleton" style={{ width: 44, height: 20, borderRadius: 4 }} />
-          </td>
+          {[0, 1, 2, 3, 4].map((c) => (
+            <td key={c} style={{ padding: '0 16px' }}>
+              <div className="skeleton" style={{ width: c === 0 ? '50%' : 60, height: 13 }} />
+            </td>
+          ))}
         </tr>
       ))}
     </>
@@ -927,26 +917,6 @@ type ClassificationStat = { channelId: string; platform: string; total: number; 
 const NO_FILTERS: ChannelFilterValues = { q: '', audienceId: '', platform: '', connectionId: '', status: '' };
 const SEARCH_WAIT_MS = 250;
 
-function ScoreBadge({ score }: { score: number | undefined }) {
-  if (score === undefined) return <span style={{ color: 'var(--color-text-disabled)', fontSize: 12 }}>—</span>;
-  return (
-    <span
-      title={`Effectiveness score: ${score}/100`}
-      style={{
-        fontSize: 12,
-        fontWeight: 600,
-        padding: '2px 8px',
-        borderRadius: 10,
-        background: score >= 70 ? '#dcfce7' : score >= 40 ? '#fef3c7' : '#fee2e2',
-        color: score >= 70 ? '#166534' : score >= 40 ? '#92400e' : '#991b1b',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {score}/100
-    </span>
-  );
-}
-
 function useIsOrgAdmin() {
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
@@ -992,6 +962,7 @@ function ChannelsContent() {
   const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
   const [repliesError, setRepliesError] = useState('');
   const [notice, setNotice] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
   const isOrgAdmin = useIsOrgAdmin();
   const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
   const { rows, loading } = list;
@@ -1256,7 +1227,7 @@ function ChannelsContent() {
         />
       )}
       {activeTab === 'channels' && defaultSpaceId && platformOptions.length > 0 && (
-        <details className="mb-3 text-sm">
+        <details className="mb-3 text-sm" open={bulkOpen} onToggle={(e) => setBulkOpen(e.currentTarget.open)}>
           <summary style={{ cursor: 'pointer', color: 'var(--color-text-secondary)' }}>Bulk actions</summary>
           <PartnerRepliesBulk
             platforms={platformOptions}
@@ -1269,7 +1240,7 @@ function ChannelsContent() {
         </details>
       )}
       {activeTab === 'channels' && (
-        <div className="card" style={{ overflow: 'hidden' }}>
+        <div className="card">
           {!loading && !list.failed && rows.length === 0 && filtered ? (
             <EmptyState icon={null} message="No channels match. Clear the search or the filters." />
           ) : !loading && !list.failed && rows.length === 0 ? (
@@ -1300,8 +1271,15 @@ function ChannelsContent() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {['Channel', 'Audiences', 'Live or test', 'Status', ''].map((h) => (
-                    <th key={h} style={TH}>
+                  {['Channel', 'Audiences', 'Live or test', 'Status', ''].map((h, i, all) => (
+                    <th
+                      key={h || 'actions'}
+                      style={{
+                        ...TH,
+                        ...(i === 0 && { borderTopLeftRadius: 12 }),
+                        ...(i === all.length - 1 && { borderTopRightRadius: 12 }),
+                      }}
+                    >
                       {h}
                     </th>
                   ))}

@@ -40,6 +40,15 @@ function itemsOf(p: Props, ask: () => void): ManageItem[] {
   return items;
 }
 
+function StatusNotes({ channel: ch }: { channel: Channel }) {
+  const notes = [
+    ch.sendOnly ? 'Send only' : ch.monitor ? 'Replies on' : '',
+    ch.score === undefined ? '' : `Score ${ch.score}/100`,
+  ].filter(Boolean);
+  if (notes.length === 0) return null;
+  return <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>{notes.join(' · ')}</div>;
+}
+
 function NameCell({ channel: ch }: { channel: Channel }) {
   const label = PLATFORM_LABELS[ch.platform] ?? ch.platform;
   const workspace = ch.platform === 'slack' ? ch.workspaceName?.trim() : '';
@@ -86,9 +95,10 @@ export default function ChannelRow(p: Props) {
             onChanged={p.onChanged}
           />
         </td>
-        <td style={cell} title={ch.score === undefined ? undefined : `Effectiveness score: ${ch.score}/100`}>
+        <td style={cell}>
           <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />
           {ch.isShared && <SharedTag />}
+          <StatusNotes channel={ch} />
         </td>
         <td style={{ ...cell, textAlign: 'right' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>

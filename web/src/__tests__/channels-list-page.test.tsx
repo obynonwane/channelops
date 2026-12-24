@@ -66,7 +66,7 @@ describe('channels list', () => {
       .mockResolvedValueOnce({ channels: [channel(3)], nextCursor: null });
     render(<ChannelsPage />);
     expect(await screen.findByText('Channel 2')).toBeTruthy();
-    expect(screen.getAllByTitle('Effectiveness score: 60/100')).toHaveLength(2);
+    expect(screen.getAllByText(/Score 60\/100/)).toHaveLength(2);
     expect(screen.getByText('Showing 2 of 3')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByText('Channel 3')).toBeTruthy();
@@ -127,6 +127,18 @@ describe('channels list', () => {
     actionsOf(1);
     expect(screen.queryByRole('menuitem', { name: 'Remove…' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Partner kit' })).toBeTruthy();
+  });
+
+  it('shows on the row whether partner replies are on, or the channel is send only', async () => {
+    list.mockResolvedValue({
+      channels: [channel(1, { monitor: true }), channel(2, { sendOnly: true }), channel(4)],
+      nextCursor: null,
+      total: 3,
+    });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 1');
+    expect(screen.getByText(/Replies on/)).toBeTruthy();
+    expect(screen.getByText(/Send only/)).toBeTruthy();
   });
 
   it('turns partner replies on from the row menu', async () => {
