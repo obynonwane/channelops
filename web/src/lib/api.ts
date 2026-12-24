@@ -2285,3 +2285,16 @@ export const managedBots = {
   myRequest: () => req<{ request: ManagedBotRequest | null }>('/api/managed-bots/my-request'),
   cancelRequest: () => req<{ ok: boolean }>('/api/managed-bots/my-request', { method: 'DELETE' }),
 };
+
+export const slackInstallLink = {
+  /** Public: no sign-in. Returns the Slack approval URL, or the status the server answered with. */
+  async open(secret: string): Promise<{ url: string } | { status: number }> {
+    const res = await fetch(`${BASE}/api/connectors/slack/install-link/open`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { url?: string };
+    return res.ok && body.url ? { url: body.url } : { status: res.status };
+  },
+};

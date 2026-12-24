@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -72,4 +72,7 @@ Slack install cannot be run here, so it is listed as not verified for you to try
 - PR 1: `connectedViaLink` was added to the public connection fields so the web can say a workspace connected through a link.
 - PR 1 (review): the link is `<web address>/slack-install#<secret>` and the api route is `POST /install-link/open` (was `GET /install-link/:secret`), so the secret never appears in a request log; the web gains the public page `slack-install` in PR 2. The spec's Design and Interfaces are updated to match and listed under "Changes after review".
 - PR 1 (review): creating or opening a link answers 503 when Slack is not set up; a link stops working when its maker is no longer an Org Owner or Org Admin; a link for an already connected workspace leaves that connection's Space and origin alone; cancel also works on a link in use and the link then stays cancelled; the callback answers the failed page on any unexpected error; migration 0114 drops the policy before creating it.
-
+- PR 2: the public page's call to the api sits in `lib/api.ts` (`slackInstallLink.open`), not in the page, because `settings-admin-only.test.ts` rejects an install path outside the settings pages; the link note is its own component and the email form its own component, to stay at the lint ceiling (206).
+- PR 2: tests are `slack-install-help.test.tsx` and `slack-install-pages.test.tsx`; the status card is shared by the two public pages as `components/SlackInstallStatus.tsx`.
+- Not verified: a real Slack approval, and the "Connected through a link you sent" line on a real connection (it needs one). The owner tries both after release.
+- PR 2 (review): the first button reads "Make link and message" (it makes the link; "Copy message" copies), the connection note reads "Connected through an install link", the open page keeps the secret in the address until the api says the link is dead (a 429, 5xx or network error shows "We could not open this link" with Try again), the done page keeps only letters, digits and a few marks of the workspace name, 60 at most, and the email form trims and clears after success. The earlier text in intent and spec still says "Copy link and message"; they are accepted records and are left as written. Slack's return step carries the secret in `state`, so the api's access log sees it there; the PRD and spec now say so, and an opaque state is left as a later item.
