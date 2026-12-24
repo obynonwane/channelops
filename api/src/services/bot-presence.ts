@@ -48,11 +48,21 @@ async function presenceOnPlatform(
   conn: { platform: string; meta: unknown },
   channel: { externalId: string },
 ): Promise<{ presence: Presence; reason?: string }> {
-  if (conn.platform === 'telegram') {
-    const own = ownBotTokenOf(conn.meta);
-    return telegramPresence(own ?? getSharedBotToken(), channel.externalId);
+  if (conn.platform !== 'telegram') return { presence: 'unknown', reason: 'This platform cannot be checked yet.' };
+  try {
+    return await telegramPresence(ownBotTokenOf(conn.meta) ?? getSharedBotToken(), channel.externalId);
+  } catch {
+    return { presence: 'unknown', reason: 'This bot could not be checked.' };
   }
-  return { presence: 'unknown', reason: 'This platform cannot be checked yet.' };
+}
+
+const CONCURRENCY = 8;
+
+async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += CONCURRENCY)
+    out.push(...(await Promise.all(items.slice(i, i + CONCURRENCY).map(run))));
+  return out;
 }
 
 type Known = {
@@ -106,22 +116,17 @@ export async function checkPresence(
     [...new Set(pairs.map((p) => p.channelId))],
     [...new Set(pairs.map((p) => p.connectionId))],
   );
-  const results: PairResult[] = [];
-  const toStore: PairResult[] = [];
-  for (const { channelId, connectionId } of pairs) {
+  const results = await inBatches(pairs, async ({ channelId, connectionId }): Promise<PairResult> => {
     const channel = known.channels.get(channelId);
     const conn = known.conns.get(connectionId);
     const stored = known.links.get(`${channelId}:${connectionId}`);
     if (!channel || !conn || channel.platform !== conn.platform) {
-      results.push({ channelId, connectionId, presence: 'unknown', reason: 'That bot or app cannot send there.' });
-    } else if (reusable(stored, fresh)) {
-      results.push({ channelId, connectionId, presence: stored!.presence as Presence });
-    } else {
-      const result = { channelId, connectionId, ...(await presenceOnPlatform(conn, channel)) };
-      results.push(result);
-      toStore.push(result);
+      return { channelId, connectionId, presence: 'unknown', reason: 'That bot or app cannot send there.' };
     }
-  }
+    if (reusable(stored, fresh)) return { channelId, connectionId, presence: stored!.presence as Presence };
+    return { channelId, connectionId, ...(await presenceOnPlatform(conn, channel)) };
+  });
+  const toStore = results.filter((r) => known.channels.has(r.channelId) && known.conns.has(r.connectionId));
   await setPresence(db, orgId, toStore);
   return results;
 }

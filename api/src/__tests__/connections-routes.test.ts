@@ -1,8 +1,8 @@
 /** Several bots and apps per organisation (ADR 0033). Requires a live DATABASE_URL. */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channelConnections, channels, connectionBrandings, platformConnections } from '../db/index.js';
+import { announcements, channelConnections, channels, connectionBrandings, platformConnections } from '../db/index.js';
 import { encryptSecret } from '../lib/secrets.js';
 import { upsertChannel } from '../repositories/channels.js';
 import {
@@ -140,6 +140,18 @@ describe('the look of a bot', () => {
     expect((await org.call('DELETE', path)).status).toBe(200);
   });
 
+  it('clears a field sent as an empty string, keeps a field that is left out, and refuses a Space that is not ours', async () => {
+    await org.call('PUT', `/api/connections/${ownId}/branding`, look);
+    expect((await org.call('PUT', `/api/connections/${ownId}/branding`, { logoUrl: '' })).status).toBe(200);
+    const [row] = await getDb()
+      .select()
+      .from(connectionBrandings)
+      .where(and(eq(connectionBrandings.connectionId, ownId), isNull(connectionBrandings.spaceId)));
+    expect(row).toMatchObject({ logoUrl: null, description: 'News for Asia' });
+    const nobody = '00000000-0000-4000-8000-000000000000';
+    expect((await org.call('PUT', `/api/connections/${ownId}/branding/spaces/${nobody}`, look)).status).toBe(404);
+  });
+
   it('keeps default looks to Org Owners and Org Admins', async () => {
     expect((await viewer.call('PUT', `/api/connections/${ownId}/branding`, look)).status).toBe(403);
   });
@@ -197,6 +209,28 @@ describe('checking that a bot is in a group', () => {
     expect(unknown.results[0]?.presence).toBe('unknown');
   });
 
+  it('a bot that cannot be checked is "could not check" for that pair, and never erases what was known', async () => {
+    const broken = await connection(org.orgId, '@BrokenBot', { sharedBot: false, token: 'not-encrypted' });
+    const ch = await group(broken, 'check-5', [await testAudienceId(org.orgId)]);
+    await getDb().update(channelConnections).set({ presence: 'absent' }).where(eq(channelConnections.channelId, ch.id));
+    const res = await org.call('POST', '/api/connections/check', {
+      pairs: [{ channelId: ch.id, connectionId: broken }],
+      fresh: true,
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { results: Array<{ presence: string }> }).results[0]?.presence).toBe('unknown');
+    const [stored] = await getDb().select().from(channelConnections).where(eq(channelConnections.channelId, ch.id));
+    expect(stored?.presence).toBe('absent');
+  });
+
+  it('re-adding the bot to a group it was marked absent from makes it present again', async () => {
+    const ch = await group(ownId, 'check-6', [await testAudienceId(org.orgId)]);
+    await getDb().update(channelConnections).set({ presence: 'absent' }).where(eq(channelConnections.channelId, ch.id));
+    await group(ownId, 'check-6', [await testAudienceId(org.orgId)]);
+    const [stored] = await getDb().select().from(channelConnections).where(eq(channelConnections.channelId, ch.id));
+    expect(stored?.presence).toBe('present');
+  });
+
   it('reuses a recent answer without asking Telegram again', async () => {
     const ch = await group(ownId, 'check-2', [await testAudienceId(org.orgId)]);
     const fetchMock = telegramAnswers('member');
@@ -239,6 +273,18 @@ describe('deleting a bot', () => {
       .insert(channelConnections)
       .values({ channelId: shared.id, connectionId: ownId, orgId: org.orgId, presence: 'present' });
     await org.call('PUT', `/api/connections/${secondId}/branding`, { displayName: 'Asia' });
+    const [via] = await getDb()
+      .insert(announcements)
+      .values({
+        orgId: org.orgId,
+        spaceId: org.spaceId,
+        title: 't',
+        source: 's',
+        createdBy: org.userId,
+        viaConnections: { telegram: secondId, slack: ownId },
+      })
+      .returning({ id: announcements.id });
+    const viaId = via!.id;
 
     const preview = (await (await org.call('GET', `/api/connections/${secondId}/delete-preview`)).json()) as {
       channelsRemoved: Array<{ id: string }>;

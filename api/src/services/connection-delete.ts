@@ -7,6 +7,7 @@ import {
 } from '../repositories/channel-connections.js';
 import { deleteBrandingsOf } from '../repositories/connection-brandings.js';
 import { deleteAudienceLimitsOf } from '../repositories/connection-audiences.js';
+import { clearViaConnection } from '../repositories/connections.js';
 import { disconnectConnectionAtomically, getPlatformConnection } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -50,14 +51,15 @@ export async function deleteConnection(db: Db, orgId: string, connectionId: stri
   if (!conn) return 'not_found' as const;
   if (isSharedConnection(conn)) return 'shared' as const;
   const token = conn.platform === 'telegram' ? ownBotTokenOf(conn.meta) : undefined;
-  if (token) await removeCustomBotWebhook(token).catch(() => undefined);
   await db.transaction(async (tx) => {
     await rehomeChannelsFrom(tx, orgId, connectionId);
     await removeChannelsOnlyHome(tx, orgId, connectionId);
     await deleteLinksOf(tx, orgId, connectionId);
     await deleteBrandingsOf(tx, orgId, connectionId);
     await deleteAudienceLimitsOf(tx, orgId, connectionId);
+    await clearViaConnection(tx, orgId, connectionId);
   });
   await disconnectConnectionAtomically(db, orgId, conn.platform as Platform, connectionId);
+  if (token) await removeCustomBotWebhook(token).catch(() => undefined);
   return 'deleted' as const;
 }

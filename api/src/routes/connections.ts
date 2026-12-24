@@ -9,6 +9,7 @@ import { connectionsPage } from '../services/connections.js';
 import { checkPresence } from '../services/bot-presence.js';
 import { deleteConnection, deletePreview, SHARED_CANNOT_BE_DELETED } from '../services/connection-delete.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
+import { getSpace } from '../repositories/spaces.js';
 import { deleteConnectionBranding, saveConnectionBranding } from '../repositories/connection-brandings.js';
 import { audiencesOfConnection, setConnectionAudiences } from '../repositories/connection-audiences.js';
 import { PLATFORMS } from '../types/index.js';
@@ -22,27 +23,25 @@ const NOT_FOUND = 'We could not find that bot or app.';
 const connectionParam = z.object({ connectionId: z.string().uuid() });
 const spaceParam = z.object({ connectionId: z.string().uuid(), id: z.string().uuid() });
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => (v === '' ? null : v))
-    .nullable()
-    .default(null);
+const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 const lookBody = z.object({
-  displayName: text(64),
-  description: text(120),
+  displayName: z.preprocess(blankToNull, z.string().trim().max(64).nullable()).optional(),
+  description: z.preprocess(blankToNull, z.string().trim().max(120).nullable()).optional(),
   logoUrl: z
-    .string()
-    .trim()
-    .max(2000)
-    .url()
-    .refine((v) => v.startsWith('https://'), 'The logo address must start with https://')
-    .nullable()
-    .default(null),
+    .preprocess(
+      blankToNull,
+      z
+        .string()
+        .trim()
+        .max(2000)
+        .url()
+        .refine((v) => v.startsWith('https://'), 'The logo address must start with https://')
+        .nullable(),
+    )
+    .optional(),
 });
 
+const spaceOf = async (orgId: string, id: string) => getSpace(getDb(), id, orgId);
 const ownedConnection = async (orgId: string, id: string) => getPlatformConnection(getDb(), id, orgId);
 
 connectionsRoute.get(
@@ -95,6 +94,7 @@ connectionsRoute.put(
     const orgId = c.get('orgId');
     const { connectionId, id } = c.req.valid('param');
     if (!(await ownedConnection(orgId, connectionId))) return c.json({ error: NOT_FOUND }, 404);
+    if (!(await spaceOf(orgId, id))) return c.json({ error: 'We could not find that Space.' }, 404);
     await saveConnectionBranding(getDb(), orgId, connectionId, id, c.req.valid('json'));
     return c.json({ ok: true });
   },
@@ -108,6 +108,7 @@ connectionsRoute.delete(
     const orgId = c.get('orgId');
     const { connectionId, id } = c.req.valid('param');
     if (!(await ownedConnection(orgId, connectionId))) return c.json({ error: NOT_FOUND }, 404);
+    if (!(await spaceOf(orgId, id))) return c.json({ error: 'We could not find that Space.' }, 404);
     await deleteConnectionBranding(getDb(), orgId, connectionId, id);
     return c.json({ ok: true });
   },

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { connectionBrandings } from '../db/index.js';
 import type { Db, DbOrTx } from '../db/index.js';
 
@@ -23,23 +23,36 @@ export async function brandingsOfConnections(db: DbOrTx, orgId: string, connecti
     .where(and(eq(connectionBrandings.orgId, orgId), inArray(connectionBrandings.connectionId, connectionIds)));
 }
 
+const keep = (given: string | null | undefined, saved: string | null | undefined) =>
+  given !== undefined ? given : (saved ?? null);
+
+const conflictTarget = (spaceId: string | null) =>
+  spaceId
+    ? {
+        target: [connectionBrandings.connectionId, connectionBrandings.spaceId],
+        targetWhere: sql`${connectionBrandings.spaceId} is not null`,
+      }
+    : { target: connectionBrandings.connectionId, targetWhere: sql`${connectionBrandings.spaceId} is null` };
+
+/** Fields left out keep what was saved; a field sent as null is cleared. */
 export async function saveConnectionBranding(
   db: Db,
   orgId: string,
   connectionId: string,
   spaceId: string | null,
-  look: ConnectionLook,
+  look: { [K in keyof ConnectionLook]?: ConnectionLook[K] | undefined },
 ) {
   await db.transaction(async (tx) => {
-    const existing = await getConnectionBranding(tx, orgId, connectionId, spaceId);
-    if (existing) {
-      await tx
-        .update(connectionBrandings)
-        .set({ ...look, updatedAt: new Date() })
-        .where(eq(connectionBrandings.id, existing.id));
-    } else {
-      await tx.insert(connectionBrandings).values({ orgId, connectionId, spaceId, ...look });
-    }
+    const saved = await getConnectionBranding(tx, orgId, connectionId, spaceId);
+    const merged = {
+      displayName: keep(look.displayName, saved?.displayName),
+      description: keep(look.description, saved?.description),
+      logoUrl: keep(look.logoUrl, saved?.logoUrl),
+    };
+    await tx
+      .insert(connectionBrandings)
+      .values({ orgId, connectionId, spaceId, ...merged })
+      .onConflictDoUpdate({ ...conflictTarget(spaceId), set: { ...merged, updatedAt: new Date() } });
   });
 }
 

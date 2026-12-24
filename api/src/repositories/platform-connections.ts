@@ -178,7 +178,22 @@ export async function getTelegramConnectionAcrossOrgs(db: Db, id: string) {
 }
 
 /** The organisation's first connection on a platform, if it has one. */
+async function preferOwnTelegramBot(db: Db, orgId: string) {
+  const rows = await db
+    .select()
+    .from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram'), IN_USE))
+    .orderBy(asc(platformConnections.createdAt), asc(platformConnections.id))
+    .limit(50);
+  return rows.find((r) => ((r.meta ?? {}) as Record<string, unknown>)['sharedBot'] === false) ?? rows[0];
+}
+
+/**
+ * The organisation's connection on a platform. An organisation can have several Telegram bots (ADR 0033); the routes
+ * that still work on "the" bot get its own bot, oldest first, before the shared one.
+ */
 export async function findConnectionForPlatform(db: Db, orgId: string, platform: Platform) {
+  if (platform === 'telegram') return preferOwnTelegramBot(db, orgId);
   const rows = await db
     .select()
     .from(platformConnections)

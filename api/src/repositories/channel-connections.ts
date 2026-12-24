@@ -11,16 +11,20 @@ export async function linkChannelToConnection(
   await db
     .insert(channelConnections)
     .values({ ...link, presence: link.presence ?? 'present', checkedAt: new Date() })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: [channelConnections.channelId, channelConnections.connectionId],
+      set: { presence: link.presence ?? 'present', checkedAt: new Date() },
+    });
 }
 
+/** A "could not check" answer says nothing, so it never replaces what is already known. */
 export async function setPresence(
   db: DbOrTx,
   orgId: string,
   results: Array<{ channelId: string; connectionId: string; presence: Presence }>,
 ) {
   const now = new Date();
-  for (const r of results) {
+  for (const r of results.filter((x) => x.presence !== 'unknown')) {
     await db
       .insert(channelConnections)
       .values({ orgId, channelId: r.channelId, connectionId: r.connectionId, presence: r.presence, checkedAt: now })
@@ -80,12 +84,14 @@ export async function rehomeChannelsFrom(db: DbOrTx, orgId: string, connectionId
   const moved = await db.execute(sql`
     update ${channels} c set platform_connection_id = (
       select cc.connection_id from ${channelConnections} cc
+      join platform_connections pc on pc.id = cc.connection_id and pc.status not in ('disconnected', 'deleted')
       where cc.channel_id = c.id and cc.connection_id <> ${connectionId} and cc.presence <> 'absent'
       order by cc.presence = 'present' desc, cc.checked_at desc nulls last limit 1
     )
     where c.org_id = ${orgId} and c.platform_connection_id = ${connectionId} and c.removed_at is null
       and exists (
         select 1 from ${channelConnections} cc
+        join platform_connections pc on pc.id = cc.connection_id and pc.status not in ('disconnected', 'deleted')
         where cc.channel_id = c.id and cc.connection_id <> ${connectionId} and cc.presence <> 'absent'
       )
   `);

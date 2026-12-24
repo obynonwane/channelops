@@ -44,3 +44,15 @@ export async function listConnectionsPage(
   ]);
   return { rows, total };
 }
+
+/** Takes a deleted bot or app out of what announcements and reminders chose to send through. */
+export async function clearViaConnection(db: DbOrTx, orgId: string, connectionId: string) {
+  for (const table of ['announcements', 'reminder_configs']) {
+    await db.execute(sql`
+      update ${sql.identifier(table)} set via_connections = coalesce((
+        select jsonb_object_agg(e.key, e.value) from jsonb_each(via_connections) e where e.value #>> '{}' <> ${connectionId}
+      ), '{}'::jsonb)
+      where org_id = ${orgId} and via_connections <> '{}'::jsonb
+    `);
+  }
+}
