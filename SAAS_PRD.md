@@ -681,13 +681,21 @@ Environment: ● Production
 
 In-app re-auth prompt when additional scopes are needed — one click, not a new install.
 
-**User is not the workspace admin:**
+**User is not the workspace admin (DEV-163, ADR 0031):**
 
 ```
-Can't install? You may not be the Slack admin.
-[Send install request →]  →  email to IT  →  one-click install link for admin
-                              (admin does not need a ChannelOps account)
+Not a Slack admin? Get your admin to connect it
+[Copy link and message]   a message with a link the admin opens; no ChannelOps login
+[Send email]              the same link, emailed to the admin
 ```
+
+- The link is `<web>/slack-install#<secret>`. It works once, for 7 days, and the owner can cancel it from the list of
+  links waiting. The secret is stored as a hash and never appears in a request log. At most 5 links wait at a time.
+- The admin approves the app in Slack and lands on a plain "Slack is connected" page. The workspace connects at once
+  to the owner's Space; it shows "Connected through a link you sent" and can be disconnected like any other.
+- An existing connection keeps its Space and origin. If Slack, the email or the link fails, the owner sees the real
+  reason, never "Request sent!". A link is refused when its maker is no longer an admin of the org.
+- Slack only. Other platforms are tracked as separate backlog items.
 
 **Channel selection at import:**
 

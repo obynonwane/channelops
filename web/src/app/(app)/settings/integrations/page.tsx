@@ -10,6 +10,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
+import { SlackInstallHelp } from './slack-install-help';
+import { ConnectedViaLinkNote } from './connected-via-link-note';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 import { useSpace } from '../../../../contexts/SpaceContext';
@@ -28,6 +30,7 @@ type Connection = {
   createdAt: string;
   channels?: ConnectionChannel[];
   channelCount?: number;
+  meta?: { connectedViaLink?: boolean };
 };
 
 type ModalStep = 'idle' | 'setup' | 'dns' | 'done';
@@ -106,14 +109,8 @@ export default function IntegrationsPage() {
   const [discordWebhookConnecting, setDiscordWebhookConnecting] = useState(false);
   const [discordWebhookError, setDiscordWebhookError] = useState('');
 
-  // Slack admin install request
-  const [slackAdminOpen, setSlackAdminOpen] = useState(false);
   const [slackNotice, setSlackNotice] = useState('');
   const [chatNotices, setChatNotices] = useState<Record<string, string>>({});
-  const [slackAdminEmail, setSlackAdminEmail] = useState('');
-  const [slackWorkspaceName, setSlackWorkspaceName] = useState('');
-  const [slackAdminSending, setSlackAdminSending] = useState(false);
-  const [slackAdminMsg, setSlackAdminMsg] = useState('');
 
   // Mattermost and Rocket.Chat connect modal
   const [selfHostedModal, setSelfHostedModal] = useState<'mattermost' | 'rocketchat' | null>(null);
@@ -756,84 +753,7 @@ export default function IntegrationsPage() {
             {slackNotice}
           </p>
         )}
-        {/* Slack admin install request */}
-        <div
-          className="rounded-xl"
-          style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--surface-border)',
-            marginTop: -8,
-            borderTop: 'none',
-            borderRadius: '0 0 12px 12px',
-            padding: '0 20px 4px',
-          }}
-        >
-          <button
-            className="text-xs text-slate-500 hover:text-slate-700 transition-colors py-2"
-            onClick={() => setSlackAdminOpen((o) => !o)}
-          >
-            {slackAdminOpen ? '▾' : '▸'} Can't install? Send a request to your Slack workspace admin
-          </button>
-          {slackAdminOpen && (
-            <div className="pb-4 space-y-3">
-              <input
-                className="w-full text-sm rounded-lg px-3 py-2"
-                style={{
-                  background: 'var(--color-surface-subtle)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text)',
-                }}
-                placeholder="Admin's email address"
-                type="email"
-                value={slackAdminEmail}
-                onChange={(e) => setSlackAdminEmail(e.target.value)}
-              />
-              <input
-                className="w-full text-sm rounded-lg px-3 py-2"
-                style={{
-                  background: 'var(--color-surface-subtle)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text)',
-                }}
-                placeholder="Workspace name (optional)"
-                value={slackWorkspaceName}
-                onChange={(e) => setSlackWorkspaceName(e.target.value)}
-              />
-              <div className="flex items-center gap-3">
-                <button
-                  className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-                  disabled={slackAdminSending || !slackAdminEmail}
-                  onClick={async () => {
-                    setSlackAdminSending(true);
-                    setSlackAdminMsg('');
-                    try {
-                      await fetch(`${API_URL}/api/connectors/slack/install-request`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        credentials: 'include',
-                        body: JSON.stringify({
-                          adminEmail: slackAdminEmail,
-                          workspaceName: slackWorkspaceName || undefined,
-                        }),
-                      });
-                      setSlackAdminMsg('Request sent!');
-                    } catch {
-                      setSlackAdminMsg('Failed to send');
-                    }
-                    setSlackAdminSending(false);
-                  }}
-                >
-                  {slackAdminSending ? 'Sending…' : 'Send request'}
-                </button>
-                {slackAdminMsg && (
-                  <span className={`text-xs ${slackAdminMsg === 'Request sent!' ? 'text-green-700' : 'text-red-600'}`}>
-                    {slackAdminMsg}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        <SlackInstallHelp spaceId={activeSpaceId} />
 
         {/* Discord */}
         <PlatformCard
@@ -2310,7 +2230,10 @@ function WebhookPlatformCard({
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${conn.status === 'revoked' ? 'bg-red-400' : 'bg-green-400'}`}
               />
-              <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
+              <span className="text-slate-700 flex-1">
+                {conn.displayName ?? conn.name}
+                <ConnectedViaLinkNote viaLink={conn.meta?.connectedViaLink} />
+              </span>
               {conn.status === 'revoked' && (
                 <span
                   className="text-xs px-2 py-0.5 rounded-full font-medium"
@@ -2506,7 +2429,10 @@ function PlatformCard({
                   ) : (
                     <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
                   )}
-                  <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
+                  <span className="text-slate-700 flex-1">
+                    {conn.displayName ?? conn.name}
+                    <ConnectedViaLinkNote viaLink={conn.meta?.connectedViaLink} />
+                  </span>
                   {conn.status === 'revoked' && (
                     <span
                       className="text-xs text-red-600 font-medium px-1.5 py-0.5 rounded"
