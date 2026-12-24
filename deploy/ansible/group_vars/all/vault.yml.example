@@ -38,6 +38,8 @@ vault_api_extra_env: {}
 #  SLACK_CLIENT_ID: ""
 #  SLACK_CLIENT_SECRET: ""
 #  SLACK_SIGNING_SECRET: ""
+#  R2_ACCESS_KEY_ID: ""         # Cloudflare R2 file storage: token with Object Read & Write on the bucket
+#  R2_SECRET_ACCESS_KEY: ""     # shown once when the token is created; R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_PUBLIC_URL go in main.yml
 #  TELEGRAM_BOT_TOKEN: ""        # shared bot only; also in vault_worker_extra_env
 #  TELEGRAM_WEBHOOK_SECRET: ""   # shared bot only: openssl rand -hex 32
 # worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
