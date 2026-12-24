@@ -1,6 +1,6 @@
 # 0033. An organisation can have several bots and apps per platform, a channel can be reached by more than one, and a bot or app is checked before it sends
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Issue: #566
 
