@@ -64,13 +64,13 @@ describe('Slack channel picker routes', () => {
 
   it('sync refreshes known channels and joins none', async () => {
     const res = await org.call('POST', `/api/connectors/slack/connections/${fullId}/sync`);
-    expect(await res.json()).toEqual({ imported: 1, skipped: 1 });
+    expect(await res.json()).toEqual({ imported: 1, skipped: 1, refused: [] });
     expect(join).not.toHaveBeenCalled();
   });
 
   it('sync does nothing for a connection with no channels yet', async () => {
     const res = await org.call('POST', `/api/connectors/slack/connections/${emptyId}/sync`);
-    expect(await res.json()).toEqual({ imported: 0, skipped: 0 });
+    expect(await res.json()).toEqual({ imported: 0, skipped: 0, refused: [] });
     expect(list).not.toHaveBeenCalled();
   });
 });

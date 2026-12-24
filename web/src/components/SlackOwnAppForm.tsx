@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { BASE } from '../lib/api';
-import { connectionsApi, type OwnSlackAppSaved } from '../lib/connections-api';
+import { useSpace } from '../contexts/SpaceContext';
+import { connectionsApi, slackAppInstallUrl, type OwnSlackAppSaved } from '../lib/connections-api';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
 const field = 'w-full rounded-lg px-3 py-2 text-sm';
@@ -29,6 +29,7 @@ function Address({ label, value }: { label: string; value: string }) {
 }
 
 function Saved({ saved, onDone }: { saved: OwnSlackAppSaved; onDone: () => void }) {
+  const { activeSpaceId } = useSpace();
   return (
     <div className="space-y-2" role="status">
       <p className="text-sm font-semibold">Saved. Two more steps in Slack, then install.</p>
@@ -43,7 +44,7 @@ function Saved({ saved, onDone }: { saved: OwnSlackAppSaved; onDone: () => void 
       <Address label="Request URL for events" value={saved.eventsUrl} />
       <a
         className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
-        href={`${BASE}/api/connectors/slack/apps/${saved.connectionId}/install`}
+        href={slackAppInstallUrl(saved.connectionId, activeSpaceId)}
       >
         Install in Slack
       </a>

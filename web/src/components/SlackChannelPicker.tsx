@@ -207,10 +207,16 @@ export default function SlackChannelPicker({
     setImporting(true);
     setMessage('');
     try {
-      await connectors.slack.importChannels(connectionId, {
+      const result = await connectors.slack.importChannels(connectionId, {
         channelIds: toAdd.map((t) => t.channel.id),
         ...envAndAudiences(env, audienceNames),
       });
+      if (result.refused?.length) {
+        setMessage(
+          `Added ${result.imported ?? 0}. Not added: ${result.refused.map((r) => `${r.name} (${r.reason})`).join(' ')}`,
+        );
+        return;
+      }
       onClose();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Import failed');

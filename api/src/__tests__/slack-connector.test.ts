@@ -28,6 +28,7 @@ vi.mock('../repositories/platform-connections.js', () => ({
 }));
 
 vi.mock('../repositories/channels.js', () => ({
+  ChannelChoiceError: class ChannelChoiceError extends Error {},
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-s-1' }),
 }));
 
@@ -164,6 +165,37 @@ describe('syncSlackChannels', () => {
     });
     expect(result.imported).toBe(2);
     expect(result.skipped).toBe(1);
+  });
+
+  it('names a channel whose Live or Test choice cannot be applied and imports the rest', async () => {
+    const { upsertChannel, ChannelChoiceError } = await import('../repositories/channels.js');
+    vi.mocked(upsertChannel)
+      .mockResolvedValueOnce({ id: 'a' } as never)
+      .mockRejectedValueOnce(
+        new ChannelChoiceError('That channel is already added as live. Change it from the Channels page.'),
+      )
+      .mockResolvedValueOnce({ id: 'c' } as never);
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'ch1', is_member: true },
+        { id: 'C002', name: 'ch2', is_member: true },
+        { id: 'C003', name: 'ch3', is_member: true },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const result = await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token');
+    expect(result.imported).toBe(2);
+    expect(result.refused).toEqual([{ name: 'ch2', reason: expect.stringContaining('already added as live') }]);
+  });
+
+  it('still fails on an error that is not a choice problem', async () => {
+    const { upsertChannel } = await import('../repositories/channels.js');
+    vi.mocked(upsertChannel).mockRejectedValueOnce(new Error('database down'));
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C001', name: 'ch1', is_member: true }],
+      response_metadata: { next_cursor: '' },
+    });
+    await expect(syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token')).rejects.toThrow('database down');
   });
 });
 

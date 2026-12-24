@@ -25,17 +25,20 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
+/** The person's choice for this channel cannot be applied; the message is fit to show them. */
+export class ChannelChoiceError extends Error {}
+
 async function settleAudiences(
   tx: DbOrTx,
   row: { id: string; env: string },
   { requestedEnv, audienceIds }: { requestedEnv: string | undefined; audienceIds: string[] },
 ) {
   if (requestedEnv !== undefined && row.env !== requestedEnv) {
-    throw new Error(`That channel is already added as ${row.env}. Change it from the Channels page.`);
+    throw new ChannelChoiceError(`That channel is already added as ${row.env}. Change it from the Channels page.`);
   }
   if (await channelHasAudience(tx, row.id)) return;
   if (audienceIds.length > 0) await addChannelAudiences(tx, row.id, audienceIds);
-  else if (row.env !== 'test') throw new Error(PICK_AUDIENCE);
+  else if (row.env !== 'test') throw new ChannelChoiceError(PICK_AUDIENCE);
 }
 
 /** Links the channel to its audiences in the same transaction. A live channel needs at least one; a test channel may have none (ADR 0032). One that already has some keeps them. A request that names audiences is an explicit add, and it must not disagree with the Live or Test the channel already has, unless `keepEnv` says a bulk sync should leave it alone. */

@@ -8,10 +8,13 @@ const finish = vi.fn();
 const getConn = vi.fn();
 const handleEvent = vi.fn();
 const save = vi.fn();
+const saveHome = vi.fn();
+const refuse = vi.fn();
+const generate = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({ api: { getSession } }) }));
-vi.mock('../lib/oauth-state.js', () => ({ generateOAuthState: () => 'state-1', consumeOAuthState: consume }));
+vi.mock('../lib/oauth-state.js', () => ({ generateOAuthState: generate, consumeOAuthState: consume }));
 vi.mock('../repositories/users.js', async (orig) => ({ ...(await orig<object>()), getUserById: getUser }));
 vi.mock('../repositories/platform-connections.js', async (orig) => ({
   ...(await orig<object>()),
@@ -26,6 +29,11 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../middleware/space-access.js', () => ({
   requireConnectorAdmin: async (_c: unknown, next: () => Promise<void>) => next(),
+}));
+vi.mock('../routes/connectors/home-space.js', async (orig) => ({
+  ...(await orig<object>()),
+  saveHomeSpace: saveHome,
+  refuseSpaceTheCallerCannotManage: refuse,
 }));
 vi.mock('../services/slack-own-app-events.js', () => ({ handleOwnAppEvent: handleEvent }));
 vi.mock('../services/slack-own-app.js', async (orig) => ({
@@ -48,6 +56,8 @@ beforeEach(() => {
   getUser.mockResolvedValue({ orgId: 'org-1', orgRole: 'org_admin' });
   consume.mockResolvedValue(true);
   finish.mockResolvedValue(true);
+  generate.mockReturnValue('state-1');
+  refuse.mockResolvedValue(null);
 });
 
 describe('POST /apps', () => {
@@ -84,6 +94,23 @@ describe('GET /apps/:id/install', () => {
     expect(url.searchParams.get('state')).toBe('state-1');
   });
 
+  it('carries the chosen Space into the sign-in state', async () => {
+    getConn.mockResolvedValue({
+      id: ID,
+      meta: { ownApp: true, clientId: 'c', clientSecret: encryptSecret('a'), signingSecret: encryptSecret('b') },
+    });
+    const space = '22222222-2222-4222-8222-222222222222';
+    await app.request(`/apps/${ID}/install?spaceId=${space}`);
+    expect(generate).toHaveBeenCalledWith('user-1', space);
+  });
+
+  it('refuses a Space the person cannot add channels to', async () => {
+    refuse.mockResolvedValue({ status: 403, error: 'You do not have access to add channels to that team.' });
+    const res = await app.request(`/apps/${ID}/install?spaceId=22222222-2222-4222-8222-222222222222`);
+    expect(res.status).toBe(403);
+    expect(getConn).not.toHaveBeenCalled();
+  });
+
   it('answers not found for a connection that is not an own app', async () => {
     getConn.mockResolvedValue({ id: ID, meta: { token: 'x' } });
     expect((await app.request(`/apps/${ID}/install`)).status).toBe(404);
@@ -96,6 +123,7 @@ describe('GET /apps/:id/callback', () => {
   it('connects the app for an admin with a fresh state', async () => {
     expect(location(await callback('?code=c&state=s'))).toContain(`connected=slack&id=${ID}`);
     expect(finish).toHaveBeenCalledWith(expect.anything(), 'org-1', ID, 'c');
+    expect(saveHome).toHaveBeenCalledWith(expect.anything(), 'org-1', ID, 's');
   });
 
   it.each([null, 'space_admin'])('refuses a person whose organisation role is %s', async (orgRole) => {
@@ -113,6 +141,7 @@ describe('GET /apps/:id/callback', () => {
   it('shows an error when Slack refuses the code', async () => {
     finish.mockResolvedValue(false);
     expect(location(await callback('?code=c&state=s'))).toContain('error=slack_token');
+    expect(saveHome).not.toHaveBeenCalled();
   });
 
   it('reports a denied approval', async () => {

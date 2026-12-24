@@ -128,7 +128,7 @@ slackRoute.post('/connections/:id/sync', orgContext, async (c) => {
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
   const known = await externalIdsOfConnection(db, orgId, connectionId);
-  if (known.length === 0) return c.json({ imported: 0, skipped: 0 });
+  if (known.length === 0) return c.json({ imported: 0, skipped: 0, refused: [] });
   const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds: known, join: false });
   return c.json(result);
 });

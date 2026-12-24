@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
+import TelegramBotChoice from '@/components/TelegramBotChoice';
 import ChannelEnvAndAudience, {
   audienceReady,
   envAndAudiences,
@@ -17,6 +18,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState('');
+  const [botId, setBotId] = useState('');
 
   async function submit() {
     setBusy(true);
@@ -26,6 +28,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         chatId: chatId.trim(),
         chatName: chatName.trim(),
         ...envAndAudiences(env, audienceNames),
+        ...(botId && { connectionId: botId }),
       });
       setAdded(channel.name);
       setChatId('');
@@ -75,6 +78,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <strong className="text-slate-700">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
         <code className="text-slate-700">-1001234567890</code>.
       </p>
+      <TelegramBotChoice value={botId} onChange={setBotId} />
       <label className="block">
         <span className="text-slate-600">Chat ID</span>
         <input

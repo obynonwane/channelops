@@ -8,6 +8,7 @@ import { isOrgAdmin } from '../../lib/space-access.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
 import { getPlatformConnection } from '../../repositories/platform-connections.js';
 import { getUserById } from '../../repositories/users.js';
 import {
@@ -30,13 +31,26 @@ slackAppsRoute.post('/', orgContext, requireConnectorAdmin, zValidator('json', o
   return c.json(saved, 201);
 });
 
-slackAppsRoute.get('/:id/install', orgContext, requireConnectorAdmin, zValidator('param', idParam), async (c) => {
-  const { id } = c.req.valid('param');
-  const conn = await getPlatformConnection(getDb(), id, c.get('orgId'));
-  const keys = conn ? ownAppKeys(conn.meta) : null;
-  if (!conn || !keys) return c.json({ error: 'We could not find that Slack app.' }, 404);
-  return c.redirect(ownAppInstallUrl(id, keys, generateOAuthState(c.get('userId'))));
-});
+slackAppsRoute.get(
+  '/:id/install',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('param', idParam),
+  zValidator('query', installQuery),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const { spaceId } = c.req.valid('query');
+    const refused = await refuseSpaceTheCallerCannotManage(
+      { userId: c.get('userId'), orgId: c.get('orgId'), orgRole: c.get('orgRole') },
+      spaceId,
+    );
+    if (refused) return c.json({ error: refused.error }, refused.status);
+    const conn = await getPlatformConnection(getDb(), id, c.get('orgId'));
+    const keys = conn ? ownAppKeys(conn.meta) : null;
+    if (!conn || !keys) return c.json({ error: 'We could not find that Slack app.' }, 404);
+    return c.redirect(ownAppInstallUrl(id, keys, generateOAuthState(c.get('userId'), spaceId)));
+  },
+);
 
 async function signedInAdmin(c: { req: { raw: Request } }, state: string) {
   const session = await getAuth().api.getSession({ headers: c.req.raw.headers });
@@ -55,7 +69,9 @@ slackAppsRoute.get('/:id/callback', zValidator('param', idParam), async (c) => {
   if (typeof who === 'string') return c.redirect(integrations(`error=slack_${who === 'sign-in' ? 'nouser' : who}`));
   const { id } = c.req.valid('param');
   try {
-    const done = await finishOwnAppInstall(getDb(), who.orgId, id, code);
+    const db = getDb();
+    const done = await finishOwnAppInstall(db, who.orgId, id, code);
+    if (done) await saveHomeSpace(db, who.orgId, id, state);
     return c.redirect(integrations(done ? `connected=slack&id=${id}` : 'error=slack_token'));
   } catch (err) {
     console.error('[Slack app OAuth] code exchange failed:', err instanceof Error ? err.message : 'unknown error');

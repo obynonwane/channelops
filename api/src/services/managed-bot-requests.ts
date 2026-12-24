@@ -9,6 +9,7 @@ import {
 import { createManagedBotRequest, listPendingManagedBotRequests } from '../repositories/managed-bot-requests.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getUserContact } from '../repositories/users.js';
+import { appendAdminAudit } from '../repositories/admin/admin-accounts.js';
 import { createPlatformConnection, deletePlatformConnection } from '../repositories/platform-connections.js';
 import { sendEmail } from './mailer.js';
 import { saveOwnSlackApp } from './slack-own-app.js';
@@ -124,7 +125,7 @@ export async function fulfilSlackRequest(
   return { ok: true, connectionId: saved.connectionId };
 }
 
-export async function rejectRequest(db: Db, request: Request, adminNotes: string): Promise<boolean> {
+export async function rejectRequest(db: Db, request: Request, adminNotes: string, actor: StaffActor): Promise<boolean> {
   if (!(await markManagedBotRequestRejected(db, request.id, adminNotes))) return false;
   const what = request.platform === 'slack' ? 'Slack app' : 'bot';
   await tellCustomer(db, request.orgId, `Update on your ${what} request`, [
@@ -134,17 +135,44 @@ export async function rejectRequest(db: Db, request: Request, adminNotes: string
     '',
     'Please contact support if you have questions.',
   ]);
+  await audit(db, actor, request, 'managed_request.reject', {});
   return true;
+}
+
+export type StaffActor = { email: string | undefined; role: 'admin' | 'superadmin' };
+
+async function audit(db: Db, actor: StaffActor, request: Request, action: string, after: Record<string, unknown>) {
+  try {
+    await appendAdminAudit(db, {
+      actorRole: actor.role,
+      action,
+      ...(actor.email && { actorEmail: actor.email }),
+      targetType: 'managed_bot_request',
+      targetId: request.id,
+      targetName: request.botDisplayName,
+      afterState: { orgId: request.orgId, platform: request.platform, ...after },
+    });
+  } catch {
+    // an audit failure must not undo a finished request
+  }
 }
 
 export type FulfilInput =
   | { platform: 'telegram'; botToken: string; adminNotes: string }
   | ({ platform: 'slack'; adminNotes: string } & SlackKeys);
 
-export function fulfilRequest(db: Db, request: Request, input: FulfilInput): Promise<Outcome> {
-  if (input.platform === 'telegram') return fulfilTelegramRequest(db, request, input.botToken, input.adminNotes);
-  const keys = { clientId: input.clientId, clientSecret: input.clientSecret, signingSecret: input.signingSecret };
-  return fulfilSlackRequest(db, request, keys, input.adminNotes);
+export async function fulfilRequest(db: Db, request: Request, input: FulfilInput, actor: StaffActor): Promise<Outcome> {
+  const outcome =
+    input.platform === 'telegram'
+      ? await fulfilTelegramRequest(db, request, input.botToken, input.adminNotes)
+      : await fulfilSlackRequest(
+          db,
+          request,
+          { clientId: input.clientId, clientSecret: input.clientSecret, signingSecret: input.signingSecret },
+          input.adminNotes,
+        );
+  if (outcome.ok) await audit(db, actor, request, 'managed_request.fulfil', { connectionId: outcome.connectionId });
+  return outcome;
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

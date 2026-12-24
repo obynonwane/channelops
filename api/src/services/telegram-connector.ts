@@ -580,15 +580,16 @@ export async function addTelegramChannel(
     chatName,
     env,
     audienceIds,
-  }: { chatId: string; chatName: string; env: 'live' | 'test'; audienceIds: string[] },
+    connectionId: chosenConnectionId,
+  }: { chatId: string; chatName: string; env: 'live' | 'test'; audienceIds: string[]; connectionId?: string },
 ) {
   if (await chatUsedByAnotherOrg(getOwnerDb(), orgId, 'telegram', chatId)) {
     throw new Error(
       'Another company already uses this group. Add the bot to the group and use your invite code there.',
     );
   }
-  const { username: botUsername } = await getSharedBotInfo();
-  const connectionId = await getOrCreateTelegramConnection(db, orgId, botUsername);
+  const connectionId =
+    chosenConnectionId ?? (await getOrCreateTelegramConnection(db, orgId, (await getSharedBotInfo()).username));
   return upsertChannel(
     db,
     {

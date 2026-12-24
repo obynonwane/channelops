@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { allAudiences } from '../lib/all-audiences';
-import { BASE, type Audience } from '../lib/api';
-import { connectionsApi, type BotConnection, type DeletePreview } from '../lib/connections-api';
+import type { Audience } from '../lib/api';
+import { useSpace } from '../contexts/SpaceContext';
+import { connectionsApi, slackAppInstallUrl, type BotConnection, type DeletePreview } from '../lib/connections-api';
 import SpaceLookForm from './SpaceLookForm';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
@@ -268,6 +269,7 @@ function OpenPanel({
 
 function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; onChanged: () => void }) {
   const [panel, setPanel] = useState<Panel>(null);
+  const { activeSpaceId } = useSpace();
   const done = () => {
     setPanel(null);
     onChanged();
@@ -301,7 +303,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
         </div>
         <div className="flex gap-3">
           {bot.status === 'pending' && bot.platform === 'slack' && (
-            <a className="text-sm underline" href={`${BASE}/api/connectors/slack/apps/${bot.id}/install`}>
+            <a className="text-sm underline" href={slackAppInstallUrl(bot.id, activeSpaceId)}>
               Install in Slack
             </a>
           )}

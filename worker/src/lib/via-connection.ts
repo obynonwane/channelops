@@ -18,12 +18,20 @@ export const connectionIdFor = (channel: { platform: string; platformConnectionI
 
 const pick = (...values: Array<string | null | undefined>) => values.find((v) => v != null && v.trim() !== '') ?? null;
 
-/** The Space's look, else the bot or app's, else the organisation's. */
-export async function resolveLook(
-  db: Db,
-  ids: { orgId: string; connectionId: string; spaceId: string | null },
-  org: Look,
-): Promise<Look> {
+type LookRow = { spaceId: string | null; displayName: string | null; logoUrl: string | null };
+
+// One announcement asks for the same bot's looks once per channel; a short cache keeps that to one query.
+const LOOK_TTL_MS = 30_000;
+const lookCache = new Map<string, { at: number; rows: LookRow[] }>();
+
+export function clearLookCache(): void {
+  lookCache.clear();
+}
+
+async function lookRows(db: Db, orgId: string, connectionId: string): Promise<LookRow[]> {
+  const key = `${orgId}:${connectionId}`;
+  const hit = lookCache.get(key);
+  if (hit && Date.now() - hit.at < LOOK_TTL_MS) return hit.rows;
   const rows = await db
     .select({
       spaceId: connectionBrandings.spaceId,
@@ -31,7 +39,18 @@ export async function resolveLook(
       logoUrl: connectionBrandings.logoUrl,
     })
     .from(connectionBrandings)
-    .where(and(eq(connectionBrandings.orgId, ids.orgId), eq(connectionBrandings.connectionId, ids.connectionId)));
+    .where(and(eq(connectionBrandings.orgId, orgId), eq(connectionBrandings.connectionId, connectionId)));
+  lookCache.set(key, { at: Date.now(), rows });
+  return rows;
+}
+
+/** The Space's look, else the bot or app's, else the organisation's. */
+export async function resolveLook(
+  db: Db,
+  ids: { orgId: string; connectionId: string; spaceId: string | null },
+  org: Look,
+): Promise<Look> {
+  const rows = await lookRows(db, ids.orgId, ids.connectionId);
   const space = ids.spaceId ? rows.find((r) => r.spaceId === ids.spaceId) : undefined;
   const own = rows.find((r) => r.spaceId === null);
   return {

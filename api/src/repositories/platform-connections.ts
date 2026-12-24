@@ -234,6 +234,24 @@ export async function renamePlatformConnectionWithMeta(
     .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)));
 }
 
+/** The organisation's own Slack app that is saved with this client id and not installed yet. */
+export async function findPendingOwnSlackApp(db: Db, orgId: string, clientId: string) {
+  const [row] = await db
+    .select({ id: platformConnections.id })
+    .from(platformConnections)
+    .where(
+      and(
+        eq(platformConnections.orgId, orgId),
+        eq(platformConnections.platform, 'slack'),
+        eq(platformConnections.status, 'pending'),
+        sql`${platformConnections.meta}->>'ownApp' = 'true'`,
+        sql`${platformConnections.meta}->>'clientId' = ${clientId}`,
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
 /** Cross-organisation: a Slack event names the workspace (team), not the organisation. Used only to set state and queue checks. */
 export async function listSlackConnectionsForTeamAcrossOrgs(db: Db, teamId: string) {
   return db
