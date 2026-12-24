@@ -44,7 +44,7 @@ services:
     init: true
     env_file: !override [env/api.env]
     environment:
-      RUN_MIGRATIONS_ON_START: "false"   # the migrate service owns migrations in the cloud
+      RUN_MIGRATIONS_ON_START: "true"   # the migrate service owns migrations in the cloud
     ports: !override ["127.0.0.1:3001:3001"]
     depends_on:
       redis: { condition: service_healthy }
