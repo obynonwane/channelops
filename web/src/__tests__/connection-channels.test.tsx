@@ -76,6 +76,21 @@ describe('a connection card', () => {
     expect(screen.queryByText('team-5')).toBeNull();
   });
 
+  it('flags a card that has a disconnected channel, and labels the search with the noun', async () => {
+    connectedChannels.mockResolvedValue({ channels: [channel(1)], nextCursor: null, total: 1 });
+    render(
+      <ConnectionChannels
+        channels={[{ ...channel(1), disconnectedAt: '2026-12-01T00:00:00Z' }]}
+        emptyHint=""
+        noun="groups"
+        all={{ platform: 'telegram', connectionId: 'c', total: 1 }}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: /needs attention/ });
+    fireEvent.click(toggle);
+    expect(await screen.findByLabelText('Search groups')).toBeTruthy();
+  });
+
   it('shows the hint, not a count, when there is nothing connected', () => {
     render(<ConnectionChannels channels={[]} emptyHint="No channels yet." />);
     expect(screen.getByText('No channels yet.')).toBeTruthy();
@@ -104,7 +119,7 @@ describe('a connection card', () => {
     expect(connectedChannels).toHaveBeenLastCalledWith('telegram', 'conn-9', { cursor: 'next-1', q: '' });
 
     connectedChannels.mockResolvedValue({ channels: [channel(7)], nextCursor: null, total: 1 });
-    fireEvent.change(screen.getByLabelText('Search channels'), { target: { value: 'team-7' } });
+    fireEvent.change(screen.getByLabelText(/^Search (channels|groups)$/), { target: { value: 'team-7' } });
     await waitFor(() =>
       expect(connectedChannels).toHaveBeenLastCalledWith('telegram', 'conn-9', { cursor: undefined, q: 'team-7' }),
     );
@@ -189,7 +204,7 @@ describe('the Slack channel picker', () => {
     render1();
     await waitFor(() => expect(screen.getByText('#slack-1')).toBeTruthy());
     pickerPage.mockResolvedValue({ channels: [], nextCursor: null });
-    fireEvent.change(screen.getByLabelText('Search channels'), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByLabelText(/^Search (channels|groups)$/), { target: { value: 'zzz' } });
     await waitFor(() => expect(screen.getByText('No channels match.')).toBeTruthy());
     expect(pickerPage).toHaveBeenLastCalledWith('conn-1', { cursor: undefined, q: 'zzz' });
   });

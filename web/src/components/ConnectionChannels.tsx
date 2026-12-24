@@ -70,15 +70,11 @@ export function RemoveControl({
   );
 }
 
+type Remove = ((channelId: string) => Promise<string | void> | void) | undefined;
+
 type AllChannels = { platform: 'slack' | 'telegram'; connectionId: string; total: number };
 
-function ChannelList({
-  channels,
-  onRemove,
-}: {
-  channels: ConnectionChannel[];
-  onRemove?: ((channelId: string) => Promise<string | void> | void) | undefined;
-}) {
+function ChannelList({ channels, onRemove }: { channels: ConnectionChannel[]; onRemove?: Remove }) {
   return (
     <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'grid', gap: 4 }}>
       {channels.map((c) => (
@@ -101,7 +97,7 @@ function AllChannelsList({
   noun,
 }: {
   all: AllChannels;
-  onRemove?: ((channelId: string) => Promise<string | void> | void) | undefined;
+  onRemove?: Remove;
   noun: 'channels' | 'groups';
 }) {
   const [search, setSearch] = useState('');
@@ -109,7 +105,7 @@ function AllChannelsList({
   const list = usePagedList<ConnectionChannel>(async (cursor) => {
     const page = await connectors.connectedChannels(all.platform, all.connectionId, { cursor, q });
     return { items: page.channels, nextCursor: page.nextCursor, total: page.total };
-  }, `${all.connectionId}|${q}`);
+  }, `${all.connectionId}|${q}|${all.total}`);
   const remove = onRemove
     ? async (channelId: string) => {
         const message = await onRemove(channelId);
@@ -126,7 +122,7 @@ function AllChannelsList({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${noun}`}
-          aria-label="Search channels"
+          aria-label={`Search ${noun}`}
           maxLength={100}
           style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--color-border)', borderRadius: 6 }}
         />
@@ -156,8 +152,6 @@ const summaryOf = (count: number, noun: 'channels' | 'groups', label?: string) =
   const one = noun === 'groups' ? 'group' : 'channel';
   return `${label ? `${label} · ` : ''}${count.toLocaleString('en-US')} ${count === 1 ? one : noun}`;
 };
-
-type Remove = ((channelId: string) => Promise<string | void> | void) | undefined;
 
 function Opened({
   channels,
@@ -204,7 +198,8 @@ export default function ConnectionChannels({
         onClick={() => setOpen(!open)}
         style={{ ...linkButton, fontSize: 13, color: 'var(--color-text)', fontWeight: 500 }}
       >
-        {summaryOf(count, noun, label)} {open ? '▾' : '▸'}
+        {summaryOf(count, noun, label)}
+        {channels.some((c) => c.disconnectedAt) ? ' · needs attention' : ''} {open ? '▾' : '▸'}
       </button>
       {open && <Opened channels={channels} all={all} noun={noun} onRemove={onRemove} />}
     </div>
