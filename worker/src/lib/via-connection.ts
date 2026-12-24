@@ -71,6 +71,25 @@ function presenceOf(data: MemberAnswer): 'present' | 'absent' | 'unknown' {
   return IN_GROUP.includes(status) || member ? 'present' : 'absent';
 }
 
+async function askSlack(token: string, channelId: string): Promise<'present' | 'absent' | 'unknown'> {
+  try {
+    const res = await fetch(`https://slack.com/api/conversations.info?channel=${encodeURIComponent(channelId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      channel?: { is_member?: boolean; is_private?: boolean };
+    };
+    if (data.ok)
+      return data.channel?.is_member === true ? 'present' : data.channel?.is_private === true ? 'absent' : 'unknown';
+    return data.error === 'channel_not_found' || data.error === 'not_in_channel' ? 'absent' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 async function askTelegram(token: string, chatId: string): Promise<'present' | 'absent' | 'unknown'> {
   const botId = token.split(':')[0];
   if (!botId || !/^\d+$/.test(botId)) return 'unknown';
@@ -103,6 +122,18 @@ export async function linkOf(db: Db, channelId: string, connectionId: string): P
 const recentlyPresent = (link: Link) =>
   link?.presence === 'present' && link.checkedAt != null && Date.now() - link.checkedAt.getTime() < REUSE_MS;
 
+async function askPlatform(
+  channel: { platform: string; externalId: string },
+  meta: unknown,
+): Promise<'present' | 'absent' | 'unknown'> {
+  if (channel.platform !== 'telegram' && channel.platform !== 'slack') return 'unknown';
+  const stored = connectionToken(channel.platform, meta as Record<string, unknown> | null);
+  const fallback = channel.platform === 'telegram' ? (process.env['TELEGRAM_BOT_TOKEN'] ?? '') : '';
+  const token = stored ? decryptSecret(stored) : fallback;
+  if (!token) return 'unknown';
+  return channel.platform === 'slack' ? askSlack(token, channel.externalId) : askTelegram(token, channel.externalId);
+}
+
 /**
  * Re-checks at send time that the bot is in the group, unless it was found there in the last ten minutes. Only a
  * definite "no" stops the send, and the answer is stored so the screens show it. Returns the plain reason, or null to send.
@@ -113,12 +144,8 @@ export async function presenceFailure(
   conn: { id: string; meta: unknown },
   link: Link,
 ): Promise<string | null> {
-  if (channel.platform !== 'telegram') return null;
   if (recentlyPresent(link)) return null;
-  const stored = connectionToken('telegram', conn.meta as Record<string, unknown> | null);
-  const token = stored ? decryptSecret(stored) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
-  if (!token) return null;
-  const presence = await askTelegram(token, channel.externalId);
+  const presence = await askPlatform(channel, conn.meta);
   if (presence === 'unknown') return null;
   await db
     .insert(channelConnections)
@@ -137,13 +164,15 @@ export async function presenceFailure(
 export async function chosenBotProblem(
   db: Db,
   via: Via,
-  channel: { id: string; orgId: string; platform: string; externalId: string },
+  channel: { id: string; orgId: string; platform: string; externalId: string; platformConnectionId?: string | null },
   conn: { id: string; meta: unknown },
 ): Promise<string | null> {
   if (!via?.[channel.platform]) return null;
   const link = await linkOf(db, channel.id, conn.id);
-  if (channel.platform !== 'telegram') return link === undefined || link.presence === 'absent' ? NO_BOT_HERE : null;
-  return presenceFailure(db, channel, conn, link);
+  if (channel.platform === 'slack' && link === undefined && conn.id !== channel.platformConnectionId)
+    return NO_BOT_HERE;
+  if (channel.platform === 'telegram' || channel.platform === 'slack') return presenceFailure(db, channel, conn, link);
+  return link === undefined || link.presence === 'absent' ? NO_BOT_HERE : null;
 }
 
 /** A chosen bot or app must belong to the same organisation and platform as the channel. */

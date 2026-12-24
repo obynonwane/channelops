@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { channels, platformConnections } from '../db/index.js';
 import { linksOfPairs, setPresence, type Presence } from '../repositories/channel-connections.js';
+import { decryptSecret } from '../lib/secrets.js';
 import { telegramApi, getSharedBotToken, ownBotTokenOf } from './telegram-connector.js';
 import type { Db } from '../db/index.js';
 
@@ -44,13 +45,57 @@ export async function telegramPresence(
     : presenceFromError(data);
 }
 
+const SLACK_ABSENT = ['channel_not_found', 'not_in_channel'];
+
+function slackMembership(channel: { is_member?: boolean; is_private?: boolean } | undefined): {
+  presence: Presence;
+  reason?: string;
+} {
+  if (channel?.is_member === true) return { presence: 'present' };
+  if (channel?.is_private === true) return { presence: 'absent' };
+  return { presence: 'unknown', reason: 'An app can post in a public channel without joining it.' };
+}
+
+/** Asks Slack whether the app's bot is in the channel. Only a definite answer is "absent"; rate limits and key problems are "unknown". */
+export async function slackPresence(
+  token: string,
+  channelId: string,
+  ask: typeof fetch = fetch,
+): Promise<{ presence: Presence; reason?: string }> {
+  try {
+    const res = await ask(`https://slack.com/api/conversations.info?channel=${encodeURIComponent(channelId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      channel?: { is_member?: boolean; is_private?: boolean };
+    };
+    if (data.ok) return slackMembership(data.channel);
+    if (SLACK_ABSENT.includes(data.error ?? '')) return { presence: 'absent' };
+  } catch {
+    return { presence: 'unknown', reason: 'Slack did not answer.' };
+  }
+  return { presence: 'unknown', reason: 'Slack could not tell us.' };
+}
+
+function storedToken(meta: unknown): string | null {
+  const token = (meta as { token?: unknown } | null)?.token;
+  return typeof token === 'string' && token !== '' ? decryptSecret(token) : null;
+}
+
 async function presenceOnPlatform(
   conn: { platform: string; meta: unknown },
   channel: { externalId: string },
 ): Promise<{ presence: Presence; reason?: string }> {
-  if (conn.platform !== 'telegram') return { presence: 'unknown', reason: 'This platform cannot be checked yet.' };
   try {
-    return await telegramPresence(ownBotTokenOf(conn.meta) ?? getSharedBotToken(), channel.externalId);
+    if (conn.platform === 'telegram') {
+      return await telegramPresence(ownBotTokenOf(conn.meta) ?? getSharedBotToken(), channel.externalId);
+    }
+    const token = conn.platform === 'slack' ? storedToken(conn.meta) : null;
+    if (token) return await slackPresence(token, channel.externalId);
+    return { presence: 'unknown', reason: 'This platform cannot be checked yet.' };
   } catch {
     return { presence: 'unknown', reason: 'This bot could not be checked.' };
   }
