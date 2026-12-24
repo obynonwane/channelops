@@ -30,6 +30,7 @@ import { pageQuery, searchQuery } from '../../lib/paging.js';
 import { findAddedExternalIds } from '../../repositories/connection-channels.js';
 import { externalIdsOfConnection, withChannelPreviews } from '../../services/connection-channels.js';
 import { addConnectedChannelsRoute } from './connected-channels.js';
+import { addInstallLinkRoutes, handleLinkCallback } from './slack-install-link-routes.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
@@ -74,7 +75,7 @@ async function connectWorkspace(db: ReturnType<typeof getDb>, code: string, orgI
 }
 
 // Slack redirects here after auth.
-slackRoute.get('/callback', async (c) => {
+slackRoute.get('/callback', handleLinkCallback, async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
 
   if (error) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_denied`);
@@ -158,6 +159,7 @@ slackRoute.get('/connections/:id/channels', orgContext, zValidator('query', pick
 });
 
 addConnectedChannelsRoute(slackRoute);
+addInstallLinkRoutes(slackRoute);
 
 // Import specific selected channels.
 slackRoute.post(
@@ -223,39 +225,6 @@ slackRoute.get('/connections/:id/reauth', orgContext, requireConnectorAdmin, asy
 
   return c.json({ url });
 });
-
-// Send an email to the workspace admin asking them to install the Slack app.
-slackRoute.post(
-  '/install-request',
-  orgContext,
-  requireConnectorAdmin,
-  zValidator('json', z.object({ adminEmail: z.string().email(), workspaceName: z.string().optional() })),
-  async (c) => {
-    const orgId = c.get('orgId');
-    const userId = c.get('userId');
-    const { adminEmail, workspaceName } = c.req.valid('json');
-    const db = getDb();
-
-    const user = await getUserContact(db, orgId, userId);
-    const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
-
-    if (!emailConfigured()) return c.json({ error: 'Email not configured' }, 503);
-
-    const state = generateOAuthState(userId);
-    const installUrl = buildSlackInstallUrl(state);
-    void orgId;
-
-    await sendEmail({
-      to: adminEmail,
-      subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
-      html: slackInstallRequestEmail({ senderName, workspaceName, installUrl }),
-    }).catch(() => {
-      /* non-fatal */
-    });
-
-    return c.json({ ok: true });
-  },
-);
 
 async function ingestSlackMessageEvent(event: Record<string, unknown>): Promise<void> {
   if (String(event['type'] ?? '') !== 'message' || event['bot_id']) return;

@@ -93,6 +93,16 @@ function onlyInserts(text: string): boolean {
 const PAYMENT =
   'Payment settlement: the provider reports a reference or invoice id and the organisation is read from that row.';
 const ALLOWED: Record<string, string> = {
+  'repositories/slack-install-links.ts:live':
+    'Builds a condition only; every query that uses it is keyed by the secret hash.',
+  'repositories/slack-install-links.ts:findLiveSlackInstallLink':
+    'Install link: the hash of the secret is the key and names the organisation, which the link then supplies; a Slack admin has no session.',
+  'repositories/slack-install-links.ts:claimSlackInstallLink':
+    'Install link: the hash of the secret is the key and names the organisation, which the link then supplies; a Slack admin has no session.',
+  'repositories/slack-install-links.ts:releaseSlackInstallLink':
+    'Called only with the id of a link this request just claimed through the secret hash.',
+  'repositories/slack-install-links.ts:attachConnectionToLink':
+    'Called only with the id of a link this request just claimed through the secret hash.',
   'repositories/announcement-templates.ts:visibleTo':
     'Builds a condition only; every query that uses it adds the org condition.',
   'repositories/seat-removals.ts:announcementPayerIs':

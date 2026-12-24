@@ -1099,6 +1099,27 @@ export const oauthStateUses = pgTable('oauth_state_uses', {
   usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const slackInstallLinks = pgTable(
+  'slack_install_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    connectionId: uuid('connection_id').references(() => platformConnections.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('slack_install_links_org_created').on(t.orgId, t.createdAt.desc())],
+);
+
 // ─── SSO CONFIG (Growth+) ────────────────────────────────────────────────────
 
 export const ssoConfigs = pgTable('sso_configs', {
