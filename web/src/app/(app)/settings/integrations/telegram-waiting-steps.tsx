@@ -14,8 +14,8 @@ interface Props {
 function messageForAdmin(botUsername: string, link: string, connectLine: string) {
   const bot = botUsername ? `ChannelOps bot (@${botUsername})` : 'ChannelOps bot';
   return [
-    `Hi, please connect our ${bot} to our Telegram group (not a broadcast channel). It takes a minute in Telegram, on a phone or a computer.`,
-    `1. Open this link and pick our group: ${link}`,
+    `Hi, please connect our ${bot} to our Telegram group, [group name]. It takes a minute in Telegram, on a phone or a computer.`,
+    `1. Open this link and pick the group [group name]: ${link}`,
     '2. Make the bot an admin: open the group settings (tap or click the group name, then Edit or Manage), choose Administrators, then Add Admin (Add Administrator on a computer), and pick the bot.',
     `If the bot is already in the group, send this message in the group instead: ${connectLine}`,
     'The link and code work for 24 hours. Only use them for our group and please do not forward them.',

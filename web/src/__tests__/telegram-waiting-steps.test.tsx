@@ -78,6 +78,8 @@ describe('TelegramWaitingSteps', () => {
     const sent = String(writeText.mock.calls[0]?.[0]);
     expect(sent).not.toContain('(@');
     expect(sent).toMatch(/Administrators/);
+    expect(sent.match(/\[group name\]/g)).toHaveLength(2);
+    expect(sent).not.toContain('broadcast');
   });
 
   it('does not tie the steps to a phone', () => {
