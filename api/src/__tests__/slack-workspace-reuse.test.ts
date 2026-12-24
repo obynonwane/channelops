@@ -27,7 +27,10 @@ vi.mock('../repositories/platform-connections.js', () => ({
   refreshPlatformConnection: refresh,
   updatePlatformConnectionMeta: vi.fn(),
 }));
-vi.mock('../repositories/channels.js', () => ({ upsertChannel: upsert }));
+vi.mock('../repositories/channels.js', () => ({
+  ChannelChoiceError: class ChannelChoiceError extends Error {},
+  upsertChannel: upsert,
+}));
 
 import { exchangeSlackCode, syncSlackChannels } from '../services/slack-connector.js';
 import type { Db } from '../db/index.js';
@@ -93,7 +96,7 @@ describe('importing channels from Slack', () => {
 
   it('joins only the channels that were chosen', async () => {
     const out = await syncSlackChannels(db, 'conn-1', 'org-1', 'enc:t', { channelIds: ['C1'] });
-    expect(out).toEqual({ imported: 1, skipped: 1 });
+    expect(out).toEqual({ imported: 1, skipped: 1, refused: [] });
     expect(join).toHaveBeenCalledTimes(1);
     expect(join).toHaveBeenCalledWith({ channel: 'C1' });
   });

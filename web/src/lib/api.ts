@@ -517,10 +517,13 @@ export const connectors = {
       connectionId: string,
       body: { channelIds: string[]; audiences: string[]; env?: 'live' | 'test' },
     ) =>
-      req<{ imported?: number; skipped?: number }>(`/api/connectors/slack/connections/${connectionId}/channels`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      }),
+      req<{ imported?: number; skipped?: number; refused?: Array<{ name: string; reason: string }> }>(
+        `/api/connectors/slack/connections/${connectionId}/channels`,
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+        },
+      ),
     disconnect: (id: string) =>
       req<{ ok: boolean; tokenRevoked?: boolean; keptForOthers?: boolean }>(`/api/connectors/slack/connections/${id}`, {
         method: 'DELETE',
@@ -544,10 +547,10 @@ export const connectors = {
         },
       ),
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
-    invite: (spaceId: string | undefined, audiences: string[], env: 'live' | 'test' = 'live') =>
+    invite: (spaceId: string | undefined, audiences: string[], env: 'live' | 'test' = 'live', connectionId?: string) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
-        body: JSON.stringify({ spaceId, audiences, env }),
+        body: JSON.stringify({ spaceId, audiences, env, ...(connectionId && { connectionId }) }),
       }),
     pollPending: (code: string) =>
       req<{
@@ -560,7 +563,13 @@ export const connectors = {
       req<{
         connections: { id: string; name: string; channels: TelegramChannelSummary[]; channelCount: number }[];
       }>('/api/connectors/telegram/connections'),
-    addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test'; audiences: string[] }) =>
+    addChannel: (body: {
+      chatId: string;
+      chatName: string;
+      env: 'live' | 'test';
+      audiences: string[];
+      connectionId?: string;
+    }) =>
       req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
         method: 'POST',
         body: JSON.stringify(body),

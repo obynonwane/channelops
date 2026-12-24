@@ -156,6 +156,22 @@ describe('the Slack channel picker', () => {
     });
   });
 
+  it('stays open and names a channel that could not be added', async () => {
+    pickerPage.mockResolvedValueOnce({ channels: [pick(1), pick(2)], nextCursor: null });
+    importChannels.mockResolvedValue({
+      imported: 1,
+      refused: [{ name: 'slack-2', reason: 'That channel is already added as test.' }],
+    });
+    const onClose = render1();
+    await waitFor(() => expect(screen.getByText('#slack-1')).toBeTruthy());
+    const boxes = screen.getAllByRole('checkbox');
+    fireEvent.click(boxes[0]!);
+    fireEvent.click(boxes[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 channels' }));
+    await waitFor(() => expect(screen.getByText(/Not added: slack-2/)).toBeTruthy());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('searches Slack by name and starts again from the first page', async () => {
     pickerPage.mockResolvedValue({ channels: [pick(1)], nextCursor: null });
     render1();

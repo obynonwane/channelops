@@ -1,4 +1,4 @@
-import { listQueryString, req, type PageOptions } from './api';
+import { BASE, listQueryString, req, type PageOptions } from './api';
 import { readAllPages } from './read-all-pages';
 
 export type ConnectionLook = { displayName: string | null; description: string | null; logoUrl: string | null };
@@ -55,3 +55,7 @@ export const connectionsApi = {
   deletePreview: (id: string) => req<DeletePreview>(`/api/connections/${id}/delete-preview`),
   remove: (id: string) => req<{ ok: boolean }>(`/api/connections/${id}`, { method: 'DELETE' }),
 };
+
+/** Where a Slack app is installed from; the active Space becomes the home of the channels it brings. */
+export const slackAppInstallUrl = (connectionId: string, spaceId: string | null) =>
+  `${BASE}/api/connectors/slack/apps/${connectionId}/install${spaceId ? `?spaceId=${spaceId}` : ''}`;

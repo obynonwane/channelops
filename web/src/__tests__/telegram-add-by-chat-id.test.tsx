@@ -7,9 +7,15 @@ vi.mock('../lib/api', () => ({
   audiences: { list: () => Promise.resolve({ audiences: [] }) },
 }));
 
+const bots = vi.hoisted(() => ({ list: [] as Array<{ id: string; name: string; status: string }> }));
+vi.mock('../lib/use-telegram-bots', () => ({ useTelegramBots: () => bots.list }));
+
 import { TelegramAddByChatId } from '../app/(app)/settings/integrations/telegram-add-by-chat-id';
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  bots.list = [];
+});
 
 function fillAndOpen() {
   fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
@@ -46,6 +52,26 @@ describe('TelegramAddByChatId', () => {
       audiences: ['Partners'],
     });
     expect(screen.getByText('Partner news')).toBeTruthy();
+  });
+
+  it('offers no bot choice with one bot, and lets the operator pick with several', async () => {
+    bots.list = [{ id: 'b1', name: '@first_bot', status: 'active' }];
+    const { unmount } = render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
+    expect(screen.queryByLabelText('Add the group through')).toBeNull();
+    unmount();
+
+    bots.list = [
+      { id: 'b1', name: '@first_bot', status: 'active' },
+      { id: 'b2', name: '@second_bot', status: 'active' },
+    ];
+    addChannel.mockResolvedValueOnce({ channel: { id: 'c-1', name: 'Partner news' } });
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fillAndOpen();
+    fireEvent.change(screen.getByLabelText('Add the group through'), { target: { value: 'b2' } });
+    fireEvent.click(screen.getByText('Add'));
+    await waitFor(() => expect(addChannel).toHaveBeenCalled());
+    expect(addChannel).toHaveBeenCalledWith(expect.objectContaining({ connectionId: 'b2' }));
   });
 
   it('shows a plain message when the add fails', async () => {

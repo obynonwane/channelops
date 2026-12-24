@@ -60,6 +60,7 @@ vi.mock('../db/index.js', () => ({
 }));
 
 import { processChannelDispatch } from '../processors/channel-dispatch.js';
+import { clearLookCache } from '../lib/via-connection.js';
 
 const announcement = {
   id: 'ann-1',
@@ -112,6 +113,7 @@ function setup(ann: typeof announcement, conn: unknown) {
 }
 
 beforeEach(() => {
+  clearLookCache();
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://test');
   deliverySet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });

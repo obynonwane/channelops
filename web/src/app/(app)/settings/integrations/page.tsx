@@ -8,6 +8,7 @@ import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
 import React, { useEffect, useState, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { connectors, type TelegramChannelSummary } from '../../../../lib/api';
+import TelegramBotChoice from '@/components/TelegramBotChoice';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import AskUs from '../../../../components/AskUs';
 import BotsAndApps from '../../../../components/BotsAndApps';
@@ -181,6 +182,7 @@ export default function IntegrationsPage() {
   >([]);
   const [tgNotice, setTgNotice] = useState('');
   const [tgStep, setTgStep] = useState<'idle' | 'waiting' | 'done'>('idle');
+  const [tgBotId, setTgBotId] = useState('');
   const [tgWaitSeconds, setTgWaitSeconds] = useState(0);
 
   // Telegram — custom bot (guided BYOT)
@@ -425,6 +427,7 @@ export default function IntegrationsPage() {
         activeSpaceId ?? undefined,
         channelEnv === 'test' ? [] : audienceNames,
         channelEnv,
+        tgBotId || undefined,
       );
       setTgInviteCode(code);
       setTgBotUsername(botUsername);
@@ -874,6 +877,7 @@ export default function IntegrationsPage() {
                     link we give you, and make it an admin. No chat ID needed. If you are not an admin of the group, we
                     give you a message to send to one.
                   </p>
+                  <TelegramBotChoice value={tgBotId} onChange={setTgBotId} />
                   <div className="mb-3">
                     <ChannelEnvAndAudience
                       env={channelEnv}

@@ -14,7 +14,10 @@ const api = vi.hoisted(() => ({
   removeSpaceLook: vi.fn(),
   addSlackApp: vi.fn(),
 }));
-vi.mock('../lib/connections-api', () => ({ connectionsApi: api }));
+vi.mock('../lib/connections-api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  connectionsApi: api,
+}));
 vi.mock('../lib/api', () => ({
   BASE: 'http://api.test',
   audiences: { list: (...a: unknown[]) => api.audienceList(...a) },

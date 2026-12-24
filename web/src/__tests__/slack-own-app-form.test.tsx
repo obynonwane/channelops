@@ -3,7 +3,10 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 
 const add = vi.hoisted(() => vi.fn());
 vi.mock('../lib/api', () => ({ BASE: 'http://api.test' }));
-vi.mock('../lib/connections-api', () => ({ connectionsApi: { addSlackApp: add } }));
+vi.mock('../lib/connections-api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  connectionsApi: { addSlackApp: add },
+}));
 
 import SlackOwnAppForm from '../components/SlackOwnAppForm';
 

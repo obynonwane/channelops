@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
-const { getPending, markFulfilled, markRejected, createConn, deleteConn, saveSlack, send, register } = vi.hoisted(
-  () => ({
+const { getPending, markFulfilled, markRejected, createConn, deleteConn, saveSlack, send, register, auditLog } =
+  vi.hoisted(() => ({
     getPending: vi.fn(),
     markFulfilled: vi.fn(),
     markRejected: vi.fn(),
@@ -11,8 +11,8 @@ const { getPending, markFulfilled, markRejected, createConn, deleteConn, saveSla
     saveSlack: vi.fn(),
     send: vi.fn(),
     register: vi.fn(),
-  }),
-);
+    auditLog: vi.fn(),
+  }));
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../repositories/admin/managed-bots.js', () => ({
@@ -33,6 +33,7 @@ vi.mock('../services/telegram-connector.js', () => ({
   newWebhookSecret: () => 'whs',
   registerCustomBotWebhook: register,
 }));
+vi.mock('../repositories/admin/admin-accounts.js', () => ({ appendAdminAudit: auditLog }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: send }));
 
 const { adminManagedBotsRoute } = await import('../routes/admin-managed-bots.js');
@@ -60,6 +61,7 @@ beforeEach(() => {
   markFulfilled.mockResolvedValue(true);
   markRejected.mockResolvedValue(true);
   send.mockResolvedValue(undefined);
+  auditLog.mockResolvedValue(undefined);
 });
 
 describe('fulfil a Telegram request', () => {
@@ -91,12 +93,17 @@ describe('fulfil a Slack request', () => {
     getPending.mockResolvedValue(slack);
     const res = await post('fulfil', keys);
     expect(res.status).toBe(200);
-    expect(saveSlack).toHaveBeenCalledWith({}, 'org-1', {
-      name: 'Acme Slack',
-      clientId: 'cid',
-      clientSecret: 'cs',
-      signingSecret: 'ss',
-    });
+    expect(saveSlack).toHaveBeenCalledWith(
+      {},
+      'org-1',
+      {
+        name: 'Acme Slack',
+        clientId: 'cid',
+        clientSecret: 'cs',
+        signingSecret: 'ss',
+      },
+      { reuse: false },
+    );
     expect(markFulfilled).toHaveBeenCalledWith({}, 'req-1', expect.objectContaining({ encryptedToken: null }));
     expect(send.mock.calls[0]?.[0].text).toContain('Install in Slack');
     expect(send.mock.calls[0]?.[0].text).not.toContain('ss');
@@ -123,6 +130,40 @@ describe('reject', () => {
 
   it('needs a reason', async () => {
     expect((await post('reject', { adminNotes: '' })).status).toBe(400);
+  });
+});
+
+describe('audit log', () => {
+  it('records who fulfilled a request and which bot it became, without any key', async () => {
+    getPending.mockResolvedValue(slack);
+    await post('fulfil', keys);
+    const entry = auditLog.mock.calls[0]?.[1];
+    expect(entry).toMatchObject({
+      action: 'managed_request.fulfil',
+      targetType: 'managed_bot_request',
+      targetId: 'req-1',
+    });
+    expect(entry.afterState).toMatchObject({ orgId: 'org-1', platform: 'slack', connectionId: 'conn-2' });
+    expect(JSON.stringify(entry)).not.toContain('"ss"');
+    expect(JSON.stringify(entry)).not.toContain('"cs"');
+  });
+
+  it('records a rejection with its reason', async () => {
+    getPending.mockResolvedValue(slack);
+    await post('reject', { adminNotes: 'Not possible now' });
+    expect(auditLog.mock.calls[0]?.[1]).toMatchObject({ action: 'managed_request.reject' });
+  });
+
+  it('records nothing when the request was lost to another staff member', async () => {
+    markFulfilled.mockResolvedValue(false);
+    await post('fulfil', { platform: 'telegram', botToken: '1234567890:ABCDefghIJKL' });
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('still finishes the request when the audit write fails', async () => {
+    auditLog.mockRejectedValue(new Error('db down'));
+    getPending.mockResolvedValue(slack);
+    expect((await post('fulfil', keys)).status).toBe(200);
   });
 });
 

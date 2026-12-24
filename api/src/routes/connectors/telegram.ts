@@ -47,6 +47,7 @@ import {
   disconnectOwnBot,
 } from '../../services/telegram-connector.js';
 import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
+import { telegramBotOfOrg } from '../../services/telegram-bot-choice.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 /** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
@@ -75,15 +76,27 @@ telegramRoute.get('/connections', orgContext, async (c) => {
 });
 
 // ── GET /bot-info — shared bot username (shown in UI instructions) ────────────
-telegramRoute.get('/bot-info', orgContext, async (c) => {
-  try {
-    const conn = await findConnectionForPlatform(getDb(), c.get('orgId'), 'telegram');
-    const username = ownBotUsernameOf(conn?.meta) ?? (await getSharedBotInfo()).username;
-    return c.json({ botUsername: username, startgroupBase: `https://t.me/${username}?startgroup=` });
-  } catch {
-    return c.json({ error: 'TELEGRAM_BOT_TOKEN not configured' }, 503);
-  }
-});
+telegramRoute.get(
+  '/bot-info',
+  orgContext,
+  zValidator('query', z.object({ connectionId: z.string().uuid().optional() })),
+  async (c) => {
+    const db = getDb();
+    const { connectionId } = c.req.valid('query');
+    if (connectionId) {
+      const bot = await telegramBotOfOrg(db, c.get('orgId'), connectionId);
+      if (!bot) return c.json({ error: 'We could not find that bot.' }, 404);
+      return c.json({ botUsername: bot.username, startgroupBase: `https://t.me/${bot.username}?startgroup=` });
+    }
+    try {
+      const conn = await findConnectionForPlatform(db, c.get('orgId'), 'telegram');
+      const username = ownBotUsernameOf(conn?.meta) ?? (await getSharedBotInfo()).username;
+      return c.json({ botUsername: username, startgroupBase: `https://t.me/${username}?startgroup=` });
+    } catch {
+      return c.json({ error: 'TELEGRAM_BOT_TOKEN not configured' }, 503);
+    }
+  },
+);
 
 function startInvite(o: {
   orgId: string;
@@ -98,24 +111,44 @@ function startInvite(o: {
   return code;
 }
 
+async function inviteBotUsername(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  connectionId: string | undefined,
+): Promise<{ username: string } | { error: string; status: 404 | 503 }> {
+  const chosen = connectionId ? await telegramBotOfOrg(db, orgId, connectionId) : null;
+  if (connectionId && !chosen) return { error: 'We could not find that bot.', status: 404 };
+  const own = chosen?.username ?? ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
+  try {
+    return { username: own ?? (await getSharedBotInfo()).username };
+  } catch {
+    return { error: 'Telegram bot is not configured on this server.', status: 503 };
+  }
+}
+
 // ── POST /invite — create an invite session → return deep link ────────────────
 telegramRoute.post(
   '/invite',
   orgContext,
-  zValidator('json', audienceRule(z.object({ spaceId: z.string().uuid().optional(), ...envAndAudienceFields }))),
+  zValidator(
+    'json',
+    audienceRule(
+      z.object({
+        spaceId: z.string().uuid().optional(),
+        connectionId: z.string().uuid().optional(),
+        ...envAndAudienceFields,
+      }),
+    ),
+  ),
   async (c) => {
     const orgId = c.get('orgId');
     const userId = c.get('userId');
-    const { spaceId, audiences, env } = c.req.valid('json');
+    const { spaceId, audiences, env, connectionId } = c.req.valid('json');
 
     const db = getDb();
-    const own = ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
-    let botUsername: string;
-    try {
-      botUsername = own ?? (await getSharedBotInfo()).username;
-    } catch {
-      return c.json({ error: 'Telegram bot is not configured on this server.' }, 503);
-    }
+    const bot = await inviteBotUsername(db, orgId, connectionId);
+    if ('error' in bot) return c.json({ error: bot.error }, bot.status);
+    const botUsername = bot.username;
 
     if (spaceId) {
       if (!(await getSpace(db, spaceId, orgId))) return c.json({ error: 'That team was not found.' }, 400);
@@ -254,17 +287,26 @@ telegramRoute.post(
       z.object({
         chatId: z.string().min(1),
         chatName: z.string().min(1),
+        connectionId: z.string().uuid().optional(),
         ...envAndAudienceFields,
       }),
     ),
   ),
   async (c) => {
     const orgId = c.get('orgId');
-    const { chatId, chatName, env, audiences } = c.req.valid('json');
+    const { chatId, chatName, env, audiences, connectionId } = c.req.valid('json');
     const db = getDb();
+    const chosen = connectionId ? await telegramBotOfOrg(db, orgId, connectionId) : null;
+    if (connectionId && !chosen) return c.json({ error: 'We could not find that bot.' }, 404);
     try {
       const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-      const channel = await addTelegramChannel(db, orgId, { chatId, chatName, env, audienceIds });
+      const channel = await addTelegramChannel(db, orgId, {
+        chatId,
+        chatName,
+        env,
+        audienceIds,
+        ...(chosen && { connectionId: chosen.connectionId }),
+      });
       return c.json({ channel }, 201);
     } catch (err) {
       return c.json({ error: String(err) }, 400);

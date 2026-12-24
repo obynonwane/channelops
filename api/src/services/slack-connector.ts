@@ -13,7 +13,7 @@ import {
   updatePlatformConnectionMeta,
 } from '../repositories/platform-connections.js';
 import { disconnectConnection } from './connection-disconnect.js';
-import { upsertChannel } from '../repositories/channels.js';
+import { ChannelChoiceError, upsertChannel } from '../repositories/channels.js';
 import { audienceIdsFor, type AudienceChoice } from './audiences.js';
 import type { Db } from '../db/index.js';
 import { getOwnerDb } from '../database.js';
@@ -175,19 +175,32 @@ async function tryJoinChannel(client: WebClient, channel: string): Promise<'join
   }
 }
 
+type UpsertArgs = Parameters<typeof upsertChannel>;
+
+/** One channel the choice cannot be applied to is left out and named; the rest of the import goes on. */
+async function upsertUnlessRefused(db: UpsertArgs[0], data: UpsertArgs[1], options: UpsertArgs[2]) {
+  try {
+    return await upsertChannel(db, data, options);
+  } catch (err) {
+    if (err instanceof ChannelChoiceError) return { refusal: err.message };
+    throw err;
+  }
+}
+
 export async function syncSlackChannels(
   db: Db,
   connectionId: string,
   orgId: string,
   encryptedToken: string,
   options?: { channelIds?: string[]; limit?: number; join?: boolean; audience?: AudienceChoice },
-): Promise<{ imported: number; skipped: number }> {
+): Promise<{ imported: number; skipped: number; refused: Array<{ name: string; reason: string }> }> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
 
   let cursor: string | undefined;
   let imported = 0;
   let skipped = 0;
+  const refused: Array<{ name: string; reason: string }> = [];
   let joinBlocked = options?.join === false;
   const importedIds: string[] = [];
   const max = options?.limit ?? Infinity;
@@ -211,7 +224,7 @@ export async function syncSlackChannels(
         skipped++;
         continue;
       }
-      const row = await upsertChannel(
+      const row = await upsertUnlessRefused(
         db,
         {
           orgId,
@@ -227,6 +240,10 @@ export async function syncSlackChannels(
           ...(options?.audience && { audienceIds: audienceIdsFor(options.audience, ch.id) }),
         },
       );
+      if ('refusal' in row) {
+        refused.push({ name: ch.name, reason: row.refusal });
+        continue;
+      }
       importedIds.push(row.id);
       if (!ch.is_private && !joinBlocked) {
         joinBlocked = (await tryJoinChannel(client, ch.id)) === 'missing_scope';
@@ -242,7 +259,7 @@ export async function syncSlackChannels(
   } while (cursor);
 
   await placeConnectionChannelsInHomeSpace(db, orgId, connectionId, importedIds);
-  return { imported, skipped };
+  return { imported, skipped, refused };
 }
 
 async function revokeSlackToken(token: string): Promise<boolean> {

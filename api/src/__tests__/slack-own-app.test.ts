@@ -1,18 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createHmac } from 'node:crypto';
 
-const { getSlack, setRevoked, channelsOfConnection, channelByExternalId, healthAdd, ingest, getConn, refresh, create } =
-  vi.hoisted(() => ({
-    getSlack: vi.fn(),
-    setRevoked: vi.fn(),
-    channelsOfConnection: vi.fn(),
-    channelByExternalId: vi.fn(),
-    healthAdd: vi.fn(),
-    ingest: vi.fn(),
-    getConn: vi.fn(),
-    refresh: vi.fn(),
-    create: vi.fn(),
-  }));
+const {
+  getSlack,
+  setRevoked,
+  channelsOfConnection,
+  channelByExternalId,
+  healthAdd,
+  ingest,
+  getConn,
+  refresh,
+  create,
+  findPending,
+} = vi.hoisted(() => ({
+  getSlack: vi.fn(),
+  setRevoked: vi.fn(),
+  channelsOfConnection: vi.fn(),
+  channelByExternalId: vi.fn(),
+  healthAdd: vi.fn(),
+  ingest: vi.fn(),
+  getConn: vi.fn(),
+  refresh: vi.fn(),
+  create: vi.fn(),
+  findPending: vi.fn(),
+}));
 
 vi.mock('../queues.js', () => ({ channelHealthQueue: { add: healthAdd } }));
 vi.mock('../services/monitoring.js', () => ({ ingestMessage: ingest }));
@@ -22,6 +33,7 @@ vi.mock('../repositories/platform-connections.js', () => ({
   getPlatformConnection: getConn,
   refreshPlatformConnection: refresh,
   createPlatformConnection: create,
+  findPendingOwnSlackApp: findPending,
 }));
 vi.mock('../repositories/channels.js', () => ({
   listChannelIdsForConnectionsAcrossOrgs: channelsOfConnection,
@@ -54,6 +66,7 @@ beforeEach(() => {
   getSlack.mockResolvedValue({ id: 'conn-a', orgId: 'org-a', meta: meta('secret-a') });
   channelsOfConnection.mockResolvedValue([{ id: 'ch-1' }]);
   channelByExternalId.mockResolvedValue(null);
+  findPending.mockResolvedValue(undefined);
 });
 
 describe('saveOwnSlackApp', () => {
@@ -72,6 +85,38 @@ describe('saveOwnSlackApp', () => {
     expect(result.redirectUrl).toBe('https://api.example.test/api/connectors/slack/apps/conn-new/callback');
     expect(result.eventsUrl).toBe('https://api.example.test/api/connectors/slack/apps/conn-new/events');
     expect(JSON.stringify(result)).not.toContain('secret');
+  });
+
+  it('always adds a new row when asked not to reuse (staff fulfilling a request)', async () => {
+    findPending.mockResolvedValue({ id: 'conn-old' });
+    create.mockResolvedValue({ id: 'conn-new' });
+    const result = await saveOwnSlackApp(
+      db,
+      'org-a',
+      { name: 'Acme', clientId: 'client-1', clientSecret: 'c', signingSecret: 's' },
+      { reuse: false },
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(result.redirectUrl).toContain('/apps/conn-new/callback');
+  });
+
+  it('updates the app that is already saved and not installed instead of adding another', async () => {
+    findPending.mockResolvedValue({ id: 'conn-old' });
+    refresh.mockResolvedValue({ id: 'conn-old' });
+    const result = await saveOwnSlackApp(db, 'org-a', {
+      name: 'Acme Updates 2',
+      clientId: 'client-1',
+      clientSecret: 'client-secret',
+      signingSecret: 'new-signing-secret',
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledWith(
+      db,
+      'conn-old',
+      'org-a',
+      expect.objectContaining({ name: 'Acme Updates 2', status: 'pending' }),
+    );
+    expect(result.redirectUrl).toContain('/apps/conn-old/callback');
   });
 });
 

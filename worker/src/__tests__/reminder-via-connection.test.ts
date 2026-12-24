@@ -73,11 +73,13 @@ vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: async () => false }));
 vi.mock('../senders/telegram.js', () => ({ sendTelegramMessage: telegram }));
 
 import { processReminder } from '../processors/reminder.js';
+import { clearLookCache } from '../lib/via-connection.js';
 
 const answers = (body: unknown) =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: () => Promise.resolve(body) }));
 
 beforeEach(() => {
+  clearLookCache();
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://x');
   vi.spyOn(console, 'error').mockImplementation(() => {});
