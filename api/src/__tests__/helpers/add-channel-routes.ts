@@ -1,5 +1,4 @@
-export const ADD_CHANNEL_ID = '11111111-1111-4111-8111-111111111111';
-const ID = ADD_CHANNEL_ID;
+const ID = '11111111-1111-4111-8111-111111111111';
 
 /** Every route that adds a chat channel, with a body that is valid except for the audience. Email and SMS contact imports are bulk and live only. */
 export const addChannelRoutes: Array<[string, string, object]> = [

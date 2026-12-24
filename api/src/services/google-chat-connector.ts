@@ -1,5 +1,5 @@
-import type { ChannelEnv } from './audiences.js';
 import crypto from 'node:crypto';
+import type { ChannelEnv } from '../types/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';

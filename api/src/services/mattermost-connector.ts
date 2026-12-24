@@ -1,4 +1,4 @@
-import type { ChannelEnv } from './audiences.js';
+import type { ChannelEnv } from '../types/index.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';

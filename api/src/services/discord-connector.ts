@@ -3,10 +3,11 @@
  * Actual message sending happens in the worker.
  */
 
+import type { ChannelEnv } from '../types/index.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
-import { audienceIdsFor, type AudienceChoice, type ChannelEnv } from './audiences.js';
+import { audienceIdsFor, type AudienceChoice } from './audiences.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';

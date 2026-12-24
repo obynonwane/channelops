@@ -1,10 +1,10 @@
-import type { ChannelEnv } from './audiences.js';
 /**
  * WhatsApp connector — Meta Cloud API (WhatsApp Business Platform).
  * Operators provide a phone number ID and permanent access token from
  * Meta Business Manager. No OAuth flow — credentials are pasted directly.
  */
 
+import type { ChannelEnv } from '../types/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';

@@ -1,4 +1,4 @@
-import type { ChannelEnv } from './audiences.js';
+import type { ChannelEnv } from '../types/index.js';
 import { randomUUID } from 'node:crypto';
 
 // Invite sessions are in-memory with a 24-hour TTL (PRD).

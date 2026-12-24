@@ -1,5 +1,5 @@
 /** A test channel needs no audience; a live channel still does (ADR 0032). Requires a live DATABASE_URL. */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { channelAudiences, channels, platformConnections } from '../db/index.js';
@@ -13,7 +13,13 @@ const LIVE_FIRST = 'Pick an audience before making this channel live.';
 let org: TestOrg;
 let connectionId: string;
 
+vi.mock('../lib/safe-fetch.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/safe-fetch.js')>()),
+  safeFetch: vi.fn().mockRejectedValue(new Error('no network in tests')),
+}));
+
 beforeAll(async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network in tests')));
   org = await signUpTestOrg('testnoaud');
   const [c] = await getDb()
     .insert(platformConnections)
@@ -23,6 +29,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  vi.unstubAllGlobals();
   await removeTestOrg(org);
 });
 
@@ -164,5 +171,48 @@ describe('a Space with an audienceless test channel', () => {
       channels?: { id: string }[];
     };
     expect(JSON.stringify(onePer)).not.toContain(test.id);
+  });
+});
+
+describe('adding a channel that already exists', () => {
+  it('refuses a different Live or Test choice instead of ignoring it', async () => {
+    const audience = await testAudienceId(org.orgId, 'Again');
+    const live = await newChannel('live', [audience]);
+    await expect(
+      upsertChannel(
+        getDb(),
+        {
+          orgId: org.orgId,
+          platformConnectionId: connectionId,
+          platform: 'slack',
+          externalId: live.externalId,
+          name: live.name,
+          env: 'test',
+        },
+        { audienceIds: [] },
+      ),
+    ).rejects.toThrow('already added as live');
+  });
+
+  it('does not touch the choice on a sync that names no audiences', async () => {
+    const test = await newChannel('test');
+    const again = await upsertChannel(getDb(), {
+      orgId: org.orgId,
+      platformConnectionId: connectionId,
+      platform: 'slack',
+      externalId: test.externalId,
+      name: test.name,
+      env: 'live',
+    });
+    expect(again.env).toBe('test');
+  });
+});
+
+describe('audiences on a channel update', () => {
+  it('are refused unless they are given to make a test channel live', async () => {
+    const audience = await testAudienceId(org.orgId, 'Ignored');
+    const live = await newChannel('live', [audience]);
+    const res = await org.call('PATCH', `/api/channels/${live.id}`, { audiences: ['Validators'] });
+    expect(res.status).toBe(400);
   });
 });

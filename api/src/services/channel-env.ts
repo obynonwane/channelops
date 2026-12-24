@@ -3,6 +3,7 @@ import { channelHasAudience, setChannelAudiences } from '../repositories/audienc
 import { updateChannel } from '../repositories/channels.js';
 import { resolveAudiences } from './audiences.js';
 
+export const AUDIENCES_ONLY_FOR_LIVE = 'Audiences can only be given when making a test channel live.';
 export const LIVE_NEEDS_AUDIENCE = 'Pick an audience before making this channel live.';
 
 type Changes = Parameters<typeof updateChannel>[3];
@@ -15,11 +16,17 @@ type Settings = {
 };
 
 /** A test channel with no audience cannot go live until it is given one in the same request (ADR 0032). */
-export async function updateChannelSettings(db: Db, { orgId, userId, channel, changes, audiences }: Settings) {
+async function refusal(db: Db, { channel, changes, audiences }: Settings, makesLive: boolean) {
+  if (audiences?.length && !makesLive) return AUDIENCES_ONLY_FOR_LIVE;
+  if (makesLive && !audiences?.length && !(await channelHasAudience(db, channel.id))) return LIVE_NEEDS_AUDIENCE;
+  return undefined;
+}
+
+export async function updateChannelSettings(db: Db, settings: Settings) {
+  const { orgId, userId, channel, changes, audiences } = settings;
   const makesLive = changes.env === 'live' && channel.env === 'test';
-  if (makesLive && !(await channelHasAudience(db, channel.id)) && !audiences?.length) {
-    return { ok: false as const, error: LIVE_NEEDS_AUDIENCE };
-  }
+  const error = await refusal(db, settings, makesLive);
+  if (error) return { ok: false as const, error };
   if (!makesLive || !audiences?.length) {
     return { ok: true as const, channel: await updateChannel(db, orgId, channel.id, changes) };
   }

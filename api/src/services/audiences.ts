@@ -10,6 +10,7 @@ import {
 } from '../repositories/audiences.js';
 import { getChannel } from '../repositories/channels.js';
 import type { Db, DbOrTx } from '../db/index.js';
+import type { ChannelEnv } from '../types/index.js';
 
 export const audienceNameSchema = z
   .string()
@@ -19,7 +20,6 @@ export const audienceNameSchema = z
 const audienceNamesField = z.array(audienceNameSchema, { error: PICK_AUDIENCE });
 export const audiencesField = audienceNamesField.min(1, PICK_AUDIENCE);
 export const channelEnvField = z.enum(['live', 'test']);
-export type ChannelEnv = z.infer<typeof channelEnvField>;
 
 /** Live or Test, and the audiences a live channel needs (ADR 0032). Wrap the object that spreads these in `audienceRule`. */
 export const envAndAudienceFields = {

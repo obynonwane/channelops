@@ -1,10 +1,10 @@
-import type { ChannelEnv } from './audiences.js';
 /**
  * Teams connector — incoming webhook registration.
  * No OAuth needed: operator pastes the webhook URL from the Teams channel
  * Incoming Webhooks connector setup.
  */
 
+import type { ChannelEnv } from '../types/index.js';
 import crypto from 'node:crypto';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
