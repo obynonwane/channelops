@@ -1,5 +1,5 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { platformConnections } from '../db/index.js';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { channels, platformConnections } from '../db/index.js';
 import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 import type { DbOrTx } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -55,4 +55,31 @@ export async function clearViaConnection(db: DbOrTx, orgId: string, connectionId
       where org_id = ${orgId} and via_connections <> '{}'::jsonb
     `);
   }
+}
+
+export async function findActiveConnectionsByIds(db: DbOrTx, orgId: string, ids: string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({ id: platformConnections.id, platform: platformConnections.platform, name: platformConnections.name })
+    .from(platformConnections)
+    .where(
+      and(
+        eq(platformConnections.orgId, orgId),
+        inArray(platformConnections.id, ids),
+        eq(platformConnections.status, 'active'),
+      ),
+    );
+}
+
+export async function findChannelsByIds(db: DbOrTx, orgId: string, ids: string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({
+      id: channels.id,
+      name: channels.name,
+      platform: channels.platform,
+      platformConnectionId: channels.platformConnectionId,
+    })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), inArray(channels.id, ids)));
 }

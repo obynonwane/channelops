@@ -12,6 +12,7 @@ import {
 import { readOnlyMessage } from './can-send.js';
 import { REMINDER_NOT_FOUND } from './reminder-access.js';
 import { prepareReminderTargets } from './reminder-recipients.js';
+import { checkViaChoice, viaRefusalFor } from './via-connections.js';
 
 export type ReminderEdit = {
   title?: string | undefined;
@@ -23,6 +24,7 @@ export type ReminderEdit = {
   attachmentUrls?: string[] | undefined;
   channelIds?: string[] | undefined;
   audienceIds?: string[] | undefined;
+  viaConnections?: Record<string, string> | undefined;
 };
 
 type Caller = { orgId: string; userId: string; orgRole: string | null | undefined };
@@ -49,6 +51,7 @@ function patchOf(edit: ReminderEdit): ReminderPatch {
   if (edit.maxSends !== undefined) patch.maxSends = edit.maxSends;
   if (edit.timeZone !== undefined) patch.timeZone = edit.timeZone;
   if (edit.attachmentUrls !== undefined) patch.attachmentUrls = edit.attachmentUrls;
+  if (edit.viaConnections !== undefined) patch.viaConnections = edit.viaConnections;
   return patch;
 }
 
@@ -81,6 +84,22 @@ async function chosenChannels(db: Db, orgId: string, reminder: Existing, edit: R
   });
 }
 
+/** A bot or app change, or new recipients, must still be in each group (ADR 0033). */
+async function unfitBots(
+  db: Db,
+  orgId: string,
+  reminder: Existing,
+  edit: ReminderEdit,
+  recipients: Awaited<ReturnType<typeof chosenChannels>>,
+) {
+  const chosen = recipients?.ok ? recipients.channelIds : null;
+  if (edit.viaConnections === undefined && chosen === null) return null;
+  const wrong = await checkViaChoice(db, orgId, edit.viaConnections);
+  if (wrong) return wrong;
+  const ids = chosen ?? (await listReminderTargets(db, reminder.id)).map((t) => t.channelId);
+  return viaRefusalFor(db, orgId, ids, edit.viaConnections ?? reminder.viaConnections);
+}
+
 /** Changes an active or paused reminder. A change applies from the next round; nothing is sent here. */
 export async function editReminder(
   db: Db,
@@ -95,6 +114,9 @@ export async function editReminder(
 
   const recipients = await chosenChannels(db, caller.orgId, reminder, edit);
   if (recipients && !recipients.ok) return fail(recipients.status, recipients.error);
+
+  const unfit = await unfitBots(db, caller.orgId, reminder, edit, recipients);
+  if (unfit) return fail(400, unfit);
 
   const patch = patchOf(edit);
   const updated = await db.transaction(async (tx) => {

@@ -23,6 +23,7 @@ import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows, deleteDeliveryRows } from '../repositories/delivery.js';
 import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
+import { assertViaReady } from './via-connections.js';
 import { formatForPlatforms } from './formatter.js';
 import { formatFixed } from './format-fixed.js';
 import { dispatchAnnouncement, removeScheduledJob } from './dispatcher.js';
@@ -100,6 +101,7 @@ export async function createDraft(
     emailSubject?: string;
     emailDomainId?: string;
     attachmentUrls?: string[];
+    viaConnections?: Record<string, string> | undefined;
   },
 ) {
   return createAnnouncement(db, { ...data, payerUserId: data.createdBy });
@@ -221,11 +223,17 @@ export async function submitAnnouncement(
   if (existing.length === 0) {
     throw new Error('Format the announcement before submitting');
   }
-  await assertRecipientsReady(
+  const recipients = await assertRecipientsReady(
     db,
     orgId,
     announcement,
     existing.map((v) => v.platform),
+  );
+  await assertViaReady(
+    db,
+    orgId,
+    recipients.map((ch) => ch.id),
+    announcement.viaConnections,
   );
 
   if (spaceApprovalMode) {
@@ -379,6 +387,12 @@ export async function approveAndSend(
 
   // ── Frequency capping ────────────────────────────────────────────────────────
   const liveChannels = await assertRecipientsReady(db, orgId, announcement, null);
+  await assertViaReady(
+    db,
+    orgId,
+    liveChannels.map((ch) => ch.id),
+    announcement.viaConnections,
+  );
   const partnerIds = [...new Set(liveChannels.map((ch) => ch.partnerId).filter((p): p is string => p != null))];
 
   const warnings: string[] = [];

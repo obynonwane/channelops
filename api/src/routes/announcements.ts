@@ -54,6 +54,7 @@ import {
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
+import { checkViaChoice } from '../services/via-connections.js';
 import { checkCampaignFor, setAnnouncementCampaign } from '../services/campaign-links.js';
 import { getAnnouncementCampaign } from '../repositories/campaigns.js';
 import { getUserContact } from '../repositories/users.js';
@@ -101,6 +102,8 @@ function mayOperate(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
 
 announcementsRoute.use(orgContext);
 
+const viaSchema = z.record(z.string(), z.string().uuid());
+
 const createSchema = z.object({
   spaceId: z.string().uuid(),
   title: z.string().min(1).max(200),
@@ -110,20 +113,33 @@ const createSchema = z.object({
   emailDomainId: z.string().uuid().optional(),
   attachmentUrls: z.array(z.string().url()).max(5).optional(),
   campaignId: z.string().uuid().optional(),
+  viaConnections: viaSchema.optional(),
 });
+
+async function draftRefusal(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  choice: {
+    spaceId: string;
+    campaignId?: string | null | undefined;
+    viaConnections?: Record<string, string> | undefined;
+  },
+) {
+  const wrongBot = await checkViaChoice(db, orgId, choice.viaConnections);
+  if (wrongBot) return { error: wrongBot, status: 400 as const };
+  return choice.campaignId ? checkCampaignFor(db, orgId, choice.spaceId, choice.campaignId) : null;
+}
 
 // Create a draft.
 announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls, campaignId } =
+  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls, campaignId, viaConnections } =
     c.req.valid('json');
   const db = getDb();
 
-  if (campaignId) {
-    const refused = await checkCampaignFor(db, orgId, spaceId, campaignId);
-    if (refused) return c.json({ error: refused.error }, refused.status);
-  }
+  const refused = await draftRefusal(db, orgId, { spaceId, campaignId, viaConnections });
+  if (refused) return c.json({ error: refused.error }, refused.status);
 
   try {
     const announcement = await createDraft(db, {
@@ -136,6 +152,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       ...(emailSubject && { emailSubject }),
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
+      viaConnections,
     });
     if (campaignId) await setAnnouncementCampaign(db, orgId, announcement.id, campaignId);
     await logActivity(db, {
@@ -217,6 +234,7 @@ const updateSchema = z.object({
   audienceIds: z.array(z.string().uuid()).max(500).optional(),
   channelIds: z.array(z.string().uuid()).max(5000).optional(),
   campaignId: z.string().uuid().nullable().optional(),
+  viaConnections: viaSchema.optional(),
 });
 
 type DraftUpdate = z.infer<typeof updateSchema>;
@@ -232,6 +250,7 @@ function draftChanges(body: DraftUpdate) {
     ...(body.emailDomainId !== undefined && { emailDomainId: body.emailDomainId }),
     ...(body.attachmentUrls !== undefined && { attachmentUrls: body.attachmentUrls }),
     ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
+    ...(body.viaConnections !== undefined && { viaConnections: body.viaConnections }),
     ...(body.ackDeadlineAt !== undefined && {
       ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null,
     }),
@@ -256,10 +275,8 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (body.emailDomainId && !(await findEmailDomainById(db, orgId, body.emailDomainId))) {
     return c.json({ error: 'Email sender not found' }, 400);
   }
-  if (body.campaignId) {
-    const wrong = await checkCampaignFor(db, orgId, announcement.spaceId, body.campaignId);
-    if (wrong) return c.json({ error: wrong.error }, wrong.status);
-  }
+  const wrong = await draftRefusal(db, orgId, { spaceId: announcement.spaceId, ...body });
+  if (wrong) return c.json({ error: wrong.error }, wrong.status);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);
 
