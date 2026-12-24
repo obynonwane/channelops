@@ -5,6 +5,8 @@ import { allAudiences } from '../lib/all-audiences';
 import type { Audience } from '../lib/api';
 import { useSpace } from '../contexts/SpaceContext';
 import { connectionsApi, slackAppInstallUrl, type BotConnection, type DeletePreview } from '../lib/connections-api';
+import BotIdentity from './BotIdentity';
+import ManageMenu, { type ManageItem } from './ManageMenu';
 import SpaceLookForm from './SpaceLookForm';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
@@ -274,43 +276,27 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
     setPanel(null);
     onChanged();
   };
-  const link = (target: Exclude<Panel, null>, label: string) => (
-    <button
-      type="button"
-      className="text-sm underline"
-      style={muted}
-      onClick={() => setPanel(panel === target ? null : target)}
-    >
-      {label}
-    </button>
-  );
+  const items: ManageItem[] = [
+    { key: 'look', label: 'Name and picture', onSelect: () => setPanel('look') },
+    { key: 'space', label: 'Look in a Space', onSelect: () => setPanel('space') },
+    { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },
+    ...(bot.shared ? [] : [{ key: 'delete', label: 'Delete…', danger: true, onSelect: () => setPanel('delete') }]),
+  ];
+  const count = bot.status === 'pending' ? 'Waiting for you to install it' : countOf(bot.channelCount, noun);
   return (
-    <li className="rounded-lg p-3" style={box}>
+    <li className="rounded-xl p-4" style={box}>
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold text-sm">
-            {bot.look.displayName || bot.name}
-            {bot.shared && (
-              <span className="ml-2 text-xs font-normal" style={muted}>
-                ChannelOps bot (shared)
-              </span>
-            )}
-          </p>
-          <p className="text-xs" style={muted}>
-            {bot.name} · {bot.status === 'pending' ? 'Not installed yet' : countOf(bot.channelCount, noun)}
-            {bot.look.description ? ` · ${bot.look.description}` : ''}
-          </p>
-        </div>
-        <div className="flex gap-3">
+        <BotIdentity bot={bot} count={count} />
+        <div className="flex items-center gap-2 shrink-0">
           {bot.status === 'pending' && bot.platform === 'slack' && (
-            <a className="text-sm underline" href={slackAppInstallUrl(bot.id, activeSpaceId)}>
+            <a
+              className="primary-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
+              href={slackAppInstallUrl(bot.id, activeSpaceId)}
+            >
               Install in Slack
             </a>
           )}
-          {link('look', 'Name and picture')}
-          {link('space', 'Look in a Space')}
-          {link('limit', 'Limit to audiences')}
-          {!bot.shared && link('delete', 'Delete')}
+          <ManageMenu items={items} />
         </div>
       </div>
       <OpenPanel panel={panel} bot={bot} noun={noun} done={done} close={() => setPanel(null)} />
@@ -357,8 +343,8 @@ export default function BotsAndApps({
   if (!bots || bots.length === 0) return null;
   return (
     <div className="mt-4 mb-4">
-      <p className="text-sm font-semibold mb-2">{platform === 'slack' ? 'Your Slack apps' : 'Your Telegram bots'}</p>
-      <ul className="space-y-2">
+      <p className="text-sm font-semibold mb-3">{platform === 'slack' ? 'Your Slack apps' : 'Your Telegram bots'}</p>
+      <ul className="space-y-3">
         {bots.map((b) => (
           <BotRow key={b.id} bot={b} noun={noun} onChanged={changed} />
         ))}

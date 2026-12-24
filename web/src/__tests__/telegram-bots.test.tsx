@@ -42,6 +42,11 @@ const bot = (id: string, over: Record<string, unknown> = {}) => ({
 const lists = (telegram: unknown[], slack: unknown[] = []) =>
   api.listAll.mockImplementation((platform: string) => Promise.resolve(platform === 'slack' ? slack : telegram));
 
+const choose = async (item: string, row = 0) => {
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[row]!);
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+};
+
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
@@ -60,15 +65,18 @@ describe('Your Telegram bots', () => {
     ]);
     render(<TelegramBots />);
     expect(await screen.findByText('Acme Asia')).toBeTruthy();
-    expect(screen.getByText('ChannelOps bot (shared)')).toBeTruthy();
-    expect(screen.getAllByText('Delete')).toHaveLength(1);
+    expect(screen.getByText('Shared ChannelOps bot')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Manage/ })[0]!);
+    expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Manage/ })[1]!);
+    expect(screen.getAllByRole('menuitem', { name: 'Delete…' })).toHaveLength(1);
   });
 
   it('saves a look', async () => {
     lists([bot('acme')]);
     api.saveLook.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
-    fireEvent.click(await screen.findByText('Name and picture'));
+    await choose('Name and picture');
     fireEvent.change(screen.getByLabelText(/Name partners see/), { target: { value: 'Acme Asia' } });
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
@@ -82,7 +90,7 @@ describe('Your Telegram bots', () => {
     api.audienceList.mockResolvedValue({ audiences: [{ id: 'a1', name: 'Asia' }] });
     api.setAudiences.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
-    fireEvent.click(await screen.findByText('Limit to audiences'));
+    await choose('Limit to audiences');
     fireEvent.click(await screen.findByLabelText('Asia'));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(api.setAudiences).toHaveBeenCalledWith('acme', ['a1']));
@@ -98,7 +106,7 @@ describe('Your Telegram bots', () => {
     });
     api.remove.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
-    fireEvent.click(await screen.findByText('Delete'));
+    await choose('Delete…');
     expect(await screen.findByText(/Asia group/)).toBeTruthy();
     expect(api.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Delete this bot'));
@@ -161,12 +169,12 @@ describe('Your Slack apps', () => {
     });
     render(<TelegramBots platform="slack" />);
     expect(await screen.findByText('Your Slack apps')).toBeTruthy();
-    expect(screen.queryByText('ChannelOps bot (shared)')).toBeNull();
-    expect(screen.getByText(/Not installed yet/)).toBeTruthy();
+    expect(screen.queryByText('Shared ChannelOps bot')).toBeNull();
+    expect(screen.getByText('Not installed yet')).toBeTruthy();
     expect(screen.getByText('Install in Slack').getAttribute('href')).toBe(
       'http://api.test/api/connectors/slack/apps/own/install',
     );
-    fireEvent.click(screen.getByText('Delete'));
+    await choose('Delete…');
     expect(await screen.findByRole('button', { name: 'Delete this app' })).toBeTruthy();
   });
 });
@@ -177,7 +185,7 @@ describe('Look in a Space', () => {
     api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
     api.saveSpaceLook.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
-    fireEvent.click(await screen.findByText('Look in a Space'));
+    await choose('Look in a Space');
     const save = (await screen.findByText('Save for this Space')) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
@@ -192,7 +200,7 @@ describe('Look in a Space', () => {
     api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
     api.removeSpaceLook.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
-    fireEvent.click(await screen.findByText('Look in a Space'));
+    await choose('Look in a Space');
     fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
     fireEvent.click(screen.getByText(/own look here/));
     await waitFor(() => expect(api.removeSpaceLook).toHaveBeenCalledWith('acme', 'sp-1'));
