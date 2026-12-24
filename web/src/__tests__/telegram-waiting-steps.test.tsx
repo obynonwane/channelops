@@ -75,7 +75,13 @@ describe('TelegramWaitingSteps', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const sent = String(writeText.mock.calls[0]?.[0]);
     expect(sent).not.toContain('(@');
-    expect(sent).toContain('Edit > Administrators');
+    expect(sent).toContain('go to Administrators');
+    expect(sent).not.toMatch(/phone only|on your phone/);
+  });
+
+  it('does not tie the steps to a phone', () => {
+    renderSteps();
+    expect(document.body.textContent).not.toMatch(/on your phone|on their phone/);
   });
 
   it('says who can add the bot and who can make it an admin', () => {
