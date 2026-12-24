@@ -20,7 +20,10 @@ export async function listAudiencesPage(
       .select({ id: audiences.id, name: audiences.name, channelCount: count(channels.id), sortKey: sortName })
       .from(audiences)
       .leftJoin(channelAudiences, eq(channelAudiences.audienceId, audiences.id))
-      .leftJoin(channels, and(eq(channels.id, channelAudiences.channelId), isNull(channels.removedAt)))
+      .leftJoin(
+        channels,
+        and(eq(channels.id, channelAudiences.channelId), isNull(channels.removedAt), eq(channels.env, 'live')),
+      )
       .where(and(eq(audiences.orgId, orgId), after))
       .groupBy(audiences.id)
       .orderBy(asc(sortName), asc(audiences.id))
@@ -111,6 +114,7 @@ export async function channelsOnlyIn(db: DbOrTx, orgId: string, audienceId: stri
         eq(channelAudiences.audienceId, audienceId),
         eq(channels.orgId, orgId),
         isNull(channels.removedAt),
+        eq(channels.env, 'live'),
         sql`not exists (select 1 from ${channelAudiences} ca2 where ca2.channel_id = ${channels.id} and ca2.audience_id <> ${audienceId})`,
       ),
     )
@@ -167,12 +171,14 @@ export async function setChannelAudiences(
       .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)))
       .for('update');
     if (locked.length === 0) return false;
-    const owned = await tx
-      .select({ id: audiences.id })
-      .from(audiences)
-      .where(and(eq(audiences.orgId, orgId), inArray(audiences.id, audienceIds)))
-      .for('share');
-    if (owned.length !== audienceIds.length) return false;
+    if (audienceIds.length > 0) {
+      const owned = await tx
+        .select({ id: audiences.id })
+        .from(audiences)
+        .where(and(eq(audiences.orgId, orgId), inArray(audiences.id, audienceIds)))
+        .for('share');
+      if (owned.length !== audienceIds.length) return false;
+    }
     await tx.delete(channelAudiences).where(eq(channelAudiences.channelId, channelId));
     await addChannelAudiences(tx, channelId, audienceIds);
     return true;

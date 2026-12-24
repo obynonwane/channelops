@@ -78,3 +78,4 @@ where the original did not name one.
 - [0029. Seats are the only plan, there is no Enterprise tier](0029-seats-are-the-only-plan.md): Accepted
 - [0030. Every list that can grow is read one page at a time, and a test enforces it](0030-lists-are-read-one-page-at-a-time.md): Accepted
 - [0031. A single-use link can connect a Slack workspace without a ChannelOps login](0031-single-use-link-can-connect-a-slack-workspace.md): Accepted
+- [0032. A test channel needs no audience; a live channel still needs at least one](0032-a-test-channel-needs-no-audience.md): Accepted

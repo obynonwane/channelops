@@ -4,6 +4,7 @@
  * Meta Business Manager. No OAuth flow — credentials are pasted directly.
  */
 
+import type { ChannelEnv } from '../types/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
@@ -24,6 +25,7 @@ export async function addWhatsAppNumber(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     phoneNumberId: string;
     accessToken: string;
@@ -66,7 +68,7 @@ export async function addWhatsAppNumber(
       platform: 'whatsapp',
       externalId: opts.phoneNumberId,
       name: `${displayName} (${opts.phoneNumber})`,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

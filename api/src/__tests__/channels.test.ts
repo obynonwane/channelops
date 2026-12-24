@@ -11,6 +11,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
+import { addChannelAudiences } from '../repositories/audiences.js';
+import { testAudienceId } from './helpers/test-org.js';
 import { baUser, baSession, users, orgs, spaces, spaceMembers, platformConnections, channels } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
@@ -104,6 +106,7 @@ beforeAll(async () => {
     .returning();
 
   testChannelId = ch!.id;
+  await addChannelAudiences(db, testChannelId, [await testAudienceId(appUser.orgId)]);
 });
 
 afterAll(async () => {

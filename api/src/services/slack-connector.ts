@@ -219,7 +219,7 @@ export async function syncSlackChannels(
           platform: 'slack',
           externalId: ch.id,
           name: ch.name,
-          env: 'live',
+          env: options?.audience?.env ?? 'live',
           isShared: sharedWithAnotherWorkspace(ch),
         },
         {

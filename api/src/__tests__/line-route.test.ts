@@ -81,6 +81,7 @@ describe('connections', () => {
       channelName: 'Acme',
       chatId: 'C1',
       audienceIds: ['aud-1'],
+      env: 'live',
     });
     connectLineChannel.mockRejectedValueOnce(new Error('bad token'));
     const failed = await app.request('/api/connectors/line/connect', {

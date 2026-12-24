@@ -3,6 +3,7 @@
  * Actual message sending happens in the worker.
  */
 
+import type { ChannelEnv } from '../types/index.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
@@ -58,6 +59,7 @@ export async function connectDiscordWebhook(
   webhookUrl: string,
   orgId: string,
   audienceIds: string[],
+  env: ChannelEnv = 'live',
 ): Promise<{ connectionId: string; channelId: string }> {
   // Validate the webhook URL format and fetch its metadata. Only Discord's own webhook address is called.
   if (!isDiscordWebhookUrl(webhookUrl)) {
@@ -96,7 +98,7 @@ export async function connectDiscordWebhook(
       platform: 'discord',
       externalId: channelIdExternal,
       name: `#${channelIdExternal} (send-only)`,
-      env: 'live',
+      env,
     },
     { audienceIds },
   );
@@ -226,7 +228,7 @@ export async function syncDiscordChannels(
         platform: 'discord',
         externalId: id,
         name,
-        env: 'live',
+        env: audience.env ?? 'live',
       },
       { audienceIds: audienceIdsFor(audience, id) },
     );

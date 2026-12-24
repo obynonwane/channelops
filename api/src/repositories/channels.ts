@@ -7,7 +7,7 @@ import {
   audiencesOfChannels,
   countOwnedAudiences,
 } from './audiences.js';
-import type { Db } from '../db/index.js';
+import type { Db, DbOrTx } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
 export type NewChannel = {
@@ -24,7 +24,20 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
-/** Links the channel to its audiences in the same transaction. A new channel needs at least one; one that already has some keeps them. */
+async function settleAudiences(
+  tx: DbOrTx,
+  row: { id: string; env: string },
+  { requestedEnv, audienceIds }: { requestedEnv: string | undefined; audienceIds: string[] },
+) {
+  if (requestedEnv !== undefined && row.env !== requestedEnv) {
+    throw new Error(`That channel is already added as ${row.env}. Change it from the Channels page.`);
+  }
+  if (await channelHasAudience(tx, row.id)) return;
+  if (audienceIds.length > 0) await addChannelAudiences(tx, row.id, audienceIds);
+  else if (row.env !== 'test') throw new Error(PICK_AUDIENCE);
+}
+
+/** Links the channel to its audiences in the same transaction. A live channel needs at least one; a test channel may have none (ADR 0032). One that already has some keeps them. A request that names audiences is an explicit add, and it must not disagree with the Live or Test the channel already has. */
 export async function upsertChannel(db: Db, data: NewChannel, options?: { revive?: boolean; audienceIds?: string[] }) {
   const audienceIds = [...new Set(options?.audienceIds ?? [])];
   return db.transaction(async (tx) => {
@@ -49,10 +62,7 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
-    if (!(await channelHasAudience(tx, row.id))) {
-      if (audienceIds.length === 0) throw new Error(PICK_AUDIENCE);
-      await addChannelAudiences(tx, row.id, audienceIds);
-    }
+    await settleAudiences(tx, row, { requestedEnv: options?.audienceIds && data.env, audienceIds });
     return row;
   });
 }
@@ -354,7 +364,7 @@ export async function setMonitorForPlatform(
 }
 
 export async function updateChannel(
-  db: Db,
+  db: DbOrTx,
   orgId: string,
   id: string,
   changes: Partial<

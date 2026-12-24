@@ -24,6 +24,7 @@ vi.mock('../repositories/channels.js', () => ({
 import {
   getSharedBotToken,
   createInviteSession,
+  markInviteAsTest,
   getInviteSession,
   markSessionDetected,
   telegramApi,
@@ -185,6 +186,24 @@ describe('handleStartCommand', () => {
     const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');
     expect(result).not.toBeNull();
     expect(result?.channelId).toBeTruthy();
+  });
+
+  it('registers a group from a test invite with no audience, as a test channel', async () => {
+    const code = createInviteSession('org-test', null);
+    markInviteAsTest(code);
+    const result = await handleStartCommand(mockDb, code, '-2004', 'Test Group');
+    expect(result).not.toBeNull();
+    expect(upsertChannel).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ env: 'test', externalId: '-2004' }),
+      { audienceIds: [] },
+    );
+  });
+
+  it('still treats a live invite with no audience as an old invite', async () => {
+    const code = createInviteSession('org-live-none', null);
+    expect(await handleStartCommand(mockDb, code, '-2005', 'Group')).toBeNull();
+    expect(upsertChannel).not.toHaveBeenCalled();
   });
 });
 

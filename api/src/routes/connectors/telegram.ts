@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { audiencesField, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
 import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
 import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
@@ -29,6 +29,7 @@ import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import {
   getSharedBotInfo,
   createInviteSession,
+  markInviteAsTest,
   getInviteSession,
   handleStartCommand,
   handleMyChatMember,
@@ -84,15 +85,28 @@ telegramRoute.get('/bot-info', orgContext, async (c) => {
   }
 });
 
+function startInvite(o: {
+  orgId: string;
+  spaceId: string | null;
+  notifyEmail: string | null;
+  userId: string;
+  audienceIds: string[];
+  env: 'live' | 'test';
+}) {
+  const code = createInviteSession(o.orgId, o.spaceId, o.notifyEmail, o.userId, o.audienceIds);
+  if (o.env === 'test') markInviteAsTest(code);
+  return code;
+}
+
 // ── POST /invite — create an invite session → return deep link ────────────────
 telegramRoute.post(
   '/invite',
   orgContext,
-  zValidator('json', z.object({ spaceId: z.string().uuid().optional(), audiences: audiencesField })),
+  zValidator('json', audienceRule(z.object({ spaceId: z.string().uuid().optional(), ...envAndAudienceFields }))),
   async (c) => {
     const orgId = c.get('orgId');
     const userId = c.get('userId');
-    const { spaceId, audiences } = c.req.valid('json');
+    const { spaceId, audiences, env } = c.req.valid('json');
 
     const db = getDb();
     const own = ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
@@ -115,7 +129,7 @@ telegramRoute.post(
     const notifyEmail = user?.email ?? null;
 
     const audienceIds = (await resolveAudiences(db, orgId, userId, audiences)).map((a) => a.id);
-    const code = createInviteSession(orgId, spaceId ?? null, notifyEmail, userId, audienceIds);
+    const code = startInvite({ orgId, spaceId: spaceId ?? null, notifyEmail, userId, audienceIds, env });
     const startgroupLink = `https://t.me/${botUsername}?startgroup=${code}`;
 
     return c.json({ code, botUsername, startgroupLink });
@@ -236,12 +250,13 @@ telegramRoute.post(
   orgContext,
   zValidator(
     'json',
-    z.object({
-      chatId: z.string().min(1),
-      chatName: z.string().min(1),
-      env: z.enum(['live', 'test']).default('live'),
-      audiences: audiencesField,
-    }),
+    audienceRule(
+      z.object({
+        chatId: z.string().min(1),
+        chatName: z.string().min(1),
+        ...envAndAudienceFields,
+      }),
+    ),
   ),
   async (c) => {
     const orgId = c.get('orgId');

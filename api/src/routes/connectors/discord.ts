@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import {
-  audienceBodyFields,
-  audiencesField,
+  audienceRule,
+  envAndAudienceFields,
   resolveAudienceChoice,
   resolveAudiences,
 } from '../../services/audiences.js';
@@ -90,34 +90,39 @@ discordRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections: connections.map(publicConnection) });
 });
 
-discordRoute.post('/connections/:id/sync', orgContext, zValidator('json', z.object(audienceBodyFields)), async (c) => {
-  const orgId = c.get('orgId');
-  const connectionId = c.req.param('id');
-  const db = getDb();
+discordRoute.post(
+  '/connections/:id/sync',
+  orgContext,
+  zValidator('json', audienceRule(z.object(envAndAudienceFields))),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const connectionId = c.req.param('id');
+    const db = getDb();
 
-  const connection = await getPlatformConnection(db, connectionId, orgId);
-  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+    const connection = await getPlatformConnection(db, connectionId, orgId);
+    if (!connection) return c.json({ error: 'Connection not found' }, 404);
 
-  const meta = connection.meta as Record<string, string> | null;
-  if (!meta?.['token'] || !meta?.['guildId']) {
-    return c.json({ error: 'Missing token or guildId on connection' }, 400);
-  }
+    const meta = connection.meta as Record<string, string> | null;
+    if (!meta?.['token'] || !meta?.['guildId']) {
+      return c.json({ error: 'Missing token or guildId on connection' }, 400);
+    }
 
-  const botToken = decryptSecret(meta['token']);
-  const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), c.req.valid('json'));
-  const result = await syncDiscordChannels(db, connectionId, orgId, { guildId: meta['guildId'], botToken, audience });
-  return c.json(result);
-});
+    const botToken = decryptSecret(meta['token']);
+    const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), c.req.valid('json'));
+    const result = await syncDiscordChannels(db, connectionId, orgId, { guildId: meta['guildId'], botToken, audience });
+    return c.json(result);
+  },
+);
 
 // Send-only webhook connect — paste Discord webhook URL, no bot install required
 discordRoute.post(
   '/webhook-connect',
   orgContext,
   requireConnectorAdmin,
-  zValidator('json', z.object({ webhookUrl: z.string().url(), audiences: audiencesField })),
+  zValidator('json', audienceRule(z.object({ webhookUrl: z.string().url(), ...envAndAudienceFields }))),
   async (c) => {
     const orgId = c.get('orgId');
-    const { webhookUrl, audiences } = c.req.valid('json');
+    const { webhookUrl, audiences, env } = c.req.valid('json');
 
     if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
       return c.json({ error: 'Invalid Discord webhook URL format' }, 400);
@@ -126,7 +131,7 @@ discordRoute.post(
     const db = getDb();
     try {
       const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-      const result = await connectDiscordWebhook(db, webhookUrl, orgId, audienceIds);
+      const result = await connectDiscordWebhook(db, webhookUrl, orgId, audienceIds, env);
       return c.json({ ...result, mode: 'webhook', limitation: 'send-only — ack and monitoring not available' });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to connect webhook' }, 400);
