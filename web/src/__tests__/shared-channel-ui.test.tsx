@@ -21,17 +21,24 @@ vi.stubGlobal(
   vi.fn(async (url: string) => {
     const body = url.endsWith('/slack/connections/c1/channels')
       ? { channels: slackChannels }
-      : url.endsWith('/telegram/connections')
+      : url.includes('/telegram/connections/t1/connected-channels')
         ? {
-            connections: [
-              {
-                id: 't1',
-                name: 'Telegram',
-                channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
-              },
-            ],
+            channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
+            nextCursor: null,
+            total: 1,
           }
-        : { connections: [], channels: [], groups: [], request: null };
+        : url.endsWith('/telegram/connections')
+          ? {
+              connections: [
+                {
+                  id: 't1',
+                  name: 'Telegram',
+                  channelCount: 1,
+                  channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
+                },
+              ],
+            }
+          : { connections: [], channels: [], groups: [], request: null };
     return { ok: true, status: 200, json: async () => body, text: async () => '' };
   }),
 );
@@ -51,6 +58,7 @@ describe('Shared tag on a connection', () => {
         emptyHint="none"
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: /2 channels/ }));
     expect(screen.getAllByText('Shared')).toHaveLength(1);
   });
 });
@@ -67,6 +75,7 @@ describe('Telegram group another customer uses', () => {
 describe('Telegram card on the Integrations page', () => {
   it('tags a group another customer also uses', async () => {
     render(<IntegrationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
     await screen.findByText('Binance and Polygon');
     expect(screen.getAllByText('Shared').length).toBeGreaterThan(0);
   });

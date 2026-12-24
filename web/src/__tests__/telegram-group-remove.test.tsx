@@ -30,13 +30,22 @@ vi.stubGlobal(
         },
       };
     }
+    if (url.includes('/telegram/connections/t1/connected-channels')) {
+      const rows = removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }];
+      return { ok: true, status: 200, json: async () => ({ channels: rows, nextCursor: null, total: rows.length }) };
+    }
     if (url.endsWith('/telegram/connections')) {
       return {
         ok: true,
         status: 200,
         json: async () => ({
           connections: [
-            { id: 't1', name: '@bot', channels: removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }] },
+            {
+              id: 't1',
+              name: '@bot',
+              channelCount: removed ? 0 : 1,
+              channels: removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }],
+            },
           ],
         }),
       };
@@ -62,6 +71,7 @@ beforeEach(() => {
 describe('removing a Telegram group', () => {
   it('asks first, then removes the group and says the bot left', async () => {
     render(<IntegrationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(calls.some((c) => c.includes('/remove'))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
@@ -72,6 +82,7 @@ describe('removing a Telegram group', () => {
   it('tells the owner to remove the bot in Telegram when it could not leave', async () => {
     botLeft = false;
     render(<IntegrationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     await waitFor(() =>
@@ -87,6 +98,7 @@ describe('removing a group another organisation also uses', () => {
     botLeft = false;
     groupShared = true;
     render(<IntegrationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     await screen.findByText(/another organisation still uses this group, so the bot stays/i);

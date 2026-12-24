@@ -45,7 +45,7 @@ afterEach(cleanup);
 describe('a connection card', () => {
   const preview = [1, 2, 3, 4, 5].map(channel);
 
-  it('shows the first channels and, when there are more, a Show all button', () => {
+  it('shows only a count, lists nothing and loads nothing until opened', () => {
     render(
       <ConnectionChannels
         channels={preview}
@@ -53,23 +53,35 @@ describe('a connection card', () => {
         all={{ platform: 'slack', connectionId: 'conn-1', total: 1240 }}
       />,
     );
-    expect(screen.getByText('team-5')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show all 1,240 channels' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /1,240 channels/ })).toBeTruthy();
+    expect(screen.queryByText('team-1')).toBeNull();
     expect(connectedChannels).not.toHaveBeenCalled();
   });
 
-  it('has no Show all button when every channel is already shown', () => {
-    render(
-      <ConnectionChannels
-        channels={preview}
-        emptyHint="none"
-        all={{ platform: 'slack', connectionId: 'c', total: 5 }}
-      />,
+  it('says group, and groups, for Telegram, with the bot name when asked', () => {
+    const { rerender } = render(
+      <ConnectionChannels channels={[channel(1)]} emptyHint="" noun="groups" label="@acme_bot" />,
     );
-    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '@acme_bot · 1 group ▸' })).toBeTruthy();
+    rerender(<ConnectionChannels channels={preview} emptyHint="" noun="groups" />);
+    expect(screen.getByRole('button', { name: '5 groups ▸' })).toBeTruthy();
   });
 
-  it('opens a paged, searchable list under Show all', async () => {
+  it('lists the channels it was given when opened, and hides them again', () => {
+    render(<ConnectionChannels channels={preview} emptyHint="none" onRemove={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /5 channels/ }));
+    expect(screen.getByText('team-5')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: /5 channels/ }));
+    expect(screen.queryByText('team-5')).toBeNull();
+  });
+
+  it('shows the hint, not a count, when there is nothing connected', () => {
+    render(<ConnectionChannels channels={[]} emptyHint="No channels yet." />);
+    expect(screen.getByText('No channels yet.')).toBeTruthy();
+  });
+
+  it('opens a paged, searchable list when the count is clicked', async () => {
     connectedChannels.mockResolvedValue({
       channels: Array.from({ length: 50 }, (_, i) => channel(i + 1)),
       nextCursor: 'next-1',
@@ -82,7 +94,7 @@ describe('a connection card', () => {
         all={{ platform: 'telegram', connectionId: 'conn-9', total: 120 }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 120 channels' }));
+    fireEvent.click(screen.getByRole('button', { name: /120 channels/ }));
     await waitFor(() => expect(screen.getByText('Showing 50 of 120')).toBeTruthy());
     expect(connectedChannels).toHaveBeenCalledWith('telegram', 'conn-9', { cursor: undefined, q: '' });
 
@@ -107,7 +119,7 @@ describe('a connection card', () => {
         all={{ platform: 'slack', connectionId: 'c', total: 60 }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 60 channels' }));
+    fireEvent.click(screen.getByRole('button', { name: /60 channels/ }));
     await waitFor(() => expect(screen.getByText(/Could not load channels/)).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
