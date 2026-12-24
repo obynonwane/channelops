@@ -32,6 +32,18 @@ export async function findSlackConnectionByTeam(db: Db, orgId: string, teamId: s
   });
 }
 
+export async function findTelegramBotConnection(db: Db, orgId: string, botUsername: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(
+      eq(platformConnections.orgId, orgId),
+      eq(platformConnections.platform, 'telegram'),
+      IN_USE,
+      sql`lower(${platformConnections.meta}->>'botUsername') = lower(${botUsername})`,
+    ),
+    orderBy: asc(platformConnections.createdAt),
+  });
+}
+
 export async function refreshPlatformConnection(
   db: Db,
   id: string,

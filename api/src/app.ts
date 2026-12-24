@@ -59,6 +59,7 @@ import { linkTrackingRoute } from './routes/link-tracking.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
 import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { managedBotsRoute } from './routes/managed-bots.js';
+import { connectionsRoute } from './routes/connections.js';
 import { blogRoute } from './routes/blog.js';
 import { crmRoute } from './routes/crm.js';
 import {
@@ -662,6 +663,7 @@ app.post('/admin/auth/reset', handleAdminAuthResetPost);
 app.post('/admin/auth/logout', handleAdminAuthLogout);
 app.route('/admin', adminRoute);
 app.route('/api/managed-bots', managedBotsRoute);
+app.route('/api/connections', connectionsRoute);
 app.route('/api/blog', blogRoute);
 app.route('/api/portal', portalRoute); // public — no orgContext
 

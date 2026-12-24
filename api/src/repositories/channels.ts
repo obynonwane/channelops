@@ -1,5 +1,6 @@
 import { eq, and, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, platformConnections, spaces } from '../db/index.js';
+import { linkChannelToConnection } from './channel-connections.js';
 import {
   addChannelAudiences,
   channelHasAudience,
@@ -62,6 +63,7 @@ export async function upsertChannel(
       })
       .returning();
     if (!row) throw new Error('upsert returned no rows');
+    await linkChannelToConnection(tx, { orgId: data.orgId, channelId: row.id, connectionId: row.platformConnectionId });
     await tx
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
@@ -470,6 +472,11 @@ export async function insertChannelIfNew(
       .returning({ id: channels.id });
     const row = inserted[0];
     if (!row) return false;
+    await linkChannelToConnection(tx, {
+      orgId: data.orgId,
+      channelId: row.id,
+      connectionId: data.platformConnectionId,
+    });
     await addChannelAudiences(tx, row.id, ids);
     return true;
   });

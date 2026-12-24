@@ -359,6 +359,7 @@ export const announcements = pgTable(
       .references(() => spaces.id),
     title: text('title').notNull(),
     source: text('source').notNull(), // operator-authored Markdown (source of truth)
+    viaConnections: jsonb('via_connections').$type<Record<string, string>>().notNull().default({}),
     status: text('status').notNull().default('draft'),
     // 'draft' | 'pending_approval' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled'
     sendAt: timestamp('send_at', { withTimezone: true }), // null = send immediately on approval
@@ -533,6 +534,7 @@ export const reminderConfigs = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => orgs.id),
+    viaConnections: jsonb('via_connections').$type<Record<string, string>>().notNull().default({}),
     spaceId: uuid('space_id')
       .notNull()
       .references(() => spaces.id),
@@ -1118,6 +1120,70 @@ export const slackInstallLinks = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('slack_install_links_org_created').on(t.orgId, t.createdAt.desc())],
+);
+
+export const connectionBrandings = pgTable(
+  'connection_brandings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
+    displayName: text('display_name'),
+    description: text('description'),
+    logoUrl: text('logo_url'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('connection_brandings_default_idx')
+      .on(t.connectionId)
+      .where(sql`${t.spaceId} is null`),
+    uniqueIndex('connection_brandings_space_idx')
+      .on(t.connectionId, t.spaceId)
+      .where(sql`${t.spaceId} is not null`),
+  ],
+);
+
+export const channelConnections = pgTable(
+  'channel_connections',
+  {
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    presence: text('presence').notNull().default('unknown'), // 'present' | 'absent' | 'unknown'
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.channelId, t.connectionId] }),
+    index('channel_connections_connection_idx').on(t.connectionId),
+  ],
+);
+
+export const connectionAudiences = pgTable(
+  'connection_audiences',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    audienceId: uuid('audience_id')
+      .notNull()
+      .references(() => audiences.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.connectionId, t.audienceId] })],
 );
 
 // ─── SSO CONFIG (Growth+) ────────────────────────────────────────────────────

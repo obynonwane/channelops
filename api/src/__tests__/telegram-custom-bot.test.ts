@@ -31,6 +31,7 @@ vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   findConnectionForPlatform: findConnection,
+  findTelegramBotConnection: findConnection,
   createPlatformConnection: createConnection,
   renamePlatformConnectionWithMeta: renameConnection,
   deletePlatformConnection: deleteConnection,
@@ -127,6 +128,15 @@ describe('POST /connect-custom-bot', () => {
     const hook = JSON.parse(fetchedBodies()[idx]!) as Record<string, unknown>;
     expect(hook['url']).toBe(`https://api.example.com/webhooks/telegram/${CONN_ID}`);
     expect(hook['secret_token']).toBe(decryptSecret(meta['webhookSecret']!));
+  });
+
+  it('adds a second bot beside the first: it looks the bot up by its own name, not by the platform', async () => {
+    findConnection.mockResolvedValueOnce(undefined);
+    const res = await post('/connect-custom-bot', { botToken: BOT_TOKEN });
+    expect(res.status).toBe(201);
+    expect(findConnection).toHaveBeenCalledWith(expect.anything(), 'org-1', 'AcmeBot');
+    expect(createConnection).toHaveBeenCalledTimes(1);
+    expect(renameConnection).not.toHaveBeenCalled();
   });
 
   it('never returns the token or the webhook secret', async () => {
