@@ -1,6 +1,7 @@
 'use client';
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
+import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
 import { SharedTag } from '../../../../components/SharedTag';
@@ -187,6 +188,7 @@ export default function IntegrationsPage() {
 
   // Telegram — custom bot (guided BYOT)
   const [tgCustomOpen, setTgCustomOpen] = useState(false);
+  const [tgAddOpen, setTgAddOpen] = useState(false);
   const [tgCustomStep, setTgCustomStep] = useState(0);
   const [tgCustomToken, setTgCustomToken] = useState('');
   const [tgCustomConnecting, setTgCustomConnecting] = useState(false);
@@ -698,16 +700,23 @@ export default function IntegrationsPage() {
           syncing={syncing}
           syncMsg={syncMsg}
           scopeChecks={slackScopeChecks}
+          more={{
+            label: 'More ways to connect',
+            content: (
+              <>
+                <SlackInstallHelp spaceId={activeSpaceId} />
+                <SlackOwnAppForm onSaved={refreshSlackApps} />
+                <AskUs platform="slack" onChanged={refreshSlackApps} />
+              </>
+            ),
+          }}
         />
         {slackNotice && (
           <p className="text-xs text-slate-600" role="status">
             {slackNotice}
           </p>
         )}
-        <SlackInstallHelp spaceId={activeSpaceId} />
         <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
-        <SlackOwnAppForm onSaved={refreshSlackApps} />
-        <AskUs platform="slack" onChanged={refreshSlackApps} />
 
         {/* Discord */}
         <PlatformCard
@@ -719,28 +728,19 @@ export default function IntegrationsPage() {
           onSync={(id) => setDiscordSyncFor(id)}
           syncing={syncing}
           syncMsg={syncMsg}
-        />
-        {/* Discord send-only fallback */}
-        <div
-          className="rounded-xl"
-          style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            marginTop: -8,
-            borderTop: 'none',
-            borderRadius: '0 0 12px 12px',
-            padding: '0 20px 4px',
+          more={{
+            label: 'More ways to connect',
+            content: (
+              <button
+                className="text-sm underline underline-offset-2"
+                style={{ color: 'var(--color-text-secondary)' }}
+                onClick={() => setDiscordWebhookModal(true)}
+              >
+                No Manage Server permission? Connect a send-only webhook instead
+              </button>
+            ),
           }}
-        >
-          <button
-            className="text-xs py-2 transition-colors"
-            style={{ color: 'var(--color-text-secondary)' }}
-            onClick={() => setDiscordWebhookModal(true)}
-          >
-            ▸ No Manage Server permission? Connect a send-only webhook instead
-          </button>
-        </div>
-
+        />
         {/* Discord webhook-only modal */}
         {discordWebhookModal && (
           <div
@@ -817,7 +817,20 @@ export default function IntegrationsPage() {
           <div className="flex items-start gap-4">
             <PlatformDot id="telegram" />
             <div className="flex-1">
-              <p className="font-semibold mb-0.5">Telegram</p>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-semibold mb-0.5">Telegram</p>
+                  <p className="text-slate-600 text-sm">Send to Telegram groups with a bot, and see who confirmed.</p>
+                </div>
+                {tgStep === 'idle' && !tgAddOpen && !tgCustomOpen && (
+                  <button
+                    onClick={() => setTgAddOpen(true)}
+                    className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+                  >
+                    Add a group
+                  </button>
+                )}
+              </div>
 
               {tgNotice && (
                 <p className="text-sm mb-3" role="status" style={{ color: 'var(--color-text-secondary)' }}>
@@ -835,51 +848,41 @@ export default function IntegrationsPage() {
                 }
               />
 
-              {/* Already-connected groups */}
-              {tgConns.map((c) =>
-                c.channelCount === 0 ? null : (
-                  <ConnectionChannels
-                    key={c.id}
-                    platform="telegram"
-                    connectionId={c.id}
-                    count={c.channelCount}
-                    noun="groups"
-                    {...(tgConns.length > 1 && { label: c.name })}
-                    needsAttention={c.channels.some((ch) => ch.disconnectedAt)}
-                  />
-                ),
-              )}
-
               {/* Step idle — first CTA */}
-              {tgStep === 'idle' && (
-                <>
-                  <p className="text-slate-600 text-sm mb-3">
-                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
-                    link we give you, and make it an admin. No chat ID needed. If you are not an admin of the group, we
-                    give you a message to send to one.
+              {tgStep === 'idle' && tgAddOpen && (
+                <div
+                  className="mt-4 rounded-xl p-4 space-y-4"
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
+                >
+                  <p className="text-slate-700 text-sm">
+                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your group and make it an
+                    admin. No chat ID needed.
                   </p>
                   <TelegramBotChoice value={tgBotId} onChange={setTgBotId} />
-                  <div className="mb-3">
-                    <ChannelEnvAndAudience
-                      env={channelEnv}
-                      onEnvChange={setChannelEnv}
-                      audienceNames={audienceNames}
-                      onAudienceNamesChange={setAudienceNames}
-                    />
+                  <ChannelEnvAndAudience
+                    env={channelEnv}
+                    onEnvChange={setChannelEnv}
+                    audienceNames={audienceNames}
+                    onAudienceNamesChange={setAudienceNames}
+                  />
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={startTelegramInvite}
+                      disabled={tgInviteLoading || !audienceReady(channelEnv, audienceNames)}
+                      className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {tgInviteLoading ? '…' : 'Get the link'}
+                    </button>
+                    <button
+                      onClick={() => setTgAddOpen(false)}
+                      className="text-sm"
+                      style={{ color: 'var(--color-text-secondary)' }}
+                    >
+                      Cancel
+                    </button>
                   </div>
-                  <button
-                    onClick={startTelegramInvite}
-                    disabled={tgInviteLoading || !audienceReady(channelEnv, audienceNames)}
-                    className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
-                  >
-                    {tgInviteLoading
-                      ? '…'
-                      : tgConns.some((c) => c.channelCount > 0)
-                        ? 'Add another group'
-                        : 'Add a Telegram group'}
-                  </button>
-                  {tgInviteError && <p className="text-red-600 text-sm mt-2">{tgInviteError}</p>}
-                </>
+                  {tgInviteError && <p className="text-red-600 text-sm">{tgInviteError}</p>}
+                </div>
               )}
 
               {/* Step waiting — deep link shown, polling */}
@@ -904,6 +907,7 @@ export default function IntegrationsPage() {
                   <button
                     onClick={() => {
                       setTgStep('idle');
+                      setTgAddOpen(true);
                       setTgDetected(null);
                       setTgInviteCode('');
                     }}
@@ -914,32 +918,25 @@ export default function IntegrationsPage() {
                 </div>
               )}
 
-              {tgStep === 'idle' && (
-                <TelegramAddByChatId
-                  onAdded={() =>
-                    connectors.telegram
-                      .connections()
-                      .then((r) => setTgConns(r.connections))
-                      .catch(() => {})
-                  }
-                />
-              )}
-
-              {/* Divider */}
-              {tgStep === 'idle' && (
-                <div style={{ borderTop: '1px solid var(--color-border)', margin: '18px 0 14px' }} />
-              )}
-
-              {/* ── Custom / named bot section ─────────────────────────── */}
               {tgStep === 'idle' && !tgCustomOpen && (
-                <div className="flex flex-wrap gap-3">
+                <MoreWays label="Other ways to add">
+                  <TelegramAddByChatId
+                    onAdded={() =>
+                      connectors.telegram
+                        .connections()
+                        .then((r) => setTgConns(r.connections))
+                        .catch(() => {})
+                    }
+                  />
                   <button
                     onClick={() => setTgCustomOpen(true)}
-                    className="text-sm text-slate-600 hover:text-slate-900 underline underline-offset-2"
+                    className="block text-sm underline underline-offset-2"
+                    style={{ color: 'var(--color-text-secondary)' }}
                   >
                     Use your own named bot →
                   </button>
-                </div>
+                  <AskUs platform="telegram" />
+                </MoreWays>
               )}
 
               {/* ── Guided BYOT wizard ─────────────────────────────────── */}
@@ -1127,8 +1124,6 @@ export default function IntegrationsPage() {
                   </button>
                 </div>
               )}
-
-              <AskUs platform="telegram" />
             </div>
           </div>
         </div>
@@ -2118,7 +2113,7 @@ function WebhookPlatformCard({
               ) : (
                 <button
                   onClick={() => setConfirmId(conn.id)}
-                  className="text-xs px-2.5 py-1 rounded border border-red-300 text-red-700 hover:bg-red-50 transition-colors"
+                  className="text-xs px-2 py-1 rounded text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors"
                 >
                   Disconnect
                 </button>
@@ -2163,6 +2158,7 @@ type PlatformCardProps = {
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
+  more?: { label: string; content: React.ReactNode };
 };
 
 function DisconnectControl({
@@ -2240,6 +2236,7 @@ function PlatformCard({
   syncMsg,
   scopeChecks,
   onDisconnect,
+  more,
 }: PlatformCardProps) {
   return (
     <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
@@ -2300,26 +2297,23 @@ function PlatformCard({
                 </div>
                 {reauth && conn.status !== 'revoked' && (
                   <div
+                    className="text-xs"
                     style={{
-                      fontSize: 12,
-                      color: '#B45309',
-                      marginTop: 6,
+                      color: 'var(--color-warning)',
+                      background: 'var(--color-warning-light)',
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                      marginTop: 8,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
+                      justifyContent: 'space-between',
+                      gap: 12,
                     }}
                   >
-                    ⚠ {SLACK_REAUTH_TEXT[reauth]}
+                    <span>{SLACK_REAUTH_TEXT[reauth]}</span>
                     <button
-                      style={{
-                        color: '#C84000',
-                        fontWeight: 600,
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                        fontSize: 12,
-                      }}
+                      className="shrink-0 font-semibold"
+                      style={{ color: 'var(--color-accent)', background: 'none', border: 'none', cursor: 'pointer' }}
                       onClick={async () => {
                         const res = await fetch(
                           `${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=${reauth}`,
@@ -2350,6 +2344,7 @@ function PlatformCard({
           })}
         </div>
       )}
+      {more && <MoreWays label={more.label}>{more.content}</MoreWays>}
     </div>
   );
 }

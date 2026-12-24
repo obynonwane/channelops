@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { allAudiences } from '../lib/all-audiences';
 import type { Audience } from '../lib/api';
@@ -295,6 +296,15 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
             >
               Install in Slack
             </a>
+          )}
+          {bot.status !== 'pending' && bot.channelCount > 0 && (
+            <Link
+              href={`/channels?${new URLSearchParams({ platform: bot.platform, connectionId: bot.id }).toString()}`}
+              className="text-sm font-medium"
+              style={{ color: 'var(--color-accent)' }}
+            >
+              Manage {noun === 'app' ? 'channels' : 'groups'} →
+            </Link>
           )}
           <ManageMenu items={items} />
         </div>
