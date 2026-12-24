@@ -178,6 +178,7 @@ describe('Look in a Space', () => {
     const save = (await screen.findByText('Save for this Space')) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
+    expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(/Name partners see in this Space/), { target: { value: 'Acme Asia' } });
     fireEvent.click(save);
     await waitFor(() => expect(api.saveSpaceLook).toHaveBeenCalledWith('acme', 'sp-1', { displayName: 'Acme Asia' }));

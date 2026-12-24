@@ -300,7 +300,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
           </p>
         </div>
         <div className="flex gap-3">
-          {bot.status === 'pending' && (
+          {bot.status === 'pending' && bot.platform === 'slack' && (
             <a className="text-sm underline" href={`${BASE}/api/connectors/slack/apps/${bot.id}/install`}>
               Install in Slack
             </a>

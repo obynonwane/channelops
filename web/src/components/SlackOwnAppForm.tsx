@@ -28,7 +28,7 @@ function Address({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Saved({ saved }: { saved: OwnSlackAppSaved }) {
+function Saved({ saved, onDone }: { saved: OwnSlackAppSaved; onDone: () => void }) {
   return (
     <div className="space-y-2" role="status">
       <p className="text-sm font-semibold">Saved. Two more steps in Slack, then install.</p>
@@ -47,6 +47,9 @@ function Saved({ saved }: { saved: OwnSlackAppSaved }) {
       >
         Install in Slack
       </a>
+      <button type="button" className="text-sm underline ml-3" style={muted} onClick={onDone}>
+        Done
+      </button>
     </div>
   );
 }
@@ -86,7 +89,13 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
   return (
     <div className="mt-3 rounded-lg p-3 space-y-2" style={box}>
       {saved ? (
-        <Saved saved={saved} />
+        <Saved
+          saved={saved}
+          onDone={() => {
+            setSaved(null);
+            setOpen(false);
+          }}
+        />
       ) : (
         <>
           <p className="text-sm font-semibold">Add your own Slack app</p>
@@ -108,7 +117,7 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
                 type={f.type}
                 value={values[f.key]}
                 maxLength={f.max}
-                autoComplete="off"
+                autoComplete={f.type === 'password' ? 'new-password' : 'off'}
                 onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
               />
             </label>

@@ -60,4 +60,17 @@ describe('SlackOwnAppForm', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     await waitFor(() => expect((screen.getByLabelText('Client ID') as HTMLInputElement).value).toBe('cid'));
   });
+
+  it('closes after Done so another app can be added', async () => {
+    add.mockResolvedValue({
+      connectionId: 'c1',
+      redirectUrl: 'https://api.test/redirect',
+      eventsUrl: 'https://api.test/events',
+    });
+    render(<SlackOwnAppForm />);
+    fill();
+    fireEvent.click(screen.getByText('Save app'));
+    fireEvent.click(await screen.findByText('Done'));
+    expect(screen.getByText(/Use your own Slack app/)).toBeTruthy();
+  });
 });

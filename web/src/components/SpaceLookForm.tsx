@@ -99,7 +99,7 @@ export default function SpaceLookForm({
       <div className="flex gap-3">
         <button
           type="button"
-          disabled={!spaceId}
+          disabled={!spaceId || Object.keys(change()).length === 0}
           onClick={() => run(() => connectionsApi.saveSpaceLook(connectionId, spaceId, change()))}
           className="primary-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >

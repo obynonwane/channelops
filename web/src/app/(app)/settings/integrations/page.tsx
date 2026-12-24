@@ -11,6 +11,7 @@ import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSu
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import BotsAndApps from '../../../../components/BotsAndApps';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
+import { slackErrorText } from '../../../../lib/slack-oauth-errors';
 import SlackOwnAppForm from '../../../../components/SlackOwnAppForm';
 import { SlackInstallHelp } from './slack-install-help';
 import ChannelEnvAndAudience, {
@@ -747,7 +748,8 @@ export default function IntegrationsPage() {
           {oauthError === 'discord_token' && 'Discord connection failed. Please try again.'}
           {!['discord_server_limit', 'discord_missing_permissions', 'discord_denied', 'discord_token'].includes(
             oauthError,
-          ) && `Connection error: ${oauthError}`}
+          ) &&
+            (slackErrorText(oauthError) ?? `Connection error: ${oauthError}`)}
         </div>
       )}
 
