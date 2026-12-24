@@ -1488,6 +1488,30 @@ that leads to under-use of acknowledgment tracking.
 
 ---
 
+
+#### Several bots and apps in one organisation (ADR 0033)
+
+A customer can connect more than one Telegram bot and more than one Slack app of their own, so partners see the name,
+picture and description the customer chose for each.
+
+- **One connection per bot or app.** Each has its own look: name, description and picture. The look is the connection's;
+  the organisation's branding is the default when a field is empty, and a Space can show a bot or app differently
+  (Space, then bot or app, then organisation).
+- **Adding one.** The customer makes it with step-by-step help (BotFather for Telegram; api.slack.com/apps for Slack, then
+  pastes the Client ID, Client Secret and Signing Secret and the two addresses we show into Slack and installs it). Keys are
+  encrypted and never shown again. Or they ask us to make it (see 7.0.5).
+- **Choosing at send.** "Send through" appears when there is something to choose (two or more Telegram bots, or any own Slack
+  app) on the announcement and the reminder. One announcement can use bots or apps with different looks.
+- **Checked before it fails.** The product asks the platform whether the bot or app is in each group or channel when the
+  send is set up or scheduled, and again at send time. Only a definite "no" stops a send and the message names the groups;
+  "could not check" never does. A public Slack channel the app has not joined is "could not check", since an app with
+  `chat:write.public` can post there.
+- **Limits and clean-up.** A bot or app can be limited to audiences. Deleting one shows what goes with it (groups only it
+  reaches are removed; past messages stay). Channels can be filtered by the bot that reaches them.
+- **Slack events.** Each own app has its own events address and its own signing secret, checked before the body is read;
+  an uninstall of one app never affects another.
+- **Not changed:** the shared ChannelOps bot and app stay the default, and a customer with one bot sees no new choice.
+
 ### 5.6 Line — Deep Link, Same Pattern as Telegram
 
 Essential for customers with partners in Japan, Thailand, Taiwan, and Indonesia.
@@ -3184,6 +3208,18 @@ marked as seen), with a browser mark as a fallback if the call fails. "Help: tak
 replays it at any time without changing the mark. It is keyboard friendly, opens the sidebar on a phone, and does not
 animate when the person prefers reduced motion.
 
+### 7.0.5 Your Own Bot or App
+
+Under Integrations a customer can add a Telegram bot or a Slack app of their own, with its own name and picture, or
+ask us to make it. "Want us to make a Telegram bot / Slack app for you?" takes a name (and a username for Telegram) and an
+optional note. Several requests can be open at once; one open request per name and platform. Each shows a status (We are on
+it, Ready, Not possible) with our note, and an open one can be cancelled.
+
+Making a bot needs a person in Telegram, and a Slack app's picture can only be set in Slack, so this stays a staff task:
+the admin app lists requests ("Bot and app requests"), staff make the bot or app, paste the token (Telegram) or the Client ID,
+Client Secret and Signing Secret (Slack), and the customer is emailed. A Slack app then waits for the customer to choose
+"Install in Slack". Staff can also reject with a reason the customer reads.
+
 ### 7.1 Test-First Gate for New Users
 
 ```
@@ -4225,6 +4261,11 @@ If two operators open the same draft simultaneously:
 ---
 
 ## 9. Notifications — Operators Must Never Wonder What Happened
+
+### 9.0 Bot and app requests
+
+When a customer asks us to make a bot or app, staff are emailed (`ADMIN_NOTIFY_EMAIL`). When staff finish or reject the
+request, the person who most recently joined the organisation is emailed with what to do next, or the reason.
 
 ### 9.1 Delivery Summary
 

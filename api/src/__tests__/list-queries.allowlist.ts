@@ -67,7 +67,6 @@ export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
       'listLegalHolds',
       'listLiveRemindersOf',
       'listMaintenanceWindows',
-      'listManagedBotRequestsForStaff',
       'listMonitorMappings',
       'listMonitorRules',
       'listMyPendingRequests',
