@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { connectors } from '../../../../lib/api';
-import AudiencePicker from '../../../../components/AudiencePicker';
+import ChannelEnvAndAudience, {
+  audienceReady,
+  envAndAudiences,
+  type ChannelEnv,
+} from '../../../../components/ChannelEnvAndAudience';
 
 type Props = { onBack: () => void; onConnected: () => void };
 
@@ -42,9 +46,10 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
   const [accessToken, setAccessToken] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const [env, setEnv] = useState<ChannelEnv>('live');
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
-  const ready = phoneNumberId.trim() && accessToken.trim() && phoneNumber.trim() && audienceNames.length > 0;
+  const ready = phoneNumberId.trim() && accessToken.trim() && phoneNumber.trim() && audienceReady(env, audienceNames);
 
   async function connect() {
     setConnecting(true);
@@ -54,7 +59,7 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
         phoneNumberId: phoneNumberId.trim(),
         accessToken: accessToken.trim(),
         phoneNumber: phoneNumber.trim(),
-        audiences: audienceNames,
+        ...envAndAudiences(env, audienceNames),
       });
       onConnected();
     } catch (err) {
@@ -93,7 +98,12 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
           placeholder="+15550001111"
           onChange={setPhoneNumber}
         />
-        <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+        <ChannelEnvAndAudience
+          env={env}
+          onEnvChange={setEnv}
+          audienceNames={audienceNames}
+          onAudienceNamesChange={setAudienceNames}
+        />
         {error && <p className="text-red-600 text-sm">{error}</p>}
         <div className="flex gap-3 pt-2">
           <button

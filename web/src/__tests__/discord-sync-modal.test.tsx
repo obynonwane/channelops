@@ -17,7 +17,17 @@ describe('DiscordSyncModal', () => {
     fireEvent.keyDown(screen.getByLabelText('Audience'), { key: 'Enter' });
     expect(button).not.toBeDisabled();
     fireEvent.click(button);
-    expect(onSync).toHaveBeenCalledWith(['Partners']);
+    expect(onSync).toHaveBeenCalledWith(['Partners'], 'live');
+  });
+
+  it('can sync as a test channel with no audience', () => {
+    const onSync = vi.fn();
+    render(<DiscordSyncModal onSync={onSync} onClose={() => undefined} />);
+    fireEvent.click(screen.getByLabelText(/^Test/));
+    const button = screen.getByRole('button', { name: 'Sync channels' });
+    expect(button).not.toBeDisabled();
+    fireEvent.click(button);
+    expect(onSync).toHaveBeenCalledWith([], 'test');
   });
 
   it('closes on Cancel', () => {

@@ -23,6 +23,11 @@ describe('request bodies', () => {
     expect(bodyOf()).toEqual({ spaceId: 's1', audiences: [], env: 'test' });
   });
 
+  it('the Discord sync says Live or Test', async () => {
+    await connectors.discord.sync('d1', [], 'test');
+    expect(bodyOf()).toEqual({ audiences: [], env: 'test' });
+  });
+
   it('assigning a channel to a Space sends only the Space', async () => {
     await channels.assign('c1', 's1');
     expect(bodyOf()).toEqual({ spaceId: 's1' });

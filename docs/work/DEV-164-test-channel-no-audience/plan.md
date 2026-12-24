@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -63,3 +63,5 @@ Three pull requests. First the api: every add-channel route accepts Live or Test
 - PR 1: the add-channel route table moved from `audience-add-routes.test.ts` into `helpers/add-channel-routes.ts` so the new test reuses it (email and SMS contact rows stay in the old file).
 - PR 1 (review): `upsertChannel` refuses an explicit add (one that names audiences) whose Live or Test differs from the existing channel, with a plain message, instead of silently keeping the old one; a sync that names no audiences still leaves `env` alone. `PATCH /api/channels/:id` refuses `audiences` unless they make a test channel live. The route test stubs the network. The services reuse `ChannelEnv` from `types/index.ts`.
 - PR 2: two existing web tests were changed: `connection-channels.test.tsx` passes the new `env` props to `SlackChannelPicker` and expects `env: 'live'` in the import body; `api-audience-bodies.test.ts` expects `env: 'live'` in the Telegram invite body (a new case covers a test invite). `ChannelEnvControl`'s menu was split into small components to stay under the lint ceiling (206).
+- PR 3: the four webhook and connect forms in `integrations/page.tsx` (Discord webhook, Teams, Google Chat, LINE) share one Live or Test choice (`formEnv`), because only one is open at a time. Existing tests changed: `discord-sync-modal.test.tsx` (`onSync` now gets `(audiences, env)`), `whatsapp-connect-form.test.tsx` and `self-hosted-chat-modal.test.tsx` (bodies now carry `env: 'live'`). The Teams and Google Chat pick pages (OAuth) are changed the same way but not walked in the browser.
+- PR 3 (review): a Discord server sync no longer fails when a channel it finds was already added as the other Live or Test: `upsertChannel` takes `keepEnv` and the sync passes it (api, with a test). The Live or Test choice of the four webhook forms resets to Live when none is open.

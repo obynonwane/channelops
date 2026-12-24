@@ -3,14 +3,18 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import AudiencePicker from '@/components/AudiencePicker';
+import ChannelEnvAndAudience, {
+  audienceReady,
+  envAndAudiences,
+  type ChannelEnv,
+} from '@/components/ChannelEnvAndAudience';
 
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 type Space = { name: string; displayName: string };
 
-function canConnect(selected: unknown, connecting: boolean, audienceNames: string[]): boolean {
-  return Boolean(selected) && !connecting && audienceNames.length > 0;
+function canConnect(selected: unknown, connecting: boolean, env: ChannelEnv, audienceNames: string[]): boolean {
+  return Boolean(selected) && !connecting && audienceReady(env, audienceNames);
 }
 
 export default function GoogleChatPickPage() {
@@ -24,6 +28,7 @@ export default function GoogleChatPickPage() {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const [env, setEnv] = useState<ChannelEnv>('live');
 
   useEffect(() => {
     if (!session) {
@@ -57,7 +62,7 @@ export default function GoogleChatPickPage() {
           session,
           spaceName: selected.name,
           displayName: selected.displayName,
-          audiences: audienceNames,
+          ...envAndAudiences(env, audienceNames),
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -189,11 +194,16 @@ export default function GoogleChatPickPage() {
             </div>
 
             <div style={{ marginBottom: 16 }}>
-              <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+              <ChannelEnvAndAudience
+                env={env}
+                onEnvChange={setEnv}
+                audienceNames={audienceNames}
+                onAudienceNamesChange={setAudienceNames}
+              />
             </div>
             <button
               onClick={connect}
-              disabled={!canConnect(selected, connecting, audienceNames)}
+              disabled={!canConnect(selected, connecting, env, audienceNames)}
               style={{
                 width: '100%',
                 padding: '0.75rem',

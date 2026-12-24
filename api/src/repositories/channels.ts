@@ -37,8 +37,12 @@ async function settleAudiences(
   else if (row.env !== 'test') throw new Error(PICK_AUDIENCE);
 }
 
-/** Links the channel to its audiences in the same transaction. A live channel needs at least one; a test channel may have none (ADR 0032). One that already has some keeps them. A request that names audiences is an explicit add, and it must not disagree with the Live or Test the channel already has. */
-export async function upsertChannel(db: Db, data: NewChannel, options?: { revive?: boolean; audienceIds?: string[] }) {
+/** Links the channel to its audiences in the same transaction. A live channel needs at least one; a test channel may have none (ADR 0032). One that already has some keeps them. A request that names audiences is an explicit add, and it must not disagree with the Live or Test the channel already has, unless `keepEnv` says a bulk sync should leave it alone. */
+export async function upsertChannel(
+  db: Db,
+  data: NewChannel,
+  options?: { revive?: boolean; audienceIds?: string[]; keepEnv?: boolean },
+) {
   const audienceIds = [...new Set(options?.audienceIds ?? [])];
   return db.transaction(async (tx) => {
     if ((await countOwnedAudiences(tx, data.orgId, audienceIds)) !== audienceIds.length) {
@@ -62,7 +66,10 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
-    await settleAudiences(tx, row, { requestedEnv: options?.audienceIds && data.env, audienceIds });
+    await settleAudiences(tx, row, {
+      requestedEnv: options?.keepEnv ? undefined : options?.audienceIds && data.env,
+      audienceIds,
+    });
     return row;
   });
 }

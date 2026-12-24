@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import AudiencePicker from './AudiencePicker';
+import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
 
-type Props = { onSync: (audiences: string[]) => void; onClose: () => void };
+type Props = { onSync: (audiences: string[], env: ChannelEnv) => void; onClose: () => void };
 
 export default function DiscordSyncModal({ onSync, onClose }: Props) {
   const [names, setNames] = useState<string[]>([]);
+  const [env, setEnv] = useState<ChannelEnv>('live');
   return (
     <div
       role="dialog"
@@ -34,8 +35,10 @@ export default function DiscordSyncModal({ onSync, onClose }: Props) {
         }}
       >
         <h2 className="text-base font-semibold">Sync Discord channels</h2>
-        <p className="text-sm">New channels from this server will be added to these audiences.</p>
-        <AudiencePicker value={names} onChange={setNames} />
+        <p className="text-sm">
+          New channels from this server will be added with these settings. Channels you already added keep theirs.
+        </p>
+        <ChannelEnvAndAudience env={env} onEnvChange={setEnv} audienceNames={names} onAudienceNamesChange={setNames} />
         <div className="flex justify-end gap-2">
           <button type="button" className="text-sm px-3 py-2" onClick={onClose}>
             Cancel
@@ -44,8 +47,8 @@ export default function DiscordSyncModal({ onSync, onClose }: Props) {
             type="button"
             className="text-sm px-3 py-2 rounded-lg text-white disabled:opacity-50"
             style={{ background: 'var(--accent)' }}
-            disabled={names.length === 0}
-            onClick={() => onSync(names)}
+            disabled={!audienceReady(env, names)}
+            onClick={() => onSync(envAndAudiences(env, names).audiences, env)}
           >
             Sync channels
           </button>

@@ -194,6 +194,23 @@ describe('adding a channel that already exists', () => {
     ).rejects.toThrow('already added as live');
   });
 
+  it('keeps the existing choice on a bulk sync that asks for the other one', async () => {
+    const test = await newChannel('test');
+    const again = await upsertChannel(
+      getDb(),
+      {
+        orgId: org.orgId,
+        platformConnectionId: connectionId,
+        platform: 'slack',
+        externalId: test.externalId,
+        name: test.name,
+        env: 'live',
+      },
+      { audienceIds: [], keepEnv: true },
+    );
+    expect(again.env).toBe('test');
+  });
+
   it('does not touch the choice on a sync that names no audiences', async () => {
     const test = await newChannel('test');
     const again = await upsertChannel(getDb(), {
