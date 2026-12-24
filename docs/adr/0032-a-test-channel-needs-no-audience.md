@@ -1,6 +1,6 @@
 # 0032. A test channel needs no audience; a live channel still needs at least one
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Issue: #562
 
