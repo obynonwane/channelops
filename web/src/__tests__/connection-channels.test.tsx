@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
-const connectedChannels = vi.fn();
 const pickerPage = vi.fn();
 const importChannels = vi.fn();
 
@@ -11,7 +10,6 @@ vi.mock('../lib/api', async (importOriginal) => {
     ...original,
     connectors: {
       ...original.connectors,
-      connectedChannels: (...a: unknown[]) => connectedChannels(...a),
       slack: {
         ...original.connectors.slack,
         pickerPage: (...a: unknown[]) => pickerPage(...a),
@@ -20,12 +18,14 @@ vi.mock('../lib/api', async (importOriginal) => {
     },
   };
 });
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
 vi.mock('../components/AudiencePicker', () => ({ default: () => <div>audiences</div> }));
 
 import ConnectionChannels from '../components/ConnectionChannels';
 import SlackChannelPicker from '../components/SlackChannelPicker';
 
-const channel = (n: number) => ({ id: `c${n}`, name: `team-${n}`, env: 'live', healthStatus: 'connected' });
 const pick = (n: number, added = false) => ({
   id: `S${n}`,
   name: `slack-${n}`,
@@ -36,107 +36,41 @@ const pick = (n: number, added = false) => ({
 });
 
 beforeEach(() => {
-  connectedChannels.mockReset();
   pickerPage.mockReset();
   importChannels.mockReset();
 });
 afterEach(cleanup);
 
 describe('a connection card', () => {
-  const preview = [1, 2, 3, 4, 5].map(channel);
-
-  it('shows only a count, lists nothing and loads nothing until opened', () => {
-    render(
-      <ConnectionChannels
-        channels={preview}
-        emptyHint="none"
-        all={{ platform: 'slack', connectionId: 'conn-1', total: 1240 }}
-      />,
-    );
-    expect(screen.getByRole('button', { name: /1,240 channels/ })).toBeTruthy();
-    expect(screen.queryByText('team-1')).toBeNull();
-    expect(connectedChannels).not.toHaveBeenCalled();
+  it('shows a count and a link to the Channels page for that connection', () => {
+    render(<ConnectionChannels platform="slack" connectionId="conn-1" count={1240} />);
+    expect(screen.getByText('1,240 channels')).toBeTruthy();
+    const link = screen.getByRole('link', { name: /Manage channels/ });
+    expect(link.getAttribute('href')).toBe('/channels?platform=slack&connectionId=conn-1');
   });
 
   it('says group, and groups, for Telegram, with the bot name when asked', () => {
     const { rerender } = render(
-      <ConnectionChannels channels={[channel(1)]} emptyHint="" noun="groups" label="@acme_bot" />,
+      <ConnectionChannels platform="telegram" connectionId="t" count={1} noun="groups" label="@acme_bot" />,
     );
-    expect(screen.getByRole('button', { name: '@acme_bot · 1 group ▸' })).toBeTruthy();
-    rerender(<ConnectionChannels channels={preview} emptyHint="" noun="groups" />);
-    expect(screen.getByRole('button', { name: '5 groups ▸' })).toBeTruthy();
+    expect(screen.getByText('1 group')).toBeTruthy();
+    expect(screen.getByText(/@acme_bot/)).toBeTruthy();
+    rerender(<ConnectionChannels platform="telegram" connectionId="t" count={5} noun="groups" />);
+    expect(screen.getByText('5 groups')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Manage groups/ })).toBeTruthy();
   });
 
-  it('lists the channels it was given when opened, and hides them again', () => {
-    render(<ConnectionChannels channels={preview} emptyHint="none" onRemove={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /5 channels/ }));
-    expect(screen.getByText('team-5')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: /5 channels/ }));
-    expect(screen.queryByText('team-5')).toBeNull();
-  });
-
-  it('flags a card that has a disconnected channel, and labels the search with the noun', async () => {
-    connectedChannels.mockResolvedValue({ channels: [channel(1)], nextCursor: null, total: 1 });
-    render(
-      <ConnectionChannels
-        channels={[{ ...channel(1), disconnectedAt: '2026-12-01T00:00:00Z' }]}
-        emptyHint=""
-        noun="groups"
-        all={{ platform: 'telegram', connectionId: 'c', total: 1 }}
-      />,
-    );
-    const toggle = screen.getByRole('button', { name: /needs attention/ });
-    fireEvent.click(toggle);
-    expect(await screen.findByLabelText('Search groups')).toBeTruthy();
-  });
-
-  it('shows the hint, not a count, when there is nothing connected', () => {
-    render(<ConnectionChannels channels={[]} emptyHint="No channels yet." />);
-    expect(screen.getByText('No channels yet.')).toBeTruthy();
-  });
-
-  it('opens a paged, searchable list when the count is clicked', async () => {
-    connectedChannels.mockResolvedValue({
-      channels: Array.from({ length: 50 }, (_, i) => channel(i + 1)),
-      nextCursor: 'next-1',
-      total: 120,
-    });
-    render(
-      <ConnectionChannels
-        channels={preview}
-        emptyHint="none"
-        all={{ platform: 'telegram', connectionId: 'conn-9', total: 120 }}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /120 channels/ }));
-    await waitFor(() => expect(screen.getByText('Showing 50 of 120')).toBeTruthy());
-    expect(connectedChannels).toHaveBeenCalledWith('telegram', 'conn-9', { cursor: undefined, q: '' });
-
-    connectedChannels.mockResolvedValueOnce({ channels: [channel(51)], nextCursor: null });
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    await waitFor(() => expect(screen.getByText('team-51')).toBeTruthy());
-    expect(connectedChannels).toHaveBeenLastCalledWith('telegram', 'conn-9', { cursor: 'next-1', q: '' });
-
-    connectedChannels.mockResolvedValue({ channels: [channel(7)], nextCursor: null, total: 1 });
-    fireEvent.change(screen.getByLabelText(/^Search (channels|groups)$/), { target: { value: 'team-7' } });
-    await waitFor(() =>
-      expect(connectedChannels).toHaveBeenLastCalledWith('telegram', 'conn-9', { cursor: undefined, q: 'team-7' }),
+  it('still offers the link when the platform gives no count', () => {
+    render(<ConnectionChannels platform="discord" connectionId="d" count={undefined} />);
+    expect(screen.queryByText(/channels$/)).toBeNull();
+    expect(screen.getByRole('link', { name: /Manage channels/ }).getAttribute('href')).toBe(
+      '/channels?platform=discord&connectionId=d',
     );
   });
 
-  it('says so, with Try again, when the list cannot be read', async () => {
-    connectedChannels.mockRejectedValue(new Error('down'));
-    render(
-      <ConnectionChannels
-        channels={preview}
-        emptyHint="none"
-        all={{ platform: 'slack', connectionId: 'c', total: 60 }}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /60 channels/ }));
-    await waitFor(() => expect(screen.getByText(/Could not load channels/)).toBeTruthy());
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  it('flags a card that has a disconnected channel', () => {
+    render(<ConnectionChannels platform="telegram" connectionId="t" count={1} needsAttention />);
+    expect(screen.getByText(/needs attention/)).toBeTruthy();
   });
 });
 

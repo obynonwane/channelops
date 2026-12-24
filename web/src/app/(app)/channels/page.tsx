@@ -2,7 +2,7 @@
 
 import ChannelStatus from '../../../components/ChannelStatus';
 import { SharedTag } from '../../../components/SharedTag';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import AudiencePicker from '@/components/AudiencePicker';
 import ChannelFilters, { type ChannelFilterValues } from '@/components/ChannelFilters';
 import ShowMore from '@/components/ShowMore';
@@ -12,7 +12,11 @@ import PartnerRepliesBulk from '@/components/PartnerRepliesBulk';
 import PartnerRepliesHelp from '@/components/PartnerRepliesHelp';
 import PartnerRepliesSwitch from '@/components/PartnerRepliesSwitch';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { RemoveControl } from '../../../components/ConnectionChannels';
+import { canRemoveChannel, removeChannelOf } from '../../../lib/remove-channel';
 import {
+  auth,
   channels as api,
   csvImport,
   smsRegistration,
@@ -944,9 +948,25 @@ function ScoreBadge({ score }: { score: number | undefined }) {
   );
 }
 
+function useIsOrgAdmin() {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    auth
+      .me()
+      .then((r) => setAdmin(r.orgRole === 'org_admin' || r.orgRole === 'org_owner'))
+      .catch(() => setAdmin(false));
+  }, []);
+  return admin;
+}
+
 function useChannelList(spaceId: string | null) {
   const [draft, setDraft] = useState('');
-  const [filters, setFilters] = useState<ChannelFilterValues>(NO_FILTERS);
+  const params = useSearchParams();
+  const [filters, setFilters] = useState<ChannelFilterValues>(() => ({
+    ...NO_FILTERS,
+    platform: params.get('platform') ?? '',
+    connectionId: params.get('connectionId') ?? '',
+  }));
   useEffect(() => {
     const timer = setTimeout(() => setFilters((old) => ({ ...old, q: draft.trim() })), SEARCH_WAIT_MS);
     return () => clearTimeout(timer);
@@ -963,7 +983,7 @@ function useChannelList(spaceId: string | null) {
   return { list, draft, setDraft, filters, setFilters, filtered };
 }
 
-export default function ChannelsPage() {
+function ChannelsContent() {
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
@@ -972,8 +992,12 @@ export default function ChannelsPage() {
   const [help, setHelp] = useState<{ platform: string; connectionIds: string[] } | null>(null);
   const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
   const [repliesError, setRepliesError] = useState('');
+  const [notice, setNotice] = useState('');
+  const isOrgAdmin = useIsOrgAdmin();
   const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
   const { rows, loading } = list;
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => setNotice(''), [filterKey]);
   const reload = () => {
     setReloadKey((k) => k + 1);
     void list.refresh();
@@ -1215,6 +1239,23 @@ export default function ChannelsPage() {
           {repliesError}
         </p>
       )}
+      {notice && (
+        <p role="status" style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 12px' }}>
+          {notice}
+        </p>
+      )}
+      {activeTab === 'channels' && filters.connectionId && (
+        <p style={{ fontSize: 13, margin: '0 0 8px', color: 'var(--color-text-secondary)' }}>
+          Showing this connection's channels in this Space.{' '}
+          <button
+            type="button"
+            onClick={() => setFilters((old) => ({ ...old, platform: '', connectionId: '' }))}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-accent)' }}
+          >
+            Show all
+          </button>
+        </p>
+      )}
       {activeTab === 'channels' && (
         <ChannelFilters
           draft={draft}
@@ -1331,6 +1372,17 @@ export default function ChannelsPage() {
                       <td style={{ padding: '0 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
                           {ch.platform === 'sms' && <SmsBadge reg={smsReg} />}
+                          {isOrgAdmin && canRemoveChannel(ch) && (
+                            <RemoveControl
+                              channel={ch}
+                              onRemove={async (id) => {
+                                const message = await removeChannelOf({ ...ch, id });
+                                setNotice(message);
+                                reload();
+                                return message;
+                              }}
+                            />
+                          )}
                           <button
                             onClick={() => setKitChannelId(ch.id)}
                             className="btn btn-ghost"
@@ -1359,5 +1411,13 @@ export default function ChannelsPage() {
         </div>
       )}
     </PageContainer>
+  );
+}
+
+export default function ChannelsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ChannelsContent />
+    </Suspense>
   );
 }

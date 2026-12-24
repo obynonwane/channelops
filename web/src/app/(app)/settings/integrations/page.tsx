@@ -1,7 +1,7 @@
 'use client';
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
-import ConnectionChannels, { RemoveControl, type ConnectionChannel } from '../../../../components/ConnectionChannels';
+import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
 import { SharedTag } from '../../../../components/SharedTag';
 import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
@@ -37,7 +37,7 @@ type Connection = {
   displayName: string | null;
   status: string;
   createdAt: string;
-  channels?: ConnectionChannel[];
+  channels?: { id: string; disconnectedAt?: string | null | undefined }[];
   channelCount?: number;
   meta?: { connectedViaLink?: boolean };
 };
@@ -315,28 +315,6 @@ export default function IntegrationsPage() {
     openSlackPicker(justConnectedId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
-
-  async function removeSlackChannel(connectionId: string, channelId: string): Promise<string> {
-    const { botLeft } = await connectors.slack.removeChannel(connectionId, channelId);
-    const message = botLeft
-      ? 'Removed. ChannelOps left the channel.'
-      : 'Removed here. Slack would not let ChannelOps leave, so remove the app from that channel in Slack.';
-    setSlackNotice(message);
-    refreshConnections();
-    return message;
-  }
-
-  async function removeTelegramGroup(channelId: string): Promise<string> {
-    const { botLeft, groupShared } = await connectors.telegram.removeChannel(channelId);
-    const message = botLeft
-      ? 'Removed. ChannelOps left the group.'
-      : groupShared
-        ? 'Removed here. Another organisation still uses this group, so the bot stays in it.'
-        : 'Removed here. Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram.';
-    setTgNotice(message);
-    refreshConnections();
-    return message;
-  }
 
   async function disconnectSlack(id: string) {
     try {
@@ -716,7 +694,6 @@ export default function IntegrationsPage() {
           connectHref={`${API_URL}/api/connectors/slack/install${withSpace}`}
           onSync={openSlackPicker}
           syncLabel="Choose channels"
-          removeChannel={removeSlackChannel}
           onDisconnect={disconnectSlack}
           syncing={syncing}
           syncMsg={syncMsg}
@@ -859,17 +836,19 @@ export default function IntegrationsPage() {
               />
 
               {/* Already-connected groups */}
-              {tgConns.map((c) => (
-                <ConnectionChannels
-                  key={c.id}
-                  channels={c.channels}
-                  emptyHint=""
-                  noun="groups"
-                  {...(tgConns.length > 1 && { label: c.name })}
-                  onRemove={removeTelegramGroup}
-                  all={{ platform: 'telegram', connectionId: c.id, total: c.channelCount }}
-                />
-              ))}
+              {tgConns.map((c) =>
+                c.channelCount === 0 ? null : (
+                  <ConnectionChannels
+                    key={c.id}
+                    platform="telegram"
+                    connectionId={c.id}
+                    count={c.channelCount}
+                    noun="groups"
+                    {...(tgConns.length > 1 && { label: c.name })}
+                    needsAttention={c.channels.some((ch) => ch.disconnectedAt)}
+                  />
+                ),
+              )}
 
               {/* Step idle — first CTA */}
               {tgStep === 'idle' && (
@@ -2181,7 +2160,6 @@ type PlatformCardProps = {
   onSync: (id: string) => void;
   syncing: string | null;
   syncLabel?: string;
-  removeChannel?: (connectionId: string, channelId: string) => Promise<string>;
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
@@ -2259,7 +2237,6 @@ function PlatformCard({
   onSync,
   syncing,
   syncLabel,
-  removeChannel,
   syncMsg,
   scopeChecks,
   onDisconnect,
@@ -2356,15 +2333,16 @@ function PlatformCard({
                     </button>
                   </div>
                 )}
-                {conn.channels && (
+                {conn.channelCount === 0 ? (
+                  <p style={{ margin: '4px 0 0 18px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                    No channels yet. Use {syncLabel ?? 'Sync channels'}.
+                  </p>
+                ) : (
                   <ConnectionChannels
-                    channels={conn.channels}
-                    emptyHint={`No channels yet. Use ${syncLabel ?? 'Sync channels'}.`}
-                    {...(conn.channelCount !== undefined &&
-                      (id === 'slack' || id === 'telegram') && {
-                        all: { platform: id, connectionId: conn.id, total: conn.channelCount },
-                      })}
-                    {...(removeChannel && { onRemove: (channelId: string) => removeChannel(conn.id, channelId) })}
+                    platform={id}
+                    connectionId={conn.id}
+                    count={conn.channelCount}
+                    needsAttention={Boolean(conn.channels?.some((c) => c.disconnectedAt))}
                   />
                 )}
               </div>

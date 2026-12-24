@@ -1,106 +1,59 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
-let botLeft = true;
-let groupShared = false;
-let removed = false;
-const calls: string[] = [];
+const slackRemove = vi.fn();
+const telegramRemove = vi.fn();
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(''),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => '/settings/integrations',
-}));
-vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
-}));
-vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: null }) }));
+vi.mock('../lib/api', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../lib/api')>();
+  return {
+    ...original,
+    connectors: {
+      ...original.connectors,
+      slack: { ...original.connectors.slack, removeChannel: (...a: unknown[]) => slackRemove(...a) },
+      telegram: { ...original.connectors.telegram, removeChannel: (...a: unknown[]) => telegramRemove(...a) },
+    },
+  };
+});
 
-vi.stubGlobal(
-  'fetch',
-  vi.fn(async (url: string, init?: { method?: string }) => {
-    calls.push(`${init?.method ?? 'GET'} ${url}`);
-    if (url.endsWith('/telegram/channels/g1/remove')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => {
-          removed = true;
-          return { removed: true, botLeft, groupShared };
-        },
-      };
-    }
-    if (url.includes('/telegram/connections/t1/connected-channels')) {
-      const rows = removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }];
-      return { ok: true, status: 200, json: async () => ({ channels: rows, nextCursor: null, total: rows.length }) };
-    }
-    if (url.endsWith('/telegram/connections')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          connections: [
-            {
-              id: 't1',
-              name: '@bot',
-              channelCount: removed ? 0 : 1,
-              channels: removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }],
-            },
-          ],
-        }),
-      };
-    }
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ connections: [], channels: [], groups: [], request: null }),
-      text: async () => '',
-    };
-  }),
-);
+import { canRemoveChannel, removeChannelOf } from '../lib/remove-channel';
 
-import IntegrationsPage from '../app/(app)/settings/integrations/page';
+const group = { id: 'g1', platform: 'telegram' };
 
 beforeEach(() => {
-  botLeft = true;
-  groupShared = false;
-  removed = false;
-  calls.length = 0;
+  slackRemove.mockReset();
+  telegramRemove.mockReset();
 });
 
 describe('removing a Telegram group', () => {
-  it('asks first, then removes the group and says the bot left', async () => {
-    render(<IntegrationsPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
-    expect(calls.some((c) => c.includes('/remove'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
-    await screen.findByText('Removed. ChannelOps left the group.');
-    expect(calls.some((c) => c.startsWith('POST') && c.endsWith('/telegram/channels/g1/remove'))).toBe(true);
+  it('says the bot left', async () => {
+    telegramRemove.mockResolvedValue({ removed: true, botLeft: true, groupShared: false });
+    expect(await removeChannelOf(group)).toBe('Removed. ChannelOps left the group.');
+    expect(telegramRemove).toHaveBeenCalledWith('g1');
   });
 
   it('tells the owner to remove the bot in Telegram when it could not leave', async () => {
-    botLeft = false;
-    render(<IntegrationsPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram/),
-      ).toBeTruthy(),
-    );
+    telegramRemove.mockResolvedValue({ removed: true, botLeft: false, groupShared: false });
+    expect(await removeChannelOf(group)).toMatch(/Telegram would not let ChannelOps leave/);
+  });
+
+  it('says the bot stays when another organisation also uses the group', async () => {
+    telegramRemove.mockResolvedValue({ removed: true, botLeft: false, groupShared: true });
+    expect(await removeChannelOf(group)).toMatch(/another organisation still uses this group, so the bot stays/i);
   });
 });
 
-describe('removing a group another organisation also uses', () => {
-  it('says the bot stays, and the message survives the group leaving the list', async () => {
-    botLeft = false;
-    groupShared = true;
-    render(<IntegrationsPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /groups? ▸/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
-    await screen.findByText(/another organisation still uses this group, so the bot stays/i);
+describe('removing a Slack channel', () => {
+  it('removes it through its own connection', async () => {
+    slackRemove.mockResolvedValue({ botLeft: true });
+    const message = await removeChannelOf({ id: 'c9', platform: 'slack', platformConnectionId: 'conn-1' });
+    expect(slackRemove).toHaveBeenCalledWith('conn-1', 'c9');
+    expect(message).toBe('Removed. ChannelOps left the channel.');
+  });
+
+  it('can be removed only for Slack and Telegram', () => {
+    expect(canRemoveChannel({ platform: 'slack', platformConnectionId: 'c' })).toBe(true);
+    expect(canRemoveChannel({ platform: 'slack' })).toBe(false);
+    expect(canRemoveChannel({ platform: 'telegram' })).toBe(true);
+    expect(canRemoveChannel({ platform: 'discord' })).toBe(false);
   });
 });
