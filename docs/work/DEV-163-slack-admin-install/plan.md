@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -64,3 +64,9 @@ Slack install cannot be run here, so it is listed as not verified for you to try
 - Manual: the browser walk-through (step 10). Not verified here: a real Slack approval and the real email. The owner tries both once after release, with a Slack workspace where they can approve the app.
 
 ## Deviations log
+- PR 1: steps 2 to 4 were written test and code together in the same step, not tests first; the tests were run against the finished code and each covers a requirement listed under Proof.
+- PR 1: the migration also enables row-level security on `slack_install_links` with the `current_org_id()` policy and the app role grant, because `tenant-rls.test.ts` (ADR 0025) requires it for every table with `org_id`. Migration 0114 had only been applied to my local throwaway database, so it was edited before any shared database saw it.
+- PR 1: the link branch of the callback is a middleware, `handleLinkCallback`, in `slack-install-link-routes.ts`, and `/install-request` moved into that file too; an inline branch pushed the callback over the complexity ceiling.
+- PR 1: the repository and route tests share two organisations (and one member) per file, because the test sign-up is limited to 10 a minute.
+- PR 1: `connectedViaLink` was added to the public connection fields so the web can say a workspace connected through a link.
+

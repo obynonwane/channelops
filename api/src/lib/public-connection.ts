@@ -23,6 +23,7 @@ const PUBLIC_META = [
   'fromNumber',
   'authType',
   'expiresAt',
+  'connectedViaLink',
 ] as const;
 
 /** A connection as a client may see it: its meta reduced to what the screen shows, never a credential, even encrypted. */

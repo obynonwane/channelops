@@ -346,7 +346,7 @@ export function slackInstallRequestEmail(opts: {
     heading: `Please install ${appName()} in Slack`,
     body: `
 <p style="margin:0 0 16px;"><strong>${esc(opts.senderName)}</strong> asked you to install the ${esc(appName())} app in <strong>${where}</strong>.</p>
-<p style="margin:0 0 20px;">Only a Slack workspace admin can finish this step.</p>`,
+<p style="margin:0 0 20px;">Only a Slack workspace admin can finish this step. You do not need a ChannelOps account. The link works once and for 7 days.</p>`,
     cta: { label: `Install ${appName()} for Slack`, url: opts.installUrl },
     footerText: `You received this because ${opts.senderName} entered your email address.`,
   });
