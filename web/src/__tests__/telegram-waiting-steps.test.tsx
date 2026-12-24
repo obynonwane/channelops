@@ -62,6 +62,8 @@ describe('TelegramWaitingSteps', () => {
     expect(sent).toContain('https://t.me/channelops_bot?startgroup=abc123');
     expect(sent).toContain('/connect abc123');
     expect(sent).toContain('admin');
+    expect(sent).toMatch(/phone or a computer/);
+    expect(sent).toMatch(/Add Admin/);
     await waitFor(() => expect(screen.getByText('Message copied')).toBeTruthy());
     expect(screen.getByText('Copy')).toBeTruthy();
     fireEvent.click(screen.getByText('Copy'));
@@ -75,7 +77,16 @@ describe('TelegramWaitingSteps', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const sent = String(writeText.mock.calls[0]?.[0]);
     expect(sent).not.toContain('(@');
-    expect(sent).toContain('Edit > Administrators');
+    expect(sent).toMatch(/Administrators/);
+    expect(sent.match(/\[group name\]/g)).toHaveLength(2);
+    expect(sent).not.toContain('broadcast');
+  });
+
+  it('does not tie the steps to a phone', () => {
+    renderSteps();
+    expect(screen.getByText('Pick one of these:')).toBeTruthy();
+    expect(screen.getByText(/They do the steps in their own Telegram/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/on your phone|on their phone/);
   });
 
   it('says who can add the bot and who can make it an admin', () => {
