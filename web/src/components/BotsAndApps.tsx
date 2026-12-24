@@ -282,7 +282,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
     { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },
     ...(bot.shared ? [] : [{ key: 'delete', label: 'Delete…', danger: true, onSelect: () => setPanel('delete') }]),
   ];
-  const count = bot.status === 'pending' ? 'Waiting for you to install it' : countOf(bot.channelCount, noun);
+  const count = bot.status === 'pending' ? '' : countOf(bot.channelCount, noun);
   return (
     <li className="rounded-xl p-4" style={box}>
       <div className="flex items-center justify-between gap-3">

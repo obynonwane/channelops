@@ -1,31 +1,48 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export type ManageItem = { key: string; label: string; danger?: boolean; onSelect: () => void };
 
-/** One button that opens a short list of actions. Closes on a pick, a click elsewhere, or Escape. */
+/** One button that opens a short list of actions. Arrow keys move, Escape closes and returns to the button. */
 export default function ManageMenu({ items, label = 'Manage' }: { items: ManageItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  const entries = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
 
   useEffect(() => {
     if (!open) return;
+    entries()[0]?.focus();
     const away = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', escape);
-    };
+    return () => document.removeEventListener('mousedown', away);
   }, [open]);
 
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (!open) return;
+    const all = entries();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const move = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (e.key === 'Escape') close();
+    else if (move !== undefined) {
+      e.preventDefault();
+      all[(move + all.length) % all.length]?.focus();
+    }
+  }
+
   return (
-    <div ref={root} style={{ position: 'relative' }}>
+    <div ref={root} style={{ position: 'relative' }} onKeyDown={onKeyDown}>
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -42,6 +59,7 @@ export default function ManageMenu({ items, label = 'Manage' }: { items: ManageI
       {open && (
         <ul
           role="menu"
+          className="shadow-lg"
           style={{
             position: 'absolute',
             right: 0,
@@ -52,7 +70,6 @@ export default function ManageMenu({ items, label = 'Manage' }: { items: ManageI
             borderRadius: 10,
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
           }}
         >
           {items.map((item) => (
@@ -61,11 +78,11 @@ export default function ManageMenu({ items, label = 'Manage' }: { items: ManageI
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setOpen(false);
+                  close();
                   item.onSelect();
                 }}
                 className="w-full text-left text-sm rounded-md px-3 py-2 hover:bg-slate-50"
-                style={{ color: item.danger ? 'var(--color-error, #dc2626)' : 'var(--color-text)' }}
+                style={{ color: item.danger ? 'var(--color-error)' : 'var(--color-text)' }}
               >
                 {item.label}
               </button>

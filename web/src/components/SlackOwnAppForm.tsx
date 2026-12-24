@@ -9,7 +9,6 @@ import { connectionsApi, slackAppInstallUrl, type OwnSlackAppSaved } from '../li
 const muted = { color: 'var(--color-text-secondary)' } as const;
 const field = 'w-full rounded-lg px-3 py-2 text-sm';
 const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
-const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 
 const FIELDS = [
   { key: 'name', label: 'Name for this app here', type: 'text', max: 64 },

@@ -20,11 +20,32 @@ describe('ManageMenu', () => {
     render(<ManageMenu items={[{ key: 'a', label: 'Do it', onSelect: () => {} }]} />);
     const open = () => fireEvent.click(screen.getByRole('button', { name: /Manage/ }));
     open();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     open();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('ManageMenu keyboard', () => {
+  const two = [
+    { key: 'a', label: 'First', onSelect: () => {} },
+    { key: 'b', label: 'Second', onSelect: () => {} },
+  ];
+
+  it('focuses the first item, moves with the arrow keys and returns to the button on Escape', () => {
+    render(<ManageMenu items={two} />);
+    const button = screen.getByRole('button', { name: /Manage/ });
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'First' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Second' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'First' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 });
 
@@ -42,7 +63,7 @@ describe('CopyField', () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } });
     render(<CopyField label="Redirect URL" value="v" />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    await Promise.resolve();
+    await waitFor(() => expect(screen.getByText(/Could not copy/)).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 });

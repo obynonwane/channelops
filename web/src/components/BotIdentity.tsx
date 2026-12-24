@@ -48,10 +48,10 @@ export default function BotIdentity({ bot, count }: { bot: BotConnection; count:
           {bot.shared && <Pill kind="shared" />}
           {bot.status === 'pending' && <Pill kind="waiting" />}
           {bot.status === 'active' && !bot.shared && <Pill kind="ready" text="Ready" />}
+          {bot.status !== 'active' && bot.status !== 'pending' && <Pill kind="waiting" text="Needs attention" />}
         </p>
         <p className="text-xs truncate" style={{ color: 'var(--color-text-secondary)' }}>
-          {bot.name !== title && `${bot.name} · `}
-          {count}
+          {[bot.name !== title ? bot.name : '', count].filter(Boolean).join(' · ')}
           {bot.look.description ? ` · ${bot.look.description}` : ''}
         </p>
       </div>
