@@ -64,6 +64,18 @@ describe('TelegramWaitingSteps', () => {
     expect(sent).toContain('admin');
     await waitFor(() => expect(screen.getByText('Message copied')).toBeTruthy());
     expect(screen.getByText('Copy')).toBeTruthy();
+    fireEvent.click(screen.getByText('Copy'));
+    await waitFor(() => expect(screen.getByText('Copied')).toBeTruthy());
+    expect(screen.getByText('Copy message')).toBeTruthy();
+  });
+
+  it('leaves the bot name out of the admin message when it is not known', async () => {
+    renderSteps({ botUsername: '' });
+    fireEvent.click(screen.getByText('Copy message'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const sent = String(writeText.mock.calls[0]?.[0]);
+    expect(sent).not.toContain('(@');
+    expect(sent).toContain('Edit > Administrators');
   });
 
   it('says who can add the bot and who can make it an admin', () => {
@@ -102,6 +114,11 @@ describe('TelegramWaitingSteps', () => {
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns that Retry makes the code already sent stop working', () => {
+    renderSteps({ showHelp: true });
+    expect(screen.getByText(/one you already sent stops working/)).toBeTruthy();
   });
 
   it('says the code lasts 24 hours, not that it works once', () => {

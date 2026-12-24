@@ -12,12 +12,13 @@ interface Props {
 }
 
 function messageForAdmin(botUsername: string, link: string, connectLine: string) {
+  const bot = botUsername ? `ChannelOps bot (@${botUsername})` : 'ChannelOps bot';
   return [
-    `Hi, please connect our ChannelOps bot (@${botUsername}) to our Telegram group. It takes a minute on your phone.`,
+    `Hi, please connect our ${bot} to our Telegram group (not a broadcast channel). It takes a minute on your phone.`,
     `1. Open this link and pick our group: ${link}`,
-    '2. Make the bot an admin of the group (group name > Administrators > Add Admin).',
-    `If the bot is already in the group, just send this message in the group instead: ${connectLine}`,
-    'The link and code work for 24 hours. Please do not share them.',
+    '2. Make the bot an admin: open the group, tap its name, then Edit > Administrators > Add Admin, and choose the bot.',
+    `If the bot is already in the group, send this message in the group instead: ${connectLine}`,
+    'The link and code work for 24 hours. Only use them for our group and please do not forward them.',
   ].join('\n');
 }
 
@@ -119,12 +120,18 @@ export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, 
           <p className="text-slate-600 font-medium">Still not detected?</p>
           <ul className="text-slate-500 space-y-1 list-disc list-inside leading-relaxed">
             <li>
-              Make sure the bot is an <strong className="text-slate-600">admin</strong> of the group. Only a group admin
+              Add the bot with our link, or send the /connect message in the group. Adding it from Telegram&apos;s
+              add-member screen is not enough
+            </li>
+            <li>
+              If the bot cannot post, make it an <strong className="text-slate-600">admin</strong>. Only a group admin
               can do that, so ask one if you are not an admin
             </li>
-            <li>If the bot was added from Telegram&apos;s add-member screen, send the /connect message in the group</li>
             <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
-            <li>The code lasts 24 hours. If the message is refused, click Retry for a new code</li>
+            <li>
+              The code lasts 24 hours. Retry gives a new code and the one you already sent stops working, so use it only
+              if the message was refused
+            </li>
           </ul>
           <div className="flex items-center gap-3 pt-1">
             <button onClick={onRetry} className="text-[var(--color-brand)] text-xs font-medium hover:underline">
