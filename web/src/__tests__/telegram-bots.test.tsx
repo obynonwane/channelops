@@ -72,6 +72,18 @@ describe('Your Telegram bots', () => {
     expect(screen.getAllByRole('menuitem', { name: 'Delete…' })).toHaveLength(1);
   });
 
+  it('links each ready bot with groups to its groups on the Channels page, and no pending or empty one', async () => {
+    lists([
+      bot('acme', { channelCount: 3 }),
+      bot('empty', { channelCount: 0 }),
+      bot('wait', { channelCount: 2, status: 'pending' }),
+    ]);
+    render(<TelegramBots />);
+    const links = await screen.findAllByRole('link', { name: /Manage groups/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute('href')).toBe('/channels?platform=telegram&connectionId=acme');
+  });
+
   it('saves a look', async () => {
     lists([bot('acme')]);
     api.saveLook.mockResolvedValue({ ok: true });

@@ -30,24 +30,33 @@ export default function ChannelEnvAndAudience({ env, onEnvChange, audienceNames,
   const name = useId();
   return (
     <div className="space-y-3 text-sm">
-      <fieldset className="space-y-1">
-        <legend className="text-slate-600 mb-1">Live or Test?</legend>
-        {OPTIONS.map((o) => (
-          <label key={o.value} className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name={name}
-              value={o.value}
-              checked={env === o.value}
-              onChange={() => onEnvChange(o.value)}
-              className="mt-1"
-            />
-            <span>
-              <span className="font-semibold text-slate-800">{o.title}</span>{' '}
-              <span className="text-slate-600">{o.hint}</span>
-            </span>
-          </label>
-        ))}
+      <fieldset>
+        <legend className="text-slate-600 mb-2">Live or Test?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {OPTIONS.map((o) => (
+            <label
+              key={o.value}
+              className="flex items-start gap-2 cursor-pointer rounded-lg p-3"
+              style={{
+                border: `1px solid ${env === o.value ? 'var(--color-accent)' : 'var(--color-border)'}`,
+                background: env === o.value ? 'var(--color-surface-subtle)' : 'var(--color-surface)',
+              }}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.value}
+                checked={env === o.value}
+                onChange={() => onEnvChange(o.value)}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-semibold text-slate-800 block">{o.title}</span>
+                <span className="text-slate-600">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
       </fieldset>
       {env === 'live' && <AudiencePicker value={audienceNames} onChange={onAudienceNamesChange} />}
     </div>
