@@ -13,10 +13,10 @@ const WORDS = {
 const STATUS = {
   pending: {
     label: 'We are on it',
-    color: '#92400E',
+    color: 'var(--color-warning-text, #92400E)',
     bg: 'var(--color-warning-light)',
   },
-  fulfilled: { label: 'Ready', color: '#166534', bg: 'var(--color-success-light)' },
+  fulfilled: { label: 'Ready', color: 'var(--color-success-text, #166534)', bg: 'var(--color-success-light)' },
   rejected: { label: 'Not possible', color: 'var(--color-error)', bg: 'var(--color-error-light)' },
 } as const;
 
@@ -168,8 +168,11 @@ export default function AskUs({ platform, onChanged }: { platform: Platform; onC
   const load = useCallback(() => {
     managedBots
       .myRequests()
-      .then((r) => setRequests(r.requests.filter((x) => x.platform === platform && x.status !== 'cancelled')))
-      .catch(() => setRequests([]));
+      .then((r) => {
+        setError('');
+        setRequests(r.requests.filter((x) => x.platform === platform && x.status !== 'cancelled'));
+      })
+      .catch(() => setError('We could not load your requests. Refresh the page to try again.'));
   }, [platform]);
   useEffect(load, [load]);
 

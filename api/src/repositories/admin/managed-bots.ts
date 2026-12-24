@@ -37,7 +37,7 @@ export async function markManagedBotRequestFulfilled(
   id: string,
   data: { encryptedToken: string | null; channelId: string | null; adminNotes: string },
 ) {
-  await db
+  const rows = await db
     .update(managedBotRequests)
     .set({
       status: 'fulfilled',
@@ -47,12 +47,16 @@ export async function markManagedBotRequestFulfilled(
       fulfilledAt: new Date(),
       updatedAt: new Date(),
     })
-    .where(eq(managedBotRequests.id, id));
+    .where(and(eq(managedBotRequests.id, id), eq(managedBotRequests.status, 'pending')))
+    .returning({ id: managedBotRequests.id });
+  return rows.length > 0;
 }
 
 export async function markManagedBotRequestRejected(db: Db, id: string, adminNotes: string) {
-  await db
+  const rows = await db
     .update(managedBotRequests)
     .set({ status: 'rejected', adminNotes, fulfilledAt: new Date(), updatedAt: new Date() })
-    .where(eq(managedBotRequests.id, id));
+    .where(and(eq(managedBotRequests.id, id), eq(managedBotRequests.status, 'pending')))
+    .returning({ id: managedBotRequests.id });
+  return rows.length > 0;
 }

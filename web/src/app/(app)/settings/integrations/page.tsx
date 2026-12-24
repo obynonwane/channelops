@@ -191,8 +191,6 @@ export default function IntegrationsPage() {
   const [tgCustomError, setTgCustomError] = useState('');
   const [tgCustomDone, setTgCustomDone] = useState('');
 
-  // Telegram — managed bot request
-
   // Slack channel picker (shown after OAuth callback)
   const [slackPickerConn, setSlackPickerConn] = useState<string | null>(null);
   const [slackPickerFailed, setSlackPickerFailed] = useState(false);

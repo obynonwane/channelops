@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
-import { RequestCard, type BotRequest } from './request-card';
+import { plainError, RequestCard, type BotRequest } from './request-card';
 
 type Tab = 'pending' | 'all';
 
@@ -12,21 +12,24 @@ export default function BotRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await adminFetch<{ requests: BotRequest[] }>(`/admin/managed-requests?status=${tab}`);
-      setRequests(data.requests);
-      setError('');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load the requests.');
-    }
-    setLoading(false);
-  }, [tab]);
+  const [reload, setReload] = useState(0);
+  const load = useCallback(() => setReload((n) => n + 1), []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let stale = false;
+    setLoading(true);
+    adminFetch<{ requests: BotRequest[] }>(`/admin/managed-requests?status=${tab}`)
+      .then((data) => {
+        if (stale) return;
+        setRequests(data.requests);
+        setError('');
+      })
+      .catch((e) => !stale && setError(plainError(e, 'Could not load the requests.')))
+      .finally(() => !stale && setLoading(false));
+    return () => {
+      stale = true;
+    };
+  }, [tab, reload]);
 
   return (
     <div style={{ maxWidth: 760 }}>

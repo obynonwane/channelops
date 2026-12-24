@@ -23,6 +23,17 @@ const STATUS: Record<string, { bg: string; color: string; label: string }> = {
   cancelled: { bg: '#F3F4F6', color: '#6B7280', label: 'Cancelled' },
 };
 
+export function plainError(e: unknown, fallback: string): string {
+  const text = e instanceof Error ? e.message : '';
+  try {
+    const parsed = JSON.parse(text) as { error?: unknown };
+    if (typeof parsed.error === 'string') return parsed.error;
+  } catch {
+    if (text && !text.startsWith('{')) return text;
+  }
+  return fallback;
+}
+
 const input = {
   width: '100%',
   padding: '8px 10px',
@@ -92,7 +103,7 @@ function FulfilForm({ request, onDone }: { request: BotRequest; onDone: () => vo
       await adminFetch(`/admin/managed-requests/${request.id}/fulfil`, { method: 'POST', body: JSON.stringify(body) });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not finish this request.');
+      setError(plainError(e, 'Could not finish this request.'));
     }
     setBusy(false);
   }
@@ -130,8 +141,11 @@ function FulfilForm({ request, onDone }: { request: BotRequest; onDone: () => vo
 function RejectForm({ request, onDone }: { request: BotRequest; onDone: () => void }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (busy) return;
+    setBusy(true);
     setError('');
     try {
       await adminFetch(`/admin/managed-requests/${request.id}/reject`, {
@@ -140,8 +154,9 @@ function RejectForm({ request, onDone }: { request: BotRequest; onDone: () => vo
       });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reject this request.');
+      setError(plainError(e, 'Could not reject this request.'));
     }
+    setBusy(false);
   }
 
   return (
@@ -153,7 +168,7 @@ function RejectForm({ request, onDone }: { request: BotRequest; onDone: () => vo
       {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
       <button
         type="button"
-        disabled={!reason.trim()}
+        disabled={!reason.trim() || busy}
         onClick={submit}
         style={{ ...button, background: '#991B1B', color: '#fff', opacity: reason.trim() ? 1 : 0.5 }}
       >

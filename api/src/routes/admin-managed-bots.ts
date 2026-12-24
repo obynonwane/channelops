@@ -55,7 +55,7 @@ adminManagedBotsRoute.post(
     const db = getDb();
     const request = await getPendingManagedBotRequestForStaff(db, c.req.param('id'));
     if (!request) return c.json({ error: NOT_FOUND }, 404);
-    await rejectRequest(db, request, c.req.valid('json').adminNotes);
+    if (!(await rejectRequest(db, request, c.req.valid('json').adminNotes))) return c.json({ error: NOT_FOUND }, 404);
     return c.json({ ok: true });
   },
 );

@@ -57,6 +57,8 @@ beforeEach(() => {
   createConn.mockResolvedValue({ id: 'conn-1' });
   saveSlack.mockResolvedValue({ connectionId: 'conn-2' });
   register.mockResolvedValue(undefined);
+  markFulfilled.mockResolvedValue(true);
+  markRejected.mockResolvedValue(true);
   send.mockResolvedValue(undefined);
 });
 
@@ -121,5 +123,37 @@ describe('reject', () => {
 
   it('needs a reason', async () => {
     expect((await post('reject', { adminNotes: '' })).status).toBe(400);
+  });
+});
+
+describe('two staff finishing the same request', () => {
+  it('removes the Slack app again and says so when the request was already taken', async () => {
+    getPending.mockResolvedValue(slack);
+    markFulfilled.mockResolvedValue(false);
+    const res = await post('fulfil', keys);
+    expect(res.status).toBe(409);
+    expect(deleteConn).toHaveBeenCalledWith({}, 'conn-2', 'org-1');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('removes the Telegram bot again when the request was already taken', async () => {
+    markFulfilled.mockResolvedValue(false);
+    const res = await post('fulfil', { platform: 'telegram', botToken: '1234567890:ABCDefghIJKL' });
+    expect(res.status).toBe(409);
+    expect(deleteConn).toHaveBeenCalledWith({}, 'conn-1', 'org-1');
+  });
+
+  it('does not email when a reject lost the race', async () => {
+    getPending.mockResolvedValue(slack);
+    markRejected.mockResolvedValue(false);
+    expect((await post('reject', { adminNotes: 'No' })).status).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('says Telegram could not be reached instead of failing', async () => {
+    fetchMock.mockRejectedValue(new Error('timeout'));
+    const res = await post('fulfil', { platform: 'telegram', botToken: '1234567890:ABCDefghIJKL' });
+    expect(res.status).toBe(502);
+    expect(createConn).not.toHaveBeenCalled();
   });
 });

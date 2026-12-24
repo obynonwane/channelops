@@ -9,15 +9,8 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireConnectorAdmin } from '../middleware/space-access.js';
-import { getOrg } from '../repositories/orgs.js';
-import { getUserContact } from '../repositories/users.js';
-import {
-  cancelPendingManagedBotRequest,
-  createManagedBotRequest,
-  listManagedBotRequests,
-  listPendingManagedBotRequests,
-} from '../repositories/managed-bot-requests.js';
-import { sendEmail } from '../services/mailer.js';
+import { cancelPendingManagedBotRequest, listManagedBotRequests } from '../repositories/managed-bot-requests.js';
+import { createRequest } from '../services/managed-bot-requests.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const managedBotsRoute = new Hono<HonoEnv>();
@@ -44,65 +37,20 @@ const requestSchema = z.discriminatedUnion('platform', [
   }),
 ]);
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-async function tellStaff(o: {
-  orgId: string;
-  userId: string;
-  platform: string;
-  name: string;
-  username: string;
-  notes: string;
-}) {
-  const { orgId, userId, platform, name, username, notes } = o;
-  const adminEmail = process.env['ADMIN_NOTIFY_EMAIL'];
-  if (!adminEmail) return;
-  const db = getDb();
-  const [user, org] = await Promise.all([getUserContact(db, orgId, userId), getOrg(db, orgId)]);
-  const what = platform === 'slack' ? 'Slack app' : 'Telegram bot';
-  sendEmail({
-    to: adminEmail,
-    subject: `New ${what} request — ${org?.name ?? orgId}`,
-    text: [
-      `Org: ${org?.name ?? orgId} (${orgId})`,
-      `Requested by: ${user?.name ?? ''} <${user?.email ?? ''}>`,
-      `Name: ${name}`,
-      username ? `Username: @${username}` : '',
-      notes ? `Notes: ${notes}` : '',
-      '',
-      `Fulfil in the admin app → Bot and app requests`,
-    ]
-      .filter(Boolean)
-      .join('\n'),
-    html: '',
-  }).catch(() => {});
-}
-
 managedBotsRoute.post('/request', orgContext, requireConnectorAdmin, zValidator('json', requestSchema), async (c) => {
-  const orgId = c.get('orgId');
   const body = c.req.valid('json');
-  const db = getDb();
-  const open = await listPendingManagedBotRequests(db, orgId);
-  if (open.some((r) => r.platform === body.platform && sameName(r.botDisplayName, body.botDisplayName))) {
-    return c.json({ error: 'You already asked for one with this name. We will be in touch soon.' }, 409);
-  }
-  const username = body.platform === 'telegram' ? body.botUsername.toLowerCase() : '';
-  const created = await createManagedBotRequest(db, {
-    orgId,
-    platform: body.platform,
-    botDisplayName: body.botDisplayName,
-    botUsername: username,
-    notes: body.notes,
-  });
-  await tellStaff({
-    orgId,
+  const created = await createRequest(getDb(), {
+    orgId: c.get('orgId'),
     userId: c.get('userId'),
     platform: body.platform,
     name: body.botDisplayName,
-    username,
+    username: body.platform === 'telegram' ? body.botUsername.toLowerCase() : '',
     notes: body.notes,
   });
-  return c.json({ ok: true, requestId: created!.id }, 201);
+  if (created === 'duplicate') {
+    return c.json({ error: 'You already asked for one with this name. We will be in touch soon.' }, 409);
+  }
+  return c.json({ ok: true, requestId: created.id }, 201);
 });
 
 managedBotsRoute.get('/my-requests', orgContext, async (c) => {

@@ -6,6 +6,9 @@ import {
   markManagedBotRequestFulfilled,
   markManagedBotRequestRejected,
 } from '../repositories/admin/managed-bots.js';
+import { createManagedBotRequest, listPendingManagedBotRequests } from '../repositories/managed-bot-requests.js';
+import { getOrg } from '../repositories/orgs.js';
+import { getUserContact } from '../repositories/users.js';
 import { createPlatformConnection, deletePlatformConnection } from '../repositories/platform-connections.js';
 import { sendEmail } from './mailer.js';
 import { saveOwnSlackApp } from './slack-own-app.js';
@@ -13,7 +16,7 @@ import { customBotMeta, newWebhookSecret, registerCustomBotWebhook } from './tel
 
 type Request = { id: string; orgId: string; platform: string; botDisplayName: string; botUsername: string };
 export type Outcome =
-  { ok: true; connectionId: string; botUsername?: string } | { ok: false; status: 400 | 502; error: string };
+  { ok: true; connectionId: string; botUsername?: string } | { ok: false; status: 400 | 409 | 502; error: string };
 
 export type SlackKeys = { clientId: string; clientSecret: string; signingSecret: string };
 
@@ -33,11 +36,17 @@ async function tellCustomer(db: Db, orgId: string, subject: string, lines: strin
 
 const noteLine = (adminNotes: string) => (adminNotes ? [`Note from our team: ${adminNotes}`, ''] : []);
 
-async function telegramUsername(botToken: string): Promise<string | null> {
-  const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-  const data = (await res.json()) as Record<string, unknown>;
-  if (!data['ok']) return null;
-  return String((data['result'] as Record<string, unknown>)['username'] ?? '');
+const ALREADY_DONE: Outcome = { ok: false, status: 409, error: 'This request was already dealt with.' };
+
+async function telegramUsername(botToken: string): Promise<string | null | 'unreachable'> {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
+    const data = (await res.json()) as Record<string, unknown>;
+    if (!data['ok']) return null;
+    return String((data['result'] as Record<string, unknown>)['username'] ?? '');
+  } catch {
+    return 'unreachable';
+  }
 }
 
 export async function fulfilTelegramRequest(
@@ -47,6 +56,7 @@ export async function fulfilTelegramRequest(
   adminNotes: string,
 ): Promise<Outcome> {
   const username = await telegramUsername(botToken);
+  if (username === 'unreachable') return { ok: false, status: 502, error: 'Could not reach Telegram. Try again.' };
   if (username === null) return { ok: false, status: 400, error: 'Invalid bot token — Telegram rejected it' };
   const secret = newWebhookSecret();
   const conn = await createPlatformConnection(db, {
@@ -65,11 +75,15 @@ export async function fulfilTelegramRequest(
     await deletePlatformConnection(db, conn.id, request.orgId);
     return { ok: false, status: 502, error: (err as Error).message };
   }
-  await markManagedBotRequestFulfilled(db, request.id, {
+  const claimed = await markManagedBotRequestFulfilled(db, request.id, {
     encryptedToken: encryptSecret(botToken),
     channelId: null,
     adminNotes,
   });
+  if (!claimed) {
+    await deletePlatformConnection(db, conn.id, request.orgId);
+    return ALREADY_DONE;
+  }
   await tellCustomer(db, request.orgId, `Your Telegram bot @${username} is ready`, [
     'Your custom Telegram bot is set up and ready to use.',
     '',
@@ -90,7 +104,15 @@ export async function fulfilSlackRequest(
   adminNotes: string,
 ): Promise<Outcome> {
   const saved = await saveOwnSlackApp(db, request.orgId, { name: request.botDisplayName, ...keys });
-  await markManagedBotRequestFulfilled(db, request.id, { encryptedToken: null, channelId: null, adminNotes });
+  const claimed = await markManagedBotRequestFulfilled(db, request.id, {
+    encryptedToken: null,
+    channelId: null,
+    adminNotes,
+  });
+  if (!claimed) {
+    await deletePlatformConnection(db, saved.connectionId, request.orgId);
+    return ALREADY_DONE;
+  }
   await tellCustomer(db, request.orgId, `Your Slack app ${request.botDisplayName} is ready to install`, [
     'We made your Slack app. One step is left: install it in your workspace.',
     '',
@@ -102,8 +124,8 @@ export async function fulfilSlackRequest(
   return { ok: true, connectionId: saved.connectionId };
 }
 
-export async function rejectRequest(db: Db, request: Request, adminNotes: string): Promise<void> {
-  await markManagedBotRequestRejected(db, request.id, adminNotes);
+export async function rejectRequest(db: Db, request: Request, adminNotes: string): Promise<boolean> {
+  if (!(await markManagedBotRequestRejected(db, request.id, adminNotes))) return false;
   const what = request.platform === 'slack' ? 'Slack app' : 'bot';
   await tellCustomer(db, request.orgId, `Update on your ${what} request`, [
     `We weren't able to set up your requested ${what} (${request.botUsername ? `@${request.botUsername}` : request.botDisplayName}) at this time.`,
@@ -112,6 +134,7 @@ export async function rejectRequest(db: Db, request: Request, adminNotes: string
     '',
     'Please contact support if you have questions.',
   ]);
+  return true;
 }
 
 export type FulfilInput =
@@ -122,4 +145,52 @@ export function fulfilRequest(db: Db, request: Request, input: FulfilInput): Pro
   if (input.platform === 'telegram') return fulfilTelegramRequest(db, request, input.botToken, input.adminNotes);
   const keys = { clientId: input.clientId, clientSecret: input.clientSecret, signingSecret: input.signingSecret };
   return fulfilSlackRequest(db, request, keys, input.adminNotes);
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+type NewRequest = {
+  orgId: string;
+  userId: string;
+  platform: 'telegram' | 'slack';
+  name: string;
+  username: string;
+  notes: string;
+};
+
+async function tellStaff(db: Db, r: NewRequest) {
+  const adminEmail = process.env['ADMIN_NOTIFY_EMAIL'];
+  if (!adminEmail) return;
+  const [user, org] = await Promise.all([getUserContact(db, r.orgId, r.userId), getOrg(db, r.orgId)]);
+  sendEmail({
+    to: adminEmail,
+    subject: `New ${r.platform === 'slack' ? 'Slack app' : 'Telegram bot'} request — ${org?.name ?? r.orgId}`,
+    text: [
+      `Org: ${org?.name ?? r.orgId} (${r.orgId})`,
+      `Requested by: ${user?.name ?? ''} <${user?.email ?? ''}>`,
+      `Name: ${r.name}`,
+      r.username ? `Username: @${r.username}` : '',
+      r.notes ? `Notes: ${r.notes}` : '',
+      '',
+      'Fulfil in the admin app → Bot and app requests',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    html: '',
+  }).catch(() => {});
+}
+
+/** Several requests can be open; the same name on the same platform cannot be asked for twice. */
+export async function createRequest(db: Db, r: NewRequest): Promise<'duplicate' | { id: string }> {
+  const open = await listPendingManagedBotRequests(db, r.orgId);
+  if (open.some((o) => o.platform === r.platform && sameName(o.botDisplayName, r.name))) return 'duplicate';
+  const created = await createManagedBotRequest(db, {
+    orgId: r.orgId,
+    platform: r.platform,
+    botDisplayName: r.name,
+    botUsername: r.username,
+    notes: r.notes,
+  });
+  await tellStaff(db, r);
+  return { id: created!.id };
 }
