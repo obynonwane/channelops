@@ -307,15 +307,17 @@ describe('disconnecting', () => {
     expect(((await res.json()) as { error: string }).error).toContain('ChannelOps bot');
   });
 
-  it('reconnects on the same connection, with its groups, and a new webhook secret', async () => {
+  it('connecting another bot adds a second connection and leaves the first one and its groups alone', async () => {
     telegramCalls.length = 0;
     const res = await connect('999222:SECOND-OWN-TOKEN');
     expect(res.status).toBe(201);
-    expect(((await res.json()) as { connectionId: string }).connectionId).toBe(connectionId);
+    const newId = ((await res.json()) as { connectionId: string }).connectionId;
+    expect(newId).not.toBe(connectionId);
     expect(await channelCount()).toBe(1);
     const secret = String(callsTo('/setWebhook')[0]?.body['secret_token']);
     expect(secret).not.toBe(webhookSecret);
-    expect((await toWebhook(connectionId, secret, groupMessage('hi'))).status).toBe(200);
+    expect((await toWebhook(newId, secret, groupMessage('hi'))).status).toBe(200);
+    connectionId = newId;
     webhookSecret = secret;
   });
 

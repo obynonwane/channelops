@@ -1,0 +1,77 @@
+---
+stage: plan
+status: in-progress
+spec: ./spec.md
+intent: ./intent.md
+author: Claude (for the owner)
+created: 2026-12-24
+branch: feat/dev-165-multiple-bots-and-apps
+---
+
+# Plan: Several Telegram bots and Slack apps, each with its own look
+
+Five pull requests, Telegram first. First the foundation in the api: the new tables, the look of a bot, the audience limit, the "is the bot in this group" check for Telegram, and delete with a preview. Second, sending: announcements and reminders remember which bot to use, check it when approved, scheduled or saved and again at send time, and the worker sends with that bot and its look. Third, the screens for Telegram: list and add bots, edit looks (default and per Space), limit to audiences, delete, "Send through", and the Channels page by bot. Fourth, the Slack api: finding the right app for each incoming Slack message, adding your own app, and the channel check. Fifth, the Slack screens, "ask us to make a bot or app" for both platforms in the admin app, and the product text. Every screen pull request is walked through in the browser. Real Telegram groups and real Slack workspaces cannot be used here, so what needs them is listed as not verified for you to try after release.
+
+## Execution detail
+
+### Files that change
+- `api/migrations/0115_bots_and_apps.sql` (new): `connection_brandings`, `channel_connections` (backfilled), `connection_audiences`, `via_connections` on `announcements` and `reminder_configs`, RLS policies; DOWN drops them.
+- `api/src/db/schema.ts` (modified) and the matching Drizzle tables.
+- `api/src/repositories/connection-brandings.ts`, `channel-connections.ts`, `connection-audiences.ts`, `connections.ts` (new): queries, all with `orgId`.
+- `api/src/services/connection-look.ts` (new): resolves Space look, else connection look, else organisation look.
+- `api/src/services/bot-presence.ts` (new): the membership check per platform, result mapping (present, absent, could not check), storage, ten-minute reuse.
+- `api/src/services/connection-delete.ts` (new): the delete preview and the delete.
+- `api/src/routes/connections.ts` (new): list, look, Space look, audiences, check, delete preview, delete.
+- `api/src/routes/announcements.ts`, `routes/reminders.ts` and their services (modified): accept `viaConnections`, run the audience rule and the membership check on approve, schedule and save.
+- `api/src/routes/connectors/telegram.ts`, `services/telegram-connector.ts` (modified): "add your own bot" as one of several; one webhook per bot kept.
+- `api/src/routes/channels.ts` and `repositories/channels.ts` (modified): `connectionId` filter, each channel's bots and apps.
+- `api/src/routes/connectors/slack.ts`, `services/slack-connector.ts`, `services/slack-install-links.ts`, the Slack events route (modified), `services/slack-apps.ts` (new): own app keys encrypted in `meta`, install with that app's OAuth, events found by app id and verified with that app's signing secret.
+- `api/src/routes/managed-bots.ts`, `repositories/managed-bot-requests.ts` (modified): Slack requests, several pending at once.
+- `worker/src/processors/channel-dispatch.ts`, `announcement.ts`, `reminder.ts`, `ack-poll.ts`, `lib/telegram-token.ts` (modified): choose the stored connection, its token and look, re-check, fail the channel in plain words.
+- `web/src/app/(app)/settings/integrations/*`, `settings/branding/*`, a new connection page, `SendToPicker` and the reminder form, `channels/page.tsx`, `web/src/lib/api.ts` (modified or new).
+- `admin/` request queue (modified): fulfil a Slack or Telegram request with the finished connection.
+- `SAAS_PRD.md`, `SAAS_PRD.html`, `CLAUDE.md` (modified); `docs/adr/README.md` and ADR 0033 (indexed and Accepted at plan approval).
+- Tests: new api and worker test files per new service and route (`connection-look`, `bot-presence`, `connection-delete`, `connections-routes`, `announcement-via-connections`, `reminder-via-connections`, `dispatch-via-connection`, `slack-apps-events`), changed tests listed in the Deviations log.
+
+### Order of work
+1. PR 1. Migration 0115, schema, repositories. Verify: migration up, down, up on an empty local Postgres; repository tests.
+2. PR 1. `connection-look` and the audience rule as services with tests first. Verify: `npx vitest run connection-look`.
+3. PR 1. `bot-presence` for Telegram (`getChatMember` for the bot's own id) with mocked `fetch`: present, left, kicked, chat not found, rate limit. Verify: its test file.
+4. PR 1. `connections` routes: list, look, Space look, audiences, check, delete preview and delete; tenant and role tests. Verify: route tests, `npm run typecheck`, lint ceiling 95, duplicates.
+5. PR 2. `via_connections` on announcements and reminders: accept, store, refuse with the plain list when a bot is missing or not allowed. Verify: announcement and reminder route tests.
+6. PR 2. Worker: dispatch with the chosen connection, its token and its look, re-check, per-channel plain failure. Verify: worker tests; `cd worker && npm test`.
+7. PR 3. Web for Telegram: bot list and add, look and Space look, audience limit, delete with preview, "Send through", reminder form, Channels page filter and group by. Verify: web tests, typecheck, lint ceiling 206, browser walk-through in light mode.
+8. PR 4. Slack events found by app id and verified with that app's signing secret, tested before anything else in this PR. Verify: `slack-apps-events` tests (valid, wrong secret, unknown app).
+9. PR 4. Own Slack app keys and install with that app's OAuth; the channel check with `conversations.info`. Verify: Slack connector tests with mocked `fetch`.
+10. PR 5. Slack screens, "ask us to make a bot or app" for both platforms, admin fulfil, PRD and CLAUDE.md, plan status `done` in the last commit. Verify: web and admin typecheck, browser walk-through, PRD HTML regenerated.
+
+### Pull requests
+- PR 1 (api): steps 1 to 4. `Refs #566`. Gate: api checks and 3000+ tests green on a local Postgres.
+- PR 2 (api and worker): steps 5 and 6. `Refs #566`.
+- PR 3 (web): step 7. `Refs #566`. Gate: browser walk-through.
+- PR 4 (api): steps 8 and 9. `Refs #566`.
+- PR 5 (web, admin, docs): step 10. `Closes #566`.
+- Release: api and web together (same tag), migration 0115 first. No tag without the owner's approval.
+
+### Risks and mitigations
+- Slack events for several apps could be accepted with the wrong secret -> the event route looks the app up by its id and verifies with that app's secret only; an unknown app id is refused; tested first (step 8).
+- A large send makes one membership call per channel -> calls are batched and rate limited per platform, results reused for ten minutes, and at send time a failing channel is failed and named, not skipped.
+- A "could not check" taken as "not in" would block real sends -> only a definite answer from the platform means "not in"; errors and limits are "could not check".
+- Deleting a bot removes channels people use -> the preview lists them and the person confirms; channels are marked removed, history stays.
+- Branding rows could show another organisation's look -> every table has `org_id`, queries require it, tests cover a connection id from another organisation.
+- Existing customers see a change -> with one connection per platform no new choice or screen shows; a test covers the single-bot path.
+
+### Proof
+- Requirement 1 to 3 and 12: connection list and add tests (api, web), single-bot regression test.
+- Requirement 5 and 6: `connection-look` tests and the Branding screens in the browser.
+- Requirement 7 to 9: announcement and reminder route tests, dispatch tests, the Send screen in the browser.
+- Requirement 8: `bot-presence` tests for each platform answer.
+- Requirement 10 and 11: Channels page and delete preview tests and browser walk-through.
+- Requirement 13: role tests (Org Admin, Space Admin, Operator, Viewer).
+- Manual after release (not verifiable here): a real Telegram group with two bots, a real Slack workspace with two apps, a bot removed from a group before a scheduled reminder.
+
+## Deviations log
+- PR 1: deleting a bot or app reuses `disconnectConnectionAtomically`: the connection row is kept as `disconnected` with its keys cleared when removed channels still point at it (history), or deleted when none do. Channels another bot or app is in move to it first; channels only it reached get `removed_at`.
+- PR 1: `connectCustomBot` now looks a bot up by its own name and adds a second connection when the organisation has a different bot, instead of turning the organisation's one Telegram connection into the own bot. Groups on the shared bot stay on it. Existing tests changed: `telegram-custom-bot.test.ts` (mocks the new lookup, one new case) and `telegram-custom-bot-flow.test.ts` (connecting another bot now adds a connection and leaves the first one and its groups alone). Starting a group invite and the group-registration paths still use the organisation's oldest Telegram connection until PR 2 and PR 3 let the person choose.
+- PR 1: the Space look route puts the Space in `:id` (so `requireSpaceManager` applies) and the bot in `:connectionId`.
+- PR 1 (review): the other Telegram own-bot routes keep working with several bots because `findConnectionForPlatform` now returns the organisation's own bot (oldest first) before the shared one, and removing a group uses the group's own connection. A "could not check" answer is never stored over a known one; checks run eight at a time; a bot whose token cannot be read is "could not check" for that pair; deleting a bot clears it from what announcements and reminders chose; the Space look route refuses a Space that is not the organisation's. The look body is a partial update (a field left out is kept, an empty string clears it).

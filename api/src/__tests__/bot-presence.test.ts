@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest';
+import { telegramPresence } from '../services/bot-presence.js';
+
+const TOKEN = '123456:secret-part';
+const ask = (reply: Record<string, unknown> | Error) =>
+  vi.fn().mockImplementation(() => (reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply)));
+
+describe('telegramPresence', () => {
+  it('asks about the bot itself, with the id from its token', async () => {
+    const fn = ask({ ok: true, result: { status: 'administrator' } });
+    expect(await telegramPresence(TOKEN, '-100', fn)).toEqual({ presence: 'present' });
+    expect(fn).toHaveBeenCalledWith('getChatMember', { chat_id: '-100', user_id: 123456 }, TOKEN);
+  });
+
+  it.each(['creator', 'administrator', 'member'])('%s means present', async (status) => {
+    expect((await telegramPresence(TOKEN, '1', ask({ ok: true, result: { status } }))).presence).toBe('present');
+  });
+
+  it.each(['left', 'kicked'])('%s means absent', async (status) => {
+    expect((await telegramPresence(TOKEN, '1', ask({ ok: true, result: { status } }))).presence).toBe('absent');
+  });
+
+  it('reads a restricted bot by whether it is still a member', async () => {
+    const yes = ask({ ok: true, result: { status: 'restricted', is_member: true } });
+    const no = ask({ ok: true, result: { status: 'restricted', is_member: false } });
+    expect((await telegramPresence(TOKEN, '1', yes)).presence).toBe('present');
+    expect((await telegramPresence(TOKEN, '1', no)).presence).toBe('absent');
+  });
+
+  it.each([
+    [400, 'Bad Request: chat not found'],
+    [403, 'Forbidden: bot was kicked from the group chat'],
+    [403, 'Forbidden: bot is not a member of the supergroup chat'],
+  ])('a %s "%s" answer means absent', async (error_code, description) => {
+    const result = await telegramPresence(TOKEN, '1', ask({ ok: false, error_code, description }));
+    expect(result.presence).toBe('absent');
+  });
+
+  it('never calls a rate limit or a server error "absent"', async () => {
+    const limited = await telegramPresence(
+      TOKEN,
+      '1',
+      ask({ ok: false, error_code: 429, description: 'Too Many Requests' }),
+    );
+    const broken = await telegramPresence(TOKEN, '1', ask({ ok: false, error_code: 502, description: 'Bad Gateway' }));
+    expect(limited.presence).toBe('unknown');
+    expect(broken.presence).toBe('unknown');
+  });
+
+  it('says it could not check when the network fails or the token has no bot id', async () => {
+    expect((await telegramPresence(TOKEN, '1', ask(new Error('offline')))).presence).toBe('unknown');
+    expect((await telegramPresence('not-a-token', '1', ask({ ok: true, result: {} }))).presence).toBe('unknown');
+  });
+});

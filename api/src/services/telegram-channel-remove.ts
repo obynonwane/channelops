@@ -1,6 +1,6 @@
 import { getOwnerDb } from '../database.js';
 import { getChannel, listChannelsOnPlatformAcrossOrgs, markChannelRemoved } from '../repositories/channels.js';
-import { findConnectionForPlatform } from '../repositories/platform-connections.js';
+import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { ownBotTokenOf, telegramApi } from './telegram-connector.js';
 import type { Db } from '../db/index.js';
 
@@ -31,10 +31,10 @@ export async function removeTelegramChannel(
   orgId: string,
   channelId: string,
 ): Promise<{ removed: true; botLeft: boolean; groupShared: boolean } | 'not_found'> {
-  const connection = await findConnectionForPlatform(db, orgId, 'telegram');
-  if (!connection) return 'not_found';
   const channel = await getChannel(db, orgId, channelId);
-  if (!channel || channel.platformConnectionId !== connection.id) return 'not_found';
+  if (!channel) return 'not_found';
+  const connection = await getPlatformConnection(db, channel.platformConnectionId, orgId);
+  if (!connection || connection.platform !== 'telegram') return 'not_found';
 
   await markChannelRemoved(db, orgId, channelId);
   if (await usedByAnotherOrganisation(channel)) return { removed: true, botLeft: false, groupShared: true };

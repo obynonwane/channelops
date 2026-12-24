@@ -23,7 +23,7 @@ import {
 import {
   createPlatformConnection,
   deletePlatformConnection,
-  findConnectionForPlatform,
+  findTelegramBotConnection,
   getTelegramConnectionAcrossOrgs,
   renamePlatformConnectionWithMeta,
 } from '../repositories/platform-connections.js';
@@ -362,7 +362,7 @@ export async function connectCustomBot(db: Db, orgId: string, botToken: string):
   const botUsername = String((data['result'] as Record<string, unknown>)['username'] ?? '');
 
   const secret = newWebhookSecret();
-  const existing = await findConnectionForPlatform(db, orgId, 'telegram');
+  const existing = await findTelegramBotConnection(db, orgId, botUsername);
   const meta = customBotMeta(botUsername, botToken, secret, withoutBotSecrets(existing?.meta));
 
   if (existing) {
