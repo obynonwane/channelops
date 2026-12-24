@@ -1,5 +1,6 @@
 import type { ViberDisconnect } from './disconnect-notice';
 import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
+import { toConversation, type Conversation } from './conversation-row';
 
 /**
  * Typed API client for the ChannelOps API.
@@ -679,23 +680,7 @@ export const connectors = {
 
 // ─── Conversations ─────────────────────────────────────────────────────────
 
-export type Conversation = {
-  id: string;
-  orgId: string;
-  channelId: string;
-  channelName: string;
-  platform: string;
-  partnerName: string;
-  subject: string;
-  type: 'question' | 'incident' | 'status' | 'noise';
-  status: 'open' | 'resolved' | 'snoozed';
-  priority: 'urgent' | 'normal' | 'low';
-  assigneeId: string | null;
-  messageCount: number;
-  lastMessageAt: string;
-  createdAt: string;
-  confidence: number | null;
-};
+export type { Conversation };
 
 export type ConversationListOptions = {
   status?: string | undefined;
@@ -708,18 +693,22 @@ export type ConversationListOptions = {
 
 export const conversations = {
   list: (params: ConversationListOptions = {}) =>
-    req<{ conversations: Conversation[]; nextCursor: string | null; total?: number }>(
+    req<{ conversations: Record<string, unknown>[]; nextCursor: string | null; total?: number }>(
       `/api/conversations${listQueryString(params)}`,
-    ),
-  get: (id: string) => req<{ conversation: Conversation & { messages: unknown[] } }>(`/api/conversations/${id}`),
+    ).then((r) => ({ ...r, conversations: r.conversations.map((row) => toConversation(row)) })),
+  get: (id: string) =>
+    req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}`).then((r) => ({
+      conversation: { ...toConversation(r.conversation), messages: r.conversation['messages'] as unknown[] },
+    })),
   update: (
     id: string,
     body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] },
+    base?: Conversation,
   ) =>
-    req<{ conversation: Conversation }>(`/api/conversations/${id}`, {
+    req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
-    }),
+    }).then((r) => ({ conversation: toConversation(r.conversation, base) })),
   reply: (id: string, message: string) =>
     req<{ ok: boolean }>(`/api/conversations/${id}/reply`, {
       method: 'POST',

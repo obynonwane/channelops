@@ -47,7 +47,7 @@ describe('conversations page with a row the way the API sends it', () => {
     expect(await screen.findByText('Grace Hopper')).toBeTruthy();
     expect(screen.getByText(/Our payout did not arrive this morning/)).toBeTruthy();
     expect(screen.getByText('Slack')).toBeTruthy();
-    expect(screen.getByText('Question')).toBeTruthy();
+    expect(screen.getByText('Question', { selector: 'span' })).toBeTruthy();
     expect(screen.getByText('3h ago')).toBeTruthy();
     await waitFor(() => expect(screen.getByTitle('open')).toBeTruthy());
     expect(document.body.textContent).not.toContain('NaN');

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { channels, monitoredMessages, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
@@ -21,7 +21,14 @@ function listConditions(db: Db, orgId: string, filter: ConversationFilter) {
     ...(held
       ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
       : [
-          ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
+          // A partner's message is stored as pending until someone resolves it, so the Open tab matches pending and reopened ones.
+          ...(status && status !== 'all'
+            ? [
+                status === 'open'
+                  ? inArray(monitoredMessages.status, ['pending', 'open'])
+                  : eq(monitoredMessages.status, status),
+              ]
+            : []),
           ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
         ]),
   );
@@ -72,13 +79,19 @@ export async function listConversationsPage(
 }
 
 export async function getConversation(db: Db, orgId: string, id: string, scope: SpaceScope) {
-  return db.query.monitoredMessages.findFirst({
+  const row = await db.query.monitoredMessages.findFirst({
     where: and(
       eq(monitoredMessages.id, id),
       eq(monitoredMessages.orgId, orgId),
       channelInScope(db, monitoredMessages.channelId, scope),
     ),
   });
+  if (!row) return undefined;
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, row.channelId), eq(channels.orgId, orgId)),
+    columns: { name: true, platform: true },
+  });
+  return { ...row, channelName: channel?.name ?? null, channelPlatform: channel?.platform ?? null };
 }
 
 export async function updateConversation(

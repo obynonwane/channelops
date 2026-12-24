@@ -44,4 +44,13 @@ describe('GET /api/conversations?status=open', () => {
     expect(page.conversations.map((c) => c.body).sort()).toEqual(['Just arrived', 'Reopened']);
     expect(page.total).toBe(2);
   });
+
+  it('names the channel and platform when one conversation is read', async () => {
+    const list = await org.call('GET', `/api/conversations?spaceId=${org.spaceId}&status=resolved`);
+    const id = ((await list.json()) as { conversations: { id: string }[] }).conversations[0]!.id;
+    const res = await org.call('GET', `/api/conversations/${id}`);
+    const { conversation } = (await res.json()) as { conversation: { channelName: string; channelPlatform: string } };
+    expect(conversation.channelName).toBe('general');
+    expect(conversation.channelPlatform).toBe('slack');
+  });
 });

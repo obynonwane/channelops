@@ -10,6 +10,7 @@ const TYPE_META: Record<string, { label: string; color: string; bg: string }> = 
   question: { label: 'Question', color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
   incident: { label: 'Incident', color: '#F87171', bg: 'rgba(239,68,68,0.12)' },
   status: { label: 'Status update', color: '#34D399', bg: 'rgba(52,211,153,0.12)' },
+  ack: { label: 'Confirmation', color: '#34D399', bg: 'rgba(52,211,153,0.12)' },
   noise: { label: 'Noise', color: '#9CA3AF', bg: 'rgba(156,163,175,0.12)' },
 };
 
@@ -219,7 +220,7 @@ export default function ConversationDetailPage() {
     const nextStatus = conv.status === 'open' ? 'resolved' : 'open';
     setStatusLoading(true);
     try {
-      const r = await api.update(id, { status: nextStatus });
+      const r = await api.update(id, { status: nextStatus }, conv);
       setConv(r.conversation);
     } catch {
       setError('Status update failed.');
@@ -231,7 +232,7 @@ export default function ConversationDetailPage() {
   async function setPriority(priority: Conversation['priority']) {
     if (!conv || !id) return;
     try {
-      const r = await api.update(id, { priority });
+      const r = await api.update(id, { priority }, conv);
       setConv(r.conversation);
     } catch {
       setError('Priority update failed.');
@@ -273,7 +274,7 @@ export default function ConversationDetailPage() {
     );
   }
 
-  const typeMeta = conv ? (TYPE_META[conv.type] ?? TYPE_BADGE_FALLBACK) : null;
+  const typeMeta = conv ? ((conv.type ? TYPE_META[conv.type] : undefined) ?? TYPE_BADGE_FALLBACK) : null;
   const isResolved = conv?.status === 'resolved';
 
   return (

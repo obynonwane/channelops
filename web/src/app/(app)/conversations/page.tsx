@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../lib/api';
+import type { ConversationType } from '../../../lib/conversation-row';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
@@ -11,10 +12,11 @@ import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
 
-const TYPE_BADGE: Record<Conversation['type'], { label: string; color: string; bg: string }> = {
+const TYPE_BADGE: Record<ConversationType, { label: string; color: string; bg: string }> = {
   question: { label: 'Question', color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
   incident: { label: 'Incident', color: '#F87171', bg: 'rgba(239,68,68,0.12)' },
   status: { label: 'Status update', color: '#34D399', bg: 'rgba(52,211,153,0.12)' },
+  ack: { label: 'Confirmation', color: '#34D399', bg: 'rgba(52,211,153,0.12)' },
   noise: { label: 'Noise', color: '#9CA3AF', bg: 'rgba(156,163,175,0.12)' },
 };
 
@@ -34,7 +36,7 @@ function timeAgo(iso: string): string {
 }
 
 type Tab = 'all' | 'open' | 'resolved' | 'held';
-type TypeFilter = 'all' | Conversation['type'];
+type TypeFilter = 'all' | ConversationType;
 
 function PlatformBadge({ platform }: { platform: string }) {
   const color = PLATFORM_COLORS[platform] ?? '#6B7280';
@@ -62,7 +64,7 @@ function PlatformBadge({ platform }: { platform: string }) {
 }
 
 function ConversationRow({ conv }: { conv: Conversation }) {
-  const badge = TYPE_BADGE[conv.type];
+  const badge = conv.type ? TYPE_BADGE[conv.type] : undefined;
   return (
     <div
       className="flex-wrap md:flex-nowrap px-4 py-3 md:px-5"
@@ -138,7 +140,7 @@ function ConversationRow({ conv }: { conv: Conversation }) {
             Low confidence
           </span>
         )}
-        {(conv.confidence === null || conv.confidence === undefined || conv.confidence < 50) && conv.type && (
+        {(conv.confidence === null || conv.confidence === undefined || conv.confidence < 50) && (
           <span
             style={{
               fontSize: 11,
