@@ -11,6 +11,7 @@ import {
   listReminderTargets,
   acknowledgeTarget,
 } from '../repositories/reminders.js';
+import { reminderFor } from '../services/reminder-access.js';
 import { addReminderJob, syncReminderJob } from '../services/reminder-schedule.js';
 import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
@@ -49,12 +50,12 @@ remindersRoute.get('/', zValidator('query', listQuery), async (c) => {
 
 // Get one reminder
 remindersRoute.get('/:id', async (c) => {
-  const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
   try {
-    const reminder = await getReminderConfig(db, id, orgId);
-    if (!reminder) return c.json({ error: 'Not found' }, 404);
+    const access = await reminderFor(db, callerOf(c), id, false);
+    if (!access.ok) return c.json({ error: access.error }, access.status);
+    const reminder = access.reminder;
     const targets = await listReminderTargets(db, id);
     return c.json({ reminder, targets });
   } catch {
@@ -179,10 +180,6 @@ remindersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   return c.json({ reminder: result.reminder, targets: result.targets });
 });
 
-async function isEnded(db: ReturnType<typeof getDb>, id: string, orgId: string) {
-  return (await getReminderConfig(db, id, orgId))?.status === 'ended';
-}
-
 // Pause / resume / end a reminder
 remindersRoute.post('/:id/:action', async (c) => {
   const orgId = c.get('orgId');
@@ -202,7 +199,10 @@ remindersRoute.post('/:id/:action', async (c) => {
     if (blocked) return c.json({ error: blocked }, 402);
   }
 
-  if (await isEnded(db, id, orgId)) return c.json({ error: ENDED_MESSAGE }, 409);
+  const access = await reminderFor(db, callerOf(c), id, true);
+  if (!access.ok) return c.json({ error: access.error }, access.status);
+
+  if (access.reminder.status === 'ended') return c.json({ error: ENDED_MESSAGE }, 409);
 
   try {
     const userId = c.get('userId');
@@ -241,8 +241,8 @@ remindersRoute.post('/:id/targets/:channelId/ack', async (c) => {
   const channelId = c.req.param('channelId');
   const db = getDb();
 
-  const reminder = await getReminderConfig(db, id, orgId);
-  if (!reminder) return c.json({ error: 'Not found' }, 404);
+  const access = await reminderFor(db, callerOf(c), id, true);
+  if (!access.ok) return c.json({ error: access.error }, access.status);
 
   await acknowledgeTarget(db, id, channelId);
   return c.json({ ok: true });
