@@ -17,6 +17,7 @@ export type NewAnnouncement = {
   emailSubject?: string;
   emailDomainId?: string;
   attachmentUrls?: string[];
+  viaConnections?: Record<string, string> | undefined;
 };
 
 export async function createAnnouncement(db: Db, data: NewAnnouncement) {
@@ -129,6 +130,7 @@ export async function updateAnnouncement(
     attachmentUrls?: string[];
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;
+    viaConnections?: Record<string, string>;
     updatedAt?: Date;
   },
 ) {

@@ -331,6 +331,7 @@ export const announcements = pgTable(
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
+    viaConnections: jsonb('via_connections').$type<Record<string, string>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -461,6 +462,7 @@ export const reminderConfigs = pgTable(
     maxSends: integer('max_sends').notNull().default(10),
     timeZone: text('time_zone').notNull().default('UTC'),
     attachmentUrls: text('attachment_urls').array().notNull().default([]),
+    viaConnections: jsonb('via_connections').$type<Record<string, string>>().notNull().default({}),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
@@ -1302,4 +1304,26 @@ export const creditRates = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.creditType, t.country, t.category] })],
+);
+
+export const connectionBrandings = pgTable('connection_brandings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull(),
+  connectionId: uuid('connection_id').notNull(),
+  spaceId: uuid('space_id'),
+  displayName: text('display_name'),
+  description: text('description'),
+  logoUrl: text('logo_url'),
+});
+
+export const channelConnections = pgTable(
+  'channel_connections',
+  {
+    channelId: uuid('channel_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    orgId: uuid('org_id').notNull(),
+    presence: text('presence').notNull().default('unknown'),
+    checkedAt: timestamp('checked_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.connectionId] })],
 );

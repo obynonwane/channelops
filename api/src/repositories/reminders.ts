@@ -17,6 +17,7 @@ export type NewReminderConfig = {
   attachmentUrls?: string[] | undefined;
   createdBy: string;
   announcementId?: string | undefined;
+  viaConnections?: Record<string, string> | undefined;
 };
 
 /** A value left undefined takes the column's default. */
@@ -131,6 +132,7 @@ export type ReminderPatch = {
   maxSends?: number;
   timeZone?: string;
   attachmentUrls?: string[];
+  viaConnections?: Record<string, string>;
 };
 
 export async function updateReminderConfig(db: Db | Tx, id: string, orgId: string, patch: ReminderPatch) {

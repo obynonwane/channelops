@@ -20,6 +20,7 @@ import { readOnlyMessage } from '../services/can-send.js';
 import { assertAllowedUrl } from '../lib/safe-fetch.js';
 import { editReminder } from '../services/reminder-update.js';
 import { prepareReminderTargets } from '../services/reminder-recipients.js';
+import { checkViaChoice, viaRefusalFor } from '../services/via-connections.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -99,6 +100,7 @@ const createSchema = z.object({
   announcementId: z.string().uuid().optional(),
   channelIds: z.array(z.string().uuid()).optional(),
   audienceIds: z.array(z.string().uuid()).optional(),
+  viaConnections: z.record(z.string(), z.string().uuid()).optional(),
 });
 
 // Create a reminder
@@ -111,6 +113,9 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
 
   const prepared = await prepareReminderTargets(db, orgId, body);
   if (!prepared.ok) return c.json({ error: prepared.error }, prepared.status);
+  const via = body.viaConnections ?? {};
+  const unfit = (await checkViaChoice(db, orgId, via)) ?? (await viaRefusalFor(db, orgId, prepared.channelIds, via));
+  if (unfit) return c.json({ error: unfit }, 400);
 
   const reminder = await createReminderConfig(db, {
     orgId,
@@ -124,6 +129,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     maxSends: body.maxSends,
     timeZone: body.timeZone,
     attachmentUrls: body.attachmentUrls,
+    viaConnections: via,
   });
 
   const targets = await addReminderTargets(db, reminder.id, prepared.channelIds);
@@ -153,6 +159,7 @@ const updateSchema = z
     attachmentUrls,
     channelIds: z.array(z.string().uuid()),
     audienceIds: z.array(z.string().uuid()),
+    viaConnections: z.record(z.string(), z.string().uuid()),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change.')

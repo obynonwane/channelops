@@ -40,6 +40,7 @@ vi.mock('../repositories/announcements.js', () => ({
 }));
 vi.mock('../repositories/channels.js', () => ({ getChannelsBySpace: vi.fn() }));
 vi.mock('../repositories/delivery.js', () => ({ initDeliveryRows: vi.fn().mockResolvedValue([]) }));
+vi.mock('../services/via-connections.js', () => ({ assertViaReady: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../services/formatter.js', () => ({ formatForPlatforms: vi.fn().mockResolvedValue([]) }));
 vi.mock('../lib/push-notify.js', () => ({ sendPushToOrg: vi.fn().mockResolvedValue(undefined) }));
 

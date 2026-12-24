@@ -16,6 +16,7 @@ import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
+import { connectionIdFor, lookOrOrg, ownsChannelsOf, skipsChosenBot } from '../lib/via-connection.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
 import { formatReminderText } from '../lib/reminder-format.js';
@@ -67,10 +68,20 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     }
 
     // Get platform connection for the token.
+    const connectionId = connectionIdFor(ch, reminder.viaConnections);
     const conn = await db.query.platformConnections.findFirst({
-      where: eq(platformConnections.id, ch.platformConnectionId),
+      where: eq(platformConnections.id, connectionId),
     });
-    if (!conn) continue;
+    if (!conn || (connectionId !== ch.platformConnectionId && !ownsChannelsOf(conn, reminder.orgId, ch))) continue;
+
+    if (await skipsChosenBot(db, reminder.viaConnections, ch, conn, target)) continue;
+    const lookFor = async () =>
+      lookOrOrg(db, {
+        orgId: reminder.orgId,
+        connectionId,
+        spaceId: reminder.spaceId,
+        org: await brandingFor(ch.isShared),
+      });
 
     const meta = conn.meta as Record<string, unknown> | null;
     const encryptedToken = connectionToken(ch.platform, meta);
@@ -79,19 +90,9 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
     try {
       if (ch.platform === 'slack') {
-        await sendSlackMessage(
-          encryptedToken ?? '',
-          ch.externalId,
-          payloadFor('slack'),
-          await brandingFor(ch.isShared),
-        );
+        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payloadFor('slack'), await lookFor());
       } else if (ch.platform === 'telegram') {
-        await sendTelegramMessage(
-          encryptedToken,
-          ch.externalId,
-          payloadFor('telegram'),
-          await brandingFor(ch.isShared),
-        );
+        await sendTelegramMessage(encryptedToken, ch.externalId, payloadFor('telegram'), await lookFor());
       } else if (ch.platform === 'discord') {
         await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payloadFor('discord'));
       } else {

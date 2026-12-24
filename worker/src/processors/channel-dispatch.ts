@@ -28,6 +28,7 @@ import {
 } from '../db/index.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { skipsLiveSend } from '../lib/send-guard.js';
+import { chosenBotProblem, connectionIdFor, lookOrOrg, ownsChannelsOf } from '../lib/via-connection.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -189,7 +190,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     return;
   }
 
-  const branding = {
+  const orgBranding = {
     displayName: org?.displayName ?? null,
     logoUrl: org?.logoUrl ?? null,
     emailFromName: org?.emailFromName ?? null,
@@ -212,6 +213,17 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     await completeIfDone(db, data, announcement);
     return;
   }
+
+  const connectionId = connectionIdFor(channel, announcement.viaConnections);
+  const branding = {
+    ...orgBranding,
+    ...(await lookOrOrg(db, {
+      orgId: announcement.orgId,
+      connectionId,
+      spaceId: announcement.spaceId,
+      org: orgBranding,
+    })),
+  };
 
   // A shared channel is read by another company, so a message must always say who it is from.
   const senderBranding = channel.isShared && !branding.displayName ? { ...branding, displayName: orgName } : branding;
@@ -242,14 +254,26 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   const conn = await db.query.platformConnections.findFirst({
-    where: eq(platformConnections.id, channel.platformConnectionId),
+    where: eq(platformConnections.id, connectionId),
   });
-  if (!conn) return failUnsendable(db, announcementId, channelId, 'no-connection');
+  if (!conn || (connectionId !== channel.platformConnectionId && !ownsChannelsOf(conn, announcement.orgId, channel))) {
+    return failUnsendable(db, announcementId, channelId, 'no-connection');
+  }
   if (conn.status === 'disconnected') {
     await db
       .update(deliveryLog)
       .set({ status: 'failed', error: 'This connection was disconnected. Connect it again to send here.' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
+
+  const notThere = await chosenBotProblem(db, announcement.viaConnections, channel, conn);
+  if (notThere) {
+    await db
+      .update(deliveryLog)
+      .set({ status: 'failed', error: notThere })
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    await completeIfDone(db, data, announcement);
     return;
   }
 
