@@ -9,8 +9,9 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
-import TelegramBots from '../../../../components/TelegramBots';
+import BotsAndApps from '../../../../components/BotsAndApps';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
+import SlackOwnAppForm from '../../../../components/SlackOwnAppForm';
 import { SlackInstallHelp } from './slack-install-help';
 import ChannelEnvAndAudience, {
   audienceReady,
@@ -95,6 +96,8 @@ export default function IntegrationsPage() {
   const teamsAdminConsent = params.get('teams_admin_consent');
 
   const [slackConns, setSlackConns] = useState<Connection[]>([]);
+  const [slackApps, setSlackApps] = useState(0);
+  const refreshSlackApps = () => setSlackApps((n) => n + 1);
   const [discordConns, setDiscordConns] = useState<Connection[]>([]);
   const [emailConns, setEmailConns] = useState<Connection[]>([]);
   const [mattermostConns, setMattermostConns] = useState<Connection[]>([]);
@@ -772,6 +775,8 @@ export default function IntegrationsPage() {
           </p>
         )}
         <SlackInstallHelp spaceId={activeSpaceId} />
+        <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
+        <SlackOwnAppForm onSaved={refreshSlackApps} />
 
         {/* Discord */}
         <PlatformCard
@@ -889,7 +894,7 @@ export default function IntegrationsPage() {
                 </p>
               )}
 
-              <TelegramBots
+              <BotsAndApps
                 refreshKey={tgConns.length}
                 onChanged={() =>
                   void connectors.telegram

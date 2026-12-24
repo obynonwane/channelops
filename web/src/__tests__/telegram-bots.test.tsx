@@ -9,11 +9,19 @@ const api = vi.hoisted(() => ({
   deletePreview: vi.fn(),
   remove: vi.fn(),
   audienceList: vi.fn(),
+  spaceList: vi.fn(),
+  saveSpaceLook: vi.fn(),
+  removeSpaceLook: vi.fn(),
+  addSlackApp: vi.fn(),
 }));
 vi.mock('../lib/connections-api', () => ({ connectionsApi: api }));
-vi.mock('../lib/api', () => ({ audiences: { list: (...a: unknown[]) => api.audienceList(...a) } }));
+vi.mock('../lib/api', () => ({
+  BASE: 'http://api.test',
+  audiences: { list: (...a: unknown[]) => api.audienceList(...a) },
+  spaces: { list: (...a: unknown[]) => api.spaceList(...a) },
+}));
 
-import TelegramBots from '../components/TelegramBots';
+import TelegramBots from '../components/BotsAndApps';
 import SendThrough from '../components/SendThrough';
 
 const bot = (id: string, over: Record<string, unknown> = {}) => ({
@@ -28,19 +36,22 @@ const bot = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const lists = (telegram: unknown[], slack: unknown[] = []) =>
+  api.listAll.mockImplementation((platform: string) => Promise.resolve(platform === 'slack' ? slack : telegram));
+
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 describe('Your Telegram bots', () => {
   it('shows nothing when there is no bot', async () => {
-    api.listAll.mockResolvedValue([]);
+    lists([]);
     const { container } = render(<TelegramBots />);
     await waitFor(() => expect(api.listAll).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
 
   it('lists each bot with its name, groups and a shared tag, and no Delete for the shared bot', async () => {
-    api.listAll.mockResolvedValue([
+    lists([
       bot('shared', { shared: true, name: '@ChannelOpsBot' }),
       bot('acme', { look: { displayName: 'Acme Asia', description: 'News', logoUrl: null } }),
     ]);
@@ -51,7 +62,7 @@ describe('Your Telegram bots', () => {
   });
 
   it('saves a look', async () => {
-    api.listAll.mockResolvedValue([bot('acme')]);
+    lists([bot('acme')]);
     api.saveLook.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
     fireEvent.click(await screen.findByText('Name and picture'));
@@ -63,7 +74,7 @@ describe('Your Telegram bots', () => {
   });
 
   it('limits a bot to the chosen audiences', async () => {
-    api.listAll.mockResolvedValue([bot('acme')]);
+    lists([bot('acme')]);
     api.audiences.mockResolvedValue({ audiences: [] });
     api.audienceList.mockResolvedValue({ audiences: [{ id: 'a1', name: 'Asia' }] });
     api.setAudiences.mockResolvedValue({ ok: true });
@@ -75,7 +86,7 @@ describe('Your Telegram bots', () => {
   });
 
   it('says which groups a delete would remove, and deletes only after confirming', async () => {
-    api.listAll.mockResolvedValue([bot('acme')]);
+    lists([bot('acme')]);
     api.deletePreview.mockResolvedValue({
       name: '@acme',
       channelsRemoved: [{ id: 'c1', name: 'Asia group' }],
@@ -94,17 +105,14 @@ describe('Your Telegram bots', () => {
 
 describe('Send through', () => {
   it('is hidden with one bot, because there is nothing to choose', async () => {
-    api.listAll.mockResolvedValue([bot('acme')]);
+    lists([bot('acme')]);
     const { container } = render(<SendThrough value={{}} onChange={vi.fn()} />);
     await waitFor(() => expect(api.listAll).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
 
   it('chooses a bot, and clears the choice for "each group\'s own bot"', async () => {
-    api.listAll.mockResolvedValue([
-      bot('a'),
-      bot('b', { look: { displayName: 'Asia bot', description: null, logoUrl: null } }),
-    ]);
+    lists([bot('a'), bot('b', { look: { displayName: 'Asia bot', description: null, logoUrl: null } })]);
     const onChange = vi.fn();
     const { rerender } = render(<SendThrough value={{}} onChange={onChange} />);
     const select = (await screen.findByLabelText(/Send Telegram messages through/)) as HTMLSelectElement;
@@ -113,5 +121,76 @@ describe('Send through', () => {
     rerender(<SendThrough value={{ telegram: 'b', slack: 'x' }} onChange={onChange} />);
     fireEvent.change(select, { target: { value: '' } });
     expect(onChange).toHaveBeenLastCalledWith({ slack: 'x' });
+  });
+
+  it("offers the customer's own Slack apps, not the shared one", async () => {
+    lists(
+      [],
+      [
+        bot('shared', { platform: 'slack', shared: true }),
+        bot('own', { platform: 'slack', look: { displayName: 'Acme Slack', description: null, logoUrl: null } }),
+        bot('waiting', { platform: 'slack', status: 'pending' }),
+      ],
+    );
+    const onChange = vi.fn();
+    render(<SendThrough value={{}} onChange={onChange} />);
+    const select = (await screen.findByLabelText(/Send Slack messages through/)) as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["Each channel's own app", 'Acme Slack']);
+    fireEvent.change(select, { target: { value: 'own' } });
+    expect(onChange).toHaveBeenCalledWith({ slack: 'own' });
+  });
+});
+
+describe('Your Slack apps', () => {
+  it('lists only own apps, with the app wording, and an install link for one not installed yet', async () => {
+    lists(
+      [],
+      [
+        bot('shared', { platform: 'slack', shared: true }),
+        bot('own', { platform: 'slack', name: 'Acme', status: 'pending' }),
+      ],
+    );
+    api.deletePreview.mockResolvedValue({
+      name: 'Acme',
+      channelsRemoved: [],
+      channelsRemovedTotal: 0,
+      alsoRemoved: [],
+    });
+    render(<TelegramBots platform="slack" />);
+    expect(await screen.findByText('Your Slack apps')).toBeTruthy();
+    expect(screen.queryByText('ChannelOps bot (shared)')).toBeNull();
+    expect(screen.getByText(/Not installed yet/)).toBeTruthy();
+    expect(screen.getByText('Install in Slack').getAttribute('href')).toBe(
+      'http://api.test/api/connectors/slack/apps/own/install',
+    );
+    fireEvent.click(screen.getByText('Delete'));
+    expect(await screen.findByRole('button', { name: 'Delete this app' })).toBeTruthy();
+  });
+});
+
+describe('Look in a Space', () => {
+  it('saves only the filled fields for the chosen Space', async () => {
+    lists([bot('acme')]);
+    api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
+    api.saveSpaceLook.mockResolvedValue({ ok: true });
+    render(<TelegramBots />);
+    fireEvent.click(await screen.findByText('Look in a Space'));
+    const save = (await screen.findByText('Save for this Space')) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
+    fireEvent.change(screen.getByLabelText(/Name partners see in this Space/), { target: { value: 'Acme Asia' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.saveSpaceLook).toHaveBeenCalledWith('acme', 'sp-1', { displayName: 'Acme Asia' }));
+  });
+
+  it("goes back to the bot's own look", async () => {
+    lists([bot('acme')]);
+    api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
+    api.removeSpaceLook.mockResolvedValue({ ok: true });
+    render(<TelegramBots />);
+    fireEvent.click(await screen.findByText('Look in a Space'));
+    fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
+    fireEvent.click(screen.getByText(/own look here/));
+    await waitFor(() => expect(api.removeSpaceLook).toHaveBeenCalledWith('acme', 'sp-1'));
   });
 });

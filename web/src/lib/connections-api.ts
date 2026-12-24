@@ -23,7 +23,12 @@ export type DeletePreview = {
 
 export type LookChange = { displayName?: string; description?: string; logoUrl?: string };
 
+export type OwnSlackAppInput = { name: string; clientId: string; clientSecret: string; signingSecret: string };
+export type OwnSlackAppSaved = { connectionId: string; redirectUrl: string; eventsUrl: string };
+
 export const connectionsApi = {
+  addSlackApp: (input: OwnSlackAppInput) =>
+    req<OwnSlackAppSaved>('/api/connectors/slack/apps', { method: 'POST', body: JSON.stringify(input) }),
   listPage: (platform: string, opts: PageOptions = {}) =>
     req<{ connections: BotConnection[]; nextCursor: string | null }>(
       `/api/connections${listQueryString({ platform, ...opts })}`,
@@ -42,6 +47,8 @@ export const connectionsApi = {
       method: 'PUT',
       body: JSON.stringify(look),
     }),
+  removeSpaceLook: (id: string, spaceId: string) =>
+    req<{ ok: boolean }>(`/api/connections/${id}/branding/spaces/${spaceId}`, { method: 'DELETE' }),
   audiences: (id: string) => req<{ audiences: { id: string; name: string }[] }>(`/api/connections/${id}/audiences`),
   setAudiences: (id: string, audienceIds: string[]) =>
     req<{ ok: boolean }>(`/api/connections/${id}/audiences`, { method: 'PUT', body: JSON.stringify({ audienceIds }) }),
