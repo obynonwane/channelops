@@ -889,7 +889,15 @@ export default function IntegrationsPage() {
                 </p>
               )}
 
-              <TelegramBots refreshKey={tgConns.length} />
+              <TelegramBots
+                refreshKey={tgConns.length}
+                onChanged={() =>
+                  void connectors.telegram
+                    .connections()
+                    .then((r) => setTgConns(r.connections))
+                    .catch(() => {})
+                }
+              />
 
               {/* Already-connected groups */}
               {tgConns.map((c) => (

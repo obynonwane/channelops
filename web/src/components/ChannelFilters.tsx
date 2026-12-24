@@ -70,7 +70,7 @@ export default function ChannelFilters({ draft, values, audiences, platforms, on
           aria-label="Platform"
           className={field}
           value={values.platform}
-          onChange={(e) => onChange({ platform: e.target.value })}
+          onChange={(e) => onChange({ platform: e.target.value, connectionId: '' })}
         >
           <option value="">All platforms</option>
           {platforms.map((p) => (
@@ -80,7 +80,9 @@ export default function ChannelFilters({ draft, values, audiences, platforms, on
           ))}
         </select>
       )}
-      <BotFilter value={values.connectionId} onChange={(connectionId) => onChange({ connectionId })} />
+      {(values.platform === '' || values.platform === 'telegram') && (
+        <BotFilter value={values.connectionId} onChange={(connectionId) => onChange({ connectionId })} />
+      )}
       <select
         aria-label="Status"
         className={field}

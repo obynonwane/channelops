@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { audiences as audiencesApi, type Audience } from '../lib/api';
+import type { Audience } from '../lib/api';
+import { allAudiences } from '../lib/all-audiences';
 import { connectionsApi, type BotConnection, type DeletePreview } from '../lib/connections-api';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
@@ -83,9 +84,9 @@ function LimitForm({ bot, onSaved, onCancel }: { bot: BotConnection; onSaved: ()
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([audiencesApi.list({ limit: 100 }), connectionsApi.audiences(bot.id)])
+    Promise.all([allAudiences(), connectionsApi.audiences(bot.id)])
       .then(([list, current]) => {
-        setAll(list.audiences);
+        setAll(list);
         setChosen(current.audiences.map((a) => a.id));
       })
       .catch((err) => setError(messageOf(err)));
@@ -180,7 +181,8 @@ function DeleteForm({ bot, onDone, onCancel }: { bot: BotConnection; onDone: () 
             <p className="text-sm mt-1">Every group it reaches is also reached by another bot, so none are removed.</p>
           )}
           <p className="text-sm mt-1">
-            Also removed: {preview.alsoRemoved.join(', ')}. Past messages stay in your history.
+            {preview.alsoRemoved.length > 0 ? `Also removed: ${preview.alsoRemoved.join(', ')}. ` : ''}Past messages
+            stay in your history.
           </p>
           <div className="flex gap-2 mt-2">
             <button
@@ -255,17 +257,30 @@ function BotRow({ bot, onChanged }: { bot: BotConnection; onChanged: () => void 
 }
 
 /** Every Telegram bot of the organisation, each with its own name, picture, description, audience limit and delete. */
-export default function TelegramBots({ refreshKey }: { refreshKey?: number }) {
+export default function TelegramBots({ refreshKey, onChanged }: { refreshKey?: number; onChanged?: () => void }) {
   const [bots, setBots] = useState<BotConnection[] | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
+    let stale = false;
     connectionsApi
       .listAll('telegram')
-      .then(setBots)
-      .catch((err) => setError(messageOf(err)));
+      .then((list) => {
+        if (stale) return;
+        setError('');
+        setBots(list);
+      })
+      .catch((err) => !stale && setError(messageOf(err)));
+    return () => {
+      stale = true;
+    };
   }, []);
   useEffect(load, [load, refreshKey]);
+
+  const changed = useCallback(() => {
+    load();
+    onChanged?.();
+  }, [load, onChanged]);
 
   if (error) return <p className="text-sm text-red-600 mt-3">{error}</p>;
   if (!bots || bots.length === 0) return null;
@@ -274,7 +289,7 @@ export default function TelegramBots({ refreshKey }: { refreshKey?: number }) {
       <p className="text-sm font-semibold mb-2">Your Telegram bots</p>
       <ul className="space-y-2">
         {bots.map((b) => (
-          <BotRow key={b.id} bot={b} onChanged={load} />
+          <BotRow key={b.id} bot={b} onChanged={changed} />
         ))}
       </ul>
     </div>

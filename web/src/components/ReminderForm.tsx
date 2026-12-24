@@ -259,6 +259,11 @@ function recipientsChanged(target: SendTo, targets: ReminderTarget[]) {
   return target.channelIds.length !== before.size || target.channelIds.some((id) => !before.has(id));
 }
 
+const sameVia = (a: Via, b: Via) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 function changedFields(f: Fields, existing: ExistingReminder, deadline: string | null) {
   const { reminder, targets } = existing;
   const urls = f.attachments.map((a) => a.url);
@@ -271,7 +276,7 @@ function changedFields(f: Fields, existing: ExistingReminder, deadline: string |
     [urls.join('\n') !== reminder.attachmentUrls.join('\n'), { attachmentUrls: urls }],
     [!sameInstant(deadline, reminder.deadlineAt), { deadlineAt: deadline }],
     [recipientsChanged(f.target, targets), recipientsOf(f.target)],
-    [JSON.stringify(f.via) !== JSON.stringify(reminder.viaConnections ?? {}), { viaConnections: f.via }],
+    [!sameVia(f.via, reminder.viaConnections ?? {}), { viaConnections: f.via }],
   ];
   return Object.assign({}, ...changes.filter(([changed]) => changed).map(([, patch]) => patch));
 }

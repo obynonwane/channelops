@@ -228,7 +228,10 @@ export default function NewAnnouncementPage() {
     if (!spaceId) return;
     let stale = false;
     if (keepRecipientsFor.current === spaceId) keepRecipientsFor.current = '';
-    else setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
+    else {
+      setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
+      setVia({});
+    }
     setChannelsLoading(true);
     setLiveChannelCount(0);
     setConnectedPlatforms([]);
