@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { audienceBodyFields, resolveAudienceChoice } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAudienceChoice } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { checkSlackSignature } from '../../lib/slack-signature.js';
@@ -165,7 +165,10 @@ addInstallLinkRoutes(slackRoute);
 slackRoute.post(
   '/connections/:id/channels',
   orgContext,
-  zValidator('json', z.object({ channelIds: z.array(z.string().min(1)).min(1), ...audienceBodyFields })),
+  zValidator(
+    'json',
+    audienceRule(z.object({ channelIds: z.array(z.string().min(1)).min(1), ...envAndAudienceFields })),
+  ),
   async (c) => {
     const orgId = c.get('orgId');
     const connectionId = c.req.param('id');

@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 /**
  * WhatsApp connector — Meta Cloud API (WhatsApp Business Platform).
  * Operators provide a phone number ID and permanent access token from
@@ -24,6 +25,7 @@ export async function addWhatsAppNumber(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     phoneNumberId: string;
     accessToken: string;
@@ -66,7 +68,7 @@ export async function addWhatsAppNumber(
       platform: 'whatsapp',
       externalId: opts.phoneNumberId,
       name: `${displayName} (${opts.phoneNumber})`,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

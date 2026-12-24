@@ -7,7 +7,7 @@ import {
   audiencesOfChannels,
   countOwnedAudiences,
 } from './audiences.js';
-import type { Db } from '../db/index.js';
+import type { Db, DbOrTx } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
 export type NewChannel = {
@@ -24,7 +24,7 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
-/** Links the channel to its audiences in the same transaction. A new channel needs at least one; one that already has some keeps them. */
+/** Links the channel to its audiences in the same transaction. A live channel needs at least one; a test channel may have none (ADR 0032). One that already has some keeps them. */
 export async function upsertChannel(db: Db, data: NewChannel, options?: { revive?: boolean; audienceIds?: string[] }) {
   const audienceIds = [...new Set(options?.audienceIds ?? [])];
   return db.transaction(async (tx) => {
@@ -50,8 +50,8 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
     if (!(await channelHasAudience(tx, row.id))) {
-      if (audienceIds.length === 0) throw new Error(PICK_AUDIENCE);
-      await addChannelAudiences(tx, row.id, audienceIds);
+      if (audienceIds.length > 0) await addChannelAudiences(tx, row.id, audienceIds);
+      else if (row.env !== 'test') throw new Error(PICK_AUDIENCE);
     }
     return row;
   });
@@ -354,7 +354,7 @@ export async function setMonitorForPlatform(
 }
 
 export async function updateChannel(
-  db: Db,
+  db: DbOrTx,
   orgId: string,
   id: string,
   changes: Partial<

@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 import crypto from 'node:crypto';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
@@ -8,6 +9,7 @@ export async function addGoogleChatWebhook(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     webhookUrl: string;
     spaceName: string;
@@ -40,7 +42,7 @@ export async function addGoogleChatWebhook(
       platform: 'google_chat',
       externalId,
       name: opts.spaceName,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

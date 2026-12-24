@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
@@ -20,6 +21,7 @@ export async function connectRocketchatServer(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     serverUrl: string;
     botToken: string;
@@ -83,7 +85,7 @@ export async function connectRocketchatServer(
       platform: 'rocketchat',
       externalId: opts.channelId,
       name: resolvedChannelName,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

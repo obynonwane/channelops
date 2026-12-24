@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -57,3 +57,8 @@ Three pull requests. First the api: every add-channel route accepts Live or Test
 - Manual: the browser walk-throughs. Not verified here: a real Slack import and a real Telegram group added as test channels. The owner tries both after release.
 
 ## Deviations log
+- PR 1: the telegram invite carries its Live or Test in a small setter (`markInviteAsTest`) instead of a sixth parameter to `createInviteSession`, because lint allows five parameters and the existing invite tests call it with five.
+- PR 1: the Live/Test change and the audience for a channel made live run in one transaction only when an audience is being set (`services/channel-env.ts`); otherwise it is the same single update as before. `AudienceChoice.env` is optional and defaults to live, so existing callers and tests are unchanged.
+- PR 1: three existing tests were changed, not new ones: `channel-settings.test.ts` and `channels.test.ts` insert a channel straight into the table with no audience, then make a test channel live; under ADR 0032 that now needs an audience, so each fixture gives its channel one. `line-route.test.ts` expects the exact arguments of `connectLineChannel`, which now include `env: 'live'`.
+- PR 1: the add-channel route table moved from `audience-add-routes.test.ts` into `helpers/add-channel-routes.ts` so the new test reuses it (email and SMS contact rows stay in the old file).
+

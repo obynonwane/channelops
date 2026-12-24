@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 /**
  * Teams connector — incoming webhook registration.
  * No OAuth needed: operator pastes the webhook URL from the Teams channel
@@ -14,6 +15,7 @@ export async function addTeamsChannel(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     webhookUrl: string;
     channelName: string;
@@ -46,7 +48,7 @@ export async function addTeamsChannel(
       platform: 'teams',
       externalId,
       name: opts.channelName,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

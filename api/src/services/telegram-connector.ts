@@ -13,7 +13,13 @@
  */
 
 import { randomBytes } from 'crypto';
-import { createInviteSession, getInviteSession, markSessionDetected, type InviteSession } from './telegram-invites.js';
+import {
+  createInviteSession,
+  getInviteSession,
+  markInviteAsTest,
+  markSessionDetected,
+  type InviteSession,
+} from './telegram-invites.js';
 import {
   createPlatformConnection,
   deletePlatformConnection,
@@ -93,7 +99,7 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
  * Telegram keeps one webhook per bot, so only a production build registers it, and each environment needs its own bot.
  * Never throws: a Telegram outage must not stop the API from starting.
  */
-export { createInviteSession, getInviteSession, markSessionDetected };
+export { createInviteSession, getInviteSession, markInviteAsTest, markSessionDetected };
 
 async function sendGroupDetectedEmail(to: string, groupName: string, channelId: string): Promise<void> {
   if (!emailConfigured()) return;
@@ -160,14 +166,14 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
 const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
 
 /**
- * Links the invited group. A group is asked to start the invite again when the invite has no audience (made before
- * audiences existed) or the audience picked for it was deleted since.
+ * Links the invited group. A live invite with no audience (made before audiences existed), or whose audience was deleted
+ * since, asks the group to start the invite again. A test invite needs no audience.
  */
 async function registerInvitedChannel(
   db: Db,
   { session, chatId, groupName, bot }: { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot },
 ) {
-  if (session.audienceIds.length > 0) {
+  if (session.audienceIds.length > 0 || session.env === 'test') {
     const connectionId = bot
       ? bot.connectionId
       : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
@@ -180,7 +186,7 @@ async function registerInvitedChannel(
           platform: 'telegram',
           externalId: chatId,
           name: groupName,
-          env: 'live',
+          env: session.env ?? 'live',
         },
         { audienceIds: session.audienceIds },
       );

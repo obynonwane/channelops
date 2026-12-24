@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 import { randomUUID } from 'node:crypto';
 
 // Invite sessions are in-memory with a 24-hour TTL (PRD).
@@ -9,6 +10,7 @@ export interface InviteSession {
   notifyEmail: string | null;
   createdBy: string | null;
   audienceIds: string[];
+  env?: ChannelEnv;
   detectedChannelId?: string; // set when the group is auto-registered
 }
 
@@ -54,4 +56,10 @@ export function getInviteSession(code: string): InviteSession | undefined {
 export function markSessionDetected(code: string, channelId: string): void {
   const session = inviteSessions.get(code);
   if (session) session.detectedChannelId = channelId;
+}
+
+/** A test invite registers its group as a test channel, with no audience. */
+export function markInviteAsTest(code: string): void {
+  const session = inviteSessions.get(code);
+  if (session) session.env = 'test';
 }

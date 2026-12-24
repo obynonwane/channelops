@@ -15,7 +15,6 @@ import {
   removeChannelSpaceAssignment,
   resetChannelCircuit,
   setMonitorForPlatform,
-  updateChannel,
 } from '../repositories/channels.js';
 import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
 import { effectivenessScore } from '../lib/effectiveness.js';
@@ -26,7 +25,9 @@ import { callerOf, canOperateSpace, isOrgAdmin, resolveSpaceScope } from '../lib
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { channelHealthOf, channelsPage } from '../services/channel-list.js';
 import { requireSender } from '../middleware/space-access.js';
-import { changeChannelAudiences } from '../services/audiences.js';
+import { audienceNameSchema, changeChannelAudiences } from '../services/audiences.js';
+import { PICK_AUDIENCE } from '../repositories/audiences.js';
+import { updateChannelSettings } from '../services/channel-env.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const channelsRoute = new Hono<HonoEnv>();
@@ -64,14 +65,12 @@ channelsRoute.put(
   '/:channelId/audiences',
   requireSender('Only people who can send announcements can change audiences.'),
   zValidator('param', z.object({ channelId: z.string().uuid() })),
-  zValidator(
-    'json',
-    z.object({ audienceIds: z.array(z.string().uuid()).min(1, 'Pick an audience for this channel.') }),
-  ),
+  zValidator('json', z.object({ audienceIds: z.array(z.string().uuid()) })),
   async (c) => {
     const { channelId } = c.req.valid('param');
     const result = await changeChannelAudiences(getDb(), c.get('orgId'), channelId, c.req.valid('json').audienceIds);
     if (result === 'not_found') return c.json({ error: 'Channel or audience not found' }, 404);
+    if (result === 'needs_audience') return c.json({ error: PICK_AUDIENCE }, 400);
     return c.json({ ok: true });
   },
 );
@@ -134,6 +133,7 @@ const patchChannelSchema = z.object({
   sendOnly: z.boolean().optional(),
   noiseThreshold: z.enum(['strict', 'balanced', 'permissive']).optional(),
   partnerId: z.string().uuid().nullable().optional(),
+  audiences: z.array(audienceNameSchema).max(50).optional(),
 });
 
 const monitorPlatformSchema = z.object({
@@ -170,16 +170,23 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
   const refusal = await refusePatchChannel(db, { orgId, caller, channelId, body });
   if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
-  const updated = await updateChannel(db, orgId, channelId, {
-    ...(body.name !== undefined && { name: body.name }),
-    ...(body.env !== undefined && { env: body.env }),
-    ...(body.monitor !== undefined && { monitor: body.monitor }),
-    ...(body.sendOnly !== undefined && { sendOnly: body.sendOnly }),
-    ...(body.noiseThreshold !== undefined && { noiseThreshold: body.noiseThreshold }),
-    ...(body.partnerId !== undefined && { partnerId: body.partnerId }),
+  const result = await updateChannelSettings(db, {
+    orgId,
+    userId: caller.userId,
+    channel: existing,
+    audiences: body.audiences,
+    changes: {
+      ...(body.name !== undefined && { name: body.name }),
+      ...(body.env !== undefined && { env: body.env }),
+      ...(body.monitor !== undefined && { monitor: body.monitor }),
+      ...(body.sendOnly !== undefined && { sendOnly: body.sendOnly }),
+      ...(body.noiseThreshold !== undefined && { noiseThreshold: body.noiseThreshold }),
+      ...(body.partnerId !== undefined && { partnerId: body.partnerId }),
+    },
   });
+  if (!result.ok) return c.json({ error: result.error }, 400);
 
-  return c.json({ channel: updated });
+  return c.json({ channel: result.channel });
 });
 
 // Delete a channel.

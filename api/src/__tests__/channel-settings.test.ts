@@ -2,12 +2,14 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getDb } from '../database.js';
+import { addChannelAudiences } from '../repositories/audiences.js';
 import { channelSpaceAssignments, channels, partners, platformConnections, spaces } from '../db/index.js';
 import {
   addTestMember,
   createTestPartner,
   removeTestOrg,
   signUpTestOrg,
+  testAudienceId,
   type TestMember,
   type TestOrg,
 } from './helpers/test-org.js';
@@ -31,6 +33,7 @@ beforeAll(async () => {
     .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'slack', externalId: 'c1', name: 'c1' })
     .returning({ id: channels.id });
   channelId = ch!.id;
+  await addChannelAudiences(db, channelId, [await testAudienceId(org.orgId)]);
   await db.insert(channelSpaceAssignments).values({ channelId, spaceId: org.spaceId, assignedBy: org.userId });
   partnerId = await createTestPartner(org);
   for (const role of ['space_operator', 'space_drafter', 'space_viewer'] as const) {

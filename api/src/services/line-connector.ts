@@ -1,3 +1,4 @@
+import type { ChannelEnv } from './audiences.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
@@ -7,6 +8,7 @@ export async function connectLineChannel(
   db: Db,
   opts: {
     audienceIds: string[];
+    env?: ChannelEnv;
     orgId: string;
     channelAccessToken: string;
     channelName: string;
@@ -42,7 +44,7 @@ export async function connectLineChannel(
       platform: 'line',
       externalId: opts.chatId,
       name: opts.channelName,
-      env: 'live',
+      env: opts.env ?? 'live',
     },
     { audienceIds: opts.audienceIds },
   );

@@ -14,7 +14,7 @@
 
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import { audiencesField, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -166,12 +166,14 @@ googleChatRoute.get('/spaces', orgContext, async (c) => {
 
 // ── OAuth: finalise connection ────────────────────────────────────────────────
 
-const oauthConnectSchema = z.object({
-  session: z.string().min(1),
-  spaceName: z.string().min(1), // e.g. "spaces/AAABBB"
-  displayName: z.string().min(1),
-  audiences: audiencesField,
-});
+const oauthConnectSchema = audienceRule(
+  z.object({
+    session: z.string().min(1),
+    spaceName: z.string().min(1), // e.g. "spaces/AAABBB"
+    displayName: z.string().min(1),
+    ...envAndAudienceFields,
+  }),
+);
 
 googleChatRoute.post(
   '/oauth/connect',
@@ -180,7 +182,7 @@ googleChatRoute.post(
   zValidator('json', oauthConnectSchema),
   async (c) => {
     const orgId = c.get('orgId');
-    const { session: sessionId, spaceName, displayName, audiences } = c.req.valid('json');
+    const { session: sessionId, spaceName, displayName, audiences, env } = c.req.valid('json');
 
     const oauthSession = getOAuthSession(sessionId);
     if (!oauthSession || oauthSession.provider !== 'google_chat' || oauthSession.orgId !== orgId) {
@@ -214,7 +216,7 @@ googleChatRoute.post(
         platform: 'google_chat',
         externalId,
         name: displayName,
-        env: 'live',
+        env,
       },
       { audienceIds },
     );
@@ -226,20 +228,22 @@ googleChatRoute.post(
 
 // ── Webhook (basic): connect ──────────────────────────────────────────────────
 
-const connectSchema = z.object({
-  webhookUrl: z.string().url(),
-  spaceName: z.string().min(1).max(200),
-  audiences: audiencesField,
-});
+const connectSchema = audienceRule(
+  z.object({
+    webhookUrl: z.string().url(),
+    spaceName: z.string().min(1).max(200),
+    ...envAndAudienceFields,
+  }),
+);
 
 googleChatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { webhookUrl, spaceName, audiences } = c.req.valid('json');
+  const { webhookUrl, spaceName, audiences, env } = c.req.valid('json');
   const db = getDb();
 
   try {
     const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-    const result = await addGoogleChatWebhook(db, { orgId, webhookUrl, spaceName, audienceIds });
+    const result = await addGoogleChatWebhook(db, { orgId, webhookUrl, spaceName, audienceIds, env });
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

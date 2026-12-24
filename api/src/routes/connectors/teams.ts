@@ -14,7 +14,7 @@
 
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import { audiencesField, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -210,14 +210,16 @@ teamsRoute.get('/channels-list', orgContext, async (c) => {
 
 // ── OAuth: finalise connection ────────────────────────────────────────────────
 
-const oauthConnectSchema = z.object({
-  session: z.string().min(1),
-  teamId: z.string().min(1),
-  teamName: z.string().min(1),
-  channelId: z.string().min(1),
-  channelName: z.string().min(1),
-  audiences: audiencesField,
-});
+const oauthConnectSchema = audienceRule(
+  z.object({
+    session: z.string().min(1),
+    teamId: z.string().min(1),
+    teamName: z.string().min(1),
+    channelId: z.string().min(1),
+    channelName: z.string().min(1),
+    ...envAndAudienceFields,
+  }),
+);
 
 teamsRoute.post(
   '/oauth/connect',
@@ -226,7 +228,7 @@ teamsRoute.post(
   zValidator('json', oauthConnectSchema),
   async (c) => {
     const orgId = c.get('orgId');
-    const { session: sessionId, teamId, teamName, channelId, channelName, audiences } = c.req.valid('json');
+    const { session: sessionId, teamId, teamName, channelId, channelName, audiences, env } = c.req.valid('json');
 
     const oauthSession = getOAuthSession(sessionId);
     if (!oauthSession || oauthSession.provider !== 'teams' || oauthSession.orgId !== orgId) {
@@ -262,7 +264,7 @@ teamsRoute.post(
         platform: 'teams',
         externalId,
         name: `${teamName} / ${channelName}`,
-        env: 'live',
+        env,
       },
       { audienceIds },
     );
@@ -274,20 +276,22 @@ teamsRoute.post(
 
 // ── Webhook (basic): connect ──────────────────────────────────────────────────
 
-const connectSchema = z.object({
-  webhookUrl: z.string().url(),
-  channelName: z.string().min(1).max(200),
-  audiences: audiencesField,
-});
+const connectSchema = audienceRule(
+  z.object({
+    webhookUrl: z.string().url(),
+    channelName: z.string().min(1).max(200),
+    ...envAndAudienceFields,
+  }),
+);
 
 teamsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { webhookUrl, channelName, audiences } = c.req.valid('json');
+  const { webhookUrl, channelName, audiences, env } = c.req.valid('json');
   const db = getDb();
 
   try {
     const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName, audienceIds });
+    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName, audienceIds, env });
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

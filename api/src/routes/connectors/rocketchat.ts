@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { audiencesField, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -22,18 +22,20 @@ import { publicConnection } from '../../lib/public-connection.js';
 export const rocketchatRoute = new Hono<HonoEnv>();
 const requireSecretAdmin = requireOrgAdmin('Only Org Owners and Org Admins can issue a new secret code');
 
-const connectSchema = z.object({
-  serverUrl: z.string().url('Must be a valid URL, e.g. https://chat.acmecorp.com'),
-  botToken: z.string().min(1, 'Bot token is required'),
-  userId: z.string().min(1, 'User ID is required'),
-  channelId: z.string().min(1, 'Channel ID (room ID) is required'),
-  channelName: z.string().min(1).max(200).default('general'),
-  audiences: audiencesField,
-});
+const connectSchema = audienceRule(
+  z.object({
+    serverUrl: z.string().url('Must be a valid URL, e.g. https://chat.acmecorp.com'),
+    botToken: z.string().min(1, 'Bot token is required'),
+    userId: z.string().min(1, 'User ID is required'),
+    channelId: z.string().min(1, 'Channel ID (room ID) is required'),
+    channelName: z.string().min(1).max(200).default('general'),
+    ...envAndAudienceFields,
+  }),
+);
 
 rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { serverUrl, botToken, userId, channelId, channelName, audiences } = c.req.valid('json');
+  const { serverUrl, botToken, userId, channelId, channelName, audiences, env } = c.req.valid('json');
   const db = getDb();
 
   const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
@@ -47,6 +49,7 @@ rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('
       channelId,
       channelName,
       audienceIds,
+      env,
     });
     return c.json(
       {
