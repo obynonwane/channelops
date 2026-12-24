@@ -1,6 +1,6 @@
 /**
  * A signed-out or revoked staff session stops working everywhere a staff token is accepted: the /admin routes,
- * the blog admin routes and the managed-bot admin routes.
+ * and the blog admin routes.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
@@ -46,13 +46,6 @@ describe('a revoked session on the staff routes', () => {
   it('is refused on the blog admin routes', async () => {
     const res = await app.fetch(
       new Request('http://localhost/api/blog/admin/posts', { headers: { 'x-admin-token': token() } }),
-    );
-    expect(res.status).toBe(401);
-  });
-
-  it('is refused on the managed-bot admin routes', async () => {
-    const res = await app.fetch(
-      new Request('http://localhost/api/managed-bots/admin/requests', { headers: { 'x-admin-token': token() } }),
     );
     expect(res.status).toBe(401);
   });

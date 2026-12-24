@@ -8,7 +8,7 @@ export async function listManagedBotRequestsForStaff(db: Db, status: string) {
   return db.query.managedBotRequests.findMany({
     where: status === 'all' ? undefined : eq(managedBotRequests.status, status),
     orderBy: desc(managedBotRequests.requestedAt),
-    with: {},
+    limit: 200,
   });
 }
 
@@ -35,7 +35,7 @@ export async function getNewestOrgUserContactForStaff(db: Db, orgId: string) {
 export async function markManagedBotRequestFulfilled(
   db: Db,
   id: string,
-  data: { encryptedToken: string; channelId: string | null; adminNotes: string },
+  data: { encryptedToken: string | null; channelId: string | null; adminNotes: string },
 ) {
   await db
     .update(managedBotRequests)

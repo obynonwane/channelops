@@ -2292,6 +2292,7 @@ export const push = {
 
 export type ManagedBotRequest = {
   id: string;
+  platform: 'telegram' | 'slack';
   status: 'pending' | 'fulfilled' | 'rejected' | 'cancelled';
   botDisplayName: string;
   botUsername: string;
@@ -2301,14 +2302,21 @@ export type ManagedBotRequest = {
   fulfilledAt: string | null;
 };
 
+export type ManagedBotRequestInput = {
+  platform: 'telegram' | 'slack';
+  botDisplayName: string;
+  botUsername?: string;
+  notes?: string;
+};
+
 export const managedBots = {
-  submitRequest: (body: { botDisplayName: string; botUsername: string; notes?: string }) =>
+  submitRequest: (body: ManagedBotRequestInput) =>
     req<{ ok: boolean; requestId: string }>('/api/managed-bots/request', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  myRequest: () => req<{ request: ManagedBotRequest | null }>('/api/managed-bots/my-request'),
-  cancelRequest: () => req<{ ok: boolean }>('/api/managed-bots/my-request', { method: 'DELETE' }),
+  myRequests: () => req<{ requests: ManagedBotRequest[] }>('/api/managed-bots/my-requests'),
+  cancelRequest: (id: string) => req<{ ok: boolean }>(`/api/managed-bots/my-requests/${id}`, { method: 'DELETE' }),
 };
 
 export const slackInstallLink = {

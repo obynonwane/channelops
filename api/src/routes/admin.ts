@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { adminManagedBotsRoute } from './admin-managed-bots.js';
 import { creditSettingsRoute } from './admin-credit-settings.js';
 import { paymentProvidersRoute } from './admin-payment-providers.js';
 import { PROVIDER_SETTING_KEYS } from '../services/payment-providers.js';
@@ -522,6 +523,7 @@ adminRoute.use('*', async (c, next) => {
 
 adminRoute.route('/', creditSettingsRoute);
 adminRoute.route('/', paymentProvidersRoute);
+adminRoute.route('/', adminManagedBotsRoute);
 
 // ── Helper: write audit log entry ───────────────────────────────────────────
 
