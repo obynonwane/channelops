@@ -1,6 +1,6 @@
 import type { ViberDisconnect } from './disconnect-notice';
 import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
-import { toConversation, type Conversation } from './conversation-row';
+import { threadOf, toConversation, type Conversation } from './conversation-row';
 
 /**
  * Typed API client for the ChannelOps API.
@@ -698,12 +698,12 @@ export const conversations = {
     ).then((r) => ({ ...r, conversations: r.conversations.map((row) => toConversation(row)) })),
   get: (id: string) =>
     req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}`).then((r) => ({
-      conversation: { ...toConversation(r.conversation), messages: r.conversation['messages'] as unknown[] },
+      conversation: { ...toConversation(r.conversation), messages: threadOf(r.conversation) },
     })),
   update: (
     id: string,
     body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] },
-    base?: Conversation,
+    base: Conversation,
   ) =>
     req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}`, {
       method: 'PATCH',
@@ -715,12 +715,12 @@ export const conversations = {
       body: JSON.stringify({ message }),
     }),
   reclassify: (id: string, classification: string, reason?: string) =>
-    req<{ conversation: Conversation }>(`/api/conversations/${id}/reclassify`, {
+    req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}/reclassify`, {
       method: 'POST',
       body: JSON.stringify({ classification, reason }),
     }),
   addInternalNote: (id: string, note: string) =>
-    req<{ conversation: Conversation; note: unknown }>(`/api/conversations/${id}/internal-note`, {
+    req<{ conversation: Record<string, unknown>; note: unknown }>(`/api/conversations/${id}/internal-note`, {
       method: 'POST',
       body: JSON.stringify({ note }),
     }),

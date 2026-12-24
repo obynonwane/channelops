@@ -110,3 +110,18 @@ function messageFields(raw: Record<string, unknown>): Partial<Conversation> {
 export function toConversation(raw: Record<string, unknown>, base: Conversation = NO_ROW): Conversation {
   return { ...base, ...textFields(raw), ...stateFields(raw), ...messageFields(raw) };
 }
+
+/** The partner's message as the one-message thread the conversation page shows. */
+export function threadOf(raw: Record<string, unknown>): Record<string, unknown>[] {
+  const body = text(raw['body']);
+  if (body === undefined) return [];
+  return [
+    {
+      id: text(raw['id']),
+      role: 'partner',
+      body,
+      senderName: text(raw['senderName']) ?? 'Partner',
+      sentAt: text(raw['receivedAt']),
+    },
+  ];
+}

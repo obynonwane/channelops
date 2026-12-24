@@ -26,6 +26,17 @@ const PRIORITY_COLOR: Record<Conversation['priority'], string> = {
   low: 'var(--color-text-disabled)',
 };
 
+const STATUS_DOT: Record<Conversation['status'], string> = {
+  open: '#F59E0B',
+  resolved: '#34D399',
+  snoozed: '#9CA3AF',
+  ignored: '#9CA3AF',
+};
+
+function needsReview(conv: Conversation): boolean {
+  return conv.type === null || (conv.confidence ?? 100) < 50;
+}
+
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
@@ -140,7 +151,7 @@ function ConversationRow({ conv }: { conv: Conversation }) {
             Low confidence
           </span>
         )}
-        {(conv.confidence === null || conv.confidence === undefined || conv.confidence < 50) && (
+        {needsReview(conv) && (
           <span
             style={{
               fontSize: 11,
@@ -164,7 +175,7 @@ function ConversationRow({ conv }: { conv: Conversation }) {
             height: 8,
             borderRadius: '50%',
             flexShrink: 0,
-            background: conv.status === 'open' ? '#F59E0B' : '#34D399',
+            background: STATUS_DOT[conv.status],
           }}
           title={conv.status}
         />
@@ -211,6 +222,7 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
   { key: 'question', label: 'Question' },
   { key: 'incident', label: 'Incident' },
   { key: 'status', label: 'Status update' },
+  { key: 'ack', label: 'Confirmation' },
   { key: 'noise', label: 'Noise' },
 ];
 

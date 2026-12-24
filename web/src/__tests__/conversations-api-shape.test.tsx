@@ -7,6 +7,7 @@ vi.mock('../contexts/SpaceContext', () => ({
 vi.mock('../components/DiscoveryBanner', () => ({ DiscoveryBanner: () => null }));
 
 import ConversationsPage from '../app/(app)/conversations/page';
+import { conversations } from '../lib/api';
 
 const apiRow = {
   id: 'm1',
@@ -51,5 +52,16 @@ describe('conversations page with a row the way the API sends it', () => {
     expect(screen.getByText('3h ago')).toBeTruthy();
     await waitFor(() => expect(screen.getByTitle('open')).toBeTruthy());
     expect(document.body.textContent).not.toContain('NaN');
+  });
+
+  it('gives the conversation page the partner message as its thread', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ conversation: apiRow }) }),
+    );
+    const { conversation } = await conversations.get('m1');
+    expect(conversation.messages).toEqual([
+      expect.objectContaining({ id: 'm1', role: 'partner', senderName: 'Grace Hopper' }),
+    ]);
   });
 });
