@@ -25,13 +25,11 @@ export const slackAppsRoute = new Hono<HonoEnv>();
 const idParam = z.object({ id: z.string().uuid() });
 const integrations = (query: string) => `${webAppUrl('http://localhost:3000')}/settings/integrations?${query}`;
 
-// Save the keys of a customer's own Slack app. They are encrypted and never returned.
 slackAppsRoute.post('/', orgContext, requireConnectorAdmin, zValidator('json', ownAppBody), async (c) => {
   const saved = await saveOwnSlackApp(getDb(), c.get('orgId'), c.req.valid('json'));
   return c.json(saved, 201);
 });
 
-// Start the install of that app: Slack's approval page, with that app's own client id.
 slackAppsRoute.get('/:id/install', orgContext, requireConnectorAdmin, zValidator('param', idParam), async (c) => {
   const { id } = c.req.valid('param');
   const conn = await getPlatformConnection(getDb(), id, c.get('orgId'));
@@ -49,7 +47,6 @@ async function signedInAdmin(c: { req: { raw: Request } }, state: string) {
   return user && isOrgAdmin(user.orgRole) ? user : ('forbidden' as const);
 }
 
-// Slack sends the person back here after they approve that app.
 slackAppsRoute.get('/:id/callback', zValidator('param', idParam), async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
   if (error) return c.redirect(integrations('error=slack_denied'));

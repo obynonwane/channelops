@@ -47,6 +47,15 @@ export async function telegramPresence(
 
 const SLACK_ABSENT = ['channel_not_found', 'not_in_channel'];
 
+function slackMembership(channel: { is_member?: boolean; is_private?: boolean } | undefined): {
+  presence: Presence;
+  reason?: string;
+} {
+  if (channel?.is_member === true) return { presence: 'present' };
+  if (channel?.is_private === true) return { presence: 'absent' };
+  return { presence: 'unknown', reason: 'An app can post in a public channel without joining it.' };
+}
+
 /** Asks Slack whether the app's bot is in the channel. Only a definite answer is "absent"; rate limits and key problems are "unknown". */
 export async function slackPresence(
   token: string,
@@ -58,8 +67,12 @@ export async function slackPresence(
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(8000),
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string; channel?: { is_member?: boolean } };
-    if (data.ok) return { presence: data.channel?.is_member === true ? 'present' : 'absent' };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      channel?: { is_member?: boolean; is_private?: boolean };
+    };
+    if (data.ok) return slackMembership(data.channel);
     if (SLACK_ABSENT.includes(data.error ?? '')) return { presence: 'absent' };
   } catch {
     return { presence: 'unknown', reason: 'Slack did not answer.' };

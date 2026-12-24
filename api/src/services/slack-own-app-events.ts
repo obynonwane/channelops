@@ -25,8 +25,16 @@ async function checkNow(channelIds: string[]) {
   );
 }
 
-async function onLifecycle(db: Db, conn: { id: string; orgId: string }, event: Record<string, unknown>) {
+function revokesThisBot(meta: unknown, event: Record<string, unknown>): boolean {
+  if (event['type'] !== 'tokens_revoked') return true;
+  const bots = object(event['tokens'])['bot'];
+  const botUserId = object(meta)['botUserId'];
+  return Array.isArray(bots) && typeof botUserId === 'string' && bots.includes(botUserId);
+}
+
+async function onLifecycle(db: Db, conn: { id: string; orgId: string; meta: unknown }, event: Record<string, unknown>) {
   const type = String(event['type'] ?? '');
+  if (REVOKING.includes(type) && !revokesThisBot(conn.meta, event)) return;
   if (REVOKING.includes(type)) {
     await setConnectionsRevokedAcrossOrgs(db, [conn.id]);
     await checkNow((await listChannelIdsForConnectionsAcrossOrgs(db, [conn.id])).map((c) => c.id));
@@ -78,7 +86,11 @@ export async function handleOwnAppEvent(db: Db, req: Request): Promise<OwnAppEve
   return handleSigned(db, conn, req.rawBody);
 }
 
-async function handleSigned(db: Db, conn: { id: string; orgId: string }, rawBody: string): Promise<OwnAppEventResult> {
+async function handleSigned(
+  db: Db,
+  conn: { id: string; orgId: string; meta: unknown },
+  rawBody: string,
+): Promise<OwnAppEventResult> {
   let body: Record<string, unknown>;
   try {
     body = object(JSON.parse(rawBody));

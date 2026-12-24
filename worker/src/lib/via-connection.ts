@@ -77,8 +77,13 @@ async function askSlack(token: string, channelId: string): Promise<'present' | '
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(8000),
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string; channel?: { is_member?: boolean } };
-    if (data.ok) return data.channel?.is_member === true ? 'present' : 'absent';
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      channel?: { is_member?: boolean; is_private?: boolean };
+    };
+    if (data.ok)
+      return data.channel?.is_member === true ? 'present' : data.channel?.is_private === true ? 'absent' : 'unknown';
     return data.error === 'channel_not_found' || data.error === 'not_in_channel' ? 'absent' : 'unknown';
   } catch {
     return 'unknown';
@@ -159,11 +164,13 @@ export async function presenceFailure(
 export async function chosenBotProblem(
   db: Db,
   via: Via,
-  channel: { id: string; orgId: string; platform: string; externalId: string },
+  channel: { id: string; orgId: string; platform: string; externalId: string; platformConnectionId?: string | null },
   conn: { id: string; meta: unknown },
 ): Promise<string | null> {
   if (!via?.[channel.platform]) return null;
   const link = await linkOf(db, channel.id, conn.id);
+  if (channel.platform === 'slack' && link === undefined && conn.id !== channel.platformConnectionId)
+    return NO_BOT_HERE;
   if (channel.platform === 'telegram' || channel.platform === 'slack') return presenceFailure(db, channel, conn, link);
   return link === undefined || link.presence === 'absent' ? NO_BOT_HERE : null;
 }

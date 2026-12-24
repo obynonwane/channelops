@@ -239,7 +239,13 @@ export async function listSlackConnectionsForTeamAcrossOrgs(db: Db, teamId: stri
   return db
     .select({ id: platformConnections.id, meta: platformConnections.meta, status: platformConnections.status })
     .from(platformConnections)
-    .where(and(eq(platformConnections.platform, 'slack'), sql`${platformConnections.meta}->>'teamId' = ${teamId}`));
+    .where(
+      and(
+        eq(platformConnections.platform, 'slack'),
+        sql`${platformConnections.meta}->>'teamId' = ${teamId}`,
+        sql`coalesce(${platformConnections.meta}->>'ownApp', 'false') <> 'true'`,
+      ),
+    );
 }
 
 /** Cross-organisation, for the same reason: marks these connections revoked so the reconnect banner shows. */

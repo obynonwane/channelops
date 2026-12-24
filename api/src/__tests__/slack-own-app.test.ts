@@ -182,6 +182,20 @@ describe('handleOwnAppEvent', () => {
     expect(healthAdd).toHaveBeenCalledTimes(1);
   });
 
+  it('does not revoke the app when only a user token was revoked', async () => {
+    getSlack.mockResolvedValue({ id: 'conn-a', orgId: 'org-a', meta: { ...meta('secret-a'), botUserId: 'UBOT' } });
+    const event = { type: 'tokens_revoked', tokens: { oauth: ['U2'] } };
+    await handleOwnAppEvent(db, req('secret-a', { type: 'event_callback', event }));
+    expect(setRevoked).not.toHaveBeenCalled();
+  });
+
+  it('revokes the app when its own bot token was revoked', async () => {
+    getSlack.mockResolvedValue({ id: 'conn-a', orgId: 'org-a', meta: { ...meta('secret-a'), botUserId: 'UBOT' } });
+    const event = { type: 'tokens_revoked', tokens: { bot: ['UBOT'] } };
+    await handleOwnAppEvent(db, req('secret-a', { type: 'event_callback', event }));
+    expect(setRevoked).toHaveBeenCalledWith(db, ['conn-a']);
+  });
+
   it("checks a channel that is archived, in this app's organisation only", async () => {
     channelByExternalId.mockResolvedValue({ id: 'ch-9' });
     await handleOwnAppEvent(

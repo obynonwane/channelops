@@ -63,9 +63,14 @@ describe('slackPresence', () => {
     expect(fn.mock.calls[0]?.[1].headers.Authorization).toBe('Bearer xoxb-token');
   });
 
-  it('a channel the bot is not a member of is absent', async () => {
+  it('a private channel the bot is not a member of is absent', async () => {
+    const body = { ok: true, channel: { is_member: false, is_private: true } };
+    expect((await slackPresence('t', 'C1', reply(body))).presence).toBe('absent');
+  });
+
+  it('a public channel the bot has not joined is unknown, since an app can post there without joining', async () => {
     expect((await slackPresence('t', 'C1', reply({ ok: true, channel: { is_member: false } }))).presence).toBe(
-      'absent',
+      'unknown',
     );
   });
 

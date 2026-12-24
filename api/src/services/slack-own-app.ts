@@ -17,6 +17,9 @@ export const OWN_APP_SCOPES = [
   'chat:write.customize',
   'users:read',
   'files:write',
+  'channels:history',
+  'groups:history',
+  'reactions:read',
 ].join(',');
 
 export const ownAppBody = z.object({
