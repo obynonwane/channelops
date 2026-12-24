@@ -34,6 +34,7 @@ vault_smoke_test_token: ""
 
 # Secrets only ONE service needs go here, so the other never sees them.
 # api only (Slack/Discord/Google/Microsoft OAuth, R2_*, VAPID_*, webhook secrets, ...)
+# To use an entry below, replace the {} with a mapping: write "vault_api_extra_env:" and indent the entries under it.
 vault_api_extra_env: {}
 #  SLACK_CLIENT_ID: ""
 #  SLACK_CLIENT_SECRET: ""

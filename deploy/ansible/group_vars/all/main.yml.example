@@ -36,7 +36,7 @@ channelops_api_env:
   # File storage (Cloudflare R2). The access key and secret go in vault.yml under vault_api_extra_env.
   # R2_ACCOUNT_ID: ""
   # R2_BUCKET_NAME: "channelops"
-  # R2_PUBLIC_URL: ""            # public address of the bucket (r2.dev address or custom domain); without it attachment links are not public
+  # R2_PUBLIC_URL: ""            # public address of the bucket, no trailing slash (r2.dev address or custom domain). Needed for org logos; without it attachment links are not public
 channelops_worker_env:
   EMAIL_FROM: "ChannelOps <noreply@example.com>"
 channelops_admin_env:
