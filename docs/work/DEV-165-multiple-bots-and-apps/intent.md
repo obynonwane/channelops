@@ -83,25 +83,23 @@ What the product does today:
 7. Channels and groups can be organised by bot or app, and the other way round.
 8. A bot or app can be assigned to audiences, and then only sends to those audiences.
 
+## Owner answers to the open questions (2026-12-24)
+- A channel can be reached by more than one bot or app; the product records which are in each channel and refreshes on send
+  or on "Check again". Yes.
+- A Space's own look is name, picture and description, set by a Space Admin; Org Owner and Org Admin set the default. Yes.
+- A bot or app limited to other audiences is not offered for those channels; a channel with no allowed bot or app is
+  reported as "no bot or app can send here". Yes.
+- Deleting a bot or app lists the channels only it reached and asks for confirmation; those channels go with it, history
+  stays readable. Yes.
+- Reminders and scheduled sends use the bot or app chosen when they were set up, re-checked at send time with a plain
+  failure if it left the group. Yes, and the check must also run when the reminder or schedule is **set up**, so a missing
+  bot or app is found then and not at send time.
+
 ## Open questions
-- [ ] Decision 2 means one group or channel can be reached by more than one bot or app (for example two Slack apps in the
-  same channel), so a channel is no longer tied to the one connection it was added through. Is that what you want? If so,
-  the product records which bots or apps are in each channel (found by asking Telegram or Slack, and refreshed when
-  someone sends or on a "Check again" button). Recommendation: yes. Owner: owner.
-- [ ] Per-Space look (decision 4): is it only name, picture and description for a bot or app, set by a Space Admin in that
-  Space? Recommendation: yes; Org Owner and Org Admin set the default. Owner: owner.
-- [ ] Audience limit (decision 8): when an announcement is sent to an audience and the chosen bot or app is limited to other
-  audiences, should the product refuse that bot or app for those channels, or skip them with a plain message?
-  Recommendation: the bot or app is not offered for them, and a channel with no allowed bot or app is reported as
-  "no bot or app can send here". Owner: owner.
-- [ ] Deleting a bot or app: what happens to channels that only that bot or app reached? Recommendation: the product lists
-  them and asks the customer to confirm; those channels are removed with it, history stays. Owner: owner.
-- [ ] Reminders and scheduled sends go out later and unattended. Which bot or app do they use? Recommendation: the one
-  chosen when they were set up, re-checked at send time, with a plain failure if it was removed from the group.
-  Owner: owner.
-- [ ] Slack and Telegram can each tell us whether a bot is in a group or channel only in some cases (Slack: channels the
-  app can see; Telegram: groups the bot can query). To be verified before the spec; where a check is not possible the
-  product says "could not check" and lets the person decide. Owner: me, then owner.
+- [ ] What Slack and Telegram can tell us about whether a bot is in a group or channel (Telegram: ask the group about the
+  bot; Slack: ask for the channel's members or whether the app is a member, which needs the right permissions and cannot
+  see private channels the app was not added to). To be verified against each vendor's documentation in the spec. Where
+  a check is not possible the product says "could not check" and lets the person decide. Owner: me, then owner.
 
 ## Acceptance
 - A customer adds a second Telegram bot, gives it its own name, picture and description, and a group connected through it
@@ -113,4 +111,6 @@ What the product does today:
   before anything goes out.
 - A customer can see channels by bot or app and bots or apps by channel, limit a bot or app to audiences, and delete one with
   a clear list of what goes with it.
+- Setting up a reminder or schedule with a bot or app that is missing from a group or channel is refused at that moment, with
+  the names of the groups or channels it is missing from.
 - A customer with one bot or app sees no change and is not asked anything new.
