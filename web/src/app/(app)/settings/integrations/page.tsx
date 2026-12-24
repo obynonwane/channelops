@@ -864,6 +864,8 @@ export default function IntegrationsPage() {
                   key={c.id}
                   channels={c.channels}
                   emptyHint=""
+                  noun="groups"
+                  {...(tgConns.length > 1 && { label: c.name })}
                   onRemove={removeTelegramGroup}
                   all={{ platform: 'telegram', connectionId: c.id, total: c.channelCount }}
                 />

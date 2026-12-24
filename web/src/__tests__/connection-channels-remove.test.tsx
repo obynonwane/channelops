@@ -13,6 +13,7 @@ describe('ConnectionChannels remove', () => {
   it('asks first, in plain words, and removes nothing until confirmed', () => {
     const onRemove = vi.fn();
     render(<ConnectionChannels channels={channels} emptyHint="none" onRemove={onRemove} />);
+    fireEvent.click(screen.getByRole('button', { name: /1 channel/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(screen.getByText(/ChannelOps will stop sending to general and leave it/)).toBeTruthy();
     expect(screen.getByText(/Past messages stay in your history/)).toBeTruthy();
@@ -24,6 +25,7 @@ describe('ConnectionChannels remove', () => {
   it('removes the channel when confirmed and shows what happened', async () => {
     const onRemove = vi.fn().mockResolvedValue('Removed. ChannelOps left the channel.');
     render(<ConnectionChannels channels={channels} emptyHint="none" onRemove={onRemove} />);
+    fireEvent.click(screen.getByRole('button', { name: /1 channel/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     expect(onRemove).toHaveBeenCalledWith('c1');
