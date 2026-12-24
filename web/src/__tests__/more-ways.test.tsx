@@ -22,4 +22,19 @@ describe('MoreWays', () => {
     fireEvent.click(toggle);
     expect((screen.getByLabelText('note') as HTMLInputElement).value).toBe('kept');
   });
+
+  it('opens itself when asked to, for example after a notice', () => {
+    const { rerender } = render(
+      <MoreWays label="More" forceOpen={false}>
+        <input aria-label="note" />
+      </MoreWays>,
+    );
+    expect(screen.getByLabelText('note').closest('[hidden]')).not.toBeNull();
+    rerender(
+      <MoreWays label="More" forceOpen>
+        <input aria-label="note" />
+      </MoreWays>,
+    );
+    expect(screen.getByLabelText('note').closest('[hidden]')).toBeNull();
+  });
 });

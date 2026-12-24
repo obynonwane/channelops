@@ -6,7 +6,7 @@ import { managedBots, type ManagedBotRequest } from '../lib/api';
 type Platform = 'telegram' | 'slack';
 
 const WORDS = {
-  telegram: { thing: 'Telegram bot', short: 'bot', ready: 'Open "Add a Telegram group" to put it in your groups.' },
+  telegram: { thing: 'Telegram bot', short: 'bot', ready: 'Open "Add a group" to put it in your groups.' },
   slack: { thing: 'Slack app', short: 'app', ready: 'Find it under "Your Slack apps" and choose "Install in Slack".' },
 } as const;
 

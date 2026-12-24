@@ -1,10 +1,21 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 /** The quiet extras of a card, folded away. The content stays mounted so what someone typed survives closing it. */
-export default function MoreWays({ label, children }: { label: string; children: ReactNode }) {
+export default function MoreWays({
+  label,
+  children,
+  forceOpen = false,
+}: {
+  label: string;
+  children: ReactNode;
+  forceOpen?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
   return (
     <div style={{ borderTop: '1px solid var(--color-border)', marginTop: 16, paddingTop: 10 }}>
       <button

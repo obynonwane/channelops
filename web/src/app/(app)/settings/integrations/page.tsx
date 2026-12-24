@@ -431,7 +431,7 @@ export default function IntegrationsPage() {
               .catch(() => {});
           } else if (res.expired) {
             stopTgPolling();
-            setTgInviteError('Session expired. Click "Add another group" to try again.');
+            setTgInviteError('Session expired. Click "Get the link" to try again.');
             setTgStep('idle');
           }
         } catch {
@@ -466,7 +466,7 @@ export default function IntegrationsPage() {
         setTgCustomError(data.error ?? 'Connection failed.');
         return;
       }
-      setTgCustomDone(`@${data.botUsername} connected! Click “Add a Telegram group” to link its groups.`);
+      setTgCustomDone(`@${data.botUsername} connected! Open “Add a group” to link its groups.`);
       setTgCustomToken('');
       setTgCustomStep(0);
       connectors.telegram
@@ -702,6 +702,7 @@ export default function IntegrationsPage() {
           scopeChecks={slackScopeChecks}
           more={{
             label: 'More ways to connect',
+            forceOpen: Boolean(slackNotice),
             content: (
               <>
                 <SlackInstallHelp spaceId={activeSpaceId} />
@@ -849,7 +850,7 @@ export default function IntegrationsPage() {
               />
 
               {/* Step idle — first CTA */}
-              {tgStep === 'idle' && tgAddOpen && (
+              {tgStep === 'idle' && tgAddOpen && !tgCustomOpen && (
                 <div
                   className="mt-4 rounded-xl p-4 space-y-4"
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
@@ -918,7 +919,7 @@ export default function IntegrationsPage() {
                 </div>
               )}
 
-              {tgStep === 'idle' && !tgCustomOpen && (
+              <div hidden={!(tgStep === 'idle' && !tgCustomOpen)}>
                 <MoreWays label="Other ways to add">
                   <TelegramAddByChatId
                     onAdded={() =>
@@ -929,7 +930,10 @@ export default function IntegrationsPage() {
                     }
                   />
                   <button
-                    onClick={() => setTgCustomOpen(true)}
+                    onClick={() => {
+                      setTgAddOpen(false);
+                      setTgCustomOpen(true);
+                    }}
                     className="block text-sm underline underline-offset-2"
                     style={{ color: 'var(--color-text-secondary)' }}
                   >
@@ -937,7 +941,7 @@ export default function IntegrationsPage() {
                   </button>
                   <AskUs platform="telegram" />
                 </MoreWays>
-              )}
+              </div>
 
               {/* ── Guided BYOT wizard ─────────────────────────────────── */}
               {tgCustomOpen && !tgCustomDone && (
@@ -2113,7 +2117,7 @@ function WebhookPlatformCard({
               ) : (
                 <button
                   onClick={() => setConfirmId(conn.id)}
-                  className="text-xs px-2 py-1 rounded text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                  className="text-xs px-2 py-1 rounded text-red-700 hover:bg-red-50 transition-colors"
                 >
                   Disconnect
                 </button>
@@ -2158,7 +2162,7 @@ type PlatformCardProps = {
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
-  more?: { label: string; content: React.ReactNode };
+  more?: { label: string; content: React.ReactNode; forceOpen?: boolean };
 };
 
 function DisconnectControl({
@@ -2344,7 +2348,11 @@ function PlatformCard({
           })}
         </div>
       )}
-      {more && <MoreWays label={more.label}>{more.content}</MoreWays>}
+      {more && (
+        <MoreWays label={more.label} forceOpen={more.forceOpen ?? false}>
+          {more.content}
+        </MoreWays>
+      )}
     </div>
   );
 }
