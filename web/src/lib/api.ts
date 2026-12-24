@@ -564,10 +564,10 @@ export const connectors = {
   },
   discord: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
-    sync: (connectionId: string, audiences: string[]) =>
+    sync: (connectionId: string, audiences: string[], env: 'live' | 'test' = 'live') =>
       req(`/api/connectors/discord/connections/${connectionId}/sync`, {
         method: 'POST',
-        body: JSON.stringify({ audiences }),
+        body: JSON.stringify({ audiences, env }),
       }),
   },
   email: {
@@ -587,7 +587,13 @@ export const connectors = {
       }),
   },
   whatsapp: {
-    connect: (body: { phoneNumberId: string; accessToken: string; phoneNumber: string; audiences: string[] }) =>
+    connect: (body: {
+      phoneNumberId: string;
+      accessToken: string;
+      phoneNumber: string;
+      audiences: string[];
+      env?: 'live' | 'test';
+    }) =>
       req<{ connectionId: string; channelId: string }>('/api/connectors/whatsapp/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -601,6 +607,7 @@ export const connectors = {
       channelId: string;
       channelName: string;
       audiences: string[];
+      env?: 'live' | 'test';
     }) =>
       req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
         '/api/connectors/mattermost/connect',
@@ -626,6 +633,7 @@ export const connectors = {
       channelId: string;
       channelName: string;
       audiences: string[];
+      env?: 'live' | 'test';
     }) =>
       req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
         '/api/connectors/rocketchat/connect',
@@ -644,7 +652,7 @@ export const connectors = {
       ),
   },
   teams: {
-    connect: (body: { webhookUrl: string; channelName: string; audiences: string[] }) =>
+    connect: (body: { webhookUrl: string; channelName: string; audiences: string[]; env?: 'live' | 'test' }) =>
       req<{ connectionId: string }>('/api/connectors/teams/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -653,7 +661,7 @@ export const connectors = {
     disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
   },
   google_chat: {
-    connect: (body: { webhookUrl: string; spaceName: string; audiences: string[] }) =>
+    connect: (body: { webhookUrl: string; spaceName: string; audiences: string[]; env?: 'live' | 'test' }) =>
       req<{ connectionId: string }>('/api/connectors/google-chat/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -663,7 +671,13 @@ export const connectors = {
       req<{ ok: boolean }>(`/api/connectors/google-chat/connections/${id}`, { method: 'DELETE' }),
   },
   line: {
-    connect: (body: { channelAccessToken: string; channelName: string; chatId: string; audiences: string[] }) =>
+    connect: (body: {
+      channelAccessToken: string;
+      channelName: string;
+      chatId: string;
+      audiences: string[];
+      env?: 'live' | 'test';
+    }) =>
       req<{ connectionId: string }>('/api/connectors/line/connect', {
         method: 'POST',
         body: JSON.stringify(body),

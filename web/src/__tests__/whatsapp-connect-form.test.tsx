@@ -33,8 +33,18 @@ describe('WhatsAppConnectForm', () => {
       phoneNumberId: '1234567890',
       accessToken: 'tok',
       phoneNumber: '+15550001111',
+      env: 'live',
       audiences: ['Partners'],
     });
+  });
+
+  it('connects as a test channel with no audience', async () => {
+    connect.mockResolvedValue({ connectionId: 'c1' });
+    render(<WhatsAppConnectForm onBack={() => undefined} onConnected={() => undefined} />);
+    fill();
+    fireEvent.click(screen.getByLabelText(/^Test/));
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
+    await waitFor(() => expect(connect).toHaveBeenCalledWith(expect.objectContaining({ env: 'test', audiences: [] })));
   });
 
   it('cannot continue until every field and an audience are filled', () => {

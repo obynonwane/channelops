@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
-import AudiencePicker from '@/components/AudiencePicker';
+import ChannelEnvAndAudience, {
+  audienceReady,
+  envAndAudiences,
+  type ChannelEnv,
+} from '@/components/ChannelEnvAndAudience';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -125,7 +129,8 @@ export function SelfHostedChatModal({
   const [secret, setSecret] = useState('');
   const [callbackUrl, setCallbackUrl] = useState('');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
-  const ready = fields.every(({ key }) => (values[key] ?? '').trim()) && audienceNames.length > 0;
+  const [env, setEnv] = useState<ChannelEnv>('live');
+  const ready = fields.every(({ key }) => (values[key] ?? '').trim()) && audienceReady(env, audienceNames);
 
   async function connect() {
     setError('');
@@ -136,7 +141,7 @@ export function SelfHostedChatModal({
     setBusy(true);
     const body = {
       ...Object.fromEntries(fields.map(({ key }) => [key, (values[key] ?? '').trim()])),
-      audiences: audienceNames,
+      ...envAndAudiences(env, audienceNames),
     };
     try {
       const result =
@@ -198,7 +203,12 @@ export function SelfHostedChatModal({
                 />
               </label>
             ))}
-            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+            <ChannelEnvAndAudience
+              env={env}
+              onEnvChange={setEnv}
+              audienceNames={audienceNames}
+              onAudienceNamesChange={setAudienceNames}
+            />
             {error && <p className="text-red-600 text-sm">{error}</p>}
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={onClose} className={buttonCls}>

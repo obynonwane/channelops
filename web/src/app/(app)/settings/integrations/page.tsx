@@ -11,14 +11,17 @@ import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSu
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { SlackInstallHelp } from './slack-install-help';
-import ChannelEnvAndAudience, { audienceReady, type ChannelEnv } from '../../../../components/ChannelEnvAndAudience';
+import ChannelEnvAndAudience, {
+  audienceReady,
+  envAndAudiences,
+  type ChannelEnv,
+} from '../../../../components/ChannelEnvAndAudience';
 import { ConnectedViaLinkNote } from './connected-via-link-note';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 import { useSpace } from '../../../../contexts/SpaceContext';
 import DiscordSyncModal from '../../../../components/DiscordSyncModal';
 import WhatsAppConnectForm from './whatsapp-connect-form';
-import AudiencePicker from '../../../../components/AudiencePicker';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -106,6 +109,7 @@ export default function IntegrationsPage() {
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [channelEnv, setChannelEnv] = useState<ChannelEnv>('live');
   const [slackEnv, setSlackEnv] = useState<ChannelEnv>('live');
+  const [formEnv, setFormEnv] = useState<ChannelEnv>('live');
   const [discordSyncFor, setDiscordSyncFor] = useState<string | null>(null);
   const [discordWebhookModal, setDiscordWebhookModal] = useState(false);
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
@@ -374,11 +378,16 @@ export default function IntegrationsPage() {
     }
   }
 
-  async function handleSync(platform: 'slack' | 'discord', id: string, audiences: string[] = []) {
+  async function handleSync(
+    platform: 'slack' | 'discord',
+    id: string,
+    audiences: string[] = [],
+    env: ChannelEnv = 'live',
+  ) {
     setSyncing(id);
     try {
       if (platform === 'slack') await connectors.slack.sync(id);
-      else await connectors.discord.sync(id, audiences);
+      else await connectors.discord.sync(id, audiences, env);
       setSyncMsg((prev) => ({ ...prev, [id]: 'Synced' }));
       refreshConnections();
     } catch (err) {
@@ -575,7 +584,7 @@ export default function IntegrationsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim(), audiences: audienceNames }),
+        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim(), ...envAndAudiences(formEnv, audienceNames) }),
       });
       if (!res.ok) {
         const body = (await res.json()) as { error?: string };
@@ -600,7 +609,7 @@ export default function IntegrationsPage() {
       await connectors.teams.connect({
         webhookUrl: teamsWebhookUrl.trim(),
         channelName: teamsChannelName.trim(),
-        audiences: audienceNames,
+        ...envAndAudiences(formEnv, audienceNames),
       });
       setTeamsModal(false);
       setTeamsWebhookUrl('');
@@ -621,7 +630,7 @@ export default function IntegrationsPage() {
       await connectors.google_chat.connect({
         webhookUrl: gcWebhookUrl.trim(),
         spaceName: gcSpaceName.trim(),
-        audiences: audienceNames,
+        ...envAndAudiences(formEnv, audienceNames),
       });
       setGcModal(false);
       setGcWebhookUrl('');
@@ -643,7 +652,7 @@ export default function IntegrationsPage() {
         channelAccessToken: lineToken.trim(),
         channelName: lineChannelName.trim(),
         chatId: lineChatId.trim(),
-        audiences: audienceNames,
+        ...envAndAudiences(formEnv, audienceNames),
       });
       setLineModal(false);
       setLineToken('');
@@ -821,7 +830,12 @@ export default function IntegrationsPage() {
                 onChange={(e) => setDiscordWebhookUrl(e.target.value)}
               />
               <div className="mb-4">
-                <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+                <ChannelEnvAndAudience
+                  env={formEnv}
+                  onEnvChange={setFormEnv}
+                  audienceNames={audienceNames}
+                  onAudienceNamesChange={setAudienceNames}
+                />
               </div>
               {discordWebhookError && (
                 <p className="text-xs mb-3" style={{ color: '#C84000' }}>
@@ -831,7 +845,9 @@ export default function IntegrationsPage() {
               <div className="flex gap-3">
                 <button
                   className="primary-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-                  disabled={discordWebhookConnecting || !discordWebhookUrl.trim() || audienceNames.length === 0}
+                  disabled={
+                    discordWebhookConnecting || !discordWebhookUrl.trim() || !audienceReady(formEnv, audienceNames)
+                  }
                   onClick={connectDiscordWebhookOnly}
                 >
                   {discordWebhookConnecting ? 'Connecting…' : 'Connect'}
@@ -1783,13 +1799,18 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+            <ChannelEnvAndAudience
+              env={formEnv}
+              onEnvChange={setFormEnv}
+              audienceNames={audienceNames}
+              onAudienceNamesChange={setAudienceNames}
+            />
             {teamsError && <p className="text-red-600 text-sm">{teamsError}</p>}
             <ModalActions
               onCancel={() => setTeamsModal(false)}
               onConfirm={connectTeams}
               loading={teamsConnecting}
-              disabled={!teamsWebhookUrl || !teamsChannelName || audienceNames.length === 0}
+              disabled={!teamsWebhookUrl || !teamsChannelName || !audienceReady(formEnv, audienceNames)}
             />
           </div>
         </ConnectModal>
@@ -1866,13 +1887,18 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+            <ChannelEnvAndAudience
+              env={formEnv}
+              onEnvChange={setFormEnv}
+              audienceNames={audienceNames}
+              onAudienceNamesChange={setAudienceNames}
+            />
             {gcError && <p className="text-red-600 text-sm">{gcError}</p>}
             <ModalActions
               onCancel={() => setGcModal(false)}
               onConfirm={connectGoogleChat}
               loading={gcConnecting}
-              disabled={!gcWebhookUrl || !gcSpaceName || audienceNames.length === 0}
+              disabled={!gcWebhookUrl || !gcSpaceName || !audienceReady(formEnv, audienceNames)}
             />
           </div>
         </ConnectModal>
@@ -1921,13 +1947,18 @@ export default function IntegrationsPage() {
                 Found in the Line Developer Console under your channel's group or room settings.
               </p>
             </div>
-            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+            <ChannelEnvAndAudience
+              env={formEnv}
+              onEnvChange={setFormEnv}
+              audienceNames={audienceNames}
+              onAudienceNamesChange={setAudienceNames}
+            />
             {lineError && <p className="text-red-600 text-sm">{lineError}</p>}
             <ModalActions
               onCancel={() => setLineModal(false)}
               onConfirm={connectLine}
               loading={lineConnecting}
-              disabled={!lineToken || !lineChannelName || !lineChatId || audienceNames.length === 0}
+              disabled={!lineToken || !lineChannelName || !lineChatId || !audienceReady(formEnv, audienceNames)}
             />
           </div>
         </ConnectModal>
@@ -2074,10 +2105,10 @@ export default function IntegrationsPage() {
       {discordSyncFor && (
         <DiscordSyncModal
           onClose={() => setDiscordSyncFor(null)}
-          onSync={(names) => {
+          onSync={(names, env) => {
             const id = discordSyncFor;
             setDiscordSyncFor(null);
-            void handleSync('discord', id, names);
+            void handleSync('discord', id, names, env);
           }}
         />
       )}

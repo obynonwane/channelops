@@ -54,10 +54,23 @@ describe('SelfHostedChatModal', () => {
       botToken: 'tok',
       channelId: 'abc123',
       channelName: 'partners',
+      env: 'live',
       audiences: ['Partners'],
     });
     expect(screen.getByText(/Outgoing Webhooks/)).toBeTruthy();
     expect(onConnected).not.toHaveBeenCalled();
+  });
+
+  it('connects Mattermost as a test channel with no audience', async () => {
+    render(<SelfHostedChatModal platform="mattermost" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'https://chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByLabelText(/^Test/));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await screen.findByText('secret-mm-123');
+    expect(connectMattermost).toHaveBeenCalledWith(expect.objectContaining({ env: 'test', audiences: [] }));
   });
 
   it('asks for the user ID too on Rocket.Chat', async () => {
@@ -76,6 +89,7 @@ describe('SelfHostedChatModal', () => {
       userId: 'u1',
       channelId: 'r1',
       channelName: 'general',
+      env: 'live',
       audiences: ['Partners'],
     });
   });
