@@ -16,7 +16,7 @@ function messageForAdmin(botUsername: string, link: string, connectLine: string)
   return [
     `Hi, please connect our ${bot} to our Telegram group (not a broadcast channel). It takes a minute in Telegram, on a phone or a computer.`,
     `1. Open this link and pick our group: ${link}`,
-    '2. Make the bot an admin: open the group settings (tap or click the group name, then Edit or Manage), go to Administrators, add an admin and choose the bot.',
+    '2. Make the bot an admin: open the group settings (tap or click the group name, then Edit or Manage), choose Administrators, then Add Admin (Add Administrator on a computer), and pick the bot.',
     `If the bot is already in the group, send this message in the group instead: ${connectLine}`,
     'The link and code work for 24 hours. Only use them for our group and please do not forward them.',
   ].join('\n');
@@ -51,7 +51,7 @@ export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, 
   return (
     <div className="mt-2">
       <div className="rounded-lg p-4 text-sm space-y-3" style={BOX}>
-        <p className="font-medium">Pick one of these in Telegram, on a phone or a computer:</p>
+        <p className="font-medium">Pick one of these:</p>
         <p className="text-xs text-slate-500 leading-relaxed">
           Anyone who is allowed to add members to the group can add the bot. Only a group admin can make the bot an
           admin, and a bot that is not an admin may not be able to post if the group limits who can write.
