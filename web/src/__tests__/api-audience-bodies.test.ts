@@ -15,7 +15,12 @@ const bodyOf = () => JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestI
 describe('request bodies', () => {
   it('the Telegram invite sends the chosen audiences', async () => {
     await connectors.telegram.invite('s1', ['Partners']);
-    expect(bodyOf()).toEqual({ spaceId: 's1', audiences: ['Partners'] });
+    expect(bodyOf()).toEqual({ spaceId: 's1', audiences: ['Partners'], env: 'live' });
+  });
+
+  it('a test Telegram invite says so and sends no audiences', async () => {
+    await connectors.telegram.invite('s1', [], 'test');
+    expect(bodyOf()).toEqual({ spaceId: 's1', audiences: [], env: 'test' });
   });
 
   it('assigning a channel to a Space sends only the Space', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import AudiencePicker from './AudiencePicker';
+import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
 import ShowMore from './ShowMore';
 import { connectors, type SlackPickerChannel } from '../lib/api';
 import { useDebounced } from '../lib/use-debounced';
@@ -9,6 +9,8 @@ import { usePagedList } from '../lib/use-paged-list';
 
 type Props = {
   connectionId: string;
+  env: ChannelEnv;
+  onEnvChange: (env: ChannelEnv) => void;
   audienceNames: string[];
   onAudienceChange: (names: string[]) => void;
   onClose: () => void;
@@ -178,6 +180,8 @@ function PickerActions(props: {
 /** Slack's channels for one workspace, a page at a time, with search. Only the channels ticked here are added. */
 export default function SlackChannelPicker({
   connectionId,
+  env,
+  onEnvChange,
   audienceNames,
   onAudienceChange,
   onClose,
@@ -205,7 +209,7 @@ export default function SlackChannelPicker({
     try {
       await connectors.slack.importChannels(connectionId, {
         channelIds: toAdd.map((t) => t.channel.id),
-        audiences: audienceNames,
+        ...envAndAudiences(env, audienceNames),
       });
       onClose();
     } catch (err) {
@@ -281,14 +285,19 @@ export default function SlackChannelPicker({
         </div>
         {usable && (
           <div style={{ padding: '12px 24px 0', borderTop: '1px solid var(--surface-border)' }}>
-            <AudiencePicker value={audienceNames} onChange={onAudienceChange} />
+            <ChannelEnvAndAudience
+              env={env}
+              onEnvChange={onEnvChange}
+              audienceNames={audienceNames}
+              onAudienceNamesChange={onAudienceChange}
+            />
           </div>
         )}
         <PickerActions
           usable={usable}
           importing={importing}
           count={toAdd.length}
-          canImport={toAdd.length > 0 && audienceNames.length > 0}
+          canImport={toAdd.length > 0 && audienceReady(env, audienceNames)}
           sharedPicked={toAdd.some((t) => t.channel.is_ext_shared)}
           message={message}
           onImport={() => void importPicked()}

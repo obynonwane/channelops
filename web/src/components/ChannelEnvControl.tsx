@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { channels as channelsApi } from '../lib/api';
+import AudiencePicker from './AudiencePicker';
 
 function useDismiss(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void) {
   useEffect(() => {
@@ -31,21 +32,85 @@ const itemStyle = {
   color: 'var(--color-text)',
 };
 
-function EnvMenu({
-  isTest,
-  at,
-  busy,
-  error,
-  onChange,
-}: {
+type MenuProps = {
   isTest: boolean;
+  needsAudience: boolean;
+  names: string[];
+  onNamesChange: (names: string[]) => void;
   at: { top: number; left: number };
   busy: boolean;
   error: string;
   onChange: () => void;
-}) {
+};
+
+const noteStyle = { margin: 0, padding: '6px 10px', fontSize: 12, color: 'var(--color-text-secondary)' };
+
+function MenuItem({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      onClick={onClick}
+      style={{ ...itemStyle, cursor: busy ? 'not-allowed' : 'pointer' }}
+    >
+      {busy ? 'Saving…' : children}
+    </button>
+  );
+}
+
+/** A live channel asks once more before it stops receiving real announcements. */
+function MakeTest({ busy, onChange }: Pick<MenuProps, 'busy' | 'onChange'>) {
   const [confirming, setConfirming] = useState(false);
-  const asking = !isTest && !confirming;
+  return (
+    <>
+      {confirming && (
+        <p style={noteStyle}>Real announcements, including scheduled ones, will no longer reach this channel.</p>
+      )}
+      <MenuItem busy={busy} onClick={confirming ? onChange : () => setConfirming(true)}>
+        {confirming ? 'Yes, make it a test channel' : 'Make this a test channel'}
+      </MenuItem>
+    </>
+  );
+}
+
+/** A test channel with no audience cannot go live until it has one (ADR 0032). */
+function MakeLiveWithAudience({
+  names,
+  onNamesChange,
+  busy,
+  onChange,
+}: Omit<MenuProps, 'at' | 'error' | 'isTest' | 'needsAudience'>) {
+  const [choosing, setChoosing] = useState(false);
+  if (!choosing) {
+    return (
+      <MenuItem busy={busy} onClick={() => setChoosing(true)}>
+        Make this a live channel
+      </MenuItem>
+    );
+  }
+  return (
+    <div style={{ padding: '6px 10px' }}>
+      <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+        Pick an audience before making this channel live.
+      </p>
+      <AudiencePicker value={names} onChange={onNamesChange} />
+      <button
+        type="button"
+        disabled={busy || names.length === 0}
+        onClick={onChange}
+        className="primary-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50"
+        style={{ marginTop: 8 }}
+      >
+        {busy ? 'Saving…' : 'Make it live'}
+      </button>
+    </div>
+  );
+}
+
+function EnvMenu(props: MenuProps) {
+  const { isTest, needsAudience, at, busy, error, onChange } = props;
+  const withAudience = isTest && needsAudience;
   return (
     <div
       role="menu"
@@ -54,33 +119,22 @@ function EnvMenu({
         zIndex: 50,
         top: at.top,
         left: at.left,
-        width: 240,
+        width: withAudience ? 320 : 240,
         padding: 4,
         borderRadius: 8,
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',
       }}
     >
-      {!isTest && confirming && (
-        <p style={{ margin: 0, padding: '6px 10px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
-          Real announcements, including scheduled ones, will no longer reach this channel.
-        </p>
+      {!isTest && <MakeTest busy={busy} onChange={onChange} />}
+      {withAudience && (
+        <MakeLiveWithAudience names={props.names} onNamesChange={props.onNamesChange} busy={busy} onChange={onChange} />
       )}
-      <button
-        type="button"
-        role="menuitem"
-        disabled={busy}
-        onClick={asking ? () => setConfirming(true) : onChange}
-        style={{ ...itemStyle, cursor: busy ? 'not-allowed' : 'pointer' }}
-      >
-        {busy
-          ? 'Saving…'
-          : asking
-            ? 'Make this a test channel'
-            : isTest
-              ? 'Make this a live channel'
-              : 'Yes, make it a test channel'}
-      </button>
+      {isTest && !needsAudience && (
+        <MenuItem busy={busy} onClick={onChange}>
+          Make this a live channel
+        </MenuItem>
+      )}
       {error && (
         <div role="alert" style={{ padding: '4px 10px 6px', fontSize: 12, color: 'var(--color-error)' }}>
           {error}
@@ -95,13 +149,16 @@ export function ChannelEnvControl({
   channelId,
   env,
   canChange,
+  hasAudience = true,
   onChanged,
 }: {
   channelId: string;
   env: string;
   canChange: boolean;
+  hasAudience?: boolean;
   onChanged: () => void;
 }) {
+  const [names, setNames] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -115,7 +172,10 @@ export function ChannelEnvControl({
     setBusy(true);
     setError('');
     try {
-      await channelsApi.update(channelId, { env: isTest ? 'live' : 'test' });
+      await channelsApi.update(channelId, {
+        env: isTest ? 'live' : 'test',
+        ...(isTest && !hasAudience && { audiences: names }),
+      });
       setOpen(false);
       onChanged();
     } catch (err) {
@@ -155,7 +215,18 @@ export function ChannelEnvControl({
         <span className="badge-dot" />
         {isTest ? 'Test' : 'Live'} ▾
       </button>
-      {open && <EnvMenu isTest={isTest} at={at} busy={busy} error={error} onChange={() => void change()} />}
+      {open && (
+        <EnvMenu
+          isTest={isTest}
+          needsAudience={!hasAudience}
+          names={names}
+          onNamesChange={setNames}
+          at={at}
+          busy={busy}
+          error={error}
+          onChange={() => void change()}
+        />
+      )}
     </div>
   );
 }

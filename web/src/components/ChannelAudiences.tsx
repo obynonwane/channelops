@@ -7,6 +7,7 @@ import { allAudiences } from '../lib/all-audiences';
 
 type Props = {
   channelId: string;
+  env?: string;
   audiences: { id: string; name: string }[];
   onChanged: () => void;
 };
@@ -24,7 +25,8 @@ async function idsFor(names: string[]): Promise<string[]> {
   return ids;
 }
 
-export default function ChannelAudiences({ channelId, audiences, onChanged }: Props) {
+export default function ChannelAudiences({ channelId, env = 'live', audiences, onChanged }: Props) {
+  const mayBeEmpty = env === 'test';
   const [editing, setEditing] = useState(false);
   const [names, setNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,7 @@ export default function ChannelAudiences({ channelId, audiences, onChanged }: Pr
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
+        {audiences.length === 0 && <span className="text-xs text-slate-500">No audience</span>}
         {audiences.map((a) => (
           <span key={a.id} className="rounded-full px-2 py-0.5 text-xs border border-slate-300 text-slate-700 bg-white">
             {a.name}
@@ -74,7 +77,7 @@ export default function ChannelAudiences({ channelId, audiences, onChanged }: Pr
         <button
           type="button"
           onClick={save}
-          disabled={busy || names.length === 0}
+          disabled={busy || (names.length === 0 && !mayBeEmpty)}
           className="primary-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50"
         >
           Save audiences

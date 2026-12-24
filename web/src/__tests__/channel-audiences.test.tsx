@@ -68,3 +68,12 @@ describe('ChannelAudiences', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 });
+
+describe('a test channel with no audience', () => {
+  it('says there is no audience, and lets the audiences be saved empty', async () => {
+    render(<ChannelAudiences channelId="t1" env="test" audiences={[]} onChanged={vi.fn()} />);
+    expect(screen.getByText('No audience')).toBeTruthy();
+    fireEvent.click(screen.getByText('Change audiences'));
+    expect((screen.getByText('Save audiences') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
