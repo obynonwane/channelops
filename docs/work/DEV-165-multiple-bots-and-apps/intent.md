@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-24
 branch: feat/dev-165-multiple-bots-and-apps
