@@ -48,3 +48,17 @@ describe('saving a draft with a campaign', () => {
     expect(update.mock.calls[0]![1]).toMatchObject({ campaignId: null });
   });
 });
+
+describe('saving a draft with a chosen bot', () => {
+  it('creates the draft with the choice, and sends none when nothing is chosen', async () => {
+    await saveDraft(null, { ...fields, via: { telegram: 'b1' } });
+    expect(create.mock.calls[0]![0]).toMatchObject({ viaConnections: { telegram: 'b1' } });
+    await saveDraft(null, { ...fields, via: {} });
+    expect(create.mock.calls[1]![0]).not.toHaveProperty('viaConnections');
+  });
+
+  it('always sends the choice on an update, so clearing it is saved', async () => {
+    await saveDraft('d1', { ...fields, via: {} });
+    expect(update.mock.calls[0]![1]).toMatchObject({ viaConnections: {} });
+  });
+});

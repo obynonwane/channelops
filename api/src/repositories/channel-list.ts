@@ -1,6 +1,7 @@
 import { and, asc, eq, exists, inArray, ilike, or, sql } from 'drizzle-orm';
 import {
   channelAudiences,
+  channelConnections,
   channelHealth,
   channelSpaceAssignments,
   channels,
@@ -17,6 +18,7 @@ export type ChannelListFilter = {
   q?: string | undefined;
   audienceId?: string | undefined;
   platform?: string | undefined;
+  connectionId?: string | undefined;
   status?: 'connected' | 'disconnected' | undefined;
 };
 
@@ -39,6 +41,16 @@ function matching(orgId: string, filter: ChannelListFilter) {
     if (name) conditions.push(name);
   }
   if (filter.platform) conditions.push(eq(channels.platform, filter.platform));
+  if (filter.connectionId) {
+    conditions.push(
+      or(
+        eq(channels.platformConnectionId, filter.connectionId),
+        exists(
+          sql`(select 1 from ${channelConnections} where ${channelConnections.channelId} = ${channels.id} and ${channelConnections.connectionId} = ${filter.connectionId} and ${channelConnections.orgId} = ${orgId})`,
+        ),
+      )!,
+    );
+  }
   if (filter.status === 'disconnected') conditions.push(sql`${healthStatus} = 'disconnected'`);
   if (filter.status === 'connected') conditions.push(sql`${healthStatus} <> 'disconnected'`);
   if (filter.audienceId) {

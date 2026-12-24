@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { announcements } from './api';
+import { announcements, type Announcement } from './api';
 import type { SendTo } from '../components/SendToPicker';
 
 export type LoadedDraft = {
@@ -11,12 +11,32 @@ export type LoadedDraft = {
   emailDomainId: string;
   attachmentUrls: string[];
   sendTo: SendTo;
+  via: Record<string, string>;
   campaignId: string;
   sendAt: string;
   channels: { id: string; name: string; platform: string }[];
 };
 
 type State = 'none' | 'loading' | 'ready' | 'unavailable' | 'failed';
+
+type Recipients = Awaited<ReturnType<typeof announcements.recipients>>;
+
+function loadedDraft(a: Announcement, r: Recipients): LoadedDraft {
+  return {
+    id: a.id,
+    spaceId: a.spaceId,
+    title: a.title,
+    source: a.source,
+    emailSubject: a.emailSubject ?? '',
+    emailDomainId: a.emailDomainId ?? '',
+    attachmentUrls: a.attachmentUrls ?? [],
+    sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
+    via: a.viaConnections ?? {},
+    campaignId: a.campaign?.id ?? '',
+    sendAt: a.sendAt ?? '',
+    channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),
+  };
+}
 
 /** Loads the draft named by `draftId` so the compose page can carry on with it. */
 export function useDraftToContinue(draftId: string | null): { state: State; draft?: LoadedDraft } {
@@ -35,19 +55,7 @@ export function useDraftToContinue(draftId: string | null): { state: State; draf
         if (a.status !== 'draft' || a.canDraft !== true) return setResult({ state: 'unavailable' });
         setResult({
           state: 'ready',
-          draft: {
-            id: a.id,
-            spaceId: a.spaceId,
-            title: a.title,
-            source: a.source,
-            emailSubject: a.emailSubject ?? '',
-            emailDomainId: a.emailDomainId ?? '',
-            attachmentUrls: a.attachmentUrls ?? [],
-            sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
-            campaignId: a.campaign?.id ?? '',
-            sendAt: a.sendAt ?? '',
-            channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),
-          },
+          draft: loadedDraft(a, r),
         });
       })
       .catch((err: unknown) => {

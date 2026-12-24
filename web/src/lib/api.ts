@@ -134,6 +134,7 @@ export const auth = {
 
 export type Announcement = {
   id: string;
+  viaConnections?: Record<string, string>;
   /** Whether the caller may send, cancel and correct in the announcement's space. Absent from older api builds. */
   canOperate?: boolean;
   canDraft?: boolean;
@@ -213,6 +214,7 @@ export const announcements = {
     emailSubject?: string;
     emailDomainId?: string;
     attachmentUrls?: string[];
+    viaConnections?: Record<string, string>;
   }) =>
     req<{ announcement: Announcement }>('/api/announcements', {
       method: 'POST',
@@ -234,6 +236,7 @@ export const announcements = {
       audienceMode?: 'all' | 'audiences' | 'channels';
       audienceIds?: string[];
       channelIds?: string[];
+      viaConnections?: Record<string, string>;
     },
   ) =>
     req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
@@ -407,6 +410,7 @@ export type ChannelListOptions = {
   q?: string | undefined;
   audienceId?: string | undefined;
   platform?: string | undefined;
+  connectionId?: string | undefined;
   status?: string | undefined;
   limit?: number | undefined;
   cursor?: string | undefined;
@@ -985,6 +989,7 @@ export type ReminderConfig = {
   timeZone: string;
   attachmentUrls: string[];
   announcementId: string | null;
+  viaConnections?: Record<string, string>;
   createdAt: string;
 };
 
@@ -1025,6 +1030,7 @@ export const reminders = {
     announcementId?: string;
     channelIds?: string[];
     audienceIds?: string[];
+    viaConnections?: Record<string, string>;
   }) =>
     req<{ reminder: ReminderConfig }>('/api/reminders', {
       method: 'POST',
@@ -1042,6 +1048,7 @@ export const reminders = {
       attachmentUrls?: string[];
       channelIds?: string[];
       audienceIds?: string[];
+      viaConnections?: Record<string, string>;
     },
   ) => req<{ reminder: ReminderConfig }>(`/api/reminders/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   pause: (id: string) => req(`/api/reminders/${id}/pause`, { method: 'POST' }),

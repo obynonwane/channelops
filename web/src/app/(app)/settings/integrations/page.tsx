@@ -9,6 +9,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
+import TelegramBots from '../../../../components/TelegramBots';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { SlackInstallHelp } from './slack-install-help';
 import ChannelEnvAndAudience, {
@@ -887,6 +888,8 @@ export default function IntegrationsPage() {
                   {tgNotice}
                 </p>
               )}
+
+              <TelegramBots refreshKey={tgConns.length} />
 
               {/* Already-connected groups */}
               {tgConns.map((c) => (

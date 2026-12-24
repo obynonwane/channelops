@@ -31,6 +31,7 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { DateTimePicker } from '../../../../components/DateTimePicker';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
+import SendThrough, { type Via } from '../../../../components/SendThrough';
 import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
@@ -93,6 +94,7 @@ export default function NewAnnouncementPage() {
   const [announcementId, setAnnouncementId] = useState('');
   const [liveChannelCount, setLiveChannelCount] = useState(0);
   const [sendTo, setSendTo] = useState<SendTo>({ mode: 'all', audienceIds: [], channelIds: [] });
+  const [via, setVia] = useState<Via>({});
   const draftId = searchParams.get('draftId');
   const continuing = useDraftToContinue(draftId);
   const keepRecipientsFor = useRef('');
@@ -180,6 +182,7 @@ export default function NewAnnouncementPage() {
     );
     setSpaceId(d.spaceId);
     setSendTo(d.sendTo);
+    setVia(d.via);
     setCampaignId(d.campaignId);
     campaignWas.current = d.campaignId;
     setAnnouncementId(d.id);
@@ -288,6 +291,7 @@ export default function NewAnnouncementPage() {
         emailDomainId,
         attachmentUrls: attachments.map((a) => a.url),
         sendTo,
+        via,
         campaignId,
         campaignWas: campaignWas.current,
       });
@@ -1248,6 +1252,8 @@ export default function NewAnnouncementPage() {
                 />
               </div>
             )}
+
+            {liveChannelCount > 0 && <SendThrough value={via} onChange={setVia} />}
 
             {/* Format CTA */}
             <button

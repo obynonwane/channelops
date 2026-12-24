@@ -1,8 +1,15 @@
 'use client';
 
 import { PLATFORM_LABELS } from '../lib/platform';
+import { useTelegramBots } from '../lib/use-telegram-bots';
 
-export type ChannelFilterValues = { q: string; audienceId: string; platform: string; status: string };
+export type ChannelFilterValues = {
+  q: string;
+  audienceId: string;
+  platform: string;
+  connectionId: string;
+  status: string;
+};
 
 type Props = {
   draft: string;
@@ -14,6 +21,22 @@ type Props = {
 };
 
 const field = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900';
+
+/** Channels a Telegram bot reaches. Shown only when the organisation has more than one bot. */
+function BotFilter({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const bots = useTelegramBots();
+  if (bots.length < 2) return null;
+  return (
+    <select aria-label="Bot" className={field} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">All bots</option>
+      {bots.map((b) => (
+        <option key={b.id} value={b.id}>
+          {b.look.displayName || b.name}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export default function ChannelFilters({ draft, values, audiences, platforms, onDraft, onChange }: Props) {
   return (
@@ -57,6 +80,7 @@ export default function ChannelFilters({ draft, values, audiences, platforms, on
           ))}
         </select>
       )}
+      <BotFilter value={values.connectionId} onChange={(connectionId) => onChange({ connectionId })} />
       <select
         aria-label="Status"
         className={field}
