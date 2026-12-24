@@ -230,7 +230,7 @@ export async function syncDiscordChannels(
         name,
         env: audience.env ?? 'live',
       },
-      { audienceIds: audienceIdsFor(audience, id) },
+      { audienceIds: audienceIdsFor(audience, id), keepEnv: true },
     );
     importedIds.push(row.id);
     imported++;

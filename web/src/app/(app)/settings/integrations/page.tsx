@@ -139,6 +139,10 @@ export default function IntegrationsPage() {
 
   // Line connect modal
   const [lineModal, setLineModal] = useState(false);
+  const anyFormOpen = discordWebhookModal || teamsModal || gcModal || lineModal;
+  useEffect(() => {
+    if (!anyFormOpen) setFormEnv('live');
+  }, [anyFormOpen]);
   const [lineToken, setLineToken] = useState('');
   const [lineChannelName, setLineChannelName] = useState('');
   const [lineChatId, setLineChatId] = useState('');
