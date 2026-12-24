@@ -180,10 +180,6 @@ remindersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   return c.json({ reminder: result.reminder, targets: result.targets });
 });
 
-async function isEnded(db: ReturnType<typeof getDb>, id: string, orgId: string) {
-  return (await getReminderConfig(db, id, orgId))?.status === 'ended';
-}
-
 // Pause / resume / end a reminder
 remindersRoute.post('/:id/:action', async (c) => {
   const orgId = c.get('orgId');
@@ -206,7 +202,7 @@ remindersRoute.post('/:id/:action', async (c) => {
   const access = await reminderFor(db, callerOf(c), id, true);
   if (!access.ok) return c.json({ error: access.error }, access.status);
 
-  if (await isEnded(db, id, orgId)) return c.json({ error: ENDED_MESSAGE }, 409);
+  if (access.reminder.status === 'ended') return c.json({ error: ENDED_MESSAGE }, 409);
 
   try {
     const userId = c.get('userId');

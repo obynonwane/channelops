@@ -10,6 +10,7 @@ import {
   type ReminderPatch,
 } from '../repositories/reminders.js';
 import { readOnlyMessage } from './can-send.js';
+import { REMINDER_NOT_FOUND } from './reminder-access.js';
 import { prepareReminderTargets } from './reminder-recipients.js';
 
 export type ReminderEdit = {
@@ -60,7 +61,7 @@ export async function rescheduleReminder(id: string, oldHours: number, newHours:
 type Existing = NonNullable<Awaited<ReturnType<typeof getReminderConfig>>>;
 
 async function refusal(db: Db, caller: Caller, reminder: Existing) {
-  if (!(await canSeeSpace(db, caller, reminder.spaceId))) return fail(404, 'Not found');
+  if (!(await canSeeSpace(db, caller, reminder.spaceId))) return fail(404, REMINDER_NOT_FOUND);
   if (!(await canOperateSpace(db, caller.userId, caller.orgRole, reminder.spaceId))) {
     return fail(403, 'You need to be an operator in this space to do this.');
   }

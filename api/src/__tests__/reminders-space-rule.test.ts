@@ -3,11 +3,20 @@
  * in their own Space (ADR 0028). Requires a live DATABASE_URL.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { getDb } from '../database.js';
 import { eq } from 'drizzle-orm';
 import { auditLog, reminderConfigs, spaces } from '../db/index.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
+
+vi.mock('../queues.js', () => ({
+  announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }) },
+  reminderQueue: {
+    add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }),
+    removeRepeatable: vi.fn().mockResolvedValue(undefined),
+  },
+  correctionQueue: { add: vi.fn() },
+}));
 
 let org: TestOrg;
 let viewer: TestMember;
