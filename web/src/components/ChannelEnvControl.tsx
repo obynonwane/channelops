@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { channels as channelsApi } from '../lib/api';
 import AudiencePicker from './AudiencePicker';
 
-function useDismiss(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void) {
+function useDismiss(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void, closeOnScroll: boolean) {
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -13,13 +13,13 @@ function useDismiss(open: boolean, root: RefObject<HTMLDivElement | null>, close
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
+    if (closeOnScroll) window.addEventListener('scroll', close, true);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
     };
-  }, [open, root, close]);
+  }, [open, root, close, closeOnScroll]);
 }
 
 const itemStyle = {
@@ -59,7 +59,6 @@ function MenuItem({ busy, onClick, children }: { busy: boolean; onClick: () => v
   );
 }
 
-/** A live channel asks once more before it stops receiving real announcements. */
 function MakeTest({ busy, onChange }: Pick<MenuProps, 'busy' | 'onChange'>) {
   const [confirming, setConfirming] = useState(false);
   return (
@@ -74,7 +73,6 @@ function MakeTest({ busy, onChange }: Pick<MenuProps, 'busy' | 'onChange'>) {
   );
 }
 
-/** A test channel with no audience cannot go live until it has one (ADR 0032). */
 function MakeLiveWithAudience({
   names,
   onNamesChange,
@@ -166,7 +164,7 @@ export function ChannelEnvControl({
   const root = useRef<HTMLDivElement>(null);
   const isTest = env === 'test';
   const badge = `badge ${isTest ? 'badge-test' : 'badge-live'}`;
-  useDismiss(open, root, () => setOpen(false));
+  useDismiss(open, root, () => setOpen(false), !(isTest && !hasAudience));
 
   async function change() {
     setBusy(true);
@@ -187,7 +185,9 @@ export function ChannelEnvControl({
 
   function toggle(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
-    setAt({ top: rect.bottom + 4, left: rect.left });
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - 336));
+    const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 300));
+    setAt({ top, left });
     setError('');
     setOpen((v) => !v);
   }

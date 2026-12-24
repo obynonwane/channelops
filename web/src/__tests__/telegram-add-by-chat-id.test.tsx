@@ -76,4 +76,19 @@ describe('TelegramAddByChatId', () => {
     fireEvent.click(screen.getByText('Cancel'));
     expect(screen.queryByText('Partner news')).toBeNull();
   });
+
+  it('adds a test channel with no audience', async () => {
+    addChannel.mockResolvedValueOnce({ channel: { id: 'c-2', name: 'Team test' } });
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '-1009' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Team test' } });
+    fireEvent.click(screen.getByLabelText(/^Test/));
+    const add = screen.getByText('Add') as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    await waitFor(() =>
+      expect(addChannel).toHaveBeenCalledWith({ chatId: '-1009', chatName: 'Team test', env: 'test', audiences: [] }),
+    );
+  });
 });

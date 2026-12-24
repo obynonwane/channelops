@@ -105,6 +105,7 @@ export default function IntegrationsPage() {
   // Discord webhook (send-only) connect modal
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [channelEnv, setChannelEnv] = useState<ChannelEnv>('live');
+  const [slackEnv, setSlackEnv] = useState<ChannelEnv>('live');
   const [discordSyncFor, setDiscordSyncFor] = useState<string | null>(null);
   const [discordWebhookModal, setDiscordWebhookModal] = useState(false);
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
@@ -2084,8 +2085,8 @@ export default function IntegrationsPage() {
       {slackPickerConn && (
         <SlackChannelPicker
           connectionId={slackPickerConn}
-          env={channelEnv}
-          onEnvChange={setChannelEnv}
+          env={slackEnv}
+          onEnvChange={setSlackEnv}
           audienceNames={audienceNames}
           onAudienceChange={setAudienceNames}
           onClose={closeSlackPicker}
