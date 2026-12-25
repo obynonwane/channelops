@@ -10,6 +10,7 @@ import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 import { PageContainer } from '../../../components/PageContainer';
+import { OnlyIfCanRun } from '../../../components/OnlyIfCanRun';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
 
@@ -237,14 +238,16 @@ export default function AnnouncementsPage() {
   return (
     <PageContainer>
       {hasSent && (
-        <DiscoveryBanner
-          id="discovery-reminders"
-          icon="⏰"
-          title="Need partners to confirm they've read this?"
-          description="Create a Reminder and ChannelOps re-sends until everyone confirms — no manual follow-up."
-          ctaLabel="Create a reminder"
-          ctaHref="/reminders/new"
-        />
+        <OnlyIfCanRun>
+          <DiscoveryBanner
+            id="discovery-reminders"
+            icon="⏰"
+            title="Need partners to confirm they've read this?"
+            description="Create a Reminder and ChannelOps re-sends until everyone confirms — no manual follow-up."
+            ctaLabel="Create a reminder"
+            ctaHref="/reminders/new"
+          />
+        </OnlyIfCanRun>
       )}
       <PageHeader
         title="Announcements"
