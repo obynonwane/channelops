@@ -123,5 +123,6 @@ export async function createTestPartner(org: Pick<TestOrg, 'orgId' | 'spaceId'>)
 }
 
 export async function testAudienceId(orgId: string, name = 'Test audience'): Promise<string> {
-  return (await ensureAudience(getDb(), orgId, name, null)).id;
+  const space = await getDb().query.spaces.findFirst({ where: eq(spaces.orgId, orgId) });
+  return (await ensureAudience(getDb(), { orgId, spaceId: space?.id ?? '' }, name, null)).id;
 }

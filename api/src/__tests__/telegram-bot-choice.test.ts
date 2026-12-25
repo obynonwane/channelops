@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
-const { getConn, addChannel, resolveAud, getContact } = vi.hoisted(() => ({
+const { getConn, addChannel, resolveAdd, getContact } = vi.hoisted(() => ({
   getConn: vi.fn(),
   addChannel: vi.fn(),
-  resolveAud: vi.fn(),
+  resolveAdd: vi.fn(),
   getContact: vi.fn(),
 }));
 
@@ -27,7 +27,7 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveAudiences: resolveAud,
+  resolveAddRequest: resolveAdd,
 }));
 vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -55,7 +55,10 @@ const own = (over: object = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   getContact.mockResolvedValue({ email: 'a@b.test' });
-  resolveAud.mockResolvedValue([{ id: 'aud-1' }]);
+  resolveAdd.mockResolvedValue({
+    ok: true,
+    placement: { spaceId: 'space-1', assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  });
   addChannel.mockResolvedValue({ id: 'ch-1' });
 });
 

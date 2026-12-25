@@ -1,5 +1,6 @@
+import { callerOf } from '../../lib/space-access.js';
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
@@ -33,13 +34,21 @@ const connectSchema = audienceRule(
 // Connect a WhatsApp Business number.
 whatsappRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { phoneNumberId, accessToken, phoneNumber, audiences, env } = c.req.valid('json');
+  const { phoneNumberId, accessToken, phoneNumber, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
 
-  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+  const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+  if (!add.ok) return c.json({ error: add.error }, add.status);
 
   try {
-    const result = await addWhatsAppNumber(db, { orgId, phoneNumberId, accessToken, phoneNumber, audienceIds, env });
+    const result = await addWhatsAppNumber(db, {
+      orgId,
+      phoneNumberId,
+      accessToken,
+      phoneNumber,
+      ...add.placement,
+      env,
+    });
     // Pause trial while WhatsApp Business verification is pending
     await pauseTrial(db, orgId, 'whatsapp_approval_pending').catch(() => {});
     return c.json(result, 201);

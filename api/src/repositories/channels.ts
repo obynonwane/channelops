@@ -6,6 +6,7 @@ import {
   channelHasAudience,
   PICK_AUDIENCE,
   audiencesOfChannels,
+  countAudiencesInSpace,
   countOwnedAudiences,
 } from './audiences.js';
 import type { Db, DbOrTx } from '../db/index.js';
@@ -25,18 +26,30 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
+export type SpacePlacement = { spaceId: string; assignedBy: string } | { spaceId?: undefined; assignedBy?: undefined };
+
+/** Without a Space the audiences only have to belong to the organisation. */
+async function audiencesFitSpace(tx: DbOrTx, orgId: string, spaceId: string | undefined, ids: string[]) {
+  if (spaceId) return (await countAudiencesInSpace(tx, { orgId, spaceId }, ids)) === ids.length;
+  return (await countOwnedAudiences(tx, orgId, ids)) === ids.length;
+}
+
 /** The person's choice for this channel cannot be applied; the message is fit to show them. */
 export class ChannelChoiceError extends Error {}
 
 async function settleAudiences(
   tx: DbOrTx,
-  row: { id: string; env: string },
-  { requestedEnv, audienceIds }: { requestedEnv: string | undefined; audienceIds: string[] },
+  row: { id: string; orgId: string; env: string },
+  {
+    requestedEnv,
+    audienceIds,
+    spaceId,
+  }: { requestedEnv: string | undefined; audienceIds: string[]; spaceId?: string | undefined },
 ) {
   if (requestedEnv !== undefined && row.env !== requestedEnv) {
     throw new ChannelChoiceError(`That channel is already added as ${row.env}. Change it from the Channels page.`);
   }
-  if (await channelHasAudience(tx, row.id)) return;
+  if (await channelHasAudience(tx, row.orgId, row.id, spaceId)) return;
   if (audienceIds.length > 0) await addChannelAudiences(tx, row.id, audienceIds);
   else if (row.env !== 'test') throw new ChannelChoiceError(PICK_AUDIENCE);
 }
@@ -45,12 +58,12 @@ async function settleAudiences(
 export async function upsertChannel(
   db: Db,
   data: NewChannel,
-  options?: { revive?: boolean; audienceIds?: string[]; keepEnv?: boolean },
+  options: SpacePlacement & { revive?: boolean; audienceIds?: string[]; keepEnv?: boolean } = {},
 ) {
-  const audienceIds = [...new Set(options?.audienceIds ?? [])];
+  const audienceIds = [...new Set(options.audienceIds ?? [])];
   return db.transaction(async (tx) => {
-    if ((await countOwnedAudiences(tx, data.orgId, audienceIds)) !== audienceIds.length) {
-      throw new Error('That audience does not belong to this organisation');
+    if (!(await audiencesFitSpace(tx, data.orgId, options.spaceId, audienceIds))) {
+      throw new Error('That audience does not belong to this Space');
     }
     const [row] = await tx
       .insert(channels)
@@ -60,7 +73,7 @@ export async function upsertChannel(
         set: {
           name: data.name,
           platformConnectionId: data.platformConnectionId,
-          ...(options?.revive && { removedAt: null }),
+          ...(options.revive && { removedAt: null }),
           ...(data.isShared !== undefined && { isShared: data.isShared }),
         },
       })
@@ -71,12 +84,22 @@ export async function upsertChannel(
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
+    if (options.spaceId) await placeChannelInSpace(tx, row.id, options.spaceId, options.assignedBy);
     await settleAudiences(tx, row, {
-      requestedEnv: options?.keepEnv ? undefined : options?.audienceIds && data.env,
+      requestedEnv: options.keepEnv ? undefined : options.audienceIds && data.env,
       audienceIds,
+      spaceId: options.spaceId,
     });
     return row;
   });
+}
+
+/** Puts the channel in the Space when it is not there already; a placement it has keeps its primary flag. */
+async function placeChannelInSpace(tx: DbOrTx, channelId: string, spaceId: string, assignedBy: string) {
+  await tx
+    .insert(channelSpaceAssignments)
+    .values({ channelId, spaceId, assignedBy })
+    .onConflictDoNothing({ target: [channelSpaceAssignments.channelId, channelSpaceAssignments.spaceId] });
 }
 
 export async function assignChannelToSpace(
@@ -97,7 +120,7 @@ export async function assignChannelToSpace(
   return row;
 }
 
-export async function listChannelSpaceIds(db: Db, channelId: string): Promise<string[]> {
+export async function listChannelSpaceIds(db: DbOrTx, channelId: string): Promise<string[]> {
   const rows = await db
     .select({ spaceId: channelSpaceAssignments.spaceId })
     .from(channelSpaceAssignments)
@@ -171,16 +194,17 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
 
   return withAudiences(
     db,
-    orgId,
+    { orgId, spaceId },
     rows.map(({ channel, workspaceName, ...health }) => ({ ...channel, workspaceName, ...withHealth(health) })),
   );
 }
 
-async function withAudiences<T extends { id: string }>(db: Db, orgId: string, rows: T[]) {
+async function withAudiences<T extends { id: string }>(db: Db, where: { orgId: string; spaceId: string }, rows: T[]) {
   const byChannel = await audiencesOfChannels(
     db,
-    orgId,
+    where.orgId,
     rows.map((r) => r.id),
+    where.spaceId,
   );
   return rows.map((r) => ({ ...r, audiences: byChannel.get(r.id) ?? [] }));
 }
@@ -446,6 +470,8 @@ export async function insertChannelIfNew(
   db: Db,
   data: {
     orgId: string;
+    spaceId: string;
+    assignedBy: string;
     platformConnectionId: string;
     partnerId?: string;
     platform: 'email' | 'sms';
@@ -457,8 +483,8 @@ export async function insertChannelIfNew(
   const ids = [...new Set(audienceIds)];
   if (ids.length === 0) throw new Error(PICK_AUDIENCE);
   return db.transaction(async (tx) => {
-    if ((await countOwnedAudiences(tx, data.orgId, ids)) !== ids.length) {
-      throw new Error('That audience does not belong to this organisation');
+    if ((await countAudiencesInSpace(tx, { orgId: data.orgId, spaceId: data.spaceId }, ids)) !== ids.length) {
+      throw new Error('That audience does not belong to this Space');
     }
     const inserted = await tx
       .insert(channels)
@@ -480,6 +506,7 @@ export async function insertChannelIfNew(
       channelId: row.id,
       connectionId: data.platformConnectionId,
     });
+    await placeChannelInSpace(tx, row.id, data.spaceId, data.assignedBy);
     await addChannelAudiences(tx, row.id, ids);
     return true;
   });

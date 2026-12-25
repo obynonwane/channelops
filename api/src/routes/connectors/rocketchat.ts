@@ -1,5 +1,6 @@
+import { callerOf } from '../../lib/space-access.js';
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -35,10 +36,11 @@ const connectSchema = audienceRule(
 
 rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { serverUrl, botToken, userId, channelId, channelName, audiences, env } = c.req.valid('json');
+  const { serverUrl, botToken, userId, channelId, channelName, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
 
-  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+  const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+  if (!add.ok) return c.json({ error: add.error }, add.status);
 
   try {
     const result = await connectRocketchatServer(db, {
@@ -48,7 +50,7 @@ rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('
       userId,
       channelId,
       channelName,
-      audienceIds,
+      ...add.placement,
       env,
     });
     return c.json(

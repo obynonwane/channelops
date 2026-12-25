@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { audiences, channelAudiences, channelSpaceAssignments, spaces, spaceMembers } from '../db/index.js';
+import { audiences, channels, channelAudiences, channelSpaceAssignments, spaces, spaceMembers } from '../db/index.js';
 import { signUpTestOrg, addTestMember, removeTestOrg, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -23,6 +23,11 @@ async function audienceNames(spaceId: string): Promise<string[]> {
 }
 
 beforeAll(async () => {
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ ok: true, result: { id: 1, username: 'TestBot' } }))),
+  );
   owner = await signUpTestOrg('aud-space');
   spaceA = owner.spaceId;
   const db = getDb();
@@ -38,6 +43,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  await getDb().delete(channels).where(eq(channels.orgId, owner.orgId));
   await memberOfA.remove();
   await removeTestOrg(owner);
 });
@@ -116,8 +124,11 @@ describe('audiences are kept per Space', () => {
     expect(second.status).toBe(201);
     const db = getDb();
     const idOf = async (name: string, spaceId: string) =>
-      (await db.query.audiences.findFirst({ where: and(eq(audiences.spaceId, spaceId), eq(audiences.name, name)) }))
-        ?.id ?? '';
+      (
+        await db.query.audiences.findFirst({
+          where: and(eq(audiences.spaceId, spaceId), sql`lower(${audiences.name}) = ${name.toLowerCase()}`),
+        })
+      )?.id ?? '';
     const ops = await owner.call('POST', '/api/audiences', { name: 'Ops', spaceId: spaceA });
     const opsId = ((await ops.json()) as { audience: { id: string } }).audience.id;
     const res = await owner.call('PUT', `/api/channels/${channel.id}/audiences`, {

@@ -173,9 +173,18 @@ describe('linking a Telegram group another customer already uses', () => {
       chatName: 'Manual group',
       env: 'live',
       audienceIds: [audA],
+      spaceId: a.spaceId,
+      assignedBy: a.userId,
     });
     await expect(
-      addTelegramChannel(db, b.orgId, { chatId: group, chatName: 'Manual group', env: 'live', audienceIds: [audB] }),
+      addTelegramChannel(db, b.orgId, {
+        chatId: group,
+        chatName: 'Manual group',
+        env: 'live',
+        audienceIds: [audB],
+        spaceId: b.spaceId,
+        assignedBy: b.userId,
+      }),
     ).rejects.toThrow(/invite code/i);
     expect(await flag(b.orgId, group)).toBeUndefined();
   });

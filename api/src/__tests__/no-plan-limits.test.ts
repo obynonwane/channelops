@@ -49,7 +49,10 @@ describe('channels, seats and Spaces have no cap', () => {
       .insert(channels)
       .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'slack', externalId: 'C300', name: 'c300' })
       .returning();
-    const res = await org.call('POST', `/api/channels/${extra!.id}/assign`, { spaceId: org.spaceId });
+    const res = await org.call('POST', `/api/channels/${extra!.id}/assign`, {
+      spaceId: org.spaceId,
+      audiences: ['Partners'],
+    });
     expect(res.status).toBe(201);
   });
 

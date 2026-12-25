@@ -21,11 +21,16 @@ import { effectivenessScore } from '../lib/effectiveness.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
-import { callerOf, canOperateSpace, isOrgAdmin, resolveSpaceScope } from '../lib/space-access.js';
+import { callerOf, canOperateSpace, isOrgAdmin, resolveAddSpace, resolveSpaceScope } from '../lib/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { channelHealthOf, channelsPage } from '../services/channel-list.js';
 import { requireSender } from '../middleware/space-access.js';
-import { audienceNameSchema, changeChannelAudiences } from '../services/audiences.js';
+import {
+  audienceNameSchema,
+  changeChannelAudiences,
+  giveAudiencesByName,
+  needsAudienceIn,
+} from '../services/audiences.js';
 import { PICK_AUDIENCE } from '../repositories/audiences.js';
 import { updateChannelSettings } from '../services/channel-env.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -66,7 +71,7 @@ channelsRoute.put(
   '/:channelId/audiences',
   requireSender('Only people who can send announcements can change audiences.'),
   zValidator('param', z.object({ channelId: z.string().uuid() })),
-  zValidator('json', z.object({ audienceIds: z.array(z.string().uuid()) })),
+  zValidator('json', z.object({ audienceIds: z.array(z.string().uuid()), spaceId: z.string().uuid().optional() })),
   async (c) => {
     const { channelId } = c.req.valid('param');
     const db = getDb();
@@ -75,7 +80,15 @@ channelsRoute.put(
     if (!(await canChangeChannelSetting(db, callerOf(c), channelId))) {
       return c.json({ error: 'You do not have access to change this channel.' }, 403);
     }
-    const result = await changeChannelAudiences(db, c.get('orgId'), channelId, c.req.valid('json').audienceIds);
+    const { audienceIds, spaceId } = c.req.valid('json');
+    const space = await resolveAddSpace(db, callerOf(c), spaceId);
+    if ('error' in space) return c.json({ error: space.error }, space.status);
+    const result = await changeChannelAudiences(
+      db,
+      { orgId: c.get('orgId'), spaceId: space.spaceId },
+      channelId,
+      audienceIds,
+    );
     if (result === 'not_found') return c.json({ error: 'Channel or audience not found' }, 404);
     if (result === 'needs_audience') return c.json({ error: PICK_AUDIENCE }, 400);
     return c.json({ ok: true });
@@ -94,6 +107,7 @@ channelsRoute.get('/unplaced', async (c) => {
 const assignSchema = z.object({
   spaceId: z.string().uuid(),
   isPrimary: z.boolean().default(true),
+  audiences: z.array(audienceNameSchema).max(50).default([]),
 });
 
 /** True when the channel already sits in a team the caller does not run: putting it elsewhere would take it from them. */
@@ -130,13 +144,17 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
-  const { spaceId, isPrimary } = c.req.valid('json');
+  const { spaceId, isPrimary, audiences } = c.req.valid('json');
   const db = getDb();
 
   const refusal = await refusePlacement(db, { orgId, userId, orgRole: c.get('orgRole'), channelId, spaceId });
   if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
+  const where = { orgId, spaceId };
+  const needsAudience = await needsAudienceIn(db, where, channelId, audiences);
+  if (needsAudience === 'refuse') return c.json({ error: PICK_AUDIENCE }, 400);
   const assignment = await assignChannelToSpace(db, channelId, spaceId, userId, isPrimary);
+  if (needsAudience === 'give') await giveAudiencesByName(db, where, userId, channelId, audiences);
   return c.json({ assignment }, 201);
 });
 
@@ -180,13 +198,12 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
   const existing = await getChannel(db, orgId, channelId);
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
 
-  const caller = { userId: c.get('userId'), orgRole: c.get('orgRole') };
+  const caller = callerOf(c);
   const refusal = await refusePatchChannel(db, { orgId, caller, channelId, body });
   if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
   const result = await updateChannelSettings(db, {
-    orgId,
-    userId: caller.userId,
+    caller,
     channel: existing,
     audiences: body.audiences,
     changes: {

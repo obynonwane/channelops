@@ -8,6 +8,8 @@ export async function connectLineChannel(
   db: Db,
   opts: {
     audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
     env?: ChannelEnv;
     orgId: string;
     channelAccessToken: string;
@@ -46,7 +48,7 @@ export async function connectLineChannel(
       name: opts.channelName,
       env: opts.env ?? 'live',
     },
-    { audienceIds: opts.audienceIds },
+    { audienceIds: opts.audienceIds, spaceId: opts.spaceId, assignedBy: opts.assignedBy },
   );
 
   // Register webhook URL with LINE Messaging API

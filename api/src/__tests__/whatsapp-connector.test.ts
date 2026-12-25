@@ -46,9 +46,14 @@ const mockIngestMessage = vi.hoisted(() => vi.fn());
 vi.mock('../services/monitoring.js', () => ({ ingestMessage: mockIngestMessage }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
-    names.map((name) => ({ id: 'aud-1', name })),
-  resolveAudienceChoice: async () => ({ ids: ['aud-1'], byChannel: new Map<string, string[]>() }),
+  resolveAddRequest: async () => ({
+    ok: true,
+    placement: { spaceId: 'space-1', assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  }),
+  resolveAudienceChoice: async () => ({
+    ok: true,
+    choice: { ids: ['aud-1'], byChannel: new Map<string, string[]>(), spaceId: 'space-1', assignedBy: 'user-1' },
+  }),
 }));
 vi.mock('../services/whatsapp-connector.js', () => ({
   addWhatsAppNumber: vi.fn().mockResolvedValue({ connectionId: 'conn-1', channelId: 'ch-1' }),

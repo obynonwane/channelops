@@ -102,6 +102,8 @@ describe('connectors that take a server address', () => {
         connectMattermostServer(db, {
           orgId: 'o',
           audienceIds: ['a'],
+          spaceId: 'space-1',
+          assignedBy: 'user-1',
           serverUrl,
           botToken: 't',
           channelId: 'c',
@@ -136,7 +138,9 @@ describe('connectors that take a server address', () => {
       'https://discord.com/somewhere/else',
     ]) {
       expect(isDiscordWebhookUrl(url)).toBe(false);
-      await expect(connectDiscordWebhook(db, url, 'org-1', ['a'])).rejects.toThrow(/Discord webhook address/);
+      await expect(
+        connectDiscordWebhook(db, url, 'org-1', { audienceIds: ['a'], spaceId: 'space-1', assignedBy: 'user-1' }),
+      ).rejects.toThrow(/Discord webhook address/);
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

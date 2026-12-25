@@ -141,6 +141,26 @@ export async function listNonArchivedSpaces(db: Db, orgId: string) {
   });
 }
 
+/** The organisation's only active Space, or undefined when it has none or several. */
+export async function onlyActiveSpaceId(db: Db, orgId: string): Promise<string | undefined> {
+  const active = await db
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
+    .limit(2);
+  return active.length === 1 ? active[0]?.id : undefined;
+}
+
+export async function oldestActiveSpaceId(db: Db, orgId: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
+    .orderBy(asc(spaces.createdAt), asc(spaces.id))
+    .limit(1);
+  return row?.id;
+}
+
 export type SpaceChanges = Partial<typeof spaces.$inferInsert>;
 
 export async function updateSpace(db: Db, orgId: string, id: string, changes: SpaceChanges) {

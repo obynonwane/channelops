@@ -12,9 +12,10 @@
  * Webhook sends messages via the connector URL (MessageCard format).
  */
 
+import { callerOf } from '../../lib/space-access.js';
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -228,7 +229,16 @@ teamsRoute.post(
   zValidator('json', oauthConnectSchema),
   async (c) => {
     const orgId = c.get('orgId');
-    const { session: sessionId, teamId, teamName, channelId, channelName, audiences, env } = c.req.valid('json');
+    const {
+      session: sessionId,
+      teamId,
+      teamName,
+      channelId,
+      channelName,
+      audiences,
+      spaceId,
+      env,
+    } = c.req.valid('json');
 
     const oauthSession = getOAuthSession(sessionId);
     if (!oauthSession || oauthSession.provider !== 'teams' || oauthSession.orgId !== orgId) {
@@ -255,7 +265,8 @@ teamsRoute.post(
       },
     });
 
-    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
     await upsertChannel(
       db,
       {
@@ -266,7 +277,7 @@ teamsRoute.post(
         name: `${teamName} / ${channelName}`,
         env,
       },
-      { audienceIds },
+      { ...add.placement },
     );
 
     deleteOAuthSession(sessionId);
@@ -286,12 +297,13 @@ const connectSchema = audienceRule(
 
 teamsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { webhookUrl, channelName, audiences, env } = c.req.valid('json');
+  const { webhookUrl, channelName, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
 
   try {
-    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName, audienceIds, env });
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
+    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName, ...add.placement, env });
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

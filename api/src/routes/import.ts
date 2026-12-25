@@ -23,8 +23,8 @@ const requireSpaceInOrg: MiddlewareHandler<HonoEnv> = async (c, next) => {
   await next();
 };
 
-async function batchAudienceIds(orgId: string, userId: string, names: string[]) {
-  return (await resolveAudiences(getDb(), orgId, userId, names)).map((a) => a.id);
+async function batchAudienceIds(where: { orgId: string; spaceId: string }, userId: string, names: string[]) {
+  return (await resolveAudiences(getDb(), where, userId, names)).map((a) => a.id);
 }
 
 /** The audiences a CSV upload names in its repeated "audiences" form field. */
@@ -152,7 +152,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
-  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), picked.data);
+  const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), picked.data);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -174,6 +174,8 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
         db,
         {
           orgId,
+          spaceId,
+          assignedBy: c.get('userId'),
           platformConnectionId: emailConn.id,
           ...(partnerId ? { partnerId } : {}),
           platform: 'email',
@@ -215,7 +217,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
 
-  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), picked.data);
+  const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), picked.data);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -239,6 +241,8 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
         db,
         {
           orgId,
+          spaceId,
+          assignedBy: c.get('userId'),
           platformConnectionId: smsConn.id,
           ...(partnerId ? { partnerId } : {}),
           platform: 'sms',
@@ -283,7 +287,7 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
-  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), audiences);
+  const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), audiences);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -300,6 +304,8 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
         db,
         {
           orgId,
+          spaceId,
+          assignedBy: c.get('userId'),
           platformConnectionId: emailConn.id,
           ...(partnerId ? { partnerId } : {}),
           platform: 'email',
@@ -344,7 +350,7 @@ importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json',
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
 
-  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), audiences);
+  const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), audiences);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -366,6 +372,8 @@ importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json',
         db,
         {
           orgId,
+          spaceId,
+          assignedBy: c.get('userId'),
           platformConnectionId: smsConn.id,
           ...(partnerId ? { partnerId } : {}),
           platform: 'sms',

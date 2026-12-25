@@ -53,6 +53,8 @@ describe('addGoogleChatWebhook', () => {
     const result = await addGoogleChatWebhook(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       webhookUrl: 'https://chat.googleapis.com/v1/spaces/ABC/messages?key=xxx&token=yyy',
       spaceName: 'Engineering Space',
     });
@@ -70,7 +72,7 @@ describe('addGoogleChatWebhook', () => {
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({ platform: 'google_chat', name: 'Engineering Space' }),
-      { audienceIds: ['aud-1'] },
+      { audienceIds: ['aud-1'], spaceId: 'space-1', assignedBy: 'user-1' },
     );
   });
 
@@ -79,6 +81,8 @@ describe('addGoogleChatWebhook', () => {
       addGoogleChatWebhook(mockDb, {
         orgId: 'org-1',
         audienceIds: ['aud-1'],
+        spaceId: 'space-1',
+        assignedBy: 'user-1',
         webhookUrl: 'https://hooks.slack.com/services/XXX',
         spaceName: 'Wrong Space',
       }),
@@ -91,6 +95,8 @@ describe('addGoogleChatWebhook', () => {
     await addGoogleChatWebhook(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       webhookUrl,
       spaceName: 'My Space',
     });
@@ -109,6 +115,8 @@ describe('addGoogleChatWebhook', () => {
     await addGoogleChatWebhook(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       webhookUrl,
       spaceName: 'Space',
     });
@@ -124,6 +132,8 @@ describe('addGoogleChatWebhook', () => {
     await addGoogleChatWebhook(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       webhookUrl: 'https://chat.googleapis.com/v1/spaces/ABC/messages?key=x&token=y',
       spaceName: 'Partner Space',
     });

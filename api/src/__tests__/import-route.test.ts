@@ -134,6 +134,8 @@ describe('email and SMS channel CSV', () => {
       externalId: 'jo@acme.com',
       name: 'Jo',
       env: 'live',
+      spaceId: 's-1',
+      assignedBy: 'user-1',
     });
     expect(inserts[2]?.values).toMatchObject({ name: 'Sam' }); // partner name defaults to the channel name
   });

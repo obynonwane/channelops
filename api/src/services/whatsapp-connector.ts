@@ -25,6 +25,8 @@ export async function addWhatsAppNumber(
   db: Db,
   opts: {
     audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
     env?: ChannelEnv;
     orgId: string;
     phoneNumberId: string;
@@ -70,7 +72,7 @@ export async function addWhatsAppNumber(
       name: `${displayName} (${opts.phoneNumber})`,
       env: opts.env ?? 'live',
     },
-    { audienceIds: opts.audienceIds },
+    { audienceIds: opts.audienceIds, spaceId: opts.spaceId, assignedBy: opts.assignedBy },
   );
 
   return { connectionId: connection.id, channelId: channel.id };

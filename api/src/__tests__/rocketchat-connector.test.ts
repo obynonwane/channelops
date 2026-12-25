@@ -60,6 +60,8 @@ describe('connectRocketchatServer', () => {
     const result = await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rocket.example.com',
       botToken: 'rc-token',
       userId: 'user-1',
@@ -77,7 +79,7 @@ describe('connectRocketchatServer', () => {
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({ platform: 'rocketchat', externalId: 'chan-1' }),
-      { audienceIds: ['aud-1'] },
+      { audienceIds: ['aud-1'], spaceId: 'space-1', assignedBy: 'user-1' },
     );
   });
 
@@ -91,6 +93,8 @@ describe('connectRocketchatServer', () => {
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rc.example.com',
       botToken: 'tok',
       userId: 'uid',
@@ -109,6 +113,8 @@ describe('connectRocketchatServer', () => {
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rc.example.com',
       botToken: 'tok',
       userId: 'uid',
@@ -126,6 +132,8 @@ describe('connectRocketchatServer', () => {
       connectRocketchatServer(mockDb, {
         orgId: 'org-1',
         audienceIds: ['aud-1'],
+        spaceId: 'space-1',
+        assignedBy: 'user-1',
         serverUrl: 'https://rc.example.com',
         botToken: 'bad',
         userId: 'uid',
@@ -144,6 +152,8 @@ describe('connectRocketchatServer', () => {
       connectRocketchatServer(mockDb, {
         orgId: 'org-1',
         audienceIds: ['aud-1'],
+        spaceId: 'space-1',
+        assignedBy: 'user-1',
         serverUrl: 'https://rc.example.com',
         botToken: 'tok',
         userId: 'uid',
@@ -161,6 +171,8 @@ describe('connectRocketchatServer', () => {
     const result = await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rc.example.com',
       botToken: 'tok',
       userId: 'uid',
@@ -179,6 +191,8 @@ describe('connectRocketchatServer', () => {
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rc.example.com',
       botToken: 'my-secret-token',
       userId: 'uid',
@@ -202,6 +216,8 @@ describe('connectRocketchatServer', () => {
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
       audienceIds: ['aud-1'],
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       serverUrl: 'https://rc.example.com',
       botToken: 'tok',
       userId: 'user-bot-123',

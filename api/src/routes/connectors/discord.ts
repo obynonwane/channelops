@@ -1,9 +1,10 @@
+import { callerOf } from '../../lib/space-access.js';
 import { Hono } from 'hono';
 import {
   audienceRule,
   envAndAudienceFields,
   resolveAudienceChoice,
-  resolveAudiences,
+  resolveAddRequest,
 } from '../../services/audiences.js';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
@@ -108,8 +109,13 @@ discordRoute.post(
     }
 
     const botToken = decryptSecret(meta['token']);
-    const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), c.req.valid('json'));
-    const result = await syncDiscordChannels(db, connectionId, orgId, { guildId: meta['guildId'], botToken, audience });
+    const chosen = await resolveAudienceChoice(db, callerOf(c), c.req.valid('json'));
+    if (!chosen.ok) return c.json({ error: chosen.error }, chosen.status);
+    const result = await syncDiscordChannels(db, connectionId, orgId, {
+      guildId: meta['guildId'],
+      botToken,
+      audience: chosen.choice,
+    });
     return c.json(result);
   },
 );
@@ -122,7 +128,7 @@ discordRoute.post(
   zValidator('json', audienceRule(z.object({ webhookUrl: z.string().url(), ...envAndAudienceFields }))),
   async (c) => {
     const orgId = c.get('orgId');
-    const { webhookUrl, audiences, env } = c.req.valid('json');
+    const { webhookUrl, audiences, spaceId, env } = c.req.valid('json');
 
     if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
       return c.json({ error: 'Invalid Discord webhook URL format' }, 400);
@@ -130,8 +136,9 @@ discordRoute.post(
 
     const db = getDb();
     try {
-      const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-      const result = await connectDiscordWebhook(db, webhookUrl, orgId, audienceIds, env);
+      const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+      if (!add.ok) return c.json({ error: add.error }, add.status);
+      const result = await connectDiscordWebhook(db, webhookUrl, orgId, add.placement, env);
       return c.json({ ...result, mode: 'webhook', limitation: 'send-only — ack and monitoring not available' });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to connect webhook' }, 400);
