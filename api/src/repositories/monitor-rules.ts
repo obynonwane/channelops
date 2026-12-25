@@ -36,7 +36,7 @@ export async function getMonitorRuleWithChildren(db: Db, orgId: string, ruleId: 
 /** Creates the rule with its conditions and destinations. Undefined when the rule row could not be created. */
 export async function createMonitorRule(
   db: Db,
-  orgId: string,
+  scope: { orgId: string; spaceId: string },
   monitorId: string,
   data: {
     name: string;
@@ -52,7 +52,8 @@ export async function createMonitorRule(
       .insert(endpointMonitorRules)
       .values({
         monitorId,
-        orgId,
+        orgId: scope.orgId,
+        spaceId: scope.spaceId,
         name: data.name,
         enabled: data.enabled,
         stopOnMatch: data.stopOnMatch,

@@ -20,6 +20,12 @@ vi.mock('../repositories/monitor-rules.js', async (importOriginal) => ({
   createMonitorRule,
 }));
 
+vi.mock('../lib/space-access.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canSeeSpace: async () => true,
+  canManageSpace: async () => true,
+}));
+
 const { monitorRulesRoute } = await import('../routes/monitor-rules.js');
 const app = new Hono().route('/api/monitors', monitorRulesRoute);
 const body = {
@@ -45,12 +51,12 @@ describe('POST /api/monitors/:monitorId/rules', () => {
   });
 
   it("creates the rule for the organisation's own monitor", async () => {
-    getEndpointMonitor.mockResolvedValueOnce({ id: 'mon-1' });
+    getEndpointMonitor.mockResolvedValueOnce({ id: 'mon-1', spaceId: 'space-1' });
     createMonitorRule.mockResolvedValueOnce({ rule: { id: 'r-1' }, conditions: [], destinations: [] });
     expect((await create()).status).toBe(201);
     expect(createMonitorRule).toHaveBeenCalledWith(
       expect.anything(),
-      'org-1',
+      { orgId: 'org-1', spaceId: 'space-1' },
       'mon-1',
       expect.objectContaining({ name: 'Page me' }),
     );

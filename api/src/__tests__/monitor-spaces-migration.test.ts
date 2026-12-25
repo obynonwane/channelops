@@ -63,10 +63,9 @@ describe('0120 endpoint monitors belong to a Space', () => {
 
         await tx.execute(sql.raw(up));
 
-        const monitors = await rows(
-          tx,
-          sql`select name, space_id, attention_note from endpoint_monitors where org_id = ${orgId} order by name`,
-        );
+        const monitors = (
+          await rows(tx, sql`select name, space_id, attention_note from endpoint_monitors where org_id = ${orgId}`)
+        ).sort((a, b) => (a['name'] === 'With partner' ? -1 : b['name'] === 'With partner' ? 1 : 0));
         expect(monitors.map((m) => [m['name'], m['space_id']])).toEqual([
           ['With partner', second],
           ['Without', first],

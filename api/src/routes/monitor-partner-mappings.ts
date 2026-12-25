@@ -10,12 +10,12 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import {
   deleteMonitorMapping,
-  getEndpointMonitor,
   listMonitorMappings,
   updateMonitorMapping,
   upsertMonitorMapping,
 } from '../repositories/endpoint-monitor-mappings.js';
-import { getPartner } from '../repositories/partners.js';
+import { monitorAccess } from '../lib/monitor-access.js';
+import { partnerInSpace, PARTNER_NOT_IN_SPACE } from '../services/monitor-space.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -35,8 +35,9 @@ monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async (c) => {
   const monitorId = c.req.param('monitorId');
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, monitorId);
-  if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+  const access = await monitorAccess(c, monitorId, 'Monitor not found');
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   const mappings = await listMonitorMappings(db, monitorId);
 
@@ -50,10 +51,13 @@ monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('jso
   const body = c.req.valid('json');
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, monitorId);
-  if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+  const access = await monitorAccess(c, monitorId, 'Monitor not found');
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
-  if (!(await getPartner(db, orgId, body.partnerId))) return c.json({ error: 'Partner not found' }, 404);
+  if (!(await partnerInSpace(db, orgId, monitor.spaceId, body.partnerId))) {
+    return c.json({ error: PARTNER_NOT_IN_SPACE }, 404);
+  }
 
   const mapping = await upsertMonitorMapping(db, monitorId, body);
 
@@ -70,11 +74,12 @@ monitorPartnerMappingsRoute.patch(
     const body = c.req.valid('json');
     const db = getDb();
 
-    const monitor = await getEndpointMonitor(db, orgId, monitorId);
-    if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+    const access = await monitorAccess(c, monitorId, 'Monitor not found');
+    if ('error' in access) return access.error;
+    const monitor = access.monitor;
 
-    if (body.partnerId && !(await getPartner(db, orgId, body.partnerId))) {
-      return c.json({ error: 'Partner not found' }, 404);
+    if (body.partnerId && !(await partnerInSpace(db, orgId, monitor.spaceId, body.partnerId))) {
+      return c.json({ error: PARTNER_NOT_IN_SPACE }, 404);
     }
 
     const updated = await updateMonitorMapping(db, monitorId, mId, body);
@@ -89,8 +94,9 @@ monitorPartnerMappingsRoute.delete('/:monitorId/partner-mappings/:mId', async (c
   const { monitorId, mId } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, monitorId);
-  if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+  const access = await monitorAccess(c, monitorId, 'Monitor not found');
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   const deleted = await deleteMonitorMapping(db, monitorId, mId);
   if (!deleted) return c.json({ error: 'Mapping not found' }, 404);

@@ -7,7 +7,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../database.js';
-import { getEndpointMonitor } from '../repositories/endpoint-monitor-mappings.js';
+import { monitorAccess } from '../lib/monitor-access.js';
+import { destinationsError } from '../services/monitor-space.js';
 import {
   createMonitorRule,
   deleteMonitorRule,
@@ -49,6 +50,9 @@ monitorRulesRoute.get('/:monitorId/rules', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
+  const access = await monitorAccess(c, monitorId, 'Monitor not found');
+  if ('error' in access) return access.error;
+
   const rules = await listMonitorRules(db, orgId, monitorId);
   return c.json({ rules });
 });
@@ -60,10 +64,13 @@ monitorRulesRoute.post('/:monitorId/rules', zValidator('json', ruleSchema), asyn
   const body = c.req.valid('json');
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, monitorId);
-  if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+  const access = await monitorAccess(c, monitorId, 'Monitor not found');
+  if ('error' in access) return access.error;
+  const scope = { orgId, spaceId: access.monitor.spaceId };
+  const bad = await destinationsError(db, scope, body.destinations);
+  if (bad) return c.json({ error: bad }, 400);
 
-  const created = await createMonitorRule(db, orgId, monitorId, {
+  const created = await createMonitorRule(db, scope, monitorId, {
     name: body.name,
     enabled: body.enabled ?? true,
     stopOnMatch: body.stopOnMatch ?? false,
@@ -84,8 +91,12 @@ monitorRulesRoute.patch('/:monitorId/rules/:ruleId', zValidator('json', ruleSche
   const body = c.req.valid('json');
   const db = getDb();
 
+  const access = await monitorAccess(c, monitorId, 'Rule not found');
+  if ('error' in access) return access.error;
   const existing = await getMonitorRule(db, orgId, monitorId, ruleId);
   if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  const bad = await destinationsError(db, { orgId, spaceId: access.monitor.spaceId }, body.destinations);
+  if (bad) return c.json({ error: bad }, 400);
 
   const set: MonitorRuleChanges = {};
   if (body.name !== undefined) set.name = body.name;
@@ -112,6 +123,8 @@ monitorRulesRoute.delete('/:monitorId/rules/:ruleId', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
+  const access = await monitorAccess(c, monitorId, 'Rule not found');
+  if ('error' in access) return access.error;
   const existing = await getMonitorRule(db, orgId, monitorId, ruleId);
   if (!existing) return c.json({ error: 'Rule not found' }, 404);
 
