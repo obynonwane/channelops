@@ -45,9 +45,11 @@ import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can
 import { findEmailDomainById } from '../repositories/org-email-domains.js';
 import {
   callerOf,
+  type Caller,
   canApproveInSpace,
   canDraftInSpace,
   canManageSpace,
+  canSeeSpace,
   canOperateSpace,
   resolveSpaceScope,
 } from '../lib/space-access.js';
@@ -128,8 +130,15 @@ async function draftRefusal(
     viaConnections?: Record<string, string> | undefined;
     attachmentUrls?: string[] | undefined;
     keepAttachments?: string[] | null | undefined;
+    drafter?: Caller | undefined;
   },
 ) {
+  if (choice.drafter) {
+    const seen = await canSeeSpace(db, choice.drafter, choice.spaceId);
+    if (!seen) return { error: 'Space not found', status: 404 as const };
+    const may = await canDraftInSpace(db, choice.drafter.userId, choice.drafter.orgRole, choice.spaceId);
+    if (!may) return { error: NOT_DRAFTER.error, status: 403 as const };
+  }
   if (hasForeignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
     return { error: FOREIGN_ATTACHMENT_MESSAGE, status: 400 as const };
   }
@@ -146,7 +155,13 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     c.req.valid('json');
   const db = getDb();
 
-  const refused = await draftRefusal(db, orgId, { spaceId, campaignId, viaConnections, attachmentUrls });
+  const refused = await draftRefusal(db, orgId, {
+    spaceId,
+    campaignId,
+    viaConnections,
+    attachmentUrls,
+    drafter: callerOf(c),
+  });
   if (refused) return c.json({ error: refused.error }, refused.status);
 
   try {
