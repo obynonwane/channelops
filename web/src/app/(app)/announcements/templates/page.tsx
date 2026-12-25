@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSpace } from '../../../../contexts/SpaceContext';
 import { useRouter } from 'next/navigation';
 import ShowMore from '../../../../components/ShowMore';
-import { announcementTemplates, type AnnouncementTemplate } from '../../../../lib/api';
+import { announcementTemplates, auth, type AnnouncementTemplate } from '../../../../lib/api';
 import { usePagedList } from '../../../../lib/use-paged-list';
 
 const inputStyle: React.CSSProperties = {
@@ -48,7 +48,16 @@ const EMPTY_FORM: FormData = {
 
 export default function TemplatesPage() {
   const router = useRouter();
-  const { activeSpaceId } = useSpace();
+  const { activeSpaceId, activeSpace } = useSpace();
+  const [orgRole, setOrgRole] = useState<string | null>(null);
+  useEffect(() => {
+    auth
+      .me()
+      .then((r) => setOrgRole(r.orgRole ?? null))
+      .catch(() => {});
+  }, []);
+  const viewerOnly = activeSpace?.myRole === 'space_viewer' && orgRole !== 'org_admin' && orgRole !== 'org_owner';
+  const canChange = (t: AnnouncementTemplate) => !viewerOnly || t.shared;
   const list = usePagedList<AnnouncementTemplate>(
     (cursor) =>
       announcementTemplates
@@ -142,13 +151,15 @@ export default function TemplatesPage() {
             Save reusable message drafts to speed up recurring announcements.
           </p>
         </div>
-        <button
-          onClick={openCreate}
-          className="btn btn-primary"
-          style={{ fontSize: 13, padding: '8px 14px', flexShrink: 0 }}
-        >
-          + New template
-        </button>
+        {!viewerOnly && (
+          <button
+            onClick={openCreate}
+            className="btn btn-primary"
+            style={{ fontSize: 13, padding: '8px 14px', flexShrink: 0 }}
+          >
+            + New template
+          </button>
+        )}
       </div>
 
       {error && (
@@ -289,9 +300,11 @@ export default function TemplatesPage() {
           }}
         >
           <p style={{ margin: '0 0 12px' }}>No templates yet.</p>
-          <button onClick={openCreate} className="btn btn-primary" style={{ fontSize: 13 }}>
-            Create your first template
-          </button>
+          {!viewerOnly && (
+            <button onClick={openCreate} className="btn btn-primary" style={{ fontSize: 13 }}>
+              Create your first template
+            </button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -353,14 +366,16 @@ export default function TemplatesPage() {
                   >
                     Use
                   </button>
-                  <button
-                    onClick={() => openEdit(t)}
-                    className="btn btn-secondary"
-                    style={{ fontSize: 12, padding: '4px 10px' }}
-                  >
-                    Edit
-                  </button>
-                  {confirmDeleteId === t.id ? (
+                  {canChange(t) && (
+                    <button
+                      onClick={() => openEdit(t)}
+                      className="btn btn-secondary"
+                      style={{ fontSize: 12, padding: '4px 10px' }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {!canChange(t) ? null : confirmDeleteId === t.id ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ fontSize: 12, color: 'var(--color-error)', fontWeight: 500 }}>Delete?</span>
                       <button

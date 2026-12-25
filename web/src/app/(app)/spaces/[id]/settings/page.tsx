@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { JoinRequestsList } from '../../../../../components/JoinRequestsList';
+import { SpaceAdminTools } from '../../../../../components/SpaceAdminTools';
 import { auth, spaces as api, type Space, type SpaceMember, type SpaceRole } from '../../../../../lib/api';
 import { canManageSpace, canRunSpace } from '../../../../../lib/space-permissions';
 
@@ -254,6 +255,8 @@ export default function SpaceSettingsPage() {
               </div>
             )}
           </div>
+
+          {canManage && <SpaceAdminTools space={space} onSaved={setSpace} />}
 
           <JoinRequestsList spaceId={id} onDecided={() => void loadPeople()} canGrantAdmin={canManage} />
 

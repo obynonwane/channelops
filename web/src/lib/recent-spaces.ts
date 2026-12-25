@@ -52,6 +52,11 @@ export function activeSpaceId(): string | undefined {
   }
 }
 
+/** The Space a form starts in: the active one when the person can use it, else the first. */
+export function startingSpace(spaces: { id: string }[], activeId: string | undefined): string {
+  return (spaces.find((s) => s.id === activeId) ?? spaces[0])?.id ?? '';
+}
+
 export function inActiveSpace<T extends object>(body: T): T & { spaceId?: string } {
   const spaceId = activeSpaceId();
   return spaceId ? { ...body, spaceId } : body;

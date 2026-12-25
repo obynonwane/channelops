@@ -36,6 +36,7 @@ import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
 import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
+import { activeSpaceId, startingSpace } from '../../../../lib/recent-spaces';
 import CampaignChoice from '../../../../components/CampaignChoice';
 import { MessageEditor } from '../../../../components/MessageEditor';
 import { LivePreviewPanel } from '../../../../components/LivePreviewPanel';
@@ -199,7 +200,7 @@ export default function NewAnnouncementPage() {
       .list()
       .then((r) => {
         setSpaceList(r.spaces);
-        if (r.spaces.length > 0 && r.spaces[0]) setSpaceId((current) => current || r.spaces[0]!.id);
+        setSpaceId((current) => current || startingSpace(r.spaces, activeSpaceId()));
       })
       .catch(() => {});
   }, [searchParams]);
