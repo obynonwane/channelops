@@ -136,6 +136,7 @@ export default function NewAnnouncementPage() {
   const [emailDomainId, setEmailDomainId] = useState('');
   const [emailDomainOverride, setEmailDomainOverride] = useState(false);
   const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
+  const [domainsReady, setDomainsReady] = useState(false);
   const [textareaFocused, setTextareaFocused] = useState(false);
   const [confettiParticles, setConfettiParticles] = useState<
     Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>
@@ -258,7 +259,10 @@ export default function NewAnnouncementPage() {
         if (live.platforms.includes('email')) {
           emailDomainsApi
             .list()
-            .then((d) => setOrgDomains(d.domains))
+            .then((d) => {
+              setOrgDomains(d.domains);
+              setDomainsReady(true);
+            })
             .catch(() => {});
         }
       })
@@ -861,7 +865,7 @@ export default function NewAnnouncementPage() {
                         Sending from
                       </span>
                       <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                        {effectiveAddr ?? "your email connection's address"}
+                        {effectiveAddr ?? (domainsReady ? "your email connection's address" : '')}
                       </span>
                       {verifiedDomains.length > 0 && (
                         <button
@@ -918,11 +922,13 @@ export default function NewAnnouncementPage() {
                             }}
                           >
                             <option value="">Space / org default</option>
-                            {verifiedDomains.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                {d.domain}
-                              </option>
-                            ))}
+                            {orgDomains
+                              .filter((d) => d.status === 'verified' || d.id === emailDomainId)
+                              .map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.status === 'verified' ? d.domain : `${d.domain} (not verified)`}
+                                </option>
+                              ))}
                           </select>
                         </div>
                       </div>
