@@ -1,6 +1,6 @@
 /**
- * A connection's channels are read as a count and a first few on the Platforms page, then one page at a time with
- * search ("Show all"). Requires a live DATABASE_URL.
+ * A connection's channels are read as a count and a first few on the Platforms page, and in batches by the services.
+ * Requires a live DATABASE_URL.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -12,7 +12,6 @@ import { channelIdsOfConnection, externalIdsOfConnection } from '../services/con
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 type Row = { id: string; name: string; env: string; healthStatus: string };
-type Page = { channels: Row[]; nextCursor: string | null; total?: number };
 
 let org: TestOrg;
 let other: TestOrg;
@@ -49,11 +48,6 @@ async function addChannels(
         name,
       })),
     );
-}
-
-async function read(id: string, query: string, platform = 'slack'): Promise<{ status: number; body: Page }> {
-  const res = await org.call('GET', `/api/connectors/${platform}/connections/${id}/connected-channels?${query}`);
-  return { status: res.status, body: (await res.json()) as Page };
 }
 
 beforeAll(async () => {
@@ -101,55 +95,6 @@ describe('GET /api/connectors/slack/connections', () => {
     const res = await org.call('GET', '/api/connectors/telegram/connections');
     const { connections } = (await res.json()) as { connections: { id: string; channelCount: number }[] };
     expect(connections.find((c) => c.id === telegramId)?.channelCount).toBe(2);
-  });
-});
-
-describe('GET /api/connectors/<platform>/connections/:id/connected-channels', () => {
-  it('reads a page and a total, then every channel once, in name order', async () => {
-    const first = await read(slackId, 'limit=4');
-    expect(first.status).toBe(200);
-    expect(first.body.total).toBe(11);
-    expect(first.body.channels).toHaveLength(4);
-    const seen = [...first.body.channels];
-    let cursor = first.body.nextCursor;
-    while (cursor) {
-      const next = await read(slackId, `limit=4&cursor=${encodeURIComponent(cursor)}`);
-      expect(next.body.total).toBeUndefined();
-      seen.push(...next.body.channels);
-      cursor = next.body.nextCursor;
-    }
-    expect(seen.map((c) => c.name)).toEqual([
-      'a%b-team',
-      ...names.filter((n) => n.startsWith('team-') && n !== 'team-11'),
-    ]);
-    expect(new Set(seen.map((c) => c.id)).size).toBe(11);
-  });
-
-  it('searches by name over every channel and takes % literally', async () => {
-    expect((await read(slackId, 'q=team-0')).body.channels).toHaveLength(9);
-    expect((await read(slackId, `q=${encodeURIComponent('a%b')}`)).body.channels.map((c) => c.name)).toEqual([
-      'a%b-team',
-    ]);
-    expect((await read(slackId, 'q=nothing-like-this')).body).toMatchObject({ channels: [], total: 0 });
-  });
-
-  it('carries each channel’s health and leaves removed channels out', async () => {
-    const { body } = await read(slackId, 'limit=100');
-    expect(body.channels.every((c) => c.healthStatus === 'connected')).toBe(true);
-    expect(body.channels.some((c) => c.name === 'team-11')).toBe(false);
-  });
-
-  it('works for Telegram connections too', async () => {
-    expect((await read(telegramId, '', 'telegram')).body.channels.map((c) => c.name)).toEqual([
-      'group one',
-      'group two',
-    ]);
-  });
-
-  it('refuses a bad cursor and too many rows, and does not see another organisation’s connection', async () => {
-    expect((await read(slackId, 'cursor=nonsense')).status).toBe(400);
-    expect((await read(slackId, 'limit=101')).status).toBe(400);
-    expect((await read(otherConnectionId, '')).status).toBe(404);
   });
 });
 

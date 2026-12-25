@@ -29,7 +29,6 @@ import { publicConnection } from '../../lib/public-connection.js';
 import { pageQuery, searchQuery } from '../../lib/paging.js';
 import { findAddedExternalIds } from '../../repositories/connection-channels.js';
 import { externalIdsOfConnection, withChannelPreviews } from '../../services/connection-channels.js';
-import { addConnectedChannelsRoute } from './connected-channels.js';
 import { addInstallLinkRoutes, handleLinkCallback } from './slack-install-link-routes.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
@@ -161,7 +160,6 @@ slackRoute.get('/connections/:id/channels', orgContext, zValidator('query', pick
   });
 });
 
-addConnectedChannelsRoute(slackRoute);
 addInstallLinkRoutes(slackRoute);
 
 // Import specific selected channels.

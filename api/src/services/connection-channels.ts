@@ -1,5 +1,4 @@
 import type { Db } from '../db/index.js';
-import { cursorOf, pageOf } from '../lib/paging.js';
 import {
   countChannelsByConnection,
   listConnectionChannelsPage,
@@ -11,23 +10,6 @@ const BATCH = 200;
 
 function publicRow({ sortKey: _sortKey, ...row }: { sortKey: string }) {
   return row;
-}
-
-export async function connectionChannelsPage(
-  db: Db,
-  orgId: string,
-  connectionId: string,
-  page: { limit: number; cursor?: string | undefined; q?: string | undefined },
-) {
-  const after = cursorOf(page.cursor);
-  if (after === 'bad') return 'bad_cursor' as const;
-  const { rows, total } = await listConnectionChannelsPage(db, orgId, connectionId, {
-    limit: page.limit,
-    after,
-    q: page.q,
-  });
-  const { items, nextCursor } = pageOf(rows, page.limit, (row) => row.sortKey);
-  return { channels: items.map(publicRow), nextCursor, total };
 }
 
 /** Each connection with its channel count and only its first few channels, so a connection with thousands stays one small row. */
