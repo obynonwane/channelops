@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
@@ -279,36 +279,31 @@ personalizationRoute.get('/partners/:partnerId/designated-contacts', async (c) =
   return c.json({ contacts });
 });
 
-personalizationRoute.post('/partners/:partnerId/designated-contacts', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const { partnerId } = c.req.param();
+/** A change to a partner's contacts: the partner must be one the caller may change, and the body a valid contact. */
+async function contactChange(c: Context<HonoEnv>, partnerId: string) {
   const access = await partnerFor(c, partnerId, true);
-  if (access.response) return access.response;
-  const { partner } = access;
+  if (access.response) return { response: access.response };
   const parsed = contactBodySchema.safeParse(await c.req.json());
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
-  if (parsed.data.isPrimary) {
-    // Clear existing primary
-    await clearPrimaryContact(db, partnerId);
+  if (!parsed.success) {
+    return { response: c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400) };
   }
-  const contact = await createDesignatedContact(db, partnerId, parsed.data);
+  if (parsed.data.isPrimary) await clearPrimaryContact(getDb(), partnerId);
+  return { data: parsed.data };
+}
+
+personalizationRoute.post('/partners/:partnerId/designated-contacts', async (c) => {
+  const { partnerId } = c.req.param();
+  const change = await contactChange(c, partnerId);
+  if (change.response) return change.response;
+  const contact = await createDesignatedContact(getDb(), partnerId, change.data);
   return c.json({ contact }, 201);
 });
 
 personalizationRoute.put('/partners/:partnerId/designated-contacts/:id', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
   const { partnerId, id } = c.req.param();
-  const access = await partnerFor(c, partnerId, true);
-  if (access.response) return access.response;
-  const { partner } = access;
-  const parsed = contactBodySchema.safeParse(await c.req.json());
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
-  if (parsed.data.isPrimary) {
-    await clearPrimaryContact(db, partnerId);
-  }
-  const updated = await updateDesignatedContact(db, partnerId, id, parsed.data);
+  const change = await contactChange(c, partnerId);
+  if (change.response) return change.response;
+  const updated = await updateDesignatedContact(getDb(), partnerId, id, change.data);
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ contact: updated });
 });
