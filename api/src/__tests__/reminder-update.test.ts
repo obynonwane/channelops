@@ -411,3 +411,60 @@ describe('PATCH /api/reminders/:id', () => {
     await db.delete(orgs).where(eq(orgs.id, other!.id));
   });
 });
+
+describe('reminder attachment links', () => {
+  const host = 'https://files.channelops.test';
+
+  beforeAll(() => {
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('R2_BUCKET_NAME', 'bucket');
+    vi.stubEnv('R2_PUBLIC_URL', host);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
+  const refused = () => [
+    'https://evil.example/a.pdf',
+    'file:///etc/passwd',
+    `http://files.channelops.test/attachments/${orgIdOfUser}/a.pdf`,
+    `https://files.channelops.test@evil.example/attachments/${orgIdOfUser}/a.pdf`,
+    'https://files.channelops.test/attachments/00000000-0000-4000-8000-000000000000/a.pdf',
+  ];
+
+  it('are refused when the reminder is created', async () => {
+    for (const url of refused()) {
+      const res = await apiPost('/api/reminders', {
+        spaceId: createdSpaceId,
+        title: 'Weekly check-in',
+        message: 'Please confirm.',
+        channelIds: [createdChannelId],
+        attachmentUrls: [url],
+      });
+      expect([url, res.status]).toEqual([url, 400]);
+    }
+  });
+
+  it('are refused when the reminder is changed', async () => {
+    const id = await newReminder();
+    for (const url of refused()) {
+      expect([url, (await apiPatch(`/api/reminders/${id}`, { attachmentUrls: [url] })).status]).toEqual([url, 400]);
+    }
+  });
+
+  it('are accepted in the organisation’s own upload folder', async () => {
+    const url = `${host}/attachments/${orgIdOfUser}/r/report.pdf`;
+    const id = await newReminder({ attachmentUrls: [url] });
+    expect((await apiPatch(`/api/reminders/${id}`, { attachmentUrls: [url], title: 'Renamed' })).status).toBe(200);
+  });
+
+  it('that were saved before stay when the reminder is changed', async () => {
+    const id = await newReminder();
+    const old = 'https://example.com/old.pdf';
+    await getDb()
+      .update(reminderConfigs)
+      .set({ attachmentUrls: [old] })
+      .where(eq(reminderConfigs.id, id));
+    expect((await apiPatch(`/api/reminders/${id}`, { attachmentUrls: [old], title: 'Renamed' })).status).toBe(200);
+  });
+});
