@@ -20,8 +20,8 @@ function Spinner() {
         style={{
           width: 28,
           height: 28,
-          border: '2px solid #e5e5e0',
-          borderTopColor: '#C84000',
+          border: '2px solid var(--color-border)',
+          borderTopColor: 'var(--color-accent)',
           borderRadius: '50%',
           animation: 'spin 0.7s linear infinite',
         }}

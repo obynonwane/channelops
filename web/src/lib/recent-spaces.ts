@@ -52,7 +52,7 @@ export function activeSpaceId(): string | undefined {
   }
 }
 
-/** The Space a form starts in: the active one when the person can use it, else the first. */
+/** The Space a form starts in: the active one when it is among their Spaces, else the first. */
 export function startingSpace(spaces: { id: string }[], activeId: string | undefined): string {
   return (spaces.find((s) => s.id === activeId) ?? spaces[0])?.id ?? '';
 }

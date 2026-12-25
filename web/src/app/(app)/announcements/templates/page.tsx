@@ -49,15 +49,19 @@ const EMPTY_FORM: FormData = {
 export default function TemplatesPage() {
   const router = useRouter();
   const { activeSpaceId, activeSpace } = useSpace();
-  const [orgRole, setOrgRole] = useState<string | null>(null);
+  const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     auth
       .me()
       .then((r) => setOrgRole(r.orgRole ?? null))
       .catch(() => {});
   }, []);
-  const viewerOnly = activeSpace?.myRole === 'space_viewer' && orgRole !== 'org_admin' && orgRole !== 'org_owner';
-  const canChange = (t: AnnouncementTemplate) => !viewerOnly || t.shared;
+  const viewerOnly =
+    activeSpace?.myRole === 'space_viewer' &&
+    orgRole !== undefined &&
+    orgRole !== 'org_admin' &&
+    orgRole !== 'org_owner';
+  const canChange = () => !viewerOnly;
   const list = usePagedList<AnnouncementTemplate>(
     (cursor) =>
       announcementTemplates
@@ -366,7 +370,7 @@ export default function TemplatesPage() {
                   >
                     Use
                   </button>
-                  {canChange(t) && (
+                  {canChange() && (
                     <button
                       onClick={() => openEdit(t)}
                       className="btn btn-secondary"
@@ -375,7 +379,7 @@ export default function TemplatesPage() {
                       Edit
                     </button>
                   )}
-                  {!canChange(t) ? null : confirmDeleteId === t.id ? (
+                  {!canChange() ? null : confirmDeleteId === t.id ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ fontSize: 12, color: 'var(--color-error)', fontWeight: 500 }}>Delete?</span>
                       <button

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '../../../../components/PageHeader';
 import { useSpace } from '../../../../contexts/SpaceContext';
+import { auth } from '../../../../lib/api';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
@@ -854,6 +855,13 @@ export default function EndpointMonitorsPage() {
   const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [reloads, setReloads] = useState(0);
+  const [orgAdmin, setOrgAdmin] = useState(false);
+  useEffect(() => {
+    auth
+      .me()
+      .then((r) => setOrgAdmin(r.orgRole === 'org_admin' || r.orgRole === 'org_owner'))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!activeSpaceId) {
@@ -971,11 +979,18 @@ export default function EndpointMonitorsPage() {
         }}
       >
         Checks run every 30 seconds to 1 hour from the worker service. Alerts fire after the configured number of
-        consecutive failures (default: 2) and again on recovery. Configure alert emails above, or set up{' '}
-        <Link href="/settings/notifications" style={{ color: 'var(--color-accent)', textDecoration: 'none' }}>
-          Notifications
-        </Link>{' '}
-        for team alerts.
+        consecutive failures (default: 2) and again on recovery. Configure alert emails above
+        {orgAdmin ? (
+          <>
+            , or set up{' '}
+            <Link href="/settings/notifications" style={{ color: 'var(--color-accent)', textDecoration: 'none' }}>
+              Notifications
+            </Link>{' '}
+            for team alerts.
+          </>
+        ) : (
+          '.'
+        )}
       </div>
 
       <div className="card" style={{ overflow: 'hidden', padding: 0 }}>

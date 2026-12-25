@@ -52,7 +52,7 @@ export default function WebhookDeliveriesPage() {
   async function load() {
     setLoading(true);
     try {
-      const data = await apiReq<{ deliveries: Delivery[] }>(`/api/outbound-webhooks/${webhookId}/deliveries?limit=100`);
+      const data = await apiReq<{ deliveries: Delivery[] }>(`/api/webhooks/${webhookId}/deliveries?limit=100`);
       setDeliveries(data.deliveries);
     } catch (e) {
       setError(String(e));
@@ -69,7 +69,7 @@ export default function WebhookDeliveriesPage() {
     setResending(deliveryId);
     setResendError('');
     try {
-      await apiReq(`/api/outbound-webhooks/deliveries/${deliveryId}/resend`, { method: 'POST' });
+      await apiReq(`/api/webhooks/deliveries/${deliveryId}/resend`, { method: 'POST' });
       await load();
     } catch (e) {
       setResendError(e instanceof Error ? e.message : 'Resend failed. Please try again.');

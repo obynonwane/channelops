@@ -12,7 +12,12 @@ const card: React.CSSProperties = {
   padding: '18px 20px',
   marginBottom: 16,
 };
-const linkStyle: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#C84000', textDecoration: 'none' };
+const linkStyle: React.CSSProperties = {
+  fontSize: 13,
+  fontWeight: 600,
+  color: 'var(--color-accent)',
+  textDecoration: 'none',
+};
 
 export function SpaceAdminTools({ space, onSaved }: { space: Space; onSaved: (updated: Space) => void }) {
   const { setActiveSpaceId } = useSpace();
