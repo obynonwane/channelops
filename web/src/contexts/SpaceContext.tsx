@@ -11,6 +11,7 @@ type SpaceCtx = {
   activeSpace: Space | null;
   joinedSpaces: Space[];
   showSpaces: boolean;
+  spacesLoaded: boolean;
   setActiveSpaceId: (id: string) => void;
   refresh: () => Promise<void>;
 };
@@ -20,6 +21,7 @@ const SpaceContext = createContext<SpaceCtx>({
   activeSpace: null,
   joinedSpaces: [],
   showSpaces: false,
+  spacesLoaded: false,
   setActiveSpaceId: () => {},
   refresh: async () => {},
 });
@@ -27,6 +29,7 @@ const SpaceContext = createContext<SpaceCtx>({
 export function SpaceProvider({ children }: { children: ReactNode }) {
   const [joinedSpaces, setJoinedSpaces] = useState<Space[]>([]);
   const [showSpaces, setShowSpaces] = useState(false);
+  const [spacesLoaded, setSpacesLoaded] = useState(false);
   const [activeSpaceId, setActiveSpaceIdState] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -40,6 +43,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
     } catch {
       setShowSpaces(true);
     }
+    setSpacesLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -60,7 +64,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
 
   return (
     <SpaceContext.Provider
-      value={{ activeSpaceId, activeSpace, joinedSpaces, showSpaces, setActiveSpaceId, refresh: load }}
+      value={{ activeSpaceId, activeSpace, joinedSpaces, showSpaces, spacesLoaded, setActiveSpaceId, refresh: load }}
     >
       {children}
     </SpaceContext.Provider>

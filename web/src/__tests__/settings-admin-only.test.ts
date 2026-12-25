@@ -36,7 +36,19 @@ describe('connect and disconnect controls', () => {
 
   it('are behind a layout that only lets Org Owner and Org Admin in', () => {
     const layout = readFileSync(join(SRC, 'app', '(app)', 'settings', 'layout.tsx'), 'utf8');
-    expect(layout).toContain("r.orgRole === 'org_admin' || r.orgRole === 'org_owner'");
+    expect(layout).toContain("orgRole === 'org_admin' || orgRole === 'org_owner'");
     expect(layout).toContain("router.replace('/spaces')");
+  });
+
+  it('let a Space Admin in only on the two page trees that hold no connect or disconnect control', () => {
+    const layout = readFileSync(join(SRC, 'app', '(app)', 'settings', 'layout.tsx'), 'utf8');
+    expect(layout).toContain("const SPACE_ADMIN_PAGES = ['/settings/webhooks', '/settings/endpoint-monitors'];");
+    const files = ['webhooks', 'endpoint-monitors'].flatMap((page) =>
+      sourceFiles(join(SRC, 'app', '(app)', 'settings', page)),
+    );
+    expect(files.length).toBeGreaterThan(2);
+    for (const file of files) {
+      expect(ADMIN_CONTROLS.some((pattern) => pattern.test(readFileSync(file, 'utf8')))).toBe(false);
+    }
   });
 });
