@@ -27,6 +27,7 @@ const DDL_FILES = [
   'src/__tests__/audiences-per-space-migration.test.ts',
   'src/__tests__/template-spaces-migration.test.ts',
   'src/__tests__/webhook-spaces-migration.test.ts',
+  'src/__tests__/monitor-spaces-migration.test.ts',
 ];
 
 export default defineConfig({

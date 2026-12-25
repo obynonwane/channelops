@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '../../../../components/PageHeader';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
@@ -40,6 +41,7 @@ type TestResult = {
 type Monitor = {
   id: string;
   name: string;
+  attentionNote?: string | null;
   url: string;
   method: string;
   intervalSeconds: number;
@@ -258,7 +260,15 @@ function TestResultPanel({ result }: { result: TestResult }) {
   );
 }
 
-function CreateForm({ onCreated, onCancel }: { onCreated: (m: Monitor) => void; onCancel: () => void }) {
+function CreateForm({
+  spaceId,
+  onCreated,
+  onCancel,
+}: {
+  spaceId: string | null;
+  onCreated: (m: Monitor) => void;
+  onCancel: () => void;
+}) {
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -319,7 +329,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (m: Monitor) => void; 
       const { monitor } = await apiReq<{ monitor: Monitor }>('/api/endpoint-monitors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(spaceId ? { ...payload, spaceId } : payload),
       });
       setCreatedId(monitor.id);
       onCreated(monitor);
@@ -758,6 +768,11 @@ function MonitorRow({
         >
           {monitor.url}
         </p>
+        {monitor.attentionNote && (
+          <p style={{ fontSize: 11, color: 'var(--color-warning)', margin: '3px 0 0' }}>
+            Needs attention: {monitor.attentionNote}
+          </p>
+        )}
       </div>
       <div style={{ flexShrink: 0, textAlign: 'right' }}>
         <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '0 0 1px' }}>
@@ -832,18 +847,37 @@ function MonitorRow({
 }
 
 export default function EndpointMonitorsPage() {
+  const { activeSpaceId, activeSpace } = useSpace();
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    apiReq<{ monitors: Monitor[] }>('/api/endpoint-monitors')
-      .then((r) => setMonitors(r.monitors))
-      .catch((e) => setFetchError(e instanceof Error ? e.message : 'Failed to load'))
-      .finally(() => setLoading(false));
-  }, []);
+    if (!activeSpaceId) {
+      setMonitors([]);
+      setFetchError('');
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setShowForm(false);
+    setFetchError('');
+    apiReq<{ monitors: Monitor[] }>(`/api/endpoint-monitors?spaceId=${activeSpaceId}`)
+      .then((r) => !cancelled && setMonitors(r.monitors))
+      .catch((e) => {
+        if (cancelled) return;
+        setMonitors([]);
+        setFetchError(e instanceof Error ? e.message : 'Failed to load');
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSpaceId, reloads]);
 
   function onCreated(m: Monitor) {
     setMonitors((p) => [m, ...p]);
@@ -898,8 +932,8 @@ export default function EndpointMonitorsPage() {
   return (
     <div style={{ maxWidth: 880 }}>
       <PageHeader
-        title="Endpoint Monitors"
-        description="Watch any HTTP endpoint. Get alerted when it goes down — before your partners notice."
+        title={activeSpace ? `Endpoint monitors in ${activeSpace.name}` : 'Endpoint Monitors'}
+        description="Watch any HTTP endpoint. Get alerted when it goes down — before your partners notice. Each Space has its own monitors."
         action={
           <button onClick={() => setShowForm((v) => !v)} className="btn btn-primary">
             {showForm ? 'Cancel' : '+ Add monitor'}
@@ -907,7 +941,7 @@ export default function EndpointMonitorsPage() {
         }
       />
 
-      {showForm && <CreateForm onCreated={onCreated} onCancel={() => setShowForm(false)} />}
+      {showForm && <CreateForm spaceId={activeSpaceId} onCreated={onCreated} onCancel={() => setShowForm(false)} />}
 
       {actionError && (
         <div
@@ -996,17 +1030,7 @@ export default function EndpointMonitorsPage() {
         ) : fetchError ? (
           <div style={{ padding: '40px 32px', textAlign: 'center' }}>
             <p style={{ fontSize: 13, color: '#F87171', marginBottom: 12 }}>{fetchError}</p>
-            <button
-              onClick={() => {
-                setFetchError('');
-                setLoading(true);
-                apiReq<{ monitors: Monitor[] }>('/api/endpoint-monitors')
-                  .then((r) => setMonitors(r.monitors))
-                  .catch((e) => setFetchError(e instanceof Error ? e.message : 'Failed'))
-                  .finally(() => setLoading(false));
-              }}
-              className="btn btn-secondary"
-            >
+            <button onClick={() => setReloads((n) => n + 1)} className="btn btn-secondary">
               Retry
             </button>
           </div>

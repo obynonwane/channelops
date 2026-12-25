@@ -6,7 +6,17 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, partners, platformConnections, channels } from '../db/index.js';
+import {
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  partners,
+  platformConnections,
+  channels,
+  channelSpaceAssignments,
+} from '../db/index.js';
 import { purgeOrgAndAllData } from '../repositories/admin/org-purge.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
@@ -33,7 +43,7 @@ const post = (body: unknown) =>
     }),
   );
 
-async function seed(orgId: string, spaceId: string, label: string) {
+async function seed(orgId: string, spaceId: string, label: string, assignedBy: string) {
   const db = getDb();
   const [partner] = await db
     .insert(partners)
@@ -53,6 +63,7 @@ async function seed(orgId: string, spaceId: string, label: string) {
       name: label,
     })
     .returning({ id: channels.id });
+  await db.insert(channelSpaceAssignments).values({ channelId: channel!.id, spaceId, assignedBy });
   return { partner: partner!.id, channel: channel!.id };
 }
 
@@ -75,7 +86,7 @@ beforeAll(async () => {
   const appUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
   ownOrgId = appUser!.orgId!;
   const ownSpace = await db.query.spaces.findFirst({ where: eq(spaces.orgId, ownOrgId) });
-  const own = await seed(ownOrgId, ownSpace!.id, 'own');
+  const own = await seed(ownOrgId, ownSpace!.id, 'own', userId);
   ids.ownPartner = own.partner;
   ids.ownChannel = own.channel;
 
@@ -92,7 +103,7 @@ beforeAll(async () => {
     .insert(spaces)
     .values({ orgId: foreignOrgId, name: 'F', createdBy: foreignUser })
     .returning({ id: spaces.id });
-  const foreign = await seed(foreignOrgId, foreignSpace!.id, 'foreign');
+  const foreign = await seed(foreignOrgId, foreignSpace!.id, 'foreign', foreignUser);
   ids.foreignPartner = foreign.partner;
   ids.foreignChannel = foreign.channel;
 }, 60_000);

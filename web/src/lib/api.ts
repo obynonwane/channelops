@@ -1471,7 +1471,8 @@ export type MonitorResult = {
 };
 
 export const endpointMonitors = {
-  list: () => req<{ monitors: EndpointMonitor[] }>('/api/endpoint-monitors'),
+  list: (spaceId?: string) =>
+    req<{ monitors: EndpointMonitor[] }>(`/api/endpoint-monitors${spaceId ? `?spaceId=${spaceId}` : ''}`),
   get: (id: string) => req<{ monitor: EndpointMonitor; results: MonitorResult[] }>(`/api/endpoint-monitors/${id}`),
   create: (body: {
     name: string;

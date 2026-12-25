@@ -2,23 +2,23 @@ import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { endpointMonitorMaintenanceWindows, endpointMonitorResults, endpointMonitors } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
-export type NewEndpointMonitor = Omit<typeof endpointMonitors.$inferInsert, 'orgId'>;
+export type NewEndpointMonitor = Omit<typeof endpointMonitors.$inferInsert, 'orgId' | 'spaceId'>;
 export type EndpointMonitorChanges = Partial<typeof endpointMonitors.$inferInsert>;
 
 // Results and maintenance windows have no organisation column: callers check the monitor's organisation first
 // (`getEndpointMonitor` in endpoint-monitor-mappings.ts).
 
-export async function listEndpointMonitors(db: Db, orgId: string) {
+export async function listEndpointMonitors(db: Db, orgId: string, spaceId: string) {
   return db.query.endpointMonitors.findMany({
-    where: eq(endpointMonitors.orgId, orgId),
+    where: and(eq(endpointMonitors.orgId, orgId), eq(endpointMonitors.spaceId, spaceId)),
     orderBy: [desc(endpointMonitors.createdAt)],
   });
 }
 
-export async function createEndpointMonitor(db: Db, orgId: string, values: NewEndpointMonitor) {
+export async function createEndpointMonitor(db: Db, orgId: string, spaceId: string, values: NewEndpointMonitor) {
   const [monitor] = await db
     .insert(endpointMonitors)
-    .values({ orgId, ...values })
+    .values({ orgId, spaceId, ...values })
     .returning();
   return monitor;
 }

@@ -25,6 +25,12 @@ vi.mock('../middleware/org-context.js', () => ({
   },
 }));
 
+vi.mock('../lib/space-access.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canSeeSpace: async () => true,
+  canManageSpace: async () => true,
+}));
+
 const { monitorPartnerMappingsRoute } = await import('../routes/monitor-partner-mappings.js');
 const app = new Hono().route('/api/monitors', monitorPartnerMappingsRoute);
 const M = '22222222-2222-4222-8222-222222222222';
@@ -39,7 +45,7 @@ const send = (method: string, path: string, json?: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  partnerFindFirst.mockResolvedValue({ id: P });
+  partnerFindFirst.mockResolvedValue({ id: P, spaceId: 'space-1' });
 });
 
 describe('monitor partner mappings', () => {
@@ -61,13 +67,13 @@ describe('monitor partner mappings', () => {
   );
 
   it('lists the mappings of a monitor in the organisation', async () => {
-    monitorFindFirst.mockResolvedValueOnce({ id: M });
+    monitorFindFirst.mockResolvedValueOnce({ id: M, spaceId: 'space-1' });
     select.mockReturnValueOnce(chain([{ id: 'm-1' }]).builder);
     expect(await (await send('GET', '')).json()).toEqual({ mappings: [{ id: 'm-1' }] });
   });
 
   it('creates or updates a mapping for the monitor', async () => {
-    monitorFindFirst.mockResolvedValueOnce({ id: M });
+    monitorFindFirst.mockResolvedValueOnce({ id: M, spaceId: 'space-1' });
     const { builder, calls } = chain([{ id: 'm-1', ...body }]);
     insert.mockReturnValueOnce(builder);
     const res = await send('POST', '', body);
@@ -82,7 +88,7 @@ describe('monitor partner mappings', () => {
   ])(
     '%s answers 404 and saves nothing when the partner belongs to another organisation',
     async (method, path, json) => {
-      monitorFindFirst.mockResolvedValueOnce({ id: M });
+      monitorFindFirst.mockResolvedValueOnce({ id: M, spaceId: 'space-1' });
       partnerFindFirst.mockResolvedValueOnce(undefined);
       const res = await send(method, path, json);
       expect(res.status).toBe(404);
@@ -93,14 +99,14 @@ describe('monitor partner mappings', () => {
   );
 
   it('does not look up a partner when a change leaves the partner alone', async () => {
-    monitorFindFirst.mockResolvedValueOnce({ id: M });
+    monitorFindFirst.mockResolvedValueOnce({ id: M, spaceId: 'space-1' });
     update.mockReturnValueOnce(chain([{ id: 'm-1' }]).builder);
     expect((await send('PATCH', '/m-1', { fieldValue: 'b' })).status).toBe(200);
     expect(partnerFindFirst).not.toHaveBeenCalled();
   });
 
   it('answers 404 when the mapping to change or remove does not exist', async () => {
-    monitorFindFirst.mockResolvedValue({ id: M });
+    monitorFindFirst.mockResolvedValue({ id: M, spaceId: 'space-1' });
     update.mockReturnValueOnce(chain([]).builder);
     expect((await send('PATCH', '/m-9', { fieldValue: 'b' })).status).toBe(404);
     del.mockReturnValueOnce(chain([]).builder);
@@ -108,7 +114,7 @@ describe('monitor partner mappings', () => {
   });
 
   it('changes and removes an existing mapping', async () => {
-    monitorFindFirst.mockResolvedValue({ id: M });
+    monitorFindFirst.mockResolvedValue({ id: M, spaceId: 'space-1' });
     update.mockReturnValueOnce(chain([{ id: 'm-1', fieldValue: 'b' }]).builder);
     expect(await (await send('PATCH', '/m-1', { fieldValue: 'b' })).json()).toEqual({
       mapping: { id: 'm-1', fieldValue: 'b' },

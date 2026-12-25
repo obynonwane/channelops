@@ -1274,6 +1274,10 @@ export const endpointMonitors = pgTable('endpoint_monitors', {
   orgId: uuid('org_id')
     .notNull()
     .references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id')
+    .notNull()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
+  attentionNote: text('attention_note'),
   name: text('name').notNull(),
   url: text('url').notNull(),
   method: text('method').notNull().default('GET'),
@@ -1380,6 +1384,9 @@ export const endpointMonitorRules = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     enabled: boolean('enabled').notNull().default(true),
     stopOnMatch: boolean('stop_on_match').notNull().default(false),

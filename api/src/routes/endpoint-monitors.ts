@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { getEndpointMonitor } from '../repositories/endpoint-monitor-mappings.js';
+import { monitorAccess, spaceChoiceError } from '../lib/monitor-access.js';
+import { callerOf, canManageSpace, resolveAddSpace } from '../lib/space-access.js';
+import {
+  channelsInSpace,
+  partnerInSpace,
+  PARTNER_NOT_IN_SPACE,
+  CHANNEL_NOT_IN_SPACE,
+} from '../services/monitor-space.js';
 import {
   createEndpointMonitor,
   createMaintenanceWindow,
@@ -19,8 +26,6 @@ import {
   setEndpointMonitorPaused,
   updateEndpointMonitor,
 } from '../repositories/endpoint-monitors.js';
-import { getPartner } from '../repositories/partners.js';
-import { countOrgChannelsAmong } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const endpointMonitorsRoute = new Hono<HonoEnv>();
@@ -56,9 +61,10 @@ const createMonitorSchema = z.object({
   // Alert routing
   alertChannelIds: z.array(z.string().uuid()).optional(),
   partnerId: z.string().uuid().optional(),
+  spaceId: z.string().uuid().optional(),
 });
 
-const updateMonitorSchema = createMonitorSchema.partial();
+const updateMonitorSchema = createMonitorSchema.omit({ spaceId: true }).partial();
 
 const maintenanceWindowSchema = z.object({
   label: z.string().max(200).optional(),
@@ -67,12 +73,18 @@ const maintenanceWindowSchema = z.object({
 });
 
 // ── List monitors ────────────────────────────────────────────────────────────
-endpointMonitorsRoute.get('/', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const monitors = await listEndpointMonitors(db, orgId);
-  return c.json({ monitors });
-});
+endpointMonitorsRoute.get(
+  '/',
+  orgContext,
+  zValidator('query', z.object({ spaceId: z.string().uuid().optional() })),
+  async (c) => {
+    const db = getDb();
+    const space = await resolveAddSpace(db, callerOf(c), c.req.valid('query').spaceId, canManageSpace);
+    if ('error' in space) return c.json(spaceChoiceError(space), space.status);
+    const monitors = await listEndpointMonitors(db, c.get('orgId'), space.spaceId);
+    return c.json({ monitors });
+  },
+);
 
 // ── Create monitor ───────────────────────────────────────────────────────────
 endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSchema), async (c) => {
@@ -80,18 +92,17 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
   const body = c.req.valid('json');
   const db = getDb();
 
-  if (body.partnerId && !(await getPartner(db, orgId, body.partnerId))) {
-    return c.json({ error: 'Partner not found' }, 404);
+  const space = await resolveAddSpace(db, callerOf(c), body.spaceId, canManageSpace);
+  if ('error' in space) return c.json(spaceChoiceError(space), space.status);
+  if (body.partnerId && !(await partnerInSpace(db, orgId, space.spaceId, body.partnerId))) {
+    return c.json({ error: PARTNER_NOT_IN_SPACE }, 404);
   }
   const alertChannelIds = [...new Set(body.alertChannelIds ?? [])];
-  if (
-    alertChannelIds.length > 0 &&
-    (await countOrgChannelsAmong(db, orgId, alertChannelIds)) !== alertChannelIds.length
-  ) {
-    return c.json({ error: 'Alert channel not found' }, 404);
+  if (!(await channelsInSpace(db, orgId, space.spaceId, alertChannelIds))) {
+    return c.json({ error: CHANNEL_NOT_IN_SPACE }, 404);
   }
 
-  const monitor = await createEndpointMonitor(db, orgId, {
+  const monitor = await createEndpointMonitor(db, orgId, space.spaceId, {
     name: body.name,
     url: body.url,
     method: body.method,
@@ -130,8 +141,9 @@ endpointMonitorsRoute.get('/:id', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   const results = await listRecentMonitorResults(db, id, 100);
 
@@ -147,8 +159,9 @@ endpointMonitorsRoute.patch('/:id', orgContext, zValidator('json', updateMonitor
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getEndpointMonitor(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const existing = access.monitor;
 
   const updated = await updateEndpointMonitor(db, orgId, id, {
     ...(body.name !== undefined && { name: body.name }),
@@ -173,8 +186,9 @@ endpointMonitorsRoute.delete('/:id', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await getEndpointMonitor(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const existing = access.monitor;
 
   await deleteEndpointMonitor(db, orgId, id);
   return c.json({ ok: true });
@@ -186,8 +200,9 @@ endpointMonitorsRoute.post('/:id/pause', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await getEndpointMonitor(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const existing = access.monitor;
 
   await setEndpointMonitorPaused(db, orgId, id, true);
 
@@ -200,8 +215,9 @@ endpointMonitorsRoute.post('/:id/resume', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await getEndpointMonitor(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const existing = access.monitor;
 
   await setEndpointMonitorPaused(db, orgId, id, false);
 
@@ -214,8 +230,9 @@ endpointMonitorsRoute.get('/:id/history', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   const since = new Date();
   since.setDate(since.getDate() - 90);
@@ -238,8 +255,9 @@ endpointMonitorsRoute.get('/:id/incidents', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   // Pull results ordered chronologically, find contiguous down runs
   const since = new Date();
@@ -279,8 +297,9 @@ endpointMonitorsRoute.post('/:id/maintenance', orgContext, zValidator('json', ma
   const body = c.req.valid('json');
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   if (new Date(body.endsAt) <= new Date(body.startsAt)) {
     return c.json({ error: 'ends_at must be after starts_at' }, 400);
@@ -302,8 +321,9 @@ endpointMonitorsRoute.delete('/:id/maintenance/:windowId', orgContext, async (c)
   const { id, windowId } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   const existing = await getMaintenanceWindow(db, id, windowId);
   if (!existing) return c.json({ error: 'Maintenance window not found' }, 404);
@@ -319,8 +339,9 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await getEndpointMonitor(db, orgId, id);
-  if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const access = await monitorAccess(c, id);
+  if ('error' in access) return access.error;
+  const monitor = access.monitor;
 
   // Build headers with auth
   const baseHeaders = (monitor.headers as Record<string, string> | null) ?? {};
