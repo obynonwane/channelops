@@ -239,7 +239,9 @@ describe('handleMyChatMember', () => {
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
     expect(sent).toContain('Integrations → Platforms');
     expect(sent).toContain('Add a group');
-    expect(sent).toContain('/connect followed by a code');
+    expect(sent).toContain('Get the link');
+    expect(sent).toContain('ends with a code');
+    expect(sent).not.toContain('/connect');
     expect(sent).not.toContain('Integrations → Telegram');
     expect(sent).toContain('If you added it with the link');
     expect(sent).not.toContain('Add a Telegram group');
@@ -264,8 +266,10 @@ describe('handleConnectWithoutCode', () => {
     expect(sent).toContain('not linked yet');
     expect(sent).toContain('Integrations → Platforms');
     expect(sent).toContain('Add a group');
-    expect(sent).toContain('/connect followed by a code');
-    expect(sent).toContain('on its own does not work');
+    expect(sent).toContain('Get the link');
+    expect(sent).toContain('ends with a code');
+    expect(sent).toContain('without a code does not work');
+    expect(sent).not.toContain('/connect');
     expect(sent).not.toContain('Integrations → Telegram');
     expect(sent).not.toContain('Add a Telegram group');
     expect(sent).not.toContain('invite link');
