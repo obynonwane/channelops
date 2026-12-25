@@ -182,6 +182,14 @@ describe('trials', () => {
     expect((await asSuper('POST', `/admin/orgs/${randomUUID()}/trial/reset`, { reason: 'x' })).status).toBe(404);
   });
 
+  it('keeps a paying organisation on its plan when its trial is reset', async () => {
+    const org = await makeOrg('reset-seat', { plan: 'seat' });
+    const res = await asSuper('POST', `/admin/orgs/${org.id}/trial/reset`, { days: 7, reason: 'restart' });
+    expect(res.status).toBe(200);
+    const saved = await getDb().query.orgs.findFirst({ where: eq(orgs.id, org.id) });
+    expect(saved?.plan).toBe('seat');
+  });
+
   it('pauses and resumes a trial, refusing a repeat of either', async () => {
     const org = await makeOrg('pause');
     expect((await asSupport('POST', `/admin/orgs/${org.id}/trial/pause`, { reason: 'x' })).status).toBe(403);
