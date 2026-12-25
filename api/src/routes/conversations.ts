@@ -105,9 +105,9 @@ conversationsRoute.post('/:id/reply', zValidator('json', replySchema), async (c)
   const db = getDb();
 
   try {
-    await assertCanSend(db, orgId);
     const access = await conversationFor(db, callerOf(c), id, true);
     if (!access.ok) return c.json({ error: access.error }, access.status);
+    await assertCanSend(db, orgId);
     const result = await dispatchReply(db, id, orgId, message);
     return c.json({ sent: result.sent, platform: result.platform });
   } catch (err) {
@@ -176,7 +176,7 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
   const db = getDb();
 
   try {
-    const access = await conversationFor(db, callerOf(c), id, false);
+    const access = await conversationFor(db, callerOf(c), id, true);
     if (!access.ok) return c.json({ error: access.error }, access.status);
     const conversation = access.conversation;
 
