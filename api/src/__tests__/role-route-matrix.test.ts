@@ -7,8 +7,17 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, auditLog, campaigns, reminderConfigs, spaces, spaceMembers } from '../db/index.js';
-import { createReminderConfig } from '../repositories/reminders.js';
+import {
+  announcementTemplates,
+  announcements,
+  auditLog,
+  endpointMonitors,
+  outboundWebhooks,
+  campaigns,
+  reminderConfigs,
+  spaces,
+  spaceMembers,
+} from '../db/index.js';
 import {
   signUpTestOrg,
   addTestMember,
@@ -93,7 +102,7 @@ add('DELETE /announcements/:id', 'drafter', true, async () => ({
   method: 'DELETE',
   path: `/api/announcements/${await draftId()}`,
 }));
-add('POST /announcements/:id/format', 'drafter', false, async () => ({
+add('POST /announcements/:id/format', 'drafter', true, async () => ({
   method: 'POST',
   path: `/api/announcements/${await draftId()}/format`,
 }));
@@ -133,10 +142,10 @@ add('POST /announcements/:id/cancel', 'operator', false, async () => ({
   method: 'POST',
   path: `/api/announcements/${await draftId()}/cancel`,
 }));
-add('POST /announcements/:id/correct', 'operator', false, async () => ({
+add('POST /announcements/:id/correct', 'operator', true, async () => ({
   method: 'POST',
   path: `/api/announcements/${await draftId()}/correct`,
-  body: { source: 'x' },
+  body: { correctedSource: 'x' },
 }));
 add('POST /announcements/:id/acks/remind', 'operator', true, async () => ({
   method: 'POST',
@@ -171,19 +180,16 @@ add('POST /reminders', 'operator', false, async () => ({
   path: '/api/reminders',
   body: { spaceId: spaceA, title: 'R', message: 'm' },
 }));
-const reminder = async () =>
-  (
-    await createReminderConfig(getDb(), {
-      orgId: owner.orgId,
-      spaceId: spaceA,
-      title: 'F',
-      message: 'm',
-      createdBy: owner.userId,
-    })
-  ).id;
-add('PATCH /reminders/:id', 'operator', false, async () => ({
+const reminder = async (status: 'active' | 'paused' = 'active') => {
+  const [row] = await getDb()
+    .insert(reminderConfigs)
+    .values({ orgId: owner.orgId, spaceId: spaceA, title: 'F', message: 'm', status, createdBy: owner.userId })
+    .returning({ id: reminderConfigs.id });
+  return row?.id ?? '';
+};
+add('PATCH /reminders/:id', 'operator', true, async () => ({
   method: 'PATCH',
-  path: `/api/reminders/${await reminder()}`,
+  path: `/api/reminders/${await reminder('paused')}`,
   body: { title: 'N' },
 }));
 add('POST /reminders/:id/pause', 'operator', true, async () => ({
@@ -287,9 +293,22 @@ add('POST /partners/:id/verify-contact', 'operator', false, async () => ({
   method: 'POST',
   path: `/api/partners/${await createTestPartner(owner)}/verify-contact`,
 }));
-add('POST /announcements/:id/versions/1/restore', 'drafter', false, async () => ({
-  method: 'POST',
-  path: `/api/announcements/${await draftId()}/versions/1/restore`,
+add('POST /announcements/:id/versions/1/restore', 'drafter', true, async () => {
+  const id = await draftId();
+  await owner.call('POST', `/api/announcements/${id}/versions`, {}, fresh());
+  return { method: 'POST', path: `/api/announcements/${id}/versions/1/restore` };
+});
+add('GET /announcements/:id/versions', 'viewer', true, async () => ({
+  method: 'GET',
+  path: `/api/announcements/${await draftId()}/versions`,
+}));
+add('GET /partners/:id', 'viewer', true, async () => ({
+  method: 'GET',
+  path: `/api/partners/${await createTestPartner(owner)}`,
+}));
+add('GET /partners/:id/portal-token', 'operator', true, async () => ({
+  method: 'GET',
+  path: `/api/partners/${await createTestPartner(owner)}/portal-token`,
 }));
 
 afterAll(async () => {
@@ -297,6 +316,9 @@ afterAll(async () => {
   await getDb().delete(announcements).where(eq(announcements.orgId, owner.orgId));
   await getDb().delete(campaigns).where(eq(campaigns.orgId, owner.orgId));
   await getDb().delete(reminderConfigs).where(eq(reminderConfigs.orgId, owner.orgId));
+  await getDb().delete(announcementTemplates).where(eq(announcementTemplates.orgId, owner.orgId));
+  await getDb().delete(outboundWebhooks).where(eq(outboundWebhooks.orgId, owner.orgId));
+  await getDb().delete(endpointMonitors).where(eq(endpointMonitors.orgId, owner.orgId));
   for (const m of members) await m.remove();
   await removeTestOrg(owner);
 });
