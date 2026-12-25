@@ -9,6 +9,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: 'space-1' }) }));
+vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => true }));
 vi.mock('../components/DiscoveryBanner', () => ({ DiscoveryBanner: () => null }));
 
 import AnnouncementsPage from '../app/(app)/announcements/page';
