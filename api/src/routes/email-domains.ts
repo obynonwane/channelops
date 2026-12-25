@@ -16,11 +16,21 @@ import {
 } from '../repositories/org-email-domains.js';
 import type { EmailDomainChanges } from '../repositories/org-email-domains.js';
 import { orgContext } from '../middleware/org-context.js';
+import { isOrgAdmin } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const emailDomainsRoute = new Hono<HonoEnv>();
 
 emailDomainsRoute.use(orgContext);
+
+const ONLY_ORG_ADMINS = 'Only an Org Owner or Org Admin can add, verify, change or remove email domains.';
+
+// Any member may read the list of names (the composer and a Space's sender choice need it); everything else is for org admins.
+emailDomainsRoute.use(async (c, next) => {
+  const listing = c.req.method === 'GET' && c.req.path.replace(/\/$/, '').endsWith('/email-domains');
+  if (isOrgAdmin(c.get('orgRole')) || listing) return next();
+  return c.json({ error: ONLY_ORG_ADMINS }, 403);
+});
 
 // ── shared Resend helper ──────────────────────────────────────────────────────
 
@@ -78,9 +88,19 @@ emailDomainsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const domains = await listEmailDomains(db, orgId);
+  if (isOrgAdmin(c.get('orgRole'))) return c.json({ domains: await listEmailDomains(db, orgId) });
 
-  return c.json({ domains });
+  const domains = await listEmailDomains(db, orgId);
+  return c.json({
+    domains: domains.map((d) => ({
+      id: d.id,
+      domain: d.domain,
+      status: d.status,
+      isPrimary: d.isPrimary,
+      fromName: d.fromName,
+      fromAddress: d.fromAddress,
+    })),
+  });
 });
 
 // ── POST /api/email-domains — register new domain with Resend ─────────────────

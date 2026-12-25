@@ -94,3 +94,13 @@ Migration numbers are the next free from 0102, one per PR, each with UP and DOWN
 - Fixing the webhook event-name mismatch.
 - Moving platform connections, billing, credits, team, SSO or WhatsApp templates to Spaces.
 - Letting a Space have its own verified domain (domains stay verified once, by an org admin).
+
+## As built (2026-12-25)
+Seven pull requests, in the order planned. The migrations are numbered 0117 to 0120, not 0102 to 0105 (other work took the numbers in between).
+- **Conversations and analytics** (#447, #450): replies and numbers follow the Space of their channel; no schema change.
+- **Audiences** (#616, migration 0117): an audience has a Space, unique by name within it; each live channel got an audience of each of its Spaces. The vitest config gained a `ddl` project, run alone and last, for migration tests that change tables other tests read.
+- **Templates** (#618, 0118): `announcement_templates.space_id`, null = shared with every Space; existing templates stayed shared. Saving defaults to the Space you are in.
+- **Webhooks** (#620, 0119): the original webhook, with its history, went to the oldest active Space; the other active Spaces got copies. `channel.disconnected` fires once for each Space of the channel, so a channel in two Spaces sends the same URL two events (one per Space's webhook): this departs from clarification 3 (one delivery per URL and secret), because Spaces keep independent webhooks. A channel in no Space emits nothing.
+- **Endpoint monitors** (#622, 0120): `space_id` on monitors and rules, `attention_note` on monitors. A monitor took its partner's Space, else the oldest. Mappings, rule destinations and alert channels of another Space were removed and the monitor says so. Listing and managing need Space Admin of that Space (clarification 5).
+- **Email sender** (this PR): `GET /api/email-domains` answers a Space Admin with names, status and primary flag only; every other email-domain route needs an Org Owner or Org Admin; a Space may only choose a verified domain. The fallback to the primary domain was already in the worker (`processors/announcement.ts`) and is unchanged.
+- No new decisions beyond ADR 0028.
