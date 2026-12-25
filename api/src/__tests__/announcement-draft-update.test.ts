@@ -3,7 +3,7 @@
  * rules hold (draft only, drafters only, own organisation only). Requires a live DATABASE_URL.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcements, audiences, orgEmailDomains } from '../db/index.js';
@@ -28,6 +28,11 @@ async function newDraft(): Promise<string> {
 }
 
 beforeAll(async () => {
+  vi.stubEnv('R2_ACCOUNT_ID', 'acct');
+  vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+  vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+  vi.stubEnv('R2_BUCKET_NAME', 'bucket');
+  vi.stubEnv('R2_PUBLIC_URL', 'https://files.channelops.test');
   org = await signUpTestOrg('draft-update');
   other = await signUpTestOrg('draft-update-other');
   viewer = await addTestMember(org, 'draft-update-viewer', 'space_viewer');
@@ -45,6 +50,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  vi.unstubAllEnvs();
   const db = getDb();
   await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
   await db.delete(audiences).where(eq(audiences.orgId, org.orgId));
@@ -60,19 +66,19 @@ describe('updating a draft', () => {
     const id = await newDraft();
     const res = await org.call('PATCH', `/api/announcements/${id}`, {
       emailDomainId: ownDomain,
-      attachmentUrls: ['https://files.example.test/a.pdf'],
+      attachmentUrls: [`https://files.channelops.test/attachments/${org.orgId}/a.pdf`],
     });
     expect(res.status).toBe(200);
     const saved = await getDb().query.announcements.findFirst({ where: eq(announcements.id, id) });
     expect(saved?.emailDomainId).toBe(ownDomain);
-    expect(saved?.attachmentUrls).toEqual(['https://files.example.test/a.pdf']);
+    expect(saved?.attachmentUrls).toEqual([`https://files.channelops.test/attachments/${org.orgId}/a.pdf`]);
   });
 
   it('clears the email sender domain and the attachments', async () => {
     const id = await newDraft();
     await org.call('PATCH', `/api/announcements/${id}`, {
       emailDomainId: ownDomain,
-      attachmentUrls: ['https://f.example.test/a.pdf'],
+      attachmentUrls: [`https://files.channelops.test/attachments/${org.orgId}/a.pdf`],
     });
     const res = await org.call('PATCH', `/api/announcements/${id}`, { emailDomainId: null, attachmentUrls: [] });
     expect(res.status).toBe(200);
@@ -83,7 +89,7 @@ describe('updating a draft', () => {
 
   it('refuses more than 5 attachments', async () => {
     const id = await newDraft();
-    const urls = Array.from({ length: 6 }, (_, i) => `https://files.example.test/${i}.pdf`);
+    const urls = Array.from({ length: 6 }, (_, i) => `https://files.channelops.test/attachments/${org.orgId}/${i}.pdf`);
     expect((await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: urls })).status).toBe(400);
   });
 

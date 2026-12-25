@@ -51,6 +51,7 @@ import {
   canOperateSpace,
   resolveSpaceScope,
 } from '../lib/space-access.js';
+import { isOrgStorageUrl } from '../lib/object-storage.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
@@ -104,6 +105,14 @@ announcementsRoute.use(orgContext);
 
 const viaSchema = z.record(z.string(), z.string().uuid());
 
+const attachmentUrl = z.string().url();
+
+const FOREIGN_ATTACHMENT = 'Attachments must be files uploaded to ChannelOps.';
+
+function foreignAttachment(urls: string[] | undefined, orgId: string, keep: string[] | null | undefined): boolean {
+  return (urls ?? []).some((url) => !keep?.includes(url) && !isOrgStorageUrl(url, orgId));
+}
+
 const createSchema = z.object({
   spaceId: z.string().uuid(),
   title: z.string().min(1).max(200),
@@ -111,7 +120,7 @@ const createSchema = z.object({
   sendAt: z.string().datetime().optional(),
   emailSubject: z.string().max(200).optional(),
   emailDomainId: z.string().uuid().optional(),
-  attachmentUrls: z.array(z.string().url()).max(5).optional(),
+  attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   campaignId: z.string().uuid().optional(),
   viaConnections: viaSchema.optional(),
 });
@@ -123,8 +132,13 @@ async function draftRefusal(
     spaceId: string;
     campaignId?: string | null | undefined;
     viaConnections?: Record<string, string> | undefined;
+    attachmentUrls?: string[] | undefined;
+    keepAttachments?: string[] | null | undefined;
   },
 ) {
+  if (foreignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
+    return { error: FOREIGN_ATTACHMENT, status: 400 as const };
+  }
   const wrongBot = await checkViaChoice(db, orgId, choice.viaConnections);
   if (wrongBot) return { error: wrongBot, status: 400 as const };
   return choice.campaignId ? checkCampaignFor(db, orgId, choice.spaceId, choice.campaignId) : null;
@@ -138,7 +152,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     c.req.valid('json');
   const db = getDb();
 
-  const refused = await draftRefusal(db, orgId, { spaceId, campaignId, viaConnections });
+  const refused = await draftRefusal(db, orgId, { spaceId, campaignId, viaConnections, attachmentUrls });
   if (refused) return c.json({ error: refused.error }, refused.status);
 
   try {
@@ -227,7 +241,7 @@ const updateSchema = z.object({
   localTimeSend: z.boolean().optional(),
   emailSubject: z.string().max(200).nullable().optional(),
   emailDomainId: z.string().uuid().nullable().optional(),
-  attachmentUrls: z.array(z.string().url()).max(5).optional(),
+  attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
   audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),
@@ -275,7 +289,11 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (body.emailDomainId && !(await findEmailDomainById(db, orgId, body.emailDomainId))) {
     return c.json({ error: 'Email sender not found' }, 400);
   }
-  const wrong = await draftRefusal(db, orgId, { spaceId: announcement.spaceId, ...body });
+  const wrong = await draftRefusal(db, orgId, {
+    spaceId: announcement.spaceId,
+    ...body,
+    keepAttachments: announcement.attachmentUrls,
+  });
   if (wrong) return c.json({ error: wrong.error }, wrong.status);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);

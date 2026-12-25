@@ -32,6 +32,28 @@ export function publicUrlFor(key: string): string {
   return `https://${process.env['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com/${process.env['R2_BUCKET_NAME']}/${key}`;
 }
 
+function orgStorageBase(orgId: string): string | null {
+  if (!storageConfigured()) return null;
+  try {
+    const parsed = new URL(publicUrlFor(`attachments/${orgId}/`));
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True only for an https address inside this organisation's own upload folder in the file storage. */
+export function isOrgStorageUrl(raw: string, orgId: string): boolean {
+  const base = orgStorageBase(orgId);
+  if (!base) return false;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password && url.href.startsWith(base);
+  } catch {
+    return false;
+  }
+}
+
 export async function putObject(
   key: string,
   body: Buffer,

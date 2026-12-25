@@ -1,5 +1,6 @@
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { deadSlackChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
@@ -97,7 +98,7 @@ export async function sendSlackMessage(
   const failed: string[] = [];
   for (const url of attachments) {
     try {
-      const fileRes = await fetch(url);
+      const fileRes = await safeFetch(url, { maxBytes: 25_000_000, followRedirects: true });
       if (!fileRes.ok) {
         failed.push(fileNameOf(url));
         continue;
