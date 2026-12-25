@@ -84,6 +84,10 @@ async function chosenChannels(db: Db, orgId: string, reminder: Existing, edit: R
   });
 }
 
+function envOf(recipients: Awaited<ReturnType<typeof chosenChannels>>) {
+  return recipients?.ok ? { env: recipients.env } : {};
+}
+
 /** A bot or app change, or new recipients, must still be in each group (ADR 0033). */
 async function unfitBots(
   db: Db,
@@ -120,7 +124,7 @@ export async function editReminder(
 
   const patch = patchOf(edit);
   const updated = await db.transaction(async (tx) => {
-    const row = await updateReminderConfig(tx, id, caller.orgId, patch);
+    const row = await updateReminderConfig(tx, id, caller.orgId, { ...patch, ...envOf(recipients) });
     if (!row) return undefined;
     if (recipients) await replaceReminderTargets(tx, caller.orgId, id, recipients.channelIds);
     if (patch.maxSends !== undefined || patch.deadlineAt !== undefined || recipients) {

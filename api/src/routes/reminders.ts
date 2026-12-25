@@ -130,6 +130,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     timeZone: body.timeZone,
     attachmentUrls: body.attachmentUrls,
     viaConnections: via,
+    env: prepared.env,
   });
 
   const targets = await addReminderTargets(db, reminder.id, prepared.channelIds);
