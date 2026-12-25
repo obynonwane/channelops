@@ -14,6 +14,7 @@ import {
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
 import { PageContainer } from '../../../components/PageContainer';
+import { OnlyIfCanRun } from '../../../components/OnlyIfCanRun';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -835,18 +836,20 @@ export default function DashboardPage() {
             title="New announcement"
             description="Write once, deliver to every channel at once."
           />
-          <QuickActionCard
-            href="/reminders/new"
-            iconBg="#FFFBEB"
-            icon={
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" strokeWidth="1.5">
-                <circle cx="8" cy="8" r="6.5" />
-                <path d="M8 4.5V8l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            }
-            title="Schedule a reminder"
-            description="Recurring check-ins until every partner confirms."
-          />
+          <OnlyIfCanRun>
+            <QuickActionCard
+              href="/reminders/new"
+              iconBg="#FFFBEB"
+              icon={
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" strokeWidth="1.5">
+                  <circle cx="8" cy="8" r="6.5" />
+                  <path d="M8 4.5V8l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              }
+              title="Schedule a reminder"
+              description="Recurring check-ins until every partner confirms."
+            />
+          </OnlyIfCanRun>
           <QuickActionCard
             href="/settings/integrations"
             iconBg="#EFF6FF"
