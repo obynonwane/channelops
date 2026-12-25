@@ -51,6 +51,7 @@ vi.mock('../lib/space-access.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   canManageSpace: async () => true,
   canOperateSpace: async () => true,
+  canSeeSpace: async () => true,
   resolveSpaceScope: async (_db: unknown, _caller: unknown, spaceId?: string) =>
     spaceId === 'hidden' ? undefined : spaceId ? { spaceIds: [spaceId] } : null,
 }));
