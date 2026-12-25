@@ -96,4 +96,32 @@ describe('announcement templates are kept per Space', () => {
     });
     expect(((await back.json()) as { template: Template }).template.spaceId).toBe(spaceB);
   });
+
+  it('keeps a template where it is when only its text changes, as the web form sends it', async () => {
+    const made = await make(owner, { name: 'Edit me', spaceId: spaceB });
+    const { template } = (await made.json()) as { template: Template };
+    const res = await owner.call('PATCH', `/api/announcement-templates/${template.id}`, {
+      name: 'Edited',
+      visibility: 'org',
+      shared: false,
+    });
+    expect(((await res.json()) as { template: Template }).template).toMatchObject({ name: 'Edited', spaceId: spaceB });
+  });
+
+  it('lets an Operator edit the text of a template an admin shared', async () => {
+    const made = await make(owner, { name: 'Wide one', shared: true });
+    const { template } = (await made.json()) as { template: Template };
+    const res = await operatorA.call('PATCH', `/api/announcement-templates/${template.id}`, {
+      source: 'Changed',
+      shared: true,
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('does not let a non-admin publish a personal template to every Space by making it visible', async () => {
+    const made = await make(operatorA, { name: 'Quietly wide', visibility: 'personal', shared: true });
+    const { template } = (await made.json()) as { template: Template };
+    const res = await operatorA.call('PATCH', `/api/announcement-templates/${template.id}`, { visibility: 'org' });
+    expect(res.status).toBe(403);
+  });
 });

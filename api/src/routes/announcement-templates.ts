@@ -13,7 +13,13 @@ import type { AnnouncementTemplateChanges } from '../repositories/announcement-t
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { templatesPage } from '../services/small-lists.js';
 import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
-import { resolveTemplateSpace, templateSeen } from '../services/template-space.js';
+import {
+  NO_ACCESS_TO_CHANGE,
+  resolveTemplateSpace,
+  spaceAfterEdit,
+  templateEditable,
+  templateSeen,
+} from '../services/template-space.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -115,18 +121,16 @@ announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async 
 
   const template = await getAnnouncementTemplate(db, orgId, id);
   if (!template || !(await templateSeen(db, callerOf(c), template))) return c.json({ error: 'Not found' }, 404);
+  if (!(await templateEditable(db, callerOf(c), template))) return c.json({ error: NO_ACCESS_TO_CHANGE }, 403);
   // Only the creator can edit personal templates; org admins can edit org templates too
   if (template.createdBy !== userId && template.visibility === 'personal') {
     return c.json({ error: 'Not authorised' }, 403);
   }
 
   const updates = textChanges(body);
-  if (body.shared !== undefined || body.spaceId !== undefined) {
-    const personal = (body.visibility ?? template.visibility) === 'personal';
-    const space = await resolveTemplateSpace(db, callerOf(c), body, personal);
-    if (!space.ok) return c.json({ error: space.error }, space.status);
-    updates.spaceId = space.spaceId;
-  }
+  const space = await spaceAfterEdit(db, callerOf(c), template, body);
+  if (space && !space.ok) return c.json({ error: space.error }, space.status);
+  if (space) updates.spaceId = space.spaceId;
   updates.updatedAt = new Date();
 
   const updated = await updateAnnouncementTemplate(db, orgId, id, updates);
@@ -143,6 +147,7 @@ announcementTemplatesRoute.delete('/:id', async (c) => {
 
   const template = await getAnnouncementTemplate(db, orgId, id);
   if (!template || !(await templateSeen(db, callerOf(c), template))) return c.json({ error: 'Not found' }, 404);
+  if (!(await templateEditable(db, callerOf(c), template))) return c.json({ error: NO_ACCESS_TO_CHANGE }, 403);
   // Only the creator can delete; org-visible templates also deleteable by their creator
   if (template.createdBy !== userId) {
     return c.json({ error: 'Not authorised' }, 403);
