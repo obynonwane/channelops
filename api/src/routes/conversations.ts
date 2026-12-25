@@ -4,7 +4,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
 import { getDb } from '../database.js';
-import { getConversation, updateConversation } from '../repositories/conversations.js';
+import { appendInternalNote, getConversation, updateConversation } from '../repositories/conversations.js';
 import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
@@ -155,13 +155,9 @@ conversationsRoute.post('/:id/internal-note', zValidator('json', internalNoteSch
 
   const access = await conversationFor(db, callerOf(c), id, true);
   if (!access.ok) return c.json({ error: access.error }, access.status);
-  const existing = access.conversation;
 
-  const currentNotes =
-    (existing.internalNotes as Array<{ userId: string; note: string; createdAt: string }> | null) ?? [];
   const newNote = { userId, note, createdAt: new Date().toISOString() };
-
-  const updated = await updateConversation(db, orgId, id, { internalNotes: [...currentNotes, newNote] });
+  const updated = await appendInternalNote(db, orgId, id, newNote);
 
   return c.json({ conversation: updated, note: newNote });
 });

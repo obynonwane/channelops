@@ -108,6 +108,22 @@ export async function updateConversation(
   return row;
 }
 
+export async function appendInternalNote(
+  db: Db,
+  orgId: string,
+  id: string,
+  note: { userId: string; note: string; createdAt: string },
+) {
+  const [row] = await db
+    .update(monitoredMessages)
+    .set({
+      internalNotes: sql`coalesce(${monitoredMessages.internalNotes}, '[]'::jsonb) || ${JSON.stringify([note])}::jsonb`,
+    })
+    .where(and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)))
+    .returning();
+  return row;
+}
+
 /** Cross-organisation: a ticket-system comment names only the conversation id, and the reply goes out under that conversation's own organisation. */
 export async function getConversationAcrossOrgs(db: Db, id: string) {
   return db.query.monitoredMessages.findFirst({ where: eq(monitoredMessages.id, id) });
