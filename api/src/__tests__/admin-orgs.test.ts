@@ -172,11 +172,11 @@ describe('trials', () => {
     expect(saved?.plan).toBe('growth');
   });
 
-  it('lets only a super admin reset a trial, putting the organisation back on the trial plan', async () => {
+  it('lets only a super admin reset a trial, leaving the plan as it is', async () => {
     const org = await makeOrg('reset', { plan: 'pro' });
     expect((await asSupport('POST', `/admin/orgs/${org.id}/trial/reset`, { reason: 'x' })).status).toBe(403);
     const res = await asSuper('POST', `/admin/orgs/${org.id}/trial/reset`, { days: 7, reason: 'restart' });
-    expect(((await res.json()) as { org: { plan: string } }).org.plan).toBe('trial');
+    expect(((await res.json()) as { org: { plan: string } }).org.plan).toBe('pro');
     const events = await getDb().query.trialEvents.findMany({ where: eq(trialEvents.orgId, org.id) });
     expect(events).toEqual([expect.objectContaining({ eventType: 'reset', daysAdded: 7, actorRole: 'superadmin' })]);
     expect((await asSuper('POST', `/admin/orgs/${randomUUID()}/trial/reset`, { reason: 'x' })).status).toBe(404);
