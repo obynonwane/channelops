@@ -11,7 +11,11 @@ const push = vi.fn();
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 's-1' }), useRouter: () => ({ push }) }));
 vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({ children, href, onClick }: { children: React.ReactNode; href: string; onClick?: () => void }) => (
+    <a href={href} onClick={onClick}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ setActiveSpaceId }) }));
 vi.mock('../lib/api', () => ({
