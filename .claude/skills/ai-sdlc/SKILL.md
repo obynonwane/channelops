@@ -112,8 +112,7 @@ several phases ships as several PRs, each named in `plan.md`. Nothing is pushed 
   - every schema change is a migration with a working DOWN that replays on an empty database;
   - tenant isolation: a query cannot return another org's rows;
   - access: a spec that touches who may see or change something carries a role-by-route table. Every route that
-    creates, changes or deletes data is a row; the columns are the roles in `CLAUDE.md` plus a caller with no
-    membership. A row names the role it needs. "The role the feature already asks for" is not an answer;
+    creates, changes or deletes data is a row; the columns are a caller with no membership, the Space roles, and an Org Admin. A row names the role it needs. "The role the feature already asks for" is not an answer;
   - secrets never reach code, logs, images or telemetry, and every new env var is in that app's `.env.example`;
   - an API contract change names the release rule (api and web released together);
   - `CLAUDE.md`, `deploy/` docs and the PRD updated in the same unit when they describe what changed.
@@ -150,7 +149,8 @@ Implementing:
 - Never run api tests against a hosted or production database; use a throwaway local Postgres.
 - A page changed: run it and check the golden path in a browser, light and dark mode.
 - Access touched: write the spec's role-by-route table as a test that calls each route as each role, and run it
-  before the first PR is opened. Walk the pages in a browser as each role (not only the owner) before the first PR
+  before the first PR is opened, and prove both sides of each row: refused below the needed role, and succeeding at it
+  (a 400 from validation proves neither). Walk the pages in a browser as each role (not only the owner) before the first PR
   too, not after merge. A bug in one route sends you to every other route that reaches the same data.
 - Three or more follow-up fixes to one unit mean its spec was incomplete: reopen the spec and add what it missed
   instead of opening another PR-only fix.
