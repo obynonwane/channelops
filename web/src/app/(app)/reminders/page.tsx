@@ -11,6 +11,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
+import { useCanRunActiveSpace } from '../../../lib/use-can-run-space';
 
 const STATUS_BADGE: Record<string, string> = {
   active: 'badge-active',
@@ -106,6 +107,15 @@ function ReminderRow({ reminder: r }: { reminder: ReminderConfig }) {
   );
 }
 
+function NewReminderLink({ label = 'New reminder' }: { label?: string }) {
+  if (!useCanRunActiveSpace()) return null;
+  return (
+    <Link href="/reminders/new" className="btn btn-primary">
+      {label}
+    </Link>
+  );
+}
+
 function ListEmpty({ filtered }: { filtered: boolean }) {
   if (filtered) return <EmptyState icon={null} message="No reminders match. Clear the search or the status." />;
   return (
@@ -124,11 +134,7 @@ function ListEmpty({ filtered }: { filtered: boolean }) {
         </svg>
       }
       message="No reminders yet."
-      action={
-        <Link href="/reminders/new" className="btn btn-primary">
-          Create your first reminder
-        </Link>
-      }
+      action={<NewReminderLink label="Create your first reminder" />}
     />
   );
 }
@@ -205,11 +211,7 @@ export default function RemindersPage() {
       <PageHeader
         title="Reminders"
         description="Recurring check-ins until every partner confirms."
-        action={
-          <Link href="/reminders/new" className="btn btn-primary">
-            New reminder
-          </Link>
-        }
+        action={<NewReminderLink />}
       />
 
       {loadError && (
