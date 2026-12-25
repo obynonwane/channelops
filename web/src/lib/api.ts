@@ -1674,25 +1674,33 @@ export type AnnouncementTemplate = {
   description: string | null;
   source: string;
   visibility: 'personal' | 'org';
+  spaceId: string | null;
+  shared: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
 };
 
+type TemplateBody = {
+  name: string;
+  source: string;
+  category: string;
+  description: string;
+  visibility: string;
+  shared: boolean;
+};
+
 export const announcementTemplates = {
-  list: (opts: PageOptions = {}) =>
+  list: (opts: PageOptions & { spaceId?: string } = {}) =>
     req<{ templates: AnnouncementTemplate[]; nextCursor: string | null; total?: number }>(
-      `/api/announcement-templates${listQueryString(opts)}`,
+      `/api/announcement-templates${listQueryString({ ...opts, spaceId: opts.spaceId ?? activeSpaceId() })}`,
     ),
-  create: (body: { name: string; source: string; category?: string; description?: string; visibility?: string }) =>
+  create: (body: Partial<TemplateBody> & Pick<TemplateBody, 'name' | 'source'>) =>
     req<{ template: AnnouncementTemplate }>('/api/announcement-templates', {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: JSON.stringify(inActiveSpace(body)),
     }),
-  update: (
-    id: string,
-    body: Partial<{ name: string; source: string; category: string; description: string; visibility: string }>,
-  ) =>
+  update: (id: string, body: Partial<TemplateBody>) =>
     req<{ template: AnnouncementTemplate }>(`/api/announcement-templates/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

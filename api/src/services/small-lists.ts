@@ -26,8 +26,8 @@ export const labelsPage = (db: Db, orgId: string, page: Page) =>
 export const audiencesPage = (db: DbOrTx, orgId: string, page: Page, scope: SpaceScope) =>
   readPage(page, 'text', (p) => listAudiencesPage(db, orgId, p, scope));
 
-export const templatesPage = (db: Db, orgId: string, userId: string, page: Page) =>
-  readPage(page, 'text', (p) => listVisibleAnnouncementTemplatesPage(db, orgId, userId, p));
+export const templatesPage = (db: Db, orgId: string, userId: string, page: Page, scope: SpaceScope) =>
+  readPage(page, 'text', (p) => listVisibleAnnouncementTemplatesPage(db, orgId, userId, p, scope));
 
 export const campaignsPage = (db: Db, orgId: string, spaceId: string | undefined, page: Page) =>
   readPage(page, 'time', (p) => listCampaignsPage(db, orgId, spaceId, p));

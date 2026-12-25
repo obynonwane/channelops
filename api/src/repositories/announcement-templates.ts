@@ -1,7 +1,8 @@
-import { and, asc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { announcementTemplates } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { firstPageTotal, type PageCursor } from '../lib/paging.js';
+import type { SpaceScope } from '../lib/space-access.js';
 
 export type NewAnnouncementTemplate = Omit<typeof announcementTemplates.$inferInsert, 'orgId' | 'createdBy'>;
 export type AnnouncementTemplateChanges = Partial<typeof announcementTemplates.$inferSelect>;
@@ -9,15 +10,22 @@ export type AnnouncementTemplateChanges = Partial<typeof announcementTemplates.$
 const visibleTo = (userId: string) =>
   or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId));
 
-/** One keyset page of the templates shared with the organisation plus the user's own, by name; the total is counted on the first page only. */
+/** A template with no Space is shared with every Space; one with a Space shows in that Space only. Everyone sees them all when the scope is null. */
+const inScope = (scope: SpaceScope) =>
+  scope === null
+    ? undefined
+    : or(isNull(announcementTemplates.spaceId), inArray(announcementTemplates.spaceId, scope.spaceIds));
+
+/** One keyset page of the templates of the Spaces in scope (and the shared ones) that the user may see, by name; the total is counted on the first page only. */
 export async function listVisibleAnnouncementTemplatesPage(
   db: Db,
   orgId: string,
   userId: string,
   page: { limit: number; after?: PageCursor | undefined },
+  scope: SpaceScope,
 ) {
   const sortName = sql<string>`lower(${announcementTemplates.name})`;
-  const matching = and(eq(announcementTemplates.orgId, orgId), visibleTo(userId));
+  const matching = and(eq(announcementTemplates.orgId, orgId), visibleTo(userId), inScope(scope));
   const after = page.after
     ? sql`(${sortName}, ${announcementTemplates.id}) > (${page.after.v}, ${page.after.id}::uuid)`
     : undefined;
