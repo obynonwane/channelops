@@ -50,6 +50,7 @@ export default function WebhooksPage() {
   const { activeSpaceId, activeSpace } = useSpace();
   const [webhooks, setWebhooks] = useState<WebhookSub[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
@@ -62,12 +63,25 @@ export default function WebhooksPage() {
   const [testMsg, setTestMsg] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!activeSpaceId) return;
+    if (!activeSpaceId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
     setLoading(true);
+    setShowForm(false);
+    setLoadError('');
     apiReq<{ webhooks: WebhookSub[] }>(`/api/webhooks?spaceId=${activeSpaceId}`)
-      .then((r) => setWebhooks(r.webhooks))
-      .catch(() => setWebhooks([]))
-      .finally(() => setLoading(false));
+      .then((r) => !cancelled && setWebhooks(r.webhooks))
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setWebhooks([]);
+        setLoadError(err instanceof Error ? err.message : 'Could not load webhooks.');
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, [activeSpaceId]);
 
   function toggleEvent(ev: WebhookEvent) {
@@ -298,6 +312,10 @@ export default function WebhooksPage() {
       {/* Webhooks list */}
       {loading ? (
         <p className="text-slate-500 text-sm">Loading…</p>
+      ) : loadError ? (
+        <p className="text-sm" style={{ color: 'var(--color-error)' }}>
+          {loadError}
+        </p>
       ) : webhooks.length === 0 ? (
         <div style={card} className="text-center py-12">
           <p className="text-3xl mb-3">🔗</p>

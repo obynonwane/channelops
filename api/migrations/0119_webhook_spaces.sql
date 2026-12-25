@@ -1,7 +1,7 @@
 -- UP
 -- Each existing webhook is kept for every active Space of its org, so each event still reaches the same URL. The original
--- (with its delivery history) goes to the oldest active Space; the other Spaces get copies. A webhook of an org with no
--- active Space has nowhere to go and is removed.
+-- (with its delivery history) goes to the oldest active Space, or the oldest Space of any status when none is active; the
+-- other active Spaces get copies. A webhook of an org with no Space at all has nowhere to go and is removed.
 ALTER TABLE outbound_webhooks ADD COLUMN IF NOT EXISTS space_id uuid REFERENCES spaces(id) ON DELETE CASCADE;
 
 INSERT INTO outbound_webhooks (org_id, space_id, name, url, events, secret, last_triggered_at, created_at)
@@ -15,7 +15,7 @@ WHERE w.space_id IS NULL
 
 UPDATE outbound_webhooks w
 SET space_id = (
-  SELECT o.id FROM spaces o WHERE o.org_id = w.org_id AND o.status = 'active' ORDER BY o.created_at, o.id LIMIT 1
+  SELECT o.id FROM spaces o WHERE o.org_id = w.org_id ORDER BY (o.status <> 'active'), o.created_at, o.id LIMIT 1
 )
 WHERE w.space_id IS NULL;
 
@@ -34,7 +34,7 @@ BEGIN
   ) THEN
     DELETE FROM outbound_webhooks w
     USING (
-      SELECT h.id, row_number() OVER (PARTITION BY h.org_id, h.url, h.events::text ORDER BY sp.created_at, sp.id) AS rank
+      SELECT h.id, row_number() OVER (PARTITION BY h.org_id, h.name, h.url, h.secret, h.events::text ORDER BY sp.created_at, sp.id) AS rank
       FROM outbound_webhooks h
       JOIN spaces sp ON sp.id = h.space_id
     ) ranked
