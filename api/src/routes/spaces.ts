@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { createDraftCopy, getAnnouncement } from '../repositories/announcements.js';
-import { getEmailDomain } from '../repositories/org-email-domains.js';
+import { senderDomainError } from '../services/space-email-sender.js';
 import { getUserInOrg, getUserOrgRole } from '../repositories/users.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { directoryPage, mySpacesPage, nonMembersPage, spaceMembersPage } from '../services/small-lists.js';
@@ -528,11 +528,8 @@ spacesRoute.patch(
     const space = await getSpace(db, id, orgId);
     if (!space) return c.json({ error: 'Not found' }, 404);
 
-    // If a domain ID is given, verify it belongs to this org
-    if (body.emailDomainId) {
-      const domain = await getEmailDomain(db, orgId, body.emailDomainId);
-      if (!domain) return c.json({ error: 'Domain not found in this organisation' }, 404);
-    }
+    const refused = await senderDomainError(db, orgId, body.emailDomainId);
+    if (refused) return c.json({ error: refused.error }, refused.status);
 
     const updates: SpaceChanges = {};
     if ('emailDomainId' in body) updates.emailDomainId = body.emailDomainId ?? null;

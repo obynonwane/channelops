@@ -104,7 +104,7 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
             </select>
             {domains.length === 0 && (
               <p style={{ fontSize: 11, margin: '4px 0 0', color: 'var(--color-text-secondary)' }}>
-                No verified domains yet — add them in Settings → Email domains.
+                No verified domains yet. An Org Admin can add and verify one in Settings → Email domains.
               </p>
             )}
           </div>

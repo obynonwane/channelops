@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -83,3 +83,4 @@ Seven, in the order above, each branched from an up-to-date `main`, each with it
   - **A channel in several Spaces.** Each Space labels it separately: changing a channel's audiences from a Space changes that Space's audiences only; the channel's audience list in a Space shows only that Space's audiences. A live channel needs at least one audience in each Space it is in. Making a test channel live takes audiences for every Space the channel is in; if the caller cannot see one of those Spaces, the api refuses (400) and says a person in that Space, or an Org Owner or Admin, must do it.
   - The audience PR is not split between the migration and the Space choice on the connect flows: a channel connected from any Space but the oldest would get its audiences in the wrong Space in between. Templates, webhooks, monitors and the email sender stay separate PRs.
   - Renaming an audience keeps the link rows it already has, so a limit is never lifted by a rename, and links the renamed audience to every connection limited to its new name.
+- 2026-12-25: built as seven pull requests (#447, #450, #616, #618, #620, #622 and the sender PR). Migrations are 0117 to 0120. Webhook copies deliver `channel.disconnected` once per Space, not once per URL (see the spec's "As built"). Monitors also scrub `alert_channel_ids`.

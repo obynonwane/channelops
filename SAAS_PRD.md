@@ -15284,7 +15284,7 @@ API → API Keys.
 > Unit: DEV-114 (#411). Decision: ADR 0027.
 
 An audience is a named label on channels (for example Validators, Exchanges). Every live channel
-has at least one; a channel can have several. A test channel needs none (DEV-164, ADR 0032). Audiences belong to the organisation.
+has at least one; a channel can have several. A test channel needs none (DEV-164, ADR 0032). Audiences belong to a Space: the name is unique within it, and a channel in several Spaces has an audience of each (DEV-129).
 
 - **Adding a channel** (Slack, Telegram, Discord, WhatsApp, Teams, and the rest) asks "Live or Test?" first. Live asks for at
   least one audience; Test asks for none and hides the audience picker, the same on every platform.
@@ -15327,3 +15327,23 @@ contact email, `engagement`; name order; channel counts for the page's partners 
 pages; `.../segments/:id/partners` returns one page of matching partner ids plus `count` on the first page, the rules being matched in the
 database) and Reminders (`GET /api/reminders` with `spaceId`, `q` over title, `status`; newest first; the Space rule as for announcements) and the Suppression list (`GET /api/suppression` with `q` over the identifier, `reason`; newest first) and Conversations (`GET /api/conversations` with `status`, `type`, `held`, `spaceId`, `limit`, `cursor`; newest message first; rows past the first 100 are now reachable) and Activity (`GET /api/audit` gains `cursor` and `nextCursor`; `limit` and `offset` still work for older callers) and the Platforms page (`GET /api/connectors/slack/connections` and the Telegram one answer `channelCount` and the first five channels per connection; the Channels page (`GET /api/channels`) pages and searches the rest; Slack "Choose channels" reads one Slack page per request with Slack's own cursor and searches by name over up to five pages) and the settings lists (`GET /api/api-keys`, `/api/labels`, `/api/audiences`, `/api/announcement-templates` and `/api/campaigns` take `limit` and `cursor` and answer `nextCursor` and a first-page `total`; the API keys, Templates and Campaigns pages show "Show more", and the pickers that need every audience read all pages) and Spaces and Team (`GET /api/spaces`, `/api/spaces/directory`, `/api/spaces/:id/members`, `/api/spaces/:id/member-candidates`, `/api/team`, `/api/team/invites` and `/api/approval-availability/org-members` take `limit` and `cursor`; the Team page shows "Show more" for people and for invites; the Space switcher, the Spaces directory and the Space settings page read every page, 100 at a time, and say so if there are more than 50 pages; SCIM `GET /scim/v2/Users` reads by `startIndex` and `count` in the database, `count` at most 200) and the staff admin (`GET /admin/orgs` with `search` over name or slug, `GET /admin/orgs/:id/members` and `GET /admin/users` with `email` and `name` match part of the text; all take `limit` and `cursor`; `GET /admin/orgs/:id` answers `memberCount` and no longer lists the people; the admin pages show "Show more"). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
 `list-queries.allowlist.ts` with a reason.
+
+### 47.17 Each Space keeps its own replies, numbers, labels, templates and integrations
+
+> Unit: DEV-129 (#445). Decision: ADR 0028.
+
+One rule decides who may see a Space's rows: a member of the Space (any role), an Org Owner or an Org Admin. A request for a row of a Space the
+person cannot see answers "not found".
+
+- **Replies and analytics** follow the Space of their channel. Analytics takes `spaceId` or means "All my Spaces".
+- **Audiences** belong to a Space (§47.15). **Announcement templates** belong to a Space or are shared with every Space; saving defaults to this Space,
+  and an Org Owner or Org Admin can share with every Space.
+- **Outbound webhooks** belong to a Space. An event reaches only the webhooks of its Space; `channel.disconnected` is sent once for each Space the channel is in.
+  Managing needs Space Admin of that Space, an Org Owner or an Org Admin.
+- **Endpoint monitors** and their rules belong to a Space. Partner mappings, rule destinations and alert channels may only name partners and channels of that Space.
+  Listing and managing need Space Admin of that Space, an Org Owner or an Org Admin, because URLs and credentials can sit in a monitor.
+- **Email sender.** Org Owners and Org Admins add, verify, change and remove email domains. A Space Admin sees domain names and status (never provider ids or DNS
+  records) and chooses, for their own Space, a verified domain and a from name and address. The organisation's primary domain is the fallback.
+- **Existing data** was placed by the migrations 0117 to 0120: audiences copied per Space of each channel; templates left shared; webhooks kept in every active Space
+  (the original with its history in the oldest); monitors placed with their partner's Space, else the oldest, with anything pointing into another Space removed and noted.
+- Platform connections, billing, credits, team, branding, SSO, API keys and security stay organisation-wide.
