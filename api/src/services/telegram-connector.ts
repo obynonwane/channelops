@@ -49,6 +49,7 @@ import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
+import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE } from './telegram-messages.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -262,10 +263,7 @@ export async function handleMyChatMember(
   }
 
   // Adding the bot proves nothing about who added it, so a chat is linked only by /start or /connect with an invite code.
-  await sendBotMessage(
-    chatId,
-    'The ChannelOps bot is here. If you added it with the link from ChannelOps, this group links in a few seconds. If not, open Settings → Integrations → Telegram in ChannelOps, choose to add a group, then send the /connect message it shows you in this group.',
-  );
+  await sendBotMessage(chatId, BOT_ADDED_MESSAGE);
   return null;
 }
 
@@ -289,10 +287,7 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
       return;
     }
   }
-  await sendBotMessage(
-    chatId,
-    'This group is not linked yet. In ChannelOps, open Settings → Integrations → Telegram and choose to add a group. Then send the /connect message it shows you here.',
-  );
+  await sendBotMessage(chatId, NOT_LINKED_MESSAGE);
 }
 
 // ─── a bot of the organisation's own (custom, or managed by ChannelOps) ──────
