@@ -11,6 +11,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
+import { useCanRunActiveSpace } from '../../../lib/use-can-run-space';
 
 const STATUS_BADGE: Record<string, string> = {
   active: 'badge-active',
@@ -177,6 +178,15 @@ function Filters(props: {
   );
 }
 
+function NewReminderLink() {
+  if (!useCanRunActiveSpace()) return null;
+  return (
+    <Link href="/reminders/new" className="btn btn-primary">
+      New reminder
+    </Link>
+  );
+}
+
 export default function RemindersPage() {
   const { activeSpaceId } = useSpace();
   const [draft, setDraft] = useState('');
@@ -205,11 +215,7 @@ export default function RemindersPage() {
       <PageHeader
         title="Reminders"
         description="Recurring check-ins until every partner confirms."
-        action={
-          <Link href="/reminders/new" className="btn btn-primary">
-            New reminder
-          </Link>
-        }
+        action={<NewReminderLink />}
       />
 
       {loadError && (

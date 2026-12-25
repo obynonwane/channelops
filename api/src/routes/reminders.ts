@@ -13,7 +13,7 @@ import {
 } from '../repositories/reminders.js';
 import { reminderFor } from '../services/reminder-access.js';
 import { addReminderJob, syncReminderJob } from '../services/reminder-schedule.js';
-import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
+import { callerOf, canOperateSpace, canSeeSpace, resolveSpaceScope } from '../lib/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { remindersPage } from '../services/reminder-list.js';
 import { readOnlyMessage } from '../services/can-send.js';
@@ -23,6 +23,8 @@ import { prepareReminderTargets } from '../services/reminder-recipients.js';
 import { checkViaChoice, viaRefusalFor } from '../services/via-connections.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
+
+const SPACE_NOT_FOUND = 'Space not found';
 
 export const remindersRoute = new Hono<HonoEnv>();
 
@@ -110,6 +112,11 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const db = getDb();
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
+  const caller = callerOf(c);
+  if (!(await canSeeSpace(db, caller, body.spaceId))) return c.json({ error: SPACE_NOT_FOUND }, 404);
+  if (!(await canOperateSpace(db, userId, caller.orgRole, body.spaceId))) {
+    return c.json({ error: 'You need to be an operator in this space to do this.' }, 403);
+  }
 
   const prepared = await prepareReminderTargets(db, orgId, body);
   if (!prepared.ok) return c.json({ error: prepared.error }, prepared.status);

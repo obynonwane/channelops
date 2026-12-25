@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
 const list = vi.fn();
+const flags = vi.hoisted(() => ({ canRun: true }));
 
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   reminders: { list: (...a: unknown[]) => list(...a) },
 }));
+vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => flags.canRun }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: 'space-1' }) }));
 
@@ -28,6 +30,22 @@ beforeEach(() => list.mockReset());
 afterEach(cleanup);
 
 describe('reminders list', () => {
+  it('offers New reminder only to someone who can run the Space', async () => {
+    list.mockResolvedValue({ reminders: [reminder(1)], nextCursor: null, total: 1 });
+    const { unmount } = render(<RemindersPage />);
+    await screen.findByText('Check 1');
+    expect(screen.getByRole('link', { name: 'New reminder' })).toBeTruthy();
+    unmount();
+    flags.canRun = false;
+    try {
+      render(<RemindersPage />);
+      await screen.findByText('Check 1');
+      expect(screen.queryByRole('link', { name: 'New reminder' })).toBeNull();
+    } finally {
+      flags.canRun = true;
+    }
+  });
+
   it('shows a page with a total, then adds the next page', async () => {
     list
       .mockResolvedValueOnce({ reminders: [reminder(1), reminder(2)], nextCursor: 'c', total: 3 })
