@@ -10,6 +10,7 @@ import {
 } from '../db/schema.js';
 import { getOrg } from './orgs.js';
 import type { Db } from '../db/index.js';
+import { partnerNotRemoved } from '../lib/partner-visibility.js';
 import type { SpaceScope } from '../lib/space-access.js';
 import { channelInScope, spaceInScope } from './space-channels.js';
 
@@ -52,7 +53,7 @@ export async function loadWorkspaceSnapshotData(db: Db, orgId: string, scope: Sp
   const [partnerCount] = await db
     .select({ total: count() })
     .from(partners)
-    .where(and(eq(partners.orgId, orgId), spaceInScope(partners.spaceId, scope)));
+    .where(and(eq(partners.orgId, orgId), partnerNotRemoved(), spaceInScope(partners.spaceId, scope)));
   const [channelCount] = await db
     .select({ total: count() })
     .from(channels)
@@ -80,7 +81,18 @@ export async function loadWorkspaceSnapshotData(db: Db, orgId: string, scope: Sp
   const [freqHits] = await db
     .select({ total: count() })
     .from(frequencyLog)
-    .where(and(eq(frequencyLog.orgId, orgId), gte(frequencyLog.sentAt, sevenDaysAgo)));
+    .where(
+      and(
+        eq(frequencyLog.orgId, orgId),
+        gte(frequencyLog.sentAt, sevenDaysAgo),
+        scope
+          ? inArray(
+              frequencyLog.partnerId,
+              db.select({ id: partners.id }).from(partners).where(spaceInScope(partners.spaceId, scope)),
+            )
+          : undefined,
+      ),
+    );
 
   return { org, recentAnnouncements, deliveryStats, partnerCount, channelCount, openConvs, resolvedConvs, freqHits };
 }

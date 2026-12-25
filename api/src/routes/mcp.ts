@@ -129,7 +129,8 @@ const TOOLS = [
   },
   {
     name: 'get_conversation_summary',
-    description: 'Get a summary of monitored partner conversations',
+    description:
+      'Get a summary of monitored partner conversations. This key reads the whole organisation; pass spaceId to count one Space.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -245,10 +246,16 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
   return textContent(JSON.stringify({ id: created.id, status: 'draft', createdAt: created.createdAt }, null, 2));
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function toolGetConversationSummary(orgId: string, args: Record<string, unknown>) {
   const db = getDb();
 
-  const spaceId = typeof args['spaceId'] === 'string' ? args['spaceId'] : null;
+  const asked = args['spaceId'];
+  if (asked !== undefined && (typeof asked !== 'string' || !UUID.test(asked))) {
+    return textContent(JSON.stringify({ error: 'Space not found' }));
+  }
+  const spaceId = asked ?? null;
   if (spaceId && !(await getSpace(db, spaceId, orgId)))
     return textContent(JSON.stringify({ error: 'Space not found' }));
   const stats = await countConversationsByStatus(db, orgId, spaceId ? { spaceIds: [spaceId] } : null);

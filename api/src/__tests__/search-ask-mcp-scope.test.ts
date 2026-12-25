@@ -5,6 +5,7 @@ import {
   announcements,
   channels,
   channelSpaceAssignments,
+  frequencyLog,
   monitoredMessages,
   partners,
   platformConnections,
@@ -65,7 +66,11 @@ beforeAll(async () => {
       status: 'draft',
       createdBy: org.userId,
     });
-    await db.insert(partners).values({ orgId: org.orgId, spaceId, name: `Quokka partner ${label}` });
+    const [p] = await db
+      .insert(partners)
+      .values({ orgId: org.orgId, spaceId, name: `Quokka partner ${label}` })
+      .returning();
+    await db.insert(frequencyLog).values({ orgId: org.orgId, partnerId: p!.id });
   }
   const [conn] = await db
     .insert(platformConnections)
@@ -114,6 +119,7 @@ afterAll(async () => {
   await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, org.orgId));
   await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, spaceTwo));
   await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, org.spaceId));
+  await db.delete(frequencyLog).where(eq(frequencyLog.orgId, org.orgId));
   await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
   await db.delete(partners).where(eq(partners.orgId, org.orgId));
   await inTwo.remove();
@@ -148,12 +154,14 @@ describe('Ask AI and MCP counts', () => {
     expect(Number(snap.partnerCount?.total)).toBe(1);
     expect(Number(snap.channelCount?.total)).toBe(2);
     expect(Number(snap.openConvs?.total)).toBe(1);
+    expect(Number(snap.freqHits?.total)).toBe(1);
   });
 
   it('count every Space when the scope is everything', async () => {
     const snap = await loadWorkspaceSnapshotData(getDb(), org.orgId, null);
     expect(Number(snap.partnerCount?.total)).toBe(2);
     expect(Number(snap.openConvs?.total)).toBe(3);
+    expect(Number(snap.freqHits?.total)).toBe(2);
   });
 
   it('give the MCP conversation summary per Space', async () => {
