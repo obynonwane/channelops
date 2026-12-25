@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcementTemplates } from '../db/index.js';
+import { announcementTemplates, spaces, spaceMembers } from '../db/index.js';
 import { signUpTestOrg, addTestMember, removeTestOrg, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 let owner: TestOrg;
@@ -51,6 +51,29 @@ describe('editing a template shared with every Space', () => {
       .where(eq(announcementTemplates.id, sharedId))
       .limit(1);
     expect(row?.source).toBe('Hello');
+  });
+
+  it('is refused for a Viewer who tries to delete it', async () => {
+    expect((await viewer.call('DELETE', `/api/announcement-templates/${sharedId}`)).status).toBe(403);
+  });
+
+  it('is allowed for someone who is a Viewer in one Space and a Drafter in another', async () => {
+    const mixed = await addTestMember(owner, 'tpl-shared-mx', 'space_viewer');
+    const [second] = await getDb()
+      .insert(spaces)
+      .values({ orgId: owner.orgId, name: 'Second', createdBy: owner.userId })
+      .returning({ id: spaces.id });
+    await getDb()
+      .insert(spaceMembers)
+      .values({ spaceId: second?.id ?? '', userId: mixed.userId, role: 'space_drafter', addedBy: owner.userId });
+    expect((await edit(mixed, 'Edited by a mixed role')).status).toBe(200);
+    await getDb()
+      .delete(spaceMembers)
+      .where(eq(spaceMembers.spaceId, second?.id ?? ''));
+    await getDb()
+      .delete(spaces)
+      .where(eq(spaces.id, second?.id ?? ''));
+    await mixed.remove();
   });
 
   it.each([
