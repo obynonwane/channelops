@@ -1,7 +1,7 @@
 import { readPage } from '../lib/paging.js';
 import { listConnectionsPage } from '../repositories/connections.js';
 import { brandingsOfConnections } from '../repositories/connection-brandings.js';
-import { channelCountsByConnection } from '../repositories/channel-connections.js';
+import { channelStatsByConnection } from '../repositories/channel-connections.js';
 import { isSharedConnection } from './connection-delete.js';
 import type { DbOrTx } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -17,7 +17,7 @@ export async function connectionsPage(
   const ids = result.items.map((c) => c.id);
   const [looks, counts] = await Promise.all([
     brandingsOfConnections(db, orgId, ids),
-    channelCountsByConnection(db, orgId, ids),
+    channelStatsByConnection(db, orgId, ids),
   ]);
   const items = result.items.map(({ meta, ...c }) => {
     const own = looks.find((l) => l.connectionId === c.id && l.spaceId === null);

@@ -34,6 +34,7 @@ const bot = (id: string, over: Record<string, unknown> = {}) => ({
   status: 'active',
   shared: false,
   channelCount: 2,
+  needsAttention: 0,
   look: { displayName: null, description: null, logoUrl: null },
   spaceLooks: 0,
   ...over,

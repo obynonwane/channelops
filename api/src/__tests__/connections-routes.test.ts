@@ -2,7 +2,14 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, channelConnections, channels, connectionBrandings, platformConnections } from '../db/index.js';
+import {
+  announcements,
+  channelConnections,
+  channelHealth,
+  channels,
+  connectionBrandings,
+  platformConnections,
+} from '../db/index.js';
 import { encryptSecret } from '../lib/secrets.js';
 import { upsertChannel, upsertChannelHealth } from '../repositories/channels.js';
 import {
@@ -100,10 +107,13 @@ describe('listing bots and apps', () => {
     await group(botId, 'att-ok', [await testAudienceId(org.orgId)]);
     const down = await group(botId, 'att-down', [await testAudienceId(org.orgId)]);
     await upsertChannelHealth(getDb(), down.id, 'disconnected');
+    const paused = await group(botId, 'att-paused', [await testAudienceId(org.orgId)]);
+    await upsertChannelHealth(getDb(), paused.id, 'connected');
+    await getDb().update(channelHealth).set({ circuitOpen: true }).where(eq(channelHealth.channelId, paused.id));
     const res = await org.call('GET', '/api/connections?platform=telegram');
     const body = (await res.json()) as { connections: Array<{ id: string; needsAttention?: number }> };
     const row = body.connections.find((c) => c.id === botId);
-    expect(row?.needsAttention).toBe(1);
+    expect(row?.needsAttention).toBe(2);
     expect(body.connections.find((c) => c.id === sharedId)?.needsAttention).toBe(0);
   });
 });

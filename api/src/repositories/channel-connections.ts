@@ -111,14 +111,17 @@ export async function deleteLinksOf(db: DbOrTx, orgId: string, connectionId: str
     .where(and(eq(channelConnections.orgId, orgId), eq(channelConnections.connectionId, connectionId)));
 }
 
-export async function channelCountsByConnection(db: DbOrTx, orgId: string, connectionIds: string[]) {
-  const counts = new Map<string, { total: number; needsAttention: number }>();
+export type ConnectionChannelStats = { total: number; needsAttention: number };
+
+/** Live channels per connection, and how many are disconnected or paused after repeated failures. */
+export async function channelStatsByConnection(db: DbOrTx, orgId: string, connectionIds: string[]) {
+  const counts = new Map<string, ConnectionChannelStats>();
   if (connectionIds.length === 0) return counts;
   const rows = await db
     .select({
       connectionId: channelConnections.connectionId,
       total: sql<number>`count(*)::int`,
-      needsAttention: sql<number>`(count(*) filter (where ${channelHealth.status} = 'disconnected'))::int`,
+      needsAttention: sql<number>`(count(*) filter (where ${channelHealth.status} = 'disconnected' or ${channelHealth.circuitOpen}))::int`,
     })
     .from(channelConnections)
     .innerJoin(channels, eq(channels.id, channelConnections.channelId))
