@@ -34,6 +34,7 @@ const bot = (id: string, over: Record<string, unknown> = {}) => ({
   status: 'active',
   shared: false,
   channelCount: 2,
+  needsAttention: 0,
   look: { displayName: null, description: null, logoUrl: null },
   spaceLooks: 0,
   ...over,
@@ -82,6 +83,14 @@ describe('Your Telegram bots', () => {
     const links = await screen.findAllByRole('link', { name: /Manage groups/ });
     expect(links).toHaveLength(1);
     expect(links[0]!.getAttribute('href')).toBe('/channels?platform=telegram&connectionId=acme');
+  });
+
+  it('says how many of a bot\u2019s groups need attention, and says nothing when none do', async () => {
+    lists([bot('acme', { channelCount: 3, needsAttention: 2 }), bot('calm', { channelCount: 1, needsAttention: 0 })]);
+    render(<TelegramBots />);
+    expect(await screen.findByText(/3 groups · 2 need attention/)).toBeTruthy();
+    expect(screen.queryByText(/1 needs attention/)).toBeNull();
+    expect(screen.getAllByText(/attention/)).toHaveLength(1);
   });
 
   it('saves a look', async () => {

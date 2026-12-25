@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { channelConnections, channels } from '../db/index.js';
+import { channelConnections, channelHealth, channels } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
 
 export type Presence = 'present' | 'absent' | 'unknown';
@@ -111,12 +111,21 @@ export async function deleteLinksOf(db: DbOrTx, orgId: string, connectionId: str
     .where(and(eq(channelConnections.orgId, orgId), eq(channelConnections.connectionId, connectionId)));
 }
 
-export async function channelCountsByConnection(db: DbOrTx, orgId: string, connectionIds: string[]) {
-  if (connectionIds.length === 0) return new Map<string, number>();
+export type ConnectionChannelStats = { total: number; needsAttention: number };
+
+/** Live channels per connection, and how many are disconnected or paused after repeated failures. */
+export async function channelStatsByConnection(db: DbOrTx, orgId: string, connectionIds: string[]) {
+  const counts = new Map<string, ConnectionChannelStats>();
+  if (connectionIds.length === 0) return counts;
   const rows = await db
-    .select({ connectionId: channelConnections.connectionId, n: sql<number>`count(*)::int` })
+    .select({
+      connectionId: channelConnections.connectionId,
+      total: sql<number>`count(*)::int`,
+      needsAttention: sql<number>`(count(*) filter (where ${channelHealth.status} = 'disconnected' or ${channelHealth.circuitOpen}))::int`,
+    })
     .from(channelConnections)
     .innerJoin(channels, eq(channels.id, channelConnections.channelId))
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(
       and(
         eq(channelConnections.orgId, orgId),
@@ -126,5 +135,6 @@ export async function channelCountsByConnection(db: DbOrTx, orgId: string, conne
       ),
     )
     .groupBy(channelConnections.connectionId);
-  return new Map(rows.map((r) => [r.connectionId, r.n]));
+  for (const r of rows) counts.set(r.connectionId, { total: r.total, needsAttention: r.needsAttention });
+  return counts;
 }
