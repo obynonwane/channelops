@@ -23,7 +23,10 @@ const SETTINGS_FILES = [
 ];
 
 // Changes the shape of tables other files read, so it must not run beside them: `npm test` runs it last, alone.
-const DDL_FILES = ['src/__tests__/audiences-per-space-migration.test.ts'];
+const DDL_FILES = [
+  'src/__tests__/audiences-per-space-migration.test.ts',
+  'src/__tests__/template-spaces-migration.test.ts',
+];
 
 export default defineConfig({
   test: {

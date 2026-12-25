@@ -93,6 +93,8 @@ function onlyInserts(text: string): boolean {
 const PAYMENT =
   'Payment settlement: the provider reports a reference or invoice id and the organisation is read from that row.';
 const ALLOWED: Record<string, string> = {
+  'repositories/announcement-templates.ts:inScope':
+    'Builds a condition only; every query that uses it is keyed by the organisation.',
   'repositories/slack-install-links.ts:live':
     'Builds a condition only; every query that uses it is keyed by the secret hash.',
   'repositories/slack-install-links.ts:findLiveSlackInstallLink':

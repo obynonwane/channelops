@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSpace } from '../../../../contexts/SpaceContext';
 import { useRouter } from 'next/navigation';
 import ShowMore from '../../../../components/ShowMore';
 import { announcementTemplates, type AnnouncementTemplate } from '../../../../lib/api';
@@ -33,6 +34,7 @@ type FormData = {
   description: string;
   source: string;
   visibility: 'personal' | 'org';
+  shared: boolean;
 };
 
 const EMPTY_FORM: FormData = {
@@ -41,16 +43,18 @@ const EMPTY_FORM: FormData = {
   description: '',
   source: '',
   visibility: 'org',
+  shared: false,
 };
 
 export default function TemplatesPage() {
   const router = useRouter();
+  const { activeSpaceId } = useSpace();
   const list = usePagedList<AnnouncementTemplate>(
     (cursor) =>
       announcementTemplates
         .list({ cursor })
         .then((d) => ({ items: d.templates, nextCursor: d.nextCursor, total: d.total })),
-    'templates',
+    `templates:${activeSpaceId ?? ''}`,
   );
   const { rows: templates, loading } = list;
   const [error, setError] = useState('');
@@ -75,6 +79,7 @@ export default function TemplatesPage() {
       description: t.description ?? '',
       source: t.source,
       visibility: t.visibility,
+      shared: t.shared,
     });
     setEditingId(t.id);
     setShowForm(true);
@@ -92,6 +97,7 @@ export default function TemplatesPage() {
         ...(form.category.trim() && { category: form.category.trim() }),
         ...(form.description.trim() && { description: form.description.trim() }),
         visibility: form.visibility,
+        shared: form.shared,
       };
       if (editingId) {
         await announcementTemplates.update(editingId, body);
@@ -207,9 +213,17 @@ export default function TemplatesPage() {
                 onChange={(e) => setForm((f) => ({ ...f, visibility: e.target.value as 'personal' | 'org' }))}
                 style={inputStyle}
               >
-                <option value="org">Whole workspace</option>
+                <option value="org">Everyone in the Space</option>
                 <option value="personal">Only me</option>
               </select>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={form.shared}
+                  onChange={(e) => setForm((f) => ({ ...f, shared: e.target.checked }))}
+                />
+                Share with every Space
+              </label>
             </div>
           </div>
 
@@ -328,7 +342,7 @@ export default function TemplatesPage() {
                       color: t.visibility === 'personal' ? '#1D4ED8' : '#166534',
                     }}
                   >
-                    {t.visibility === 'personal' ? 'Personal' : 'Workspace'}
+                    {t.visibility === 'personal' ? 'Personal' : t.shared ? 'Every Space' : 'This Space'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>

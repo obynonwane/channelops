@@ -134,14 +134,19 @@ export const NO_ACCESS_TO_ADD = 'You do not have access to add channels to that 
  * The Space a new channel or audience goes into. An explicit `spaceId` wins; without one, the person's only Space; for an
  * Org Owner or Admin in several, the oldest Space; a member of several must choose. The person must be able to send in it.
  */
-export async function resolveAddSpace(db: Db, caller: Caller, spaceId?: string): Promise<AddSpace> {
+export async function resolveAddSpace(
+  db: Db,
+  caller: Caller,
+  spaceId?: string,
+  mayAct: typeof canOperateSpace = canOperateSpace,
+): Promise<AddSpace> {
   const picked = spaceId ?? (await defaultSpaceOf(db, caller));
   if (picked === 'choose') return { error: CHOOSE_A_SPACE, status: 400 };
   if (picked === undefined) return { error: NO_ACCESS_TO_ADD, status: 403 };
   if (!z.string().uuid().safeParse(picked).success || !(await canSeeSpace(db, caller, picked))) {
     return { error: 'Space not found', status: 404 };
   }
-  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, picked))) {
+  if (!(await mayAct(db, caller.userId, caller.orgRole, picked))) {
     return { error: NO_ACCESS_TO_ADD, status: 403 };
   }
   return { spaceId: picked };

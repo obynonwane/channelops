@@ -729,22 +729,27 @@ export const labels = pgTable('labels', {
 
 // ─── ANNOUNCEMENT TEMPLATES (§6.4) ──────────────────────────────────────────
 
-export const announcementTemplates = pgTable('announcement_templates', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id')
-    .notNull()
-    .references(() => orgs.id, { onDelete: 'cascade' }),
-  createdBy: uuid('created_by')
-    .notNull()
-    .references(() => users.id),
-  name: text('name').notNull(),
-  category: text('category'),
-  description: text('description'),
-  source: text('source').notNull(),
-  visibility: text('visibility').notNull().default('org'), // 'personal' | 'org'
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const announcementTemplates = pgTable(
+  'announcement_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    name: text('name').notNull(),
+    category: text('category'),
+    description: text('description'),
+    source: text('source').notNull(),
+    visibility: text('visibility').notNull().default('org'), // 'personal' | 'org'
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('announcement_templates_space_idx').on(t.spaceId)],
+);
 
 // ─── ANNOUNCEMENT VERSIONS (§8.11) ──────────────────────────────────────────
 
