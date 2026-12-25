@@ -164,13 +164,20 @@ async function targetsOf(reminderId: string) {
 
 describe('reminder time zone and attachments on create', () => {
   it('saves the zone and attachments, and defaults to UTC', async () => {
-    const id = await newReminder({ timeZone: 'Africa/Lagos', attachmentUrls: ['https://example.com/a.pdf'] });
+    const url = `https://files.channelops.test/attachments/${orgIdOfUser}/a.pdf`;
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('R2_BUCKET_NAME', 'bucket');
+    vi.stubEnv('R2_PUBLIC_URL', 'https://files.channelops.test');
+    const id = await newReminder({ timeZone: 'Africa/Lagos', attachmentUrls: [url] });
+    vi.unstubAllEnvs();
     const plain = await newReminder();
     const db = getDb();
     const a = await db.query.reminderConfigs.findFirst({ where: eq(reminderConfigs.id, id) });
     const b = await db.query.reminderConfigs.findFirst({ where: eq(reminderConfigs.id, plain) });
     expect(a?.timeZone).toBe('Africa/Lagos');
-    expect(a?.attachmentUrls).toEqual(['https://example.com/a.pdf']);
+    expect(a?.attachmentUrls).toEqual([url]);
     expect(b?.timeZone).toBe('UTC');
     expect(b?.attachmentUrls).toEqual([]);
   });

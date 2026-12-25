@@ -1,4 +1,5 @@
 import type { Db } from '../db/index.js';
+import { FOREIGN_ATTACHMENT_MESSAGE, hasForeignAttachment } from '../lib/object-storage.js';
 import { addReminderJob, removeReminderJob } from './reminder-schedule.js';
 import { canOperateSpace, canSeeSpace } from '../lib/space-access.js';
 import {
@@ -73,6 +74,14 @@ async function refusal(db: Db, caller: Caller, reminder: Existing) {
   return blocked ? fail(402, blocked) : null;
 }
 
+async function editRefusal(db: Db, caller: Caller, reminder: Existing, edit: ReminderEdit) {
+  const refused = await refusal(db, caller, reminder);
+  if (refused) return refused;
+  return hasForeignAttachment(edit.attachmentUrls, caller.orgId, reminder.attachmentUrls)
+    ? fail(400, FOREIGN_ATTACHMENT_MESSAGE)
+    : null;
+}
+
 /** The channels now chosen, or null when the recipients are not being changed. */
 async function chosenChannels(db: Db, orgId: string, reminder: Existing, edit: ReminderEdit) {
   if (edit.channelIds === undefined && edit.audienceIds === undefined) return null;
@@ -113,7 +122,7 @@ export async function editReminder(
 ): Promise<ReminderEditResult> {
   const reminder = await getReminderConfig(db, id, caller.orgId);
   if (!reminder) return fail(404, 'We could not find that reminder.');
-  const refused = await refusal(db, caller, reminder);
+  const refused = await editRefusal(db, caller, reminder, edit);
   if (refused) return refused;
 
   const recipients = await chosenChannels(db, caller.orgId, reminder, edit);
