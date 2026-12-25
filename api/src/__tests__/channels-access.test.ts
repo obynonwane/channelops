@@ -69,7 +69,7 @@ describe('putting a channel in a space', () => {
     );
     const res = await postAssign();
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toContain('belongs to another team');
+    expect(((await res.json()) as { error: string }).error).toContain('belongs to another Space');
     expect(assign).not.toHaveBeenCalled();
   });
 

@@ -109,6 +109,22 @@ async function takesOverChannel(
   return false;
 }
 
+const NO_ACCESS_TO_ADD = 'You do not have access to add channels to that Space.';
+const BELONGS_ELSEWHERE = 'That channel belongs to another Space. Ask someone who runs that Space to move it.';
+
+/** The refusal for putting a channel into a Space the caller does not run, or taking it from one they do not run. */
+async function refusePlacement(
+  db: ReturnType<typeof getDb>,
+  who: { orgId: string; userId: string; orgRole: string | null | undefined; channelId: string; spaceId: string },
+): Promise<{ error: string; status: 403 | 404 } | null> {
+  if (!(await getChannel(db, who.orgId, who.channelId))) return { error: 'Channel not found', status: 404 };
+  if (!(await getSpace(db, who.spaceId, who.orgId))) return { error: 'Space not found', status: 404 };
+  if (!(await canOperateSpace(db, who.userId, who.orgRole, who.spaceId)))
+    return { error: NO_ACCESS_TO_ADD, status: 403 };
+  if (await takesOverChannel(db, who)) return { error: BELONGS_ELSEWHERE, status: 403 };
+  return null;
+}
+
 // Assign a channel to a space.
 channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async (c) => {
   const orgId = c.get('orgId');
@@ -117,17 +133,8 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
   const { spaceId, isPrimary } = c.req.valid('json');
   const db = getDb();
 
-  const channel = await getChannel(db, orgId, channelId);
-  if (!channel) return c.json({ error: 'Channel not found' }, 404);
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Space not found' }, 404);
-  if (!(await canOperateSpace(db, userId, c.get('orgRole'), spaceId))) {
-    return c.json({ error: 'You do not have access to add channels to that team.' }, 403);
-  }
-
-  if (await takesOverChannel(db, { userId, orgRole: c.get('orgRole'), channelId, spaceId })) {
-    return c.json({ error: 'That channel belongs to another team. Ask someone who runs that team to move it.' }, 403);
-  }
+  const refusal = await refusePlacement(db, { orgId, userId, orgRole: c.get('orgRole'), channelId, spaceId });
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
   const assignment = await assignChannelToSpace(db, channelId, spaceId, userId, isPrimary);
   return c.json({ assignment }, 201);
@@ -225,11 +232,8 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
   const { spaceId, isPrimary, shareMode } = c.req.valid('json');
   const db = getDb();
 
-  const channel = await getChannel(db, orgId, channelId);
-  if (!channel) return c.json({ error: 'Channel not found' }, 404);
-
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  const refusal = await refusePlacement(db, { orgId, userId, orgRole: c.get('orgRole'), channelId, spaceId });
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
@@ -254,6 +258,10 @@ channelsRoute.delete('/:channelId/spaces/:spaceId', async (c) => {
 
   const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  if (!(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) {
+    return c.json({ error: 'You do not have access to take channels out of that Space.' }, 403);
+  }
 
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (!existing) return c.json({ error: 'Assignment not found' }, 404);
