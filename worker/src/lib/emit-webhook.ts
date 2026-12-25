@@ -5,7 +5,7 @@ import { webhookDeliveryQueue } from '../queues/index.js';
 export type WebhookEvent = {
   event: string;
   orgId: string;
-  spaceId?: string;
+  spaceId: string;
   payload: unknown;
 };
 
@@ -15,7 +15,10 @@ export async function emitWebhookEvent(event: WebhookEvent): Promise<void> {
 
   const configs = await db.select().from(outboundWebhooks).where(eq(outboundWebhooks.orgId, event.orgId));
 
-  const matched = configs.filter((cfg) => cfg.events.length === 0 || (cfg.events as string[]).includes(event.event));
+  const matched = configs.filter(
+    (cfg) =>
+      cfg.spaceId === event.spaceId && (cfg.events.length === 0 || (cfg.events as string[]).includes(event.event)),
+  );
 
   for (const cfg of matched) {
     const fullPayload = { ...event, payload: event.payload, timestamp };

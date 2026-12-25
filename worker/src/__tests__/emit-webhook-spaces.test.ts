@@ -32,10 +32,7 @@ beforeEach(() => {
 
 describe('emitWebhookEvent keeps to one Space', () => {
   it('delivers an event only to the webhooks of its own Space', async () => {
-    h.configs.push(
-      { id: 'in-a', spaceId: 'space-a', events: [] },
-      { id: 'in-b', spaceId: 'space-b', events: [] },
-    );
+    h.configs.push({ id: 'in-a', spaceId: 'space-a', events: [] }, { id: 'in-b', spaceId: 'space-b', events: [] });
     await emitWebhookEvent({ event: 'announcement.sent', orgId: 'org-1', spaceId: 'space-a', payload: {} });
     expect(h.inserted.map((r) => r.webhookId)).toEqual(['in-a']);
     expect(h.add).toHaveBeenCalledTimes(1);

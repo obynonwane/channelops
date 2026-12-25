@@ -1,5 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { channelHealth, channels, deliveryLog, platformConnections, type createDb } from '../db/index.js';
+import {
+  channelHealth,
+  channels,
+  channelSpaceAssignments,
+  deliveryLog,
+  platformConnections,
+  type createDb,
+} from '../db/index.js';
 import { isDeadChannel } from './send-errors.js';
 import { emitWebhookEvent } from './emit-webhook.js';
 import { notifyOrgAdmins } from './notify-org.js';
@@ -30,11 +37,18 @@ export async function markChannelDisconnected(db: Db, channel: DisconnectedChann
   if (previous?.status === 'disconnected') return;
 
   const platformLabel = channel.platform.charAt(0).toUpperCase() + channel.platform.slice(1).replace('_', ' ');
-  await emitWebhookEvent({
-    event: 'channel.disconnected',
-    orgId: channel.orgId,
-    payload: { channelId: channel.id, platform: channel.platform, channelName: channel.name },
-  }).catch(() => {});
+  const assigned = await db.query.channelSpaceAssignments.findMany({
+    where: eq(channelSpaceAssignments.channelId, channel.id),
+    columns: { spaceId: true },
+  });
+  for (const { spaceId } of assigned) {
+    await emitWebhookEvent({
+      event: 'channel.disconnected',
+      orgId: channel.orgId,
+      spaceId,
+      payload: { channelId: channel.id, platform: channel.platform, channelName: channel.name },
+    }).catch(() => {});
+  }
   await notifyOrgAdmins(
     channel.orgId,
     `Channel disconnected — ${channel.name} on ${platformLabel}`,

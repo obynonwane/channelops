@@ -1290,6 +1290,7 @@ export const agentTriggers = {
 
 export type OutboundWebhook = {
   id: string;
+  spaceId: string;
   name: string;
   url: string;
   events: string[];
@@ -1299,8 +1300,9 @@ export type OutboundWebhook = {
 };
 
 export const outboundWebhooks = {
-  list: () => req<{ webhooks: OutboundWebhook[] }>('/api/webhooks'),
-  create: (body: { name: string; url: string; events: string[]; secret?: string }) =>
+  list: (spaceId?: string) =>
+    req<{ webhooks: OutboundWebhook[] }>(`/api/webhooks${spaceId ? `?spaceId=${spaceId}` : ''}`),
+  create: (body: { spaceId?: string; name: string; url: string; events: string[]; secret?: string }) =>
     req<{ webhook: OutboundWebhook }>('/api/webhooks', {
       method: 'POST',
       body: JSON.stringify(body),

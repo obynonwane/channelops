@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 type WebhookEvent =
   | 'announcement.sent'
@@ -46,6 +47,7 @@ async function apiReq<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export default function WebhooksPage() {
+  const { activeSpaceId, activeSpace } = useSpace();
   const [webhooks, setWebhooks] = useState<WebhookSub[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -60,11 +62,13 @@ export default function WebhooksPage() {
   const [testMsg, setTestMsg] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    apiReq<{ webhooks: WebhookSub[] }>('/api/webhooks')
+    if (!activeSpaceId) return;
+    setLoading(true);
+    apiReq<{ webhooks: WebhookSub[] }>(`/api/webhooks?spaceId=${activeSpaceId}`)
       .then((r) => setWebhooks(r.webhooks))
-      .catch(() => {})
+      .catch(() => setWebhooks([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeSpaceId]);
 
   function toggleEvent(ev: WebhookEvent) {
     setNewEvents((prev) => {
@@ -82,6 +86,7 @@ export default function WebhooksPage() {
       const res = await apiReq<{ webhook: WebhookSub }>('/api/webhooks', {
         method: 'POST',
         body: JSON.stringify({
+          spaceId: activeSpaceId,
           name: newName,
           url: newUrl,
           events: [...newEvents],
@@ -159,8 +164,12 @@ export default function WebhooksPage() {
     <div className="max-w-2xl">
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold mb-1">Outbound Webhooks</h1>
-          <p className="text-slate-600 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
+          <h1 className="text-2xl font-bold mb-1">
+            {activeSpace ? `Webhooks in ${activeSpace.name}` : 'Outbound Webhooks'}
+          </h1>
+          <p className="text-slate-600 text-sm">
+            Send what happens in this Space to your own systems as it happens. Each Space has its own webhooks.
+          </p>
         </div>
         <button
           onClick={() => {
