@@ -121,6 +121,20 @@ const createSchema = z.object({
   viaConnections: viaSchema.optional(),
 });
 
+async function callerRefusal(
+  db: ReturnType<typeof getDb>,
+  drafter: Caller,
+  choice: { spaceId: string; campaignId?: string | null | undefined },
+) {
+  if (!(await canSeeSpace(db, drafter, choice.spaceId))) return { error: 'Space not found', status: 404 as const };
+  if (!(await canDraftInSpace(db, drafter.userId, drafter.orgRole, choice.spaceId))) {
+    return { error: NOT_DRAFTER.error, status: 403 as const };
+  }
+  if (choice.campaignId === undefined) return null;
+  const mayLink = await canOperateSpace(db, drafter.userId, drafter.orgRole, choice.spaceId);
+  return mayLink ? null : { error: NOT_OPERATOR.error, status: 403 as const };
+}
+
 async function draftRefusal(
   db: ReturnType<typeof getDb>,
   orgId: string,
@@ -130,15 +144,11 @@ async function draftRefusal(
     viaConnections?: Record<string, string> | undefined;
     attachmentUrls?: string[] | undefined;
     keepAttachments?: string[] | null | undefined;
-    drafter?: Caller | undefined;
+    drafter: Caller;
   },
 ) {
-  if (choice.drafter) {
-    const seen = await canSeeSpace(db, choice.drafter, choice.spaceId);
-    if (!seen) return { error: 'Space not found', status: 404 as const };
-    const may = await canDraftInSpace(db, choice.drafter.userId, choice.drafter.orgRole, choice.spaceId);
-    if (!may) return { error: NOT_DRAFTER.error, status: 403 as const };
-  }
+  const refusedCaller = await callerRefusal(db, choice.drafter, choice);
+  if (refusedCaller) return refusedCaller;
   if (hasForeignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
     return { error: FOREIGN_ATTACHMENT_MESSAGE, status: 400 as const };
   }
@@ -302,6 +312,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     spaceId: announcement.spaceId,
     ...body,
     keepAttachments: announcement.attachmentUrls,
+    drafter: callerOf(c),
   });
   if (wrong) return c.json({ error: wrong.error }, wrong.status);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);

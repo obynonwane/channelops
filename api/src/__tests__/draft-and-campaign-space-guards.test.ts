@@ -3,7 +3,7 @@
  * "not found", someone who can see it but lacks the role gets "forbidden". Requires a live DATABASE_URL.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcements, auditLog, campaigns, spaces, spaceMembers } from '../db/index.js';
 import { signUpTestOrg, addTestMember, removeTestOrg, type TestOrg, type TestMember } from './helpers/test-org.js';
@@ -44,9 +44,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await getDb().delete(auditLog).where(eq(auditLog.orgId, owner.orgId));
   await getDb().delete(announcements).where(eq(announcements.orgId, owner.orgId));
-  await getDb()
-    .delete(campaigns)
-    .where(inArray(campaigns.id, [campaignA, campaignB]));
   await getDb().delete(campaigns).where(eq(campaigns.orgId, owner.orgId));
   await viewer.remove();
   await drafter.remove();
@@ -127,5 +124,29 @@ describe('campaigns', () => {
     expect((await add(operator)).status).toBe(201);
     expect((await viewer.call('DELETE', `/api/campaigns/${campaignA}/announcements/${annId}`)).status).toBe(403);
     expect((await operator.call('DELETE', `/api/campaigns/${campaignA}/announcements/${annId}`)).status).toBe(200);
+  });
+});
+
+describe('linking a draft to a campaign', () => {
+  it('needs the Operator role: a Drafter cannot link or unlink through the draft routes', async () => {
+    const made = await draft(drafter, spaceA);
+    expect(made.status).toBe(201);
+    const id = ((await made.json()) as { announcement: { id: string } }).announcement.id;
+    expect((await drafter.call('PATCH', `/api/announcements/${id}`, { campaignId: campaignA })).status).toBe(403);
+    expect((await drafter.call('PATCH', `/api/announcements/${id}`, { campaignId: null })).status).toBe(403);
+    const withCampaign = await drafter.call('POST', '/api/announcements', {
+      spaceId: spaceA,
+      title: 'Linked',
+      source: 'Hello',
+      campaignId: campaignA,
+    });
+    expect(withCampaign.status).toBe(403);
+    expect((await drafter.call('PATCH', `/api/announcements/${id}`, { title: 'Renamed' })).status).toBe(200);
+  });
+
+  it('is allowed for an Operator', async () => {
+    const made = await draft(operator, spaceA);
+    const id = ((await made.json()) as { announcement: { id: string } }).announcement.id;
+    expect((await operator.call('PATCH', `/api/announcements/${id}`, { campaignId: campaignA })).status).toBe(200);
   });
 });
