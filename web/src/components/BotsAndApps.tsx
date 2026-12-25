@@ -248,6 +248,8 @@ function DeleteForm({
 const countOf = (n: number, noun: string) =>
   noun === 'app' ? (n === 1 ? '1 channel' : `${n} channels`) : n === 1 ? '1 group' : `${n} groups`;
 
+const attentionOf = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'needs' : 'need'} attention` : '');
+
 type Panel = 'look' | 'space' | 'limit' | 'delete' | null;
 
 function OpenPanel({
@@ -283,7 +285,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
     { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },
     ...(bot.shared ? [] : [{ key: 'delete', label: 'Delete…', danger: true, onSelect: () => setPanel('delete') }]),
   ];
-  const count = bot.status === 'pending' ? '' : countOf(bot.channelCount, noun);
+  const count = bot.status === 'pending' ? '' : countOf(bot.channelCount, noun) + attentionOf(bot.needsAttention ?? 0);
   return (
     <li className="rounded-xl p-4" style={box}>
       <div className="flex items-center justify-between gap-3">

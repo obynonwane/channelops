@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { channelConnections, channels } from '../db/index.js';
+import { channelConnections, channelHealth, channels } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
 
 export type Presence = 'present' | 'absent' | 'unknown';
@@ -112,11 +112,17 @@ export async function deleteLinksOf(db: DbOrTx, orgId: string, connectionId: str
 }
 
 export async function channelCountsByConnection(db: DbOrTx, orgId: string, connectionIds: string[]) {
-  if (connectionIds.length === 0) return new Map<string, number>();
+  const counts = new Map<string, { total: number; needsAttention: number }>();
+  if (connectionIds.length === 0) return counts;
   const rows = await db
-    .select({ connectionId: channelConnections.connectionId, n: sql<number>`count(*)::int` })
+    .select({
+      connectionId: channelConnections.connectionId,
+      total: sql<number>`count(*)::int`,
+      needsAttention: sql<number>`(count(*) filter (where ${channelHealth.status} = 'disconnected'))::int`,
+    })
     .from(channelConnections)
     .innerJoin(channels, eq(channels.id, channelConnections.channelId))
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(
       and(
         eq(channelConnections.orgId, orgId),
@@ -126,5 +132,6 @@ export async function channelCountsByConnection(db: DbOrTx, orgId: string, conne
       ),
     )
     .groupBy(channelConnections.connectionId);
-  return new Map(rows.map((r) => [r.connectionId, r.n]));
+  for (const r of rows) counts.set(r.connectionId, { total: r.total, needsAttention: r.needsAttention });
+  return counts;
 }

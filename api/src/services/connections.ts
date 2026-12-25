@@ -24,7 +24,8 @@ export async function connectionsPage(
     return {
       ...c,
       shared: isSharedConnection({ platform: c.platform, meta }),
-      channelCount: counts.get(c.id) ?? 0,
+      channelCount: counts.get(c.id)?.total ?? 0,
+      needsAttention: counts.get(c.id)?.needsAttention ?? 0,
       look: own
         ? { displayName: own.displayName, description: own.description, logoUrl: own.logoUrl }
         : { displayName: null, description: null, logoUrl: null },
