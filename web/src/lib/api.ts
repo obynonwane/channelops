@@ -444,10 +444,10 @@ export const channels = {
 
   unplaced: () => req<{ channels: Channel[] }>('/api/channels/unplaced'),
 
-  assign: (channelId: string, spaceId: string) =>
+  assign: (channelId: string, spaceId: string, audiences: string[] = []) =>
     req(`/api/channels/${channelId}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ spaceId }),
+      body: JSON.stringify({ spaceId, audiences }),
     }),
 
   update: (

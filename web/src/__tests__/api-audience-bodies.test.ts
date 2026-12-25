@@ -28,8 +28,8 @@ describe('request bodies', () => {
     expect(bodyOf()).toEqual({ audiences: [], env: 'test' });
   });
 
-  it('assigning a channel to a Space sends only the Space', async () => {
+  it('assigning a channel to a Space sends the Space and its audiences', async () => {
     await channels.assign('c1', 's1');
-    expect(bodyOf()).toEqual({ spaceId: 's1' });
+    expect(bodyOf()).toEqual({ spaceId: 's1', audiences: [] });
   });
 });

@@ -279,7 +279,9 @@ export async function channelHasAudience(
   return row !== undefined;
 }
 
-export async function audiencesOfChannels(db: DbOrTx, orgId: string, channelIds: string[], spaceId?: string) {
+/** The audiences of each channel; with Spaces, only those Spaces' audiences. */
+export async function audiencesOfChannels(db: DbOrTx, orgId: string, channelIds: string[], spaces?: string | string[]) {
+  const spaceIds = typeof spaces === 'string' ? [spaces] : spaces;
   if (channelIds.length === 0) return new Map<string, { id: string; name: string }[]>();
   const rows = await db
     .select({ channelId: channelAudiences.channelId, id: audiences.id, name: audiences.name })
@@ -289,7 +291,7 @@ export async function audiencesOfChannels(db: DbOrTx, orgId: string, channelIds:
       and(
         eq(audiences.orgId, orgId),
         inArray(channelAudiences.channelId, channelIds),
-        spaceId ? eq(audiences.spaceId, spaceId) : undefined,
+        spaceIds ? inArray(audiences.spaceId, spaceIds) : undefined,
       ),
     )
     .orderBy(audiences.name);

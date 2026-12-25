@@ -18,6 +18,7 @@ vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-123' }),
 }));
 vi.mock('../repositories/channels.js', () => ({
+  ChannelChoiceError: class ChannelChoiceError extends Error {},
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-456', name: 'Test Group' }),
 }));
 

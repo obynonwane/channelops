@@ -84,7 +84,7 @@ export async function upsertChannel(
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
-    if (options.spaceId) await placeChannelInSpace(tx, row.id, options.spaceId, options.assignedBy);
+    if (options.spaceId) await placeNewChannel(tx, row.id, options.spaceId, options.assignedBy);
     await settleAudiences(tx, row, {
       requestedEnv: options.keepEnv ? undefined : options.audienceIds && data.env,
       audienceIds,
@@ -94,12 +94,14 @@ export async function upsertChannel(
   });
 }
 
-/** Puts the channel in the Space when it is not there already; a placement it has keeps its primary flag. */
-async function placeChannelInSpace(tx: DbOrTx, channelId: string, spaceId: string, assignedBy: string) {
-  await tx
-    .insert(channelSpaceAssignments)
-    .values({ channelId, spaceId, assignedBy })
-    .onConflictDoNothing({ target: [channelSpaceAssignments.channelId, channelSpaceAssignments.spaceId] });
+export const BELONGS_ELSEWHERE = 'That channel belongs to another Space. Ask someone who runs that Space to move it.';
+
+/** Puts a channel that is in no Space into this one. A channel in other Spaces is moved only by the assign route. */
+async function placeNewChannel(tx: DbOrTx, channelId: string, spaceId: string, assignedBy: string) {
+  const placed = await listChannelSpaceIds(tx, channelId);
+  if (placed.includes(spaceId)) return;
+  if (placed.length > 0) throw new ChannelChoiceError(BELONGS_ELSEWHERE);
+  await tx.insert(channelSpaceAssignments).values({ channelId, spaceId, assignedBy });
 }
 
 export async function assignChannelToSpace(
@@ -506,7 +508,7 @@ export async function insertChannelIfNew(
       channelId: row.id,
       connectionId: data.platformConnectionId,
     });
-    await placeChannelInSpace(tx, row.id, data.spaceId, data.assignedBy);
+    await placeNewChannel(tx, row.id, data.spaceId, data.assignedBy);
     await addChannelAudiences(tx, row.id, ids);
     return true;
   });

@@ -180,4 +180,66 @@ describe('audiences are kept per Space', () => {
     expect(res.status).toBe(409);
     expect(await db.query.audiences.findFirst({ where: eq(audiences.id, id) })).toBeDefined();
   });
+
+  it('does not move a channel that is in another Space when it is added again from this Space', async () => {
+    const chatId = `-100${Date.now() + 5}`;
+    const made = await owner.call('POST', '/api/connectors/telegram/channels', {
+      chatId,
+      chatName: 'Stays in A',
+      env: 'live',
+      audiences: ['Sales'],
+      spaceId: spaceA,
+    });
+    const { channel } = (await made.json()) as { channel: { id: string } };
+    const again = await owner.call('POST', '/api/connectors/telegram/channels', {
+      chatId,
+      chatName: 'Stays in A',
+      env: 'live',
+      audiences: ['Sales'],
+      spaceId: spaceB,
+    });
+    expect(again.status).toBeGreaterThanOrEqual(400);
+    const placed = await getDb()
+      .select({ spaceId: channelSpaceAssignments.spaceId })
+      .from(channelSpaceAssignments)
+      .where(eq(channelSpaceAssignments.channelId, channel.id));
+    expect(placed.map((p) => p.spaceId)).toEqual([spaceA]);
+  });
+
+  it('shares a live channel into a second Space only with an audience there', async () => {
+    const made = await owner.call('POST', '/api/connectors/telegram/channels', {
+      chatId: `-100${Date.now() + 6}`,
+      chatName: 'Shared',
+      env: 'live',
+      audiences: ['Sales'],
+      spaceId: spaceA,
+    });
+    const { channel } = (await made.json()) as { channel: { id: string } };
+    const bare = await owner.call('POST', `/api/channels/${channel.id}/spaces`, { spaceId: spaceB });
+    expect(bare.status).toBe(400);
+    const named = await owner.call('POST', `/api/channels/${channel.id}/spaces`, {
+      spaceId: spaceB,
+      audiences: ['Sales'],
+    });
+    expect(named.status).toBe(201);
+  });
+
+  it('lists a channel with the audiences of the Spaces the person can see only', async () => {
+    const res = await memberOfA.call('GET', '/api/channels');
+    const { channels: rows } = (await res.json()) as { channels: { name: string; audiences: { id: string }[] }[] };
+    const shared = rows.find((r) => r.name === 'Shared');
+    expect(shared?.audiences.length).toBeGreaterThan(0);
+    const visible = await getDb().select({ id: audiences.id }).from(audiences).where(eq(audiences.spaceId, spaceA));
+    const ids = new Set(visible.map((a) => a.id));
+    expect(shared?.audiences.every((a) => ids.has(a.id))).toBe(true);
+  });
+
+  it('keeps a person who cannot see a Space from renaming or deleting its audiences', async () => {
+    const [other] = await getDb().select().from(audiences).where(eq(audiences.spaceId, spaceB)).limit(1);
+    const rename = await memberOfA.call('PATCH', `/api/audiences/${other?.id}`, { name: 'Hijacked' });
+    const remove = await memberOfA.call('DELETE', `/api/audiences/${other?.id}`);
+    expect(rename.status).toBe(404);
+    expect(remove.status).toBe(404);
+    expect(await getDb().query.audiences.findFirst({ where: eq(audiences.id, other?.id ?? '') })).toBeDefined();
+  });
 });

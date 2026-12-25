@@ -33,6 +33,7 @@ import {
   listChannelsOnPlatformAcrossOrgs,
   markChannelDisconnected,
   upsertChannelHealth,
+  ChannelChoiceError,
 } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
@@ -47,7 +48,7 @@ import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
-import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE } from './telegram-messages.js';
+import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE, OLD_INVITE_MESSAGE } from './telegram-messages.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -145,8 +146,6 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
   }
 }
 
-const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
-
 type Invited = { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot };
 
 async function inviteStillUsable(db: Db, session: InviteSession): Promise<boolean> {
@@ -176,20 +175,17 @@ async function linkInvitedChannel(db: Db, { session, chatId, groupName, bot }: I
       },
     );
   } catch (err) {
-    if (err instanceof Error && err.message.includes('does not belong')) return null;
+    if (err instanceof ChannelChoiceError || (err instanceof Error && err.message.includes('does not belong')))
+      return null;
     throw err;
   }
 }
 
-/**
- * Links the invited group. A live invite with no audience (made before audiences existed), or whose audience or Space was
- * deleted since, asks the group to start the invite again. A test invite needs no audience.
- */
+/** An invite with no audience, or whose audience or Space is gone (ADR 0032: a test invite needs none), asks to start again. */
 async function registerInvitedChannel(db: Db, invited: Invited) {
   const channel = await linkInvitedChannel(db, invited);
-  if (channel) return channel;
-  await sendBotMessage(invited.chatId, OLD_INVITE_MESSAGE, invited.bot?.token);
-  return null;
+  if (!channel) await sendBotMessage(invited.chatId, OLD_INVITE_MESSAGE, invited.bot?.token);
+  return channel;
 }
 
 export async function handleStartCommand(

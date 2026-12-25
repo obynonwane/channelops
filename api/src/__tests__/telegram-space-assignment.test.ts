@@ -13,7 +13,7 @@ vi.mock('../db/index.js', () => ({ platformConnections: {}, channels: {}, orgs: 
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-1' }),
 }));
-vi.mock('../repositories/channels.js', () => ({ upsertChannel }));
+vi.mock('../repositories/channels.js', () => ({ ChannelChoiceError: class extends Error {}, upsertChannel }));
 vi.mock('../repositories/spaces.js', () => ({ getSpace }));
 
 import { createInviteSession, handleStartCommand } from '../services/telegram-connector.js';

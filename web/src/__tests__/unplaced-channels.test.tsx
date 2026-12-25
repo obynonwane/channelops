@@ -34,7 +34,7 @@ describe('UnplacedChannels', () => {
     const select = (await screen.findByLabelText('Space for general')) as HTMLSelectElement;
     expect(select.value).toBe('s2');
     fireEvent.click(screen.getByRole('button', { name: 'Add general to the space' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's2'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's2', []));
     await waitFor(() => expect(onMoved).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText('general')).toBeNull());
   });
@@ -45,7 +45,7 @@ describe('UnplacedChannels', () => {
     render(<UnplacedChannels spaces={spaces} defaultSpaceId="s1" onMoved={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText('Space for general'), { target: { value: 's2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add general to the space' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's2'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's2', []));
   });
 
   it('uses a space that is in the list when the working space is not one the person has joined', async () => {
@@ -55,15 +55,24 @@ describe('UnplacedChannels', () => {
     const select = (await screen.findByLabelText('Space for general')) as HTMLSelectElement;
     expect(select.value).toBe('s1');
     fireEvent.click(screen.getByRole('button', { name: 'Add general to the space' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's1'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's1', []));
+  });
+
+  it('sends the audience typed for a live channel', async () => {
+    unplaced.mockResolvedValue({ channels: [channel('c1', 'general')] });
+    assign.mockResolvedValue({});
+    render(<UnplacedChannels spaces={spaces} defaultSpaceId="s1" onMoved={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Audience for general'), { target: { value: 'Partners, Ops' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add general to the space' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's1', ['Partners', 'Ops']));
   });
 
   it('says so in plain words when the move fails, and keeps the channel listed', async () => {
     unplaced.mockResolvedValue({ channels: [channel('c1', 'general')] });
-    assign.mockRejectedValue(new Error('boom'));
+    assign.mockRejectedValue(new Error('Pick an audience for this channel.'));
     render(<UnplacedChannels spaces={spaces} defaultSpaceId="s1" onMoved={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add general to the space' }));
-    expect(await screen.findByText('That did not work. Please try again.')).toBeTruthy();
+    expect(await screen.findByText('Pick an audience for this channel.')).toBeTruthy();
     expect(screen.getByText('general')).toBeTruthy();
   });
 });

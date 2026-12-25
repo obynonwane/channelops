@@ -87,7 +87,10 @@ describe('POST /api/channels/:id/spaces', () => {
       .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'slack', externalId: 'free', name: 'free' })
       .returning({ id: channels.id });
     extra.push(ch!.id);
-    const res = await operator.call('POST', `/api/channels/${ch!.id}/spaces`, { spaceId: org.spaceId });
+    const res = await operator.call('POST', `/api/channels/${ch!.id}/spaces`, {
+      spaceId: org.spaceId,
+      audiences: ['Partners'],
+    });
     expect(res.status).toBe(201);
     expect((await operator.call('DELETE', `/api/channels/${ch!.id}/spaces/${org.spaceId}`)).status).toBe(200);
   });

@@ -5,6 +5,7 @@ import { getDb } from '../database.js';
 import { canChangeChannelSetting, refusePatchChannel } from '../services/channel-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
+  BELONGS_ELSEWHERE,
   assignChannelToSpace,
   listChannelSpaceIds,
   createChannelSpaceAssignment,
@@ -124,7 +125,6 @@ async function takesOverChannel(
 }
 
 const NO_ACCESS_TO_ADD = 'You do not have access to add channels to that Space.';
-const BELONGS_ELSEWHERE = 'That channel belongs to another Space. Ask someone who runs that Space to move it.';
 
 /** The refusal for putting a channel into a Space the caller does not run, or taking it from one they do not run. */
 async function refusePlacement(
@@ -239,6 +239,7 @@ const channelSpaceSchema = z.object({
   spaceId: z.string().uuid(),
   isPrimary: z.boolean().default(false),
   shareMode: z.enum(['send_enabled', 'view_only']).optional(),
+  audiences: z.array(audienceNameSchema).max(50).default([]),
 });
 
 // POST /channels/:id/spaces — assign channel to an additional space
@@ -246,7 +247,7 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
-  const { spaceId, isPrimary, shareMode } = c.req.valid('json');
+  const { spaceId, isPrimary, shareMode, audiences } = c.req.valid('json');
   const db = getDb();
 
   const refusal = await refusePlacement(db, { orgId, userId, orgRole: c.get('orgRole'), channelId, spaceId });
@@ -255,6 +256,10 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
 
+  const where = { orgId, spaceId };
+  const needsAudience = await needsAudienceIn(db, where, channelId, audiences);
+  if (needsAudience === 'refuse') return c.json({ error: PICK_AUDIENCE }, 400);
+
   const assignment = await createChannelSpaceAssignment(db, {
     channelId,
     spaceId,
@@ -262,6 +267,7 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
     ...(shareMode !== undefined && { shareMode }),
     assignedBy: userId,
   });
+  if (needsAudience === 'give') await giveAudiencesByName(db, where, userId, channelId, audiences);
 
   return c.json({ assignment }, 201);
 });
