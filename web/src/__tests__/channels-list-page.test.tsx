@@ -22,7 +22,8 @@ vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(q
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({ activeSpaceId: 'space-1', showSpaces: false, joinedSpaces: [] }),
 }));
-vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => true }));
+const flags = vi.hoisted(() => ({ canRun: true }));
+vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => flags.canRun }));
 vi.mock('../components/UnplacedChannels', () => ({ UnplacedChannels: () => null }));
 vi.mock('../components/ActiveSpaceLine', () => ({ ActiveSpaceLine: () => null }));
 vi.mock('../components/ChannelAudiences', () => ({ default: () => null }));
@@ -148,6 +149,20 @@ describe('channels list', () => {
     actionsOf(0);
     fireEvent.click(screen.getByRole('menuitem', { name: 'See partner replies' }));
     await waitFor(() => expect(update).toHaveBeenCalledWith('c2', { monitor: true }));
+  });
+
+  it('offers no partner replies switch to someone who cannot run the Space', async () => {
+    flags.canRun = false;
+    try {
+      list.mockResolvedValue({ channels: [channel(2)], nextCursor: null, total: 1 });
+      render(<ChannelsPage />);
+      await screen.findByText('Channel 2');
+      actionsOf(0);
+      expect(screen.queryByRole('menuitem', { name: 'See partner replies' })).toBeNull();
+      expect(screen.getByRole('menuitem', { name: 'Partner kit' })).toBeTruthy();
+    } finally {
+      flags.canRun = true;
+    }
   });
 
   it('hides Remove from anyone who is not an organisation admin', async () => {

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { refusePatchChannel } from '../services/channel-settings.js';
+import { canChangeChannelSetting, refusePatchChannel } from '../services/channel-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   assignChannelToSpace,
@@ -69,7 +69,13 @@ channelsRoute.put(
   zValidator('json', z.object({ audienceIds: z.array(z.string().uuid()) })),
   async (c) => {
     const { channelId } = c.req.valid('param');
-    const result = await changeChannelAudiences(getDb(), c.get('orgId'), channelId, c.req.valid('json').audienceIds);
+    const db = getDb();
+    if (!(await getChannel(db, c.get('orgId'), channelId)))
+      return c.json({ error: 'Channel or audience not found' }, 404);
+    if (!(await canChangeChannelSetting(db, callerOf(c), channelId))) {
+      return c.json({ error: 'You do not have access to change this channel.' }, 403);
+    }
+    const result = await changeChannelAudiences(db, c.get('orgId'), channelId, c.req.valid('json').audienceIds);
     if (result === 'not_found') return c.json({ error: 'Channel or audience not found' }, 404);
     if (result === 'needs_audience') return c.json({ error: PICK_AUDIENCE }, 400);
     return c.json({ ok: true });

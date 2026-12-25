@@ -28,7 +28,7 @@ type Props = {
 function itemsOf(p: Props, ask: () => void): ManageItem[] {
   const ch = p.channel;
   const items: ManageItem[] = [{ key: 'kit', label: 'Partner kit', onSelect: p.onPartnerKit }];
-  if (!ch.sendOnly && !p.repliesBusy) {
+  if (p.canRun && !ch.sendOnly && !p.repliesBusy) {
     items.push({
       key: 'replies',
       label: ch.monitor ? 'Stop seeing partner replies' : 'See partner replies',
@@ -84,7 +84,13 @@ export default function ChannelRow(p: Props) {
           <NameCell channel={ch} />
         </td>
         <td style={cell}>
-          <ChannelAudiences channelId={ch.id} env={ch.env} audiences={ch.audiences ?? []} onChanged={p.onChanged} />
+          <ChannelAudiences
+            channelId={ch.id}
+            env={ch.env}
+            audiences={ch.audiences ?? []}
+            onChanged={p.onChanged}
+            canEdit={p.canRun}
+          />
         </td>
         <td style={cell}>
           <ChannelEnvControl
