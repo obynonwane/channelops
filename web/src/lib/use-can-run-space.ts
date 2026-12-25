@@ -17,3 +17,16 @@ export function useCanRunActiveSpace(): boolean {
   }, []);
   return canRunSpace(orgRole, activeSpace?.myRole);
 }
+
+/** Whether the person may run one given Space (the Space a partner or a channel belongs to), not only the active one. */
+export function useCanRunSpace(spaceId: string | null | undefined): boolean {
+  const { joinedSpaces } = useSpace();
+  const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    auth
+      .me()
+      .then((r) => setOrgRole(r.orgRole))
+      .catch(() => setOrgRole(null));
+  }, []);
+  return canRunSpace(orgRole, joinedSpaces.find((s) => s.id === spaceId)?.myRole);
+}

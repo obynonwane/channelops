@@ -10,11 +10,13 @@ export function PartnerTags({
   spaceId,
   tags,
   onSaved,
+  readOnly = false,
 }: {
   partnerId: string;
   spaceId: string | null;
   tags: string[];
   onSaved: (tags: string[]) => void;
+  readOnly?: boolean;
 }) {
   const [value, setValue] = useState(tags);
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,13 @@ export function PartnerTags({
       >
         Tags
       </h2>
-      <SpaceTagsField spaceId={spaceId} value={value} onChange={setValue} />
+      {readOnly ? (
+        <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)' }}>
+          {tags.length > 0 ? tags.join(', ') : 'No tags.'}
+        </p>
+      ) : (
+        <SpaceTagsField spaceId={spaceId} value={value} onChange={setValue} />
+      )}
       {changed && (
         <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>

@@ -10,7 +10,9 @@ import { PartnerTags } from './PartnerTags';
 export function PartnerLinks({
   partner,
   onPartner,
+  canRun,
 }: {
+  canRun: boolean;
   partner: PartnerDetail;
   onPartner: (update: (p: PartnerDetail) => PartnerDetail) => void;
 }) {
@@ -38,9 +40,10 @@ export function PartnerLinks({
   return (
     <>
       {error && <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-error)' }}>{error}</p>}
-      <PartnerChannels channels={partner.channels} onUnlink={(id) => void unlink(id)} />
-      <LinkChannel partnerId={partner.id} onChanged={() => void reload()} />
+      <PartnerChannels channels={partner.channels} onUnlink={canRun ? (id) => void unlink(id) : undefined} />
+      {canRun && <LinkChannel partnerId={partner.id} onChanged={() => void reload()} />}
       <PartnerTags
+        readOnly={!canRun}
         key={(partner.tags ?? []).join('|')}
         partnerId={partner.id}
         spaceId={partner.spaceId}

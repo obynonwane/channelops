@@ -76,7 +76,7 @@ describe('partner page by role: overview', () => {
     expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Link a channel' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Verify contact email' })).toBeNull();
-    expect(screen.getByText('west')).toBeTruthy();
+    expect(screen.getAllByText('west').length).toBeGreaterThan(0);
   });
 });
 
