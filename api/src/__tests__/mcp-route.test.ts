@@ -175,6 +175,13 @@ describe('read tools', () => {
       ]).builder,
     );
     expect((await tool('get_conversation_summary')).data).toEqual({ total: 7, byStatus: { pending: 2, resolved: 5 } });
+    for (const bad of ['not-a-uuid', 123, '']) {
+      expect((await tool('get_conversation_summary', { spaceId: bad })).data).toEqual({ error: 'Space not found' });
+    }
+    q.spaces.findFirst.mockResolvedValueOnce(undefined);
+    expect((await tool('get_conversation_summary', { spaceId: '12121212-1212-4212-8212-121212121212' })).data).toEqual({
+      error: 'Space not found',
+    });
     q.announcements.findFirst.mockResolvedValueOnce({ id: 'a-1', title: 'T' });
     select.mockReturnValueOnce(
       chain([{ status: 'acknowledged' }, { status: 'extended' }, { status: 'pending' }, { status: 'acknowledged' }])

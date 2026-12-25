@@ -7,6 +7,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
 import { loadWorkspaceSnapshotData, recordAsk } from '../repositories/workspace-snapshot.js';
 import type { HonoEnv } from '../hono-types.js';
+import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 const askSchema = z.object({
@@ -24,8 +25,10 @@ askRoute.post('/', zValidator('json', askSchema), async (c) => {
   const orgId = c.get('orgId');
 
   const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
   const { org, recentAnnouncements, deliveryStats, partnerCount, channelCount, openConvs, resolvedConvs, freqHits } =
-    await loadWorkspaceSnapshotData(db, orgId, spaceId);
+    await loadWorkspaceSnapshotData(db, orgId, scope);
 
   const snapshot = {
     org: { name: org?.name, plan: org?.plan },
