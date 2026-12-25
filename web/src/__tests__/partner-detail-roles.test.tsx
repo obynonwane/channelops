@@ -86,6 +86,7 @@ describe('partner page by role: contacts and custom fields', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Designated contacts' }));
     expect(await screen.findByRole('button', { name: 'Add contact' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Make primary' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Custom fields' }));
     const input = await screen.findByPlaceholderText('Enter region');
     expect((input as HTMLInputElement).disabled).toBe(false);
@@ -101,6 +102,7 @@ describe('partner page by role: contacts and custom fields', () => {
     expect(screen.queryByRole('button', { name: /make primary/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Custom fields' }));
     expect(await screen.findByText('Region')).toBeTruthy();
-    expect((document.querySelector('input[type="text"]') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Not set')).toBeTruthy();
+    expect(document.querySelector('input')).toBeNull();
   });
 });

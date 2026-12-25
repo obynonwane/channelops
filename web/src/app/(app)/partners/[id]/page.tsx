@@ -30,9 +30,41 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 // ── Custom Fields Tab ────────────────────────────────────────────────────────
 
-/** What an empty custom field says: how to fill it, or that nobody has. */
-function fieldPlaceholder(label: string, canRun: boolean): string {
-  return canRun ? `Enter ${label.toLowerCase()}` : 'Not set';
+function FieldInput({
+  def,
+  value,
+  canRun,
+  inp,
+  onChange,
+}: {
+  def: FieldDefinition;
+  value: string;
+  canRun: boolean;
+  inp: React.CSSProperties;
+  onChange: (value: string) => void;
+}) {
+  if (!canRun) {
+    const shown = def.fieldType === 'boolean' && value ? (value === 'true' ? 'Yes' : 'No') : value;
+    return <div style={{ ...inp, border: 'none', padding: '7px 0' }}>{shown || 'Not set'}</div>;
+  }
+  if (def.fieldType === 'boolean') {
+    return (
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={{ ...inp, maxWidth: 160 }}>
+        <option value="">— not set —</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    );
+  }
+  return (
+    <input
+      type={def.fieldType === 'number' ? 'number' : def.fieldType === 'date' ? 'date' : 'text'}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={`Enter ${def.label.toLowerCase()}`}
+      style={inp}
+    />
+  );
 }
 
 function CustomFieldsTab({ partnerId, spaceId, canRun }: { partnerId: string; spaceId: string; canRun: boolean }) {
@@ -86,9 +118,11 @@ function CustomFieldsTab({ partnerId, spaceId, canRun }: { partnerId: string; sp
       <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
         <div style={{ fontSize: 32, marginBottom: 12 }}>𝄜</div>
         <p style={{ margin: 0, fontWeight: 500 }}>No custom fields defined</p>
-        <p style={{ margin: '8px 0 0', fontSize: 13 }}>
-          Define custom fields in Settings → Custom Fields to track partner-specific data.
-        </p>
+        {canRun && (
+          <p style={{ margin: '8px 0 0', fontSize: 13 }}>
+            Define custom fields in Settings → Custom Fields to track partner-specific data.
+          </p>
+        )}
       </div>
     );
   }
@@ -133,27 +167,13 @@ function CustomFieldsTab({ partnerId, spaceId, canRun }: { partnerId: string; sp
               <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.7 }}>· {def.fieldType}</span>
             </label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              {def.fieldType === 'boolean' ? (
-                <select
-                  value={current}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, [def.id]: e.target.value }))}
-                  disabled={!canRun}
-                  style={{ ...inp, maxWidth: 160 }}
-                >
-                  <option value="">— not set —</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              ) : (
-                <input
-                  type={def.fieldType === 'number' ? 'number' : def.fieldType === 'date' ? 'date' : 'text'}
-                  value={current}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, [def.id]: e.target.value }))}
-                  placeholder={fieldPlaceholder(def.label, canRun)}
-                  disabled={!canRun}
-                  style={inp}
-                />
-              )}
+              <FieldInput
+                def={def}
+                value={current ?? ''}
+                canRun={canRun}
+                inp={inp}
+                onChange={(v) => setEditing((prev) => ({ ...prev, [def.id]: v }))}
+              />
               {isDirty && (
                 <button
                   onClick={() => saveField(def)}
@@ -505,9 +525,11 @@ function ContactsTab({ partnerId, canRun }: { partnerId: string; canRun: boolean
         <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>👤</div>
           <p style={{ margin: 0, fontWeight: 500 }}>No designated contacts</p>
-          <p style={{ margin: '8px 0 0', fontSize: 13 }}>
-            Add contacts to specify who can confirm acknowledgments on behalf of this partner.
-          </p>
+          {canRun && (
+            <p style={{ margin: '8px 0 0', fontSize: 13 }}>
+              Add contacts to specify who can confirm acknowledgments on behalf of this partner.
+            </p>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

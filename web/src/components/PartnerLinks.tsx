@@ -40,7 +40,11 @@ export function PartnerLinks({
   return (
     <>
       {error && <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--color-error)' }}>{error}</p>}
-      <PartnerChannels channels={partner.channels} onUnlink={canRun ? (id) => void unlink(id) : undefined} />
+      <PartnerChannels
+        readOnly={!canRun}
+        channels={partner.channels}
+        onUnlink={canRun ? (id) => void unlink(id) : undefined}
+      />
       {canRun && <LinkChannel partnerId={partner.id} onChanged={() => void reload()} />}
       <PartnerTags
         readOnly={!canRun}
