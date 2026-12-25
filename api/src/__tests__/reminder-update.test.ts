@@ -170,8 +170,12 @@ describe('reminder time zone and attachments on create', () => {
     vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
     vi.stubEnv('R2_BUCKET_NAME', 'bucket');
     vi.stubEnv('R2_PUBLIC_URL', 'https://files.channelops.test');
-    const id = await newReminder({ timeZone: 'Africa/Lagos', attachmentUrls: [url] });
-    vi.unstubAllEnvs();
+    let id: string;
+    try {
+      id = await newReminder({ timeZone: 'Africa/Lagos', attachmentUrls: [url] });
+    } finally {
+      vi.unstubAllEnvs();
+    }
     const plain = await newReminder();
     const db = getDb();
     const a = await db.query.reminderConfigs.findFirst({ where: eq(reminderConfigs.id, id) });
