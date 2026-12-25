@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
 import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
@@ -19,8 +19,7 @@ import {
   findMonitoredChannelsAcrossOrgs,
   markChannelDisconnected,
 } from '../../repositories/channels.js';
-import { getSpace } from '../../repositories/spaces.js';
-import { canOperateSpace } from '../../lib/space-access.js';
+import { callerOf } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
 import { readStoredLogo } from '../../services/org-logo.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -131,7 +130,6 @@ telegramRoute.post(
     'json',
     audienceRule(
       z.object({
-        spaceId: z.string().uuid().optional(),
         connectionId: z.string().uuid().optional(),
         ...envAndAudienceFields,
       }),
@@ -147,19 +145,15 @@ telegramRoute.post(
     if ('error' in bot) return c.json({ error: bot.error }, bot.status);
     const botUsername = bot.username;
 
-    if (spaceId) {
-      if (!(await getSpace(db, spaceId, orgId))) return c.json({ error: 'That team was not found.' }, 400);
-      if (!(await canOperateSpace(db, userId, c.get('orgRole'), spaceId))) {
-        return c.json({ error: 'You do not have access to add groups to that team.' }, 403);
-      }
-    }
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
 
     // Fetch the operator's email for group-detected notification
     const user = await getUserContact(db, orgId, userId);
     const notifyEmail = user?.email ?? null;
 
-    const audienceIds = (await resolveAudiences(db, orgId, userId, audiences)).map((a) => a.id);
-    const code = startInvite({ orgId, spaceId: spaceId ?? null, notifyEmail, userId, audienceIds, env });
+    const { audienceIds, spaceId: inSpace } = add.placement;
+    const code = startInvite({ orgId, spaceId: inSpace, notifyEmail, userId, audienceIds, env });
     const startgroupLink = `https://t.me/${botUsername}?startgroup=${code}`;
 
     return c.json({ code, botUsername, startgroupLink });
@@ -291,17 +285,18 @@ telegramRoute.post(
   ),
   async (c) => {
     const orgId = c.get('orgId');
-    const { chatId, chatName, env, audiences, connectionId } = c.req.valid('json');
+    const { chatId, chatName, env, audiences, spaceId, connectionId } = c.req.valid('json');
     const db = getDb();
     const chosen = connectionId ? await telegramBotOfOrg(db, orgId, connectionId) : null;
     if (connectionId && !chosen) return c.json({ error: 'We could not find that bot.' }, 404);
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
     try {
-      const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
       const channel = await addTelegramChannel(db, orgId, {
         chatId,
         chatName,
         env,
-        audienceIds,
+        ...add.placement,
         ...(chosen && { connectionId: chosen.connectionId }),
       });
       return c.json({ channel }, 201);

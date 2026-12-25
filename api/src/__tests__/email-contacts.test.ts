@@ -12,7 +12,8 @@ const { mockInsert, mockSelect } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
 }));
 
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   eq: vi.fn(() => ({})),
   and: vi.fn((...args: unknown[]) => args),
   count: vi.fn(() => ({})),

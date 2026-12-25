@@ -1,4 +1,5 @@
 import type { ViberDisconnect } from './disconnect-notice';
+import { activeSpaceId, inActiveSpace } from './recent-spaces';
 import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
 import { threadOf, toConversation, type Conversation } from './conversation-row';
 
@@ -443,10 +444,10 @@ export const channels = {
 
   unplaced: () => req<{ channels: Channel[] }>('/api/channels/unplaced'),
 
-  assign: (channelId: string, spaceId: string) =>
+  assign: (channelId: string, spaceId: string, audiences: string[] = []) =>
     req(`/api/channels/${channelId}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ spaceId }),
+      body: JSON.stringify({ spaceId, audiences }),
     }),
 
   update: (
@@ -486,17 +487,19 @@ export const channels = {
 export type Audience = { id: string; name: string; channelCount: number };
 
 export const audiences = {
-  list: (opts: PageOptions = {}) =>
-    req<{ audiences: Audience[]; nextCursor: string | null; total?: number }>(`/api/audiences${listQueryString(opts)}`),
+  list: (opts: PageOptions & { spaceId?: string } = {}) =>
+    req<{ audiences: Audience[]; nextCursor: string | null; total?: number }>(
+      `/api/audiences${listQueryString({ ...opts, spaceId: opts.spaceId ?? activeSpaceId() })}`,
+    ),
   create: (name: string) =>
     req<{ audience: { id: string; name: string } }>('/api/audiences', {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(inActiveSpace({ name })),
     }),
   setForChannel: (channelId: string, audienceIds: string[]) =>
     req<{ ok: boolean }>(`/api/channels/${channelId}/audiences`, {
       method: 'PUT',
-      body: JSON.stringify({ audienceIds }),
+      body: JSON.stringify(inActiveSpace({ audienceIds })),
     }),
 };
 
@@ -517,7 +520,7 @@ export const connectors = {
         `/api/connectors/slack/connections/${connectionId}/channels`,
         {
           method: 'POST',
-          body: JSON.stringify(body),
+          body: JSON.stringify(inActiveSpace(body)),
         },
       ),
     disconnect: (id: string) =>
@@ -546,7 +549,12 @@ export const connectors = {
     invite: (spaceId: string | undefined, audiences: string[], env: 'live' | 'test' = 'live', connectionId?: string) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
-        body: JSON.stringify({ spaceId, audiences, env, ...(connectionId && { connectionId }) }),
+        body: JSON.stringify({
+          spaceId: spaceId ?? activeSpaceId(),
+          audiences,
+          env,
+          ...(connectionId && { connectionId }),
+        }),
       }),
     pollPending: (code: string) =>
       req<{
@@ -568,7 +576,7 @@ export const connectors = {
     }) =>
       req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify(inActiveSpace(body)),
       }),
   },
   discord: {
@@ -576,7 +584,7 @@ export const connectors = {
     sync: (connectionId: string, audiences: string[], env: 'live' | 'test' = 'live') =>
       req(`/api/connectors/discord/connections/${connectionId}/sync`, {
         method: 'POST',
-        body: JSON.stringify({ audiences, env }),
+        body: JSON.stringify(inActiveSpace({ audiences, env })),
       }),
   },
   email: {
@@ -605,7 +613,7 @@ export const connectors = {
     }) =>
       req<{ connectionId: string; channelId: string }>('/api/connectors/whatsapp/connect', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify(inActiveSpace(body)),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
   },
@@ -622,7 +630,7 @@ export const connectors = {
         '/api/connectors/mattermost/connect',
         {
           method: 'POST',
-          body: JSON.stringify(body),
+          body: JSON.stringify(inActiveSpace(body)),
         },
       ),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
@@ -648,7 +656,7 @@ export const connectors = {
         '/api/connectors/rocketchat/connect',
         {
           method: 'POST',
-          body: JSON.stringify(body),
+          body: JSON.stringify(inActiveSpace(body)),
         },
       ),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/rocketchat/connections'),
@@ -664,7 +672,7 @@ export const connectors = {
     connect: (body: { webhookUrl: string; channelName: string; audiences: string[]; env?: 'live' | 'test' }) =>
       req<{ connectionId: string }>('/api/connectors/teams/connect', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify(inActiveSpace(body)),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/teams/connections'),
     disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
@@ -673,7 +681,7 @@ export const connectors = {
     connect: (body: { webhookUrl: string; spaceName: string; audiences: string[]; env?: 'live' | 'test' }) =>
       req<{ connectionId: string }>('/api/connectors/google-chat/connect', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify(inActiveSpace(body)),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/google-chat/connections'),
     disconnect: (id: string) =>
@@ -689,7 +697,7 @@ export const connectors = {
     }) =>
       req<{ connectionId: string }>('/api/connectors/line/connect', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify(inActiveSpace(body)),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/line/connections'),
     disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/line/connections/${id}`, { method: 'DELETE' }),

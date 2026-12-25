@@ -113,6 +113,7 @@ export async function listChannelsPage(
     db,
     orgId,
     shown.map((r) => r.channel.id),
+    filter.scope?.spaceIds,
   );
   const rows = found.map(({ channel, workspaceName, sortName: sortKey, ...health }, i) => ({
     ...channel,

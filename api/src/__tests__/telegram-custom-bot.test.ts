@@ -67,8 +67,10 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
-    names.map((name) => ({ id: 'aud-1', name })),
+  resolveAddRequest: async () => ({
+    ok: true,
+    placement: { spaceId: 'space-1', assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  }),
 }));
 vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
 

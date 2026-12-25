@@ -12,9 +12,10 @@
  * Webhook sends messages via the webhook URL directly.
  */
 
+import { callerOf } from '../../lib/space-access.js';
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -182,7 +183,7 @@ googleChatRoute.post(
   zValidator('json', oauthConnectSchema),
   async (c) => {
     const orgId = c.get('orgId');
-    const { session: sessionId, spaceName, displayName, audiences, env } = c.req.valid('json');
+    const { session: sessionId, spaceName, displayName, audiences, spaceId, env } = c.req.valid('json');
 
     const oauthSession = getOAuthSession(sessionId);
     if (!oauthSession || oauthSession.provider !== 'google_chat' || oauthSession.orgId !== orgId) {
@@ -190,6 +191,8 @@ googleChatRoute.post(
     }
 
     const db = getDb();
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
     const externalId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
 
     const connection = await createPlatformConnection(db, {
@@ -207,7 +210,6 @@ googleChatRoute.post(
       },
     });
 
-    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
     await upsertChannel(
       db,
       {
@@ -218,7 +220,7 @@ googleChatRoute.post(
         name: displayName,
         env,
       },
-      { audienceIds },
+      { ...add.placement },
     );
 
     deleteOAuthSession(sessionId);
@@ -238,12 +240,13 @@ const connectSchema = audienceRule(
 
 googleChatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { webhookUrl, spaceName, audiences, env } = c.req.valid('json');
+  const { webhookUrl, spaceName, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
 
   try {
-    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-    const result = await addGoogleChatWebhook(db, { orgId, webhookUrl, spaceName, audienceIds, env });
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
+    const result = await addGoogleChatWebhook(db, { orgId, webhookUrl, spaceName, ...add.placement, env });
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

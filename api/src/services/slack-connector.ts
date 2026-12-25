@@ -237,7 +237,11 @@ export async function syncSlackChannels(
         },
         {
           revive: options?.join !== false,
-          ...(options?.audience && { audienceIds: audienceIdsFor(options.audience, ch.id) }),
+          ...(options?.audience && {
+            audienceIds: audienceIdsFor(options.audience, ch.id),
+            spaceId: options.audience.spaceId,
+            assignedBy: options.audience.assignedBy,
+          }),
         },
       );
       if ('refusal' in row) {

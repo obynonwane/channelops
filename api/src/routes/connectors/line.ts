@@ -1,5 +1,6 @@
+import { callerOf } from '../../lib/space-access.js';
 import { Hono } from 'hono';
-import { audienceRule, envAndAudienceFields, resolveAudiences } from '../../services/audiences.js';
+import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
@@ -28,12 +29,20 @@ const connectSchema = audienceRule(
 
 lineRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { channelAccessToken, channelName, chatId, audiences, env } = c.req.valid('json');
+  const { channelAccessToken, channelName, chatId, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
-  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+  const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+  if (!add.ok) return c.json({ error: add.error }, add.status);
 
   try {
-    const result = await connectLineChannel(db, { orgId, channelAccessToken, channelName, chatId, audienceIds, env });
+    const result = await connectLineChannel(db, {
+      orgId,
+      channelAccessToken,
+      channelName,
+      chatId,
+      ...add.placement,
+      env,
+    });
     return c.json(
       {
         connectionId: result.connectionId,

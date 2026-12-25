@@ -15,6 +15,7 @@ export function UnplacedChannels({
   const fallbackId = spaces.find((s) => s.id === defaultSpaceId)?.id ?? spaces[0]?.id;
   const [rows, setRows] = useState<Channel[]>([]);
   const [choice, setChoice] = useState<Record<string, string>>({});
+  const [audienceText, setAudienceText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -30,14 +31,18 @@ export function UnplacedChannels({
   async function move(channelId: string) {
     const spaceId = choice[channelId] ?? fallbackId;
     if (!spaceId) return;
+    const names = (audienceText[channelId] ?? '')
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean);
     setBusy(channelId);
     setError('');
     try {
-      await channelsApi.assign(channelId, spaceId);
+      await channelsApi.assign(channelId, spaceId, names);
       load();
       onMoved();
-    } catch {
-      setError('That did not work. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'That did not work. Please try again.');
     } finally {
       setBusy(null);
     }
@@ -73,6 +78,15 @@ export function UnplacedChannels({
                 </option>
               ))}
             </select>
+            {ch.env === 'live' && (
+              <input
+                aria-label={`Audience for ${ch.name}`}
+                placeholder="Audience, e.g. Partners"
+                value={audienceText[ch.id] ?? ''}
+                onChange={(e) => setAudienceText((prev) => ({ ...prev, [ch.id]: e.target.value }))}
+                style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid var(--color-border)', fontSize: 13 }}
+              />
+            )}
             <button
               type="button"
               className="btn btn-primary"

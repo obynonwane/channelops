@@ -104,6 +104,7 @@ export async function pickChannels(
     db,
     orgId,
     pageRows.map((r) => r.id),
+    spaceId,
   );
   return {
     channels: pageRows.map((r) => ({ ...r, audiences: byChannel.get(r.id) ?? [] })),

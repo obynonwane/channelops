@@ -20,9 +20,14 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
-    names.map((name) => ({ id: 'aud-1', name })),
-  resolveAudienceChoice: async () => ({ ids: ['aud-1'], byChannel: new Map<string, string[]>() }),
+  resolveAddRequest: async () => ({
+    ok: true,
+    placement: { spaceId: 'space-1', assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  }),
+  resolveAudienceChoice: async () => ({
+    ok: true,
+    choice: { ids: ['aud-1'], byChannel: new Map<string, string[]>(), spaceId: 'space-1', assignedBy: 'user-1' },
+  }),
 }));
 vi.mock('../services/line-connector.js', () => ({ connectLineChannel }));
 vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
@@ -80,6 +85,8 @@ describe('connections', () => {
       channelAccessToken: 't',
       channelName: 'Acme',
       chatId: 'C1',
+      spaceId: 'space-1',
+      assignedBy: 'user-1',
       audienceIds: ['aud-1'],
       env: 'live',
     });

@@ -1,7 +1,7 @@
 import type { Db } from '../db/index.js';
 import type { announcements } from '../db/index.js';
 import { RecipientError } from './can-send.js';
-import { countOwnedAudiences } from '../repositories/audiences.js';
+import { countAudiencesInSpace } from '../repositories/audiences.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { getSelection, replaceSelection, type RecipientMode } from '../repositories/announcement-recipients.js';
 
@@ -46,8 +46,9 @@ export async function setRecipients(
 ) {
   const audienceIds = [...new Set(next.audienceIds ?? [])];
   const channelIds = [...new Set(next.channelIds ?? [])];
-  if (next.mode === 'audiences' && (await countOwnedAudiences(db, orgId, audienceIds)) !== audienceIds.length) {
-    throw new RecipientError('That audience does not belong to this organisation.');
+  const inSpace = { orgId, spaceId: announcement.spaceId };
+  if (next.mode === 'audiences' && (await countAudiencesInSpace(db, inSpace, audienceIds)) !== audienceIds.length) {
+    throw new RecipientError('That audience is not in this Space.');
   }
   if (next.mode === 'channels') {
     const live = new Set((await getChannelsBySpace(db, announcement.spaceId, orgId, 'live')).map((ch) => ch.id));

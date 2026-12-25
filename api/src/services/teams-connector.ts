@@ -15,6 +15,8 @@ export async function addTeamsChannel(
   db: Db,
   opts: {
     audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
     env?: ChannelEnv;
     orgId: string;
     webhookUrl: string;
@@ -50,7 +52,7 @@ export async function addTeamsChannel(
       name: opts.channelName,
       env: opts.env ?? 'live',
     },
-    { audienceIds: opts.audienceIds },
+    { audienceIds: opts.audienceIds, spaceId: opts.spaceId, assignedBy: opts.assignedBy },
   );
 
   return { connectionId: connection.id, channelId: channel.id };

@@ -19,6 +19,7 @@ vi.mock('../db/index.js', async (importOriginal) => {
     query: { audiences: { findFirst: async () => ({ id: 'audience-1' }) } },
   };
   const fakeDb = {
+    insert: tx.insert,
     query: {
       channels: { findFirst: async () => existingChannel },
       platformConnections: { findFirst: async () => ({ id: 'conn-1', platform: 'slack' }) },
@@ -28,7 +29,7 @@ vi.mock('../db/index.js', async (importOriginal) => {
   return { ...actual, createDb: () => fakeDb };
 });
 
-import { channelAudiences, channels } from '../db/index.js';
+import { audiences, channelAudiences, channels } from '../db/index.js';
 import { processSandboxSetup } from '../processors/sandbox-setup.js';
 
 beforeEach(() => {
@@ -38,13 +39,11 @@ beforeEach(() => {
 });
 
 describe('sandbox setup', () => {
-  it('puts the new test channel in the Sandbox audience', async () => {
+  it('creates the test channel with no audience: it sits in no Space yet and a test channel needs none', async () => {
     await processSandboxSetup({ platformConnectionId: 'conn-1', orgId: 'org-1' });
     expect(inserts.find((i) => i.table === channels)?.values['env']).toBe('test');
-    expect(inserts.find((i) => i.table === channelAudiences)?.values).toEqual({
-      channelId: 'channel-1',
-      audienceId: 'audience-1',
-    });
+    expect(inserts.some((i) => i.table === audiences)).toBe(false);
+    expect(inserts.some((i) => i.table === channelAudiences)).toBe(false);
   });
 
   it('does nothing when the connection already has a test channel', async () => {

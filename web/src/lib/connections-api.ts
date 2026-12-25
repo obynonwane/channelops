@@ -1,5 +1,6 @@
 import { BASE, listQueryString, req, type PageOptions } from './api';
 import { readAllPages } from './read-all-pages';
+import { activeSpaceId, inActiveSpace } from './recent-spaces';
 
 export type ConnectionLook = { displayName: string | null; description: string | null; logoUrl: string | null };
 
@@ -50,9 +51,15 @@ export const connectionsApi = {
     }),
   removeSpaceLook: (id: string, spaceId: string) =>
     req<{ ok: boolean }>(`/api/connections/${id}/branding/spaces/${spaceId}`, { method: 'DELETE' }),
-  audiences: (id: string) => req<{ audiences: { id: string; name: string }[] }>(`/api/connections/${id}/audiences`),
+  audiences: (id: string) =>
+    req<{ audiences: { id: string; name: string }[] }>(
+      `/api/connections/${id}/audiences${listQueryString({ spaceId: activeSpaceId() })}`,
+    ),
   setAudiences: (id: string, audienceIds: string[]) =>
-    req<{ ok: boolean }>(`/api/connections/${id}/audiences`, { method: 'PUT', body: JSON.stringify({ audienceIds }) }),
+    req<{ ok: boolean }>(`/api/connections/${id}/audiences`, {
+      method: 'PUT',
+      body: JSON.stringify(inActiveSpace({ audienceIds })),
+    }),
   deletePreview: (id: string) => req<DeletePreview>(`/api/connections/${id}/delete-preview`),
   remove: (id: string) => req<{ ok: boolean }>(`/api/connections/${id}`, { method: 'DELETE' }),
 };

@@ -9,6 +9,8 @@ export async function addGoogleChatWebhook(
   db: Db,
   opts: {
     audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
     env?: ChannelEnv;
     orgId: string;
     webhookUrl: string;
@@ -44,7 +46,7 @@ export async function addGoogleChatWebhook(
       name: opts.spaceName,
       env: opts.env ?? 'live',
     },
-    { audienceIds: opts.audienceIds },
+    { audienceIds: opts.audienceIds, spaceId: opts.spaceId, assignedBy: opts.assignedBy },
   );
 
   return { connectionId: connection.id, channelId: channel.id };

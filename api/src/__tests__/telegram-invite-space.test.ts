@@ -2,9 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
-const { getSpace, createInviteSession, getUserContact, canManageSpace } = vi.hoisted(() => ({
-  getSpace: vi.fn(),
-  canManageSpace: vi.fn(),
+const { resolveAddRequest, createInviteSession, getUserContact } = vi.hoisted(() => ({
+  resolveAddRequest: vi.fn(),
   createInviteSession: vi.fn().mockReturnValue('code-1'),
   getUserContact: vi.fn(),
 }));
@@ -14,15 +13,9 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   findConnectionForPlatform: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getSpace }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserContact,
-}));
-vi.mock('../lib/space-access.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  canManageSpace,
-  canOperateSpace: canManageSpace,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -33,8 +26,7 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
-    names.map((name) => ({ id: 'aud-1', name })),
+  resolveAddRequest,
 }));
 vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -52,45 +44,49 @@ const invite = (body: object) =>
     body: JSON.stringify({ audiences: ['Partners'], ...body }),
   });
 
+const SPACE = '11111111-1111-4111-8111-111111111111';
+
 beforeEach(() => {
   vi.clearAllMocks();
   createInviteSession.mockReturnValue('code-1');
-  canManageSpace.mockResolvedValue(true);
+  resolveAddRequest.mockImplementation(async (_db: unknown, _caller: unknown, body: { spaceId?: string }) => ({
+    ok: true,
+    placement: { spaceId: body.spaceId ?? SPACE, assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  }));
   getUserContact.mockResolvedValue({ email: 'op@example.com' });
 });
 
 describe('POST /invite with a Space', () => {
-  it('refuses a caller who cannot manage that Space and creates no invite', async () => {
-    getSpace.mockResolvedValueOnce({ id: '11111111-1111-4111-8111-111111111111', orgId: 'org-1' });
-    canManageSpace.mockResolvedValueOnce(false);
-    const res = await invite({ spaceId: '11111111-1111-4111-8111-111111111111' });
+  it('refuses a caller who cannot add to that Space and creates no invite', async () => {
+    resolveAddRequest.mockResolvedValueOnce({
+      error: 'You do not have access to add channels to that Space.',
+      status: 403,
+    });
+    const res = await invite({ spaceId: SPACE });
     expect(res.status).toBe(403);
     expect(createInviteSession).not.toHaveBeenCalled();
   });
 
   it('refuses a Space that is not the organisation’s and creates no invite', async () => {
-    getSpace.mockResolvedValueOnce(undefined);
-    const res = await invite({ spaceId: '11111111-1111-4111-8111-111111111111' });
-    expect(res.status).toBe(400);
+    resolveAddRequest.mockResolvedValueOnce({ ok: false, error: 'Space not found', status: 404 });
+    const res = await invite({ spaceId: SPACE });
+    expect(res.status).toBe(404);
     expect(createInviteSession).not.toHaveBeenCalled();
   });
 
   it('accepts the organisation’s Space and passes the Space and the user to the invite', async () => {
-    getSpace.mockResolvedValueOnce({ id: '11111111-1111-4111-8111-111111111111', orgId: 'org-1' });
-    const res = await invite({ spaceId: '11111111-1111-4111-8111-111111111111' });
+    const res = await invite({ spaceId: SPACE });
     expect(res.status).toBe(200);
-    expect(createInviteSession).toHaveBeenCalledWith(
-      'org-1',
-      '11111111-1111-4111-8111-111111111111',
-      'op@example.com',
-      'user-1',
-      ['aud-1'],
-    );
+    expect(createInviteSession).toHaveBeenCalledWith('org-1', SPACE, 'op@example.com', 'user-1', ['aud-1']);
   });
 
-  it('needs no Space check when none is named', async () => {
+  it('falls back to the caller’s default Space when none is named', async () => {
     const res = await invite({});
     expect(res.status).toBe(200);
-    expect(getSpace).not.toHaveBeenCalled();
+    expect(resolveAddRequest).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ orgId: 'org-1' }),
+      expect.objectContaining({ spaceId: undefined }),
+    );
   });
 });

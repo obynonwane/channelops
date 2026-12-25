@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
-import { getSpace, getSpaceMember, listUserSpaceIds } from '../repositories/spaces.js';
+import { getSpace, getSpaceMember, listUserSpaceIds, oldestActiveSpaceId } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
 /** Org Owners and Org Admins act across every Space (SAAS_PRD.md section 16.3). */
@@ -123,4 +123,34 @@ export async function resolveSpaceScope(db: Db, caller: Caller, spaceId?: string
   }
   if (isOrgAdmin(caller.orgRole)) return null;
   return { spaceIds: (await listUserSpaceIds(db, caller.userId)).map((m) => m.spaceId) };
+}
+
+export type AddSpace = { spaceId: string } | { error: string; status: 400 | 403 | 404 };
+
+export const CHOOSE_A_SPACE = 'Choose a Space first.';
+export const NO_ACCESS_TO_ADD = 'You do not have access to add channels to that Space.';
+
+/**
+ * The Space a new channel or audience goes into. An explicit `spaceId` wins; without one, the person's only Space; for an
+ * Org Owner or Admin in several, the oldest Space; a member of several must choose. The person must be able to send in it.
+ */
+export async function resolveAddSpace(db: Db, caller: Caller, spaceId?: string): Promise<AddSpace> {
+  const picked = spaceId ?? (await defaultSpaceOf(db, caller));
+  if (picked === 'choose') return { error: CHOOSE_A_SPACE, status: 400 };
+  if (picked === undefined) return { error: NO_ACCESS_TO_ADD, status: 403 };
+  if (!z.string().uuid().safeParse(picked).success || !(await canSeeSpace(db, caller, picked))) {
+    return { error: 'Space not found', status: 404 };
+  }
+  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, picked))) {
+    return { error: NO_ACCESS_TO_ADD, status: 403 };
+  }
+  return { spaceId: picked };
+}
+
+async function defaultSpaceOf(db: Db, caller: Caller): Promise<string | undefined> {
+  const mine = await listUserSpaceIds(db, caller.userId);
+  const [only] = mine;
+  if (mine.length === 1 && only) return only.spaceId;
+  if (isOrgAdmin(caller.orgRole)) return oldestActiveSpaceId(db, caller.orgId);
+  return mine.length > 1 ? 'choose' : undefined;
 }

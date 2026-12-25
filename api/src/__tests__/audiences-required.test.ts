@@ -24,6 +24,7 @@ afterAll(async () => {
   await removeTestOrg(org);
 });
 
+const here = () => ({ spaceId: org.spaceId, assignedBy: org.userId });
 const base = () => ({
   orgId: org.orgId,
   platformConnectionId: connectionId,
@@ -33,23 +34,23 @@ const base = () => ({
 
 describe('every channel has an audience', () => {
   it('upsertChannel refuses a channel with no audience', async () => {
-    await expect(upsertChannel(getDb(), { ...base(), platform: 'slack' }, { audienceIds: [] })).rejects.toThrow(
-      'Pick an audience for this channel.',
-    );
-    await expect(upsertChannel(getDb(), { ...base(), platform: 'slack' })).rejects.toThrow(
+    await expect(
+      upsertChannel(getDb(), { ...base(), platform: 'slack' }, { ...here(), audienceIds: [] }),
+    ).rejects.toThrow('Pick an audience for this channel.');
+    await expect(upsertChannel(getDb(), { ...base(), platform: 'slack' }, here())).rejects.toThrow(
       'Pick an audience for this channel.',
     );
   });
 
   it('insertChannelIfNew refuses a channel with no audience', async () => {
-    await expect(insertChannelIfNew(getDb(), { ...base(), platform: 'email' }, [])).rejects.toThrow(
+    await expect(insertChannelIfNew(getDb(), { ...base(), ...here(), platform: 'email' }, [])).rejects.toThrow(
       'Pick an audience for this channel.',
     );
   });
 
   it('insertChannelIfNew links the given audience', async () => {
-    const aud = await ensureAudience(getDb(), org.orgId, 'Imports', null);
-    expect(await insertChannelIfNew(getDb(), { ...base(), platform: 'email' }, [aud.id])).toBe(true);
+    const aud = await ensureAudience(getDb(), { orgId: org.orgId, spaceId: org.spaceId }, 'Imports', null);
+    expect(await insertChannelIfNew(getDb(), { ...base(), ...here(), platform: 'email' }, [aud.id])).toBe(true);
   });
 });
 
@@ -63,11 +64,11 @@ function sourceFiles(dir: string): string[] {
 
 describe('a channel that already has an audience', () => {
   it('keeps its audiences when it is added again with another one', async () => {
-    const first = await ensureAudience(getDb(), org.orgId, 'Exchanges', null);
-    const second = await ensureAudience(getDb(), org.orgId, 'Partners', null);
+    const first = await ensureAudience(getDb(), { orgId: org.orgId, spaceId: org.spaceId }, 'Exchanges', null);
+    const second = await ensureAudience(getDb(), { orgId: org.orgId, spaceId: org.spaceId }, 'Partners', null);
     const data = { ...base(), platform: 'slack' as const };
-    await upsertChannel(getDb(), data, { audienceIds: [first.id] });
-    const row = await upsertChannel(getDb(), data, { audienceIds: [second.id] });
+    await upsertChannel(getDb(), data, { ...here(), audienceIds: [first.id] });
+    const row = await upsertChannel(getDb(), data, { ...here(), audienceIds: [second.id] });
     const listed = await org.call('GET', '/api/channels');
     const channel = (
       (await listed.json()) as { channels: { id: string; audiences: { name: string }[] }[] }

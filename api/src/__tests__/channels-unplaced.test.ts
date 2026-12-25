@@ -116,7 +116,7 @@ describe('GET /api/channels/unplaced', () => {
 
     const res = await call(`/api/channels/${loose}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ spaceId: spaceB }),
+      body: JSON.stringify({ spaceId: spaceB, audiences: ['Partners'] }),
     });
     expect(res.status).toBe(201);
     expect(await unplacedNames()).toEqual([]);

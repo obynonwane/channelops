@@ -1,5 +1,5 @@
 import type { Db } from '../db/index.js';
-import { countOwnedAudiences } from '../repositories/audiences.js';
+import { countAudiencesInSpace } from '../repositories/audiences.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import { listSentChannelIds } from '../repositories/delivery.js';
@@ -42,8 +42,11 @@ export async function resolveReminderChannels(
   input: Input,
 ): Promise<{ channelIds: string[]; env: 'live' | 'test' }> {
   const audienceIds = [...new Set(input.audienceIds ?? [])];
-  if (audienceIds.length > 0 && (await countOwnedAudiences(db, orgId, audienceIds)) !== audienceIds.length) {
-    throw new RecipientError('That audience does not belong to this organisation.');
+  if (
+    audienceIds.length > 0 &&
+    (await countAudiencesInSpace(db, { orgId, spaceId: input.spaceId }, audienceIds)) !== audienceIds.length
+  ) {
+    throw new RecipientError('That audience is not in this Space.');
   }
   const spaceChannels = await getChannelsBySpace(db, input.spaceId, orgId);
   const reached = input.announcementId ? new Set(await listSentChannelIds(db, orgId, input.announcementId)) : null;

@@ -21,6 +21,8 @@ export async function connectMattermostServer(
   db: Db,
   opts: {
     audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
     env?: ChannelEnv;
     orgId: string;
     serverUrl: string;
@@ -80,7 +82,7 @@ export async function connectMattermostServer(
       name: resolvedChannelName,
       env: opts.env ?? 'live',
     },
-    { audienceIds: opts.audienceIds },
+    { audienceIds: opts.audienceIds, spaceId: opts.spaceId, assignedBy: opts.assignedBy },
   );
 
   return { connectionId: connection.id, channelId: channel.id, serverVersion, webhookSecret: webhook.secret };

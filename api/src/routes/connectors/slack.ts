@@ -1,3 +1,4 @@
+import { callerOf } from '../../lib/space-access.js';
 import { Hono } from 'hono';
 import { audienceRule, envAndAudienceFields, resolveAudienceChoice } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
@@ -182,7 +183,9 @@ slackRoute.post(
     const meta = connection.meta as Record<string, string> | null;
     if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-    const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), picked);
+    const chosen = await resolveAudienceChoice(db, callerOf(c), picked);
+    if (!chosen.ok) return c.json({ error: chosen.error }, chosen.status);
+    const audience = chosen.choice;
     const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds, audience });
     return c.json(result);
   },

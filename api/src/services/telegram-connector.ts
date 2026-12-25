@@ -33,8 +33,7 @@ import {
   listChannelsOnPlatformAcrossOrgs,
   markChannelDisconnected,
   upsertChannelHealth,
-  assignChannelToSpace,
-  channelHasSpaceAssignment,
+  ChannelChoiceError,
 } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
@@ -49,7 +48,7 @@ import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
-import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE } from './telegram-messages.js';
+import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE, OLD_INVITE_MESSAGE } from './telegram-messages.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -136,23 +135,6 @@ export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUs
   return conn.id;
 }
 
-/**
- * The Space is looked up again here: the invite is held in memory and the Space may have been removed since. A group
- * that already has a Space keeps it, and a failure here must not stop the group being confirmed: the channel exists
- * and can be assigned from the channels page.
- */
-async function assignInvitedChannelToSpace(db: Db, session: InviteSession, channelId: string): Promise<void> {
-  if (!session.spaceId || !session.createdBy) return;
-  try {
-    if (await channelHasSpaceAssignment(db, channelId)) return;
-    const space = await getSpace(db, session.spaceId, session.orgId);
-    if (!space) return;
-    await assignChannelToSpace(db, channelId, space.id, session.createdBy);
-  } catch (err) {
-    console.error('Could not assign the invited Telegram group to its Space', err);
-  }
-}
-
 // ─── auto-register a group when the bot receives /start <code> ───────────────
 
 /** A failure here must not stop the group being confirmed; the group is simply not marked shared. */
@@ -164,39 +146,46 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
   }
 }
 
-const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
+type Invited = { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot };
 
-/**
- * Links the invited group. A live invite with no audience (made before audiences existed), or whose audience was deleted
- * since, asks the group to start the invite again. A test invite needs no audience.
- */
-async function registerInvitedChannel(
-  db: Db,
-  { session, chatId, groupName, bot }: { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot },
-) {
-  if (session.audienceIds.length > 0 || session.env === 'test') {
-    const connectionId = bot
-      ? bot.connectionId
-      : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
-    try {
-      return await upsertChannel(
-        db,
-        {
-          orgId: session.orgId,
-          platformConnectionId: connectionId,
-          platform: 'telegram',
-          externalId: chatId,
-          name: groupName,
-          env: session.env ?? 'live',
-        },
-        { audienceIds: session.audienceIds },
-      );
-    } catch (err) {
-      if (!(err instanceof Error && err.message.includes('does not belong'))) throw err;
-    }
+async function inviteStillUsable(db: Db, session: InviteSession): Promise<boolean> {
+  if (session.audienceIds.length === 0 && session.env !== 'test') return false;
+  return !session.spaceId || (await getSpace(db, session.spaceId, session.orgId)) !== undefined;
+}
+
+async function linkInvitedChannel(db: Db, { session, chatId, groupName, bot }: Invited) {
+  if (!(await inviteStillUsable(db, session))) return null;
+  const connectionId = bot
+    ? bot.connectionId
+    : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
+  try {
+    return await upsertChannel(
+      db,
+      {
+        orgId: session.orgId,
+        platformConnectionId: connectionId,
+        platform: 'telegram',
+        externalId: chatId,
+        name: groupName,
+        env: session.env ?? 'live',
+      },
+      {
+        audienceIds: session.audienceIds,
+        ...(session.spaceId && session.createdBy && { spaceId: session.spaceId, assignedBy: session.createdBy }),
+      },
+    );
+  } catch (err) {
+    if (err instanceof ChannelChoiceError || (err instanceof Error && err.message.includes('does not belong')))
+      return null;
+    throw err;
   }
-  await sendBotMessage(chatId, OLD_INVITE_MESSAGE, bot?.token);
-  return null;
+}
+
+/** An invite with no audience, or whose audience or Space is gone (ADR 0032: a test invite needs none), asks to start again. */
+async function registerInvitedChannel(db: Db, invited: Invited) {
+  const channel = await linkInvitedChannel(db, invited);
+  if (!channel) await sendBotMessage(invited.chatId, OLD_INVITE_MESSAGE, invited.bot?.token);
+  return channel;
 }
 
 export async function handleStartCommand(
@@ -215,7 +204,6 @@ export async function handleStartCommand(
 
   await markSharedChat(session.orgId, chatId);
   markSessionDetected(code, channel.id);
-  await assignInvitedChannelToSpace(db, session, channel.id);
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);
 
   if (session.notifyEmail) {
@@ -575,8 +563,18 @@ export async function addTelegramChannel(
     chatName,
     env,
     audienceIds,
+    spaceId,
+    assignedBy,
     connectionId: chosenConnectionId,
-  }: { chatId: string; chatName: string; env: 'live' | 'test'; audienceIds: string[]; connectionId?: string },
+  }: {
+    chatId: string;
+    chatName: string;
+    env: 'live' | 'test';
+    audienceIds: string[];
+    spaceId: string;
+    assignedBy: string;
+    connectionId?: string;
+  },
 ) {
   if (await chatUsedByAnotherOrg(getOwnerDb(), orgId, 'telegram', chatId)) {
     throw new Error(
@@ -595,7 +593,7 @@ export async function addTelegramChannel(
       name: chatName,
       env,
     },
-    { audienceIds },
+    { audienceIds, spaceId, assignedBy },
   );
 }
 

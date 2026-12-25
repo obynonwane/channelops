@@ -53,8 +53,8 @@ beforeAll(async () => {
   await db
     .insert(audiences)
     .values([
-      ...names.map((name) => ({ orgId: org.orgId, name: name.toUpperCase() })),
-      { orgId: other.orgId, name: 'item-other' },
+      ...names.map((name) => ({ orgId: org.orgId, spaceId: org.spaceId, name: name.toUpperCase() })),
+      { orgId: other.orgId, spaceId: other.spaceId, name: 'item-other' },
     ]);
   await db.insert(apiKeys).values([
     ...names.map((name, i) => ({

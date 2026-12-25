@@ -1,6 +1,7 @@
 import type { Db, DbOrTx } from '../db/index.js';
 import { readPage } from '../lib/paging.js';
 import { listApiKeysPage } from '../repositories/api-keys.js';
+import type { SpaceScope } from '../lib/space-access.js';
 import { listAudiencesPage } from '../repositories/audiences.js';
 import { listAnnouncementsWithoutCampaign, listCampaignsPage } from '../repositories/campaigns.js';
 import {
@@ -22,8 +23,8 @@ export const apiKeysPage = (db: Db, orgId: string, page: Page) =>
 export const labelsPage = (db: Db, orgId: string, page: Page) =>
   readPage(page, 'text', (p) => listLabelsPage(db, orgId, p));
 
-export const audiencesPage = (db: DbOrTx, orgId: string, page: Page) =>
-  readPage(page, 'text', (p) => listAudiencesPage(db, orgId, p));
+export const audiencesPage = (db: DbOrTx, orgId: string, page: Page, scope: SpaceScope) =>
+  readPage(page, 'text', (p) => listAudiencesPage(db, orgId, p, scope));
 
 export const templatesPage = (db: Db, orgId: string, userId: string, page: Page) =>
   readPage(page, 'text', (p) => listVisibleAnnouncementTemplatesPage(db, orgId, userId, p));
