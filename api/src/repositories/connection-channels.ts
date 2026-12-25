@@ -1,46 +1,36 @@
-import { and, asc, eq, gt, ilike, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { channelHealth, channels } from '../db/index.js';
 import type { Db } from '../db/index.js';
-import { escapeLike, type PageCursor } from '../lib/paging.js';
+import type { PageCursor } from '../lib/paging.js';
 import { channelInUse, healthColumns, withHealth } from './channels.js';
 
-/** One keyset page of the channels added under one connection, in name order. The total is counted on the first page only. */
+/** One keyset page of the channels added under one connection, in name order. */
 export async function listConnectionChannelsPage(
   db: Db,
   orgId: string,
   connectionId: string,
-  page: { limit: number; after?: PageCursor | undefined; q?: string | undefined; countTotal?: boolean },
+  page: { limit: number; after?: PageCursor | undefined },
 ) {
   const conditions = [eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId), channelInUse];
-  const q = page.q?.trim();
-  if (q) conditions.push(ilike(channels.name, `%${escapeLike(q)}%`));
   const where = and(...conditions);
   const sortName = sql<string>`lower(${channels.name})`;
   const after = page.after ? sql`(${sortName}, ${channels.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
-  const [rows, totals] = await Promise.all([
-    db
-      .select({
-        id: channels.id,
-        name: channels.name,
-        env: channels.env,
-        externalId: channels.externalId,
-        isShared: channels.isShared,
-        ...healthColumns(),
-        sortKey: sortName,
-      })
-      .from(channels)
-      .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-      .where(and(where, after))
-      .orderBy(asc(sortName), asc(channels.id))
-      .limit(page.limit + 1),
-    page.after || page.countTotal === false
-      ? Promise.resolve(undefined)
-      : db
-          .select({ n: sql<number>`count(*)::int` })
-          .from(channels)
-          .where(where),
-  ]);
-  return { rows: rows.map(withHealth), total: totals?.[0]?.n };
+  const rows = await db
+    .select({
+      id: channels.id,
+      name: channels.name,
+      env: channels.env,
+      externalId: channels.externalId,
+      isShared: channels.isShared,
+      ...healthColumns(),
+      sortKey: sortName,
+    })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(and(where, after))
+    .orderBy(asc(sortName), asc(channels.id))
+    .limit(page.limit + 1);
+  return { rows: rows.map(withHealth) };
 }
 
 /** How many live channels each of these connections has. */

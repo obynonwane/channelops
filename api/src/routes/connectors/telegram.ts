@@ -4,7 +4,6 @@ import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
 import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
 import { withChannelPreviews } from '../../services/connection-channels.js';
-import { addConnectedChannelsRoute } from './connected-channels.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -56,8 +55,6 @@ function logFailure(what: string, err: unknown): void {
 }
 
 export const telegramRoute = new Hono<HonoEnv>();
-
-addConnectedChannelsRoute(telegramRoute);
 
 // ── GET /connections — list org's Telegram channels ──────────────────────────
 telegramRoute.get('/connections', orgContext, async (c) => {
