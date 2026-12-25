@@ -49,6 +49,7 @@ import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
+import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE } from './telegram-messages.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -163,9 +164,6 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
   }
 }
 
-const ADD_A_GROUP_STEPS =
-  'In ChannelOps, open Integrations → Platforms and choose Add a group on the Telegram card. Pick an audience and press Get the link. Copy the message it shows you, which ends with a code, and send all of it in this group.';
-
 const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
 
 /**
@@ -265,10 +263,7 @@ export async function handleMyChatMember(
   }
 
   // Adding the bot proves nothing about who added it, so a chat is linked only by /start or /connect with an invite code.
-  await sendBotMessage(
-    chatId,
-    `The ChannelOps bot is here. If you added it with the link from ChannelOps, this group links in a few seconds. If not, link it by hand. ${ADD_A_GROUP_STEPS}`,
-  );
+  await sendBotMessage(chatId, BOT_ADDED_MESSAGE);
   return null;
 }
 
@@ -292,10 +287,7 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
       return;
     }
   }
-  await sendBotMessage(
-    chatId,
-    `This group is not linked yet. ${ADD_A_GROUP_STEPS} Sending just the command without a code does not work.`,
-  );
+  await sendBotMessage(chatId, NOT_LINKED_MESSAGE);
 }
 
 // ─── a bot of the organisation's own (custom, or managed by ChannelOps) ──────
