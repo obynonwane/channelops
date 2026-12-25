@@ -51,6 +51,7 @@ import {
   canOperateSpace,
   resolveSpaceScope,
 } from '../lib/space-access.js';
+import { isStorageUrl } from '../lib/object-storage.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
@@ -104,6 +105,8 @@ announcementsRoute.use(orgContext);
 
 const viaSchema = z.record(z.string(), z.string().uuid());
 
+const attachmentUrl = z.string().url().refine(isStorageUrl, 'Attachments must be files uploaded to ChannelOps.');
+
 const createSchema = z.object({
   spaceId: z.string().uuid(),
   title: z.string().min(1).max(200),
@@ -111,7 +114,7 @@ const createSchema = z.object({
   sendAt: z.string().datetime().optional(),
   emailSubject: z.string().max(200).optional(),
   emailDomainId: z.string().uuid().optional(),
-  attachmentUrls: z.array(z.string().url()).max(5).optional(),
+  attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   campaignId: z.string().uuid().optional(),
   viaConnections: viaSchema.optional(),
 });
@@ -227,7 +230,7 @@ const updateSchema = z.object({
   localTimeSend: z.boolean().optional(),
   emailSubject: z.string().max(200).nullable().optional(),
   emailDomainId: z.string().uuid().nullable().optional(),
-  attachmentUrls: z.array(z.string().url()).max(5).optional(),
+  attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
   audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),

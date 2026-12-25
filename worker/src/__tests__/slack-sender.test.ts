@@ -16,8 +16,8 @@ vi.mock('../db/index.js', () => ({
   decryptSecret: (s: string) => `decrypted:${s}`,
 }));
 
-const mockFetch = vi.fn();
-vi.stubGlobal('fetch', mockFetch);
+const mockFetch = vi.hoisted(() => vi.fn());
+vi.mock('../lib/safe-fetch.js', () => ({ safeFetch: mockFetch }));
 
 import { sendSlackMessage } from '../senders/slack.js';
 import { WebClient } from '@slack/web-api';
