@@ -104,3 +104,35 @@ Seven pull requests, in the order planned. The migrations are numbered 0117 to 0
 - **Endpoint monitors** (#622, 0120): `space_id` on monitors and rules, `attention_note` on monitors. A monitor took its partner's Space, else the oldest. Mappings, rule destinations and alert channels of another Space were removed and the monitor says so. Listing and managing need Space Admin of that Space (clarification 5).
 - **Email sender** (this PR): `GET /api/email-domains` answers a Space Admin with names, status and primary flag only; every other email-domain route needs an Org Owner or Org Admin; a Space may only choose a verified domain. The fallback to the primary domain was already in the worker (`processors/announcement.ts`) and is unchanged.
 - No new decisions beyond ADR 0028.
+
+## Role and route matrix (added 2026-12-25)
+The access rule above said "the role the feature already asks for" without naming routes and roles. That left routes with no role at all, found one by one after the work shipped (#624, #626, #628, #629, #630, #632). This is the missing table, and it is a first measurement, not a complete one.
+
+How it was measured: one organisation, a draft or row made by its Space Admin in Space A, then each route called by five callers: a member of another Space only (no membership in A), a Viewer, a Drafter and an Operator of A, and A's Space Admin. The numbers are in `notes/role-route-matrix.txt`. The probe is a vitest file that lands with the fixes for #634 and #635, so the numbers can be re-run. Org Owner and Org Admin were not probed as separate callers; the Space Admin in the probe is the Org Owner.
+
+Rule the table checks: a caller who cannot see the Space gets 404 or 403 and nothing changes; a caller who can see it but lacks the role gets 403. A 400 or 200 for a caller who should be refused is a defect.
+
+Two things are proven separately. **Refusals**: callers below the needed role were refused. **Allowed**: a caller at the needed role got through the check (a 2xx, or a 400 about the body after the role check). Only a row with both is "pass".
+
+| Route | Needs | Refusals | Allowed | Result |
+|---|---|---|---|---|
+| POST /announcements, PATCH, DELETE /announcements/:id | Drafter | Viewer, outsider | Drafter, Operator, Admin 2xx | pass |
+| POST /announcements/:id/acks/remind, /retry-sms-failed | Operator | Viewer, Drafter, outsider | Operator, Admin 200 | pass |
+| POST /announcements/:id/test, /submit, /approve, /reject, /cancel | Operator (approve: approver of the Space) | Viewer, Drafter, outsider | Operator and Admin got 400 on a draft, so the success path was not reached | refusals proven, allowed **not proven** (approve: whether an Operator may approve is not shown) |
+| POST /announcements/:id/improve | Drafter | Viewer, outsider | Drafter and above got 400 (no AI key locally) | refusals proven, allowed not proven |
+| PUT /announcements/:id/variants/:platform | Drafter | Viewer, outsider | everyone above got 404 (no such preview) | refusals proven, allowed not proven |
+| POST /announcements/:id/versions | Drafter | none: 201 for everyone, outsider included | 201 | **defect** (#635) |
+| POST /announcements/:id/format, /correct | Drafter, Operator | refused callers got 400, not 403 | 400 | **not proven** (#635) |
+| POST, PUT, DELETE /campaigns | Operator | Viewer, Drafter, outsider | Operator, Admin 2xx | pass |
+| POST /reminders | Operator | Viewer, Drafter, outsider | Operator and Admin got 400 (no recipients in the probe) | refusals proven, allowed not proven |
+| POST /reminders/:id/pause | Operator | Viewer, Drafter, outsider | Operator, Admin 200 | pass |
+| PATCH /reminders/:id | Operator | Viewer, Drafter, outsider | Operator and Admin got no answer in 6 seconds | refusals proven, allowed **not proven**, possible stall (#637) |
+| POST, PATCH, DELETE /audiences | Operator | Viewer, Drafter, outsider | Operator, Admin 2xx | pass |
+| POST, PATCH /announcement-templates | Drafter | Viewer, outsider | Drafter, Operator, Admin 2xx | pass |
+| DELETE /announcement-templates/:id | creator, or Space Admin | Viewer, Drafter, Operator, outsider (none was the creator) | Admin 200 | refusals proven; the creator half is **not proven** |
+| POST, DELETE /webhooks, POST /endpoint-monitors | Space Admin | Viewer, Drafter, Operator, outsider | Admin 201/200 | pass |
+| POST, PATCH, DELETE /partners | Operator | none: allowed for everyone, outsider included | 2xx | **defect** (#634) |
+
+Not probed at all: PATCH and DELETE /endpoint-monitors/:id and their pause, resume, maintenance and test routes; PATCH /webhooks/:id and its test and resend routes; PATCH /announcements versions restore; routes outside this unit (channels, connectors, team, billing); every GET.
+
+The defects are #634 (partners), #635 (versions, and the unproven /format and /correct) and #637 (the reminder stall). They are fixed with a test that runs this table, including the success cases the probe could not reach.
