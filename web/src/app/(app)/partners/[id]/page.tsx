@@ -14,6 +14,7 @@ import {
 } from '../../../../lib/api';
 import { PageContainer } from '../../../../components/PageContainer';
 import { PartnerLinks } from '../../../../components/PartnerLinks';
+import { useCanRunSpace } from '../../../../lib/use-can-run-space';
 
 type Tab = 'overview' | 'custom-fields' | 'contacts';
 
@@ -29,7 +30,44 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 // ── Custom Fields Tab ────────────────────────────────────────────────────────
 
-function CustomFieldsTab({ partnerId, spaceId }: { partnerId: string; spaceId: string }) {
+function FieldInput({
+  def,
+  value,
+  canRun,
+  inp,
+  onChange,
+}: {
+  def: FieldDefinition;
+  value: string;
+  canRun: boolean;
+  inp: React.CSSProperties;
+  onChange: (value: string) => void;
+}) {
+  if (!canRun) {
+    const shown = def.fieldType === 'boolean' && value ? (value === 'true' ? 'Yes' : 'No') : value;
+    return <div style={{ ...inp, border: 'none', padding: '7px 0' }}>{shown || 'Not set'}</div>;
+  }
+  if (def.fieldType === 'boolean') {
+    return (
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={{ ...inp, maxWidth: 160 }}>
+        <option value="">— not set —</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    );
+  }
+  return (
+    <input
+      type={def.fieldType === 'number' ? 'number' : def.fieldType === 'date' ? 'date' : 'text'}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={`Enter ${def.label.toLowerCase()}`}
+      style={inp}
+    />
+  );
+}
+
+function CustomFieldsTab({ partnerId, spaceId, canRun }: { partnerId: string; spaceId: string; canRun: boolean }) {
   const [defs, setDefs] = useState<FieldDefinition[]>([]);
   const [values, setValues] = useState<Record<string, string | null>>({});
   const [editing, setEditing] = useState<Record<string, string>>({});
@@ -80,9 +118,11 @@ function CustomFieldsTab({ partnerId, spaceId }: { partnerId: string; spaceId: s
       <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
         <div style={{ fontSize: 32, marginBottom: 12 }}>𝄜</div>
         <p style={{ margin: 0, fontWeight: 500 }}>No custom fields defined</p>
-        <p style={{ margin: '8px 0 0', fontSize: 13 }}>
-          Define custom fields in Settings → Custom Fields to track partner-specific data.
-        </p>
+        {canRun && (
+          <p style={{ margin: '8px 0 0', fontSize: 13 }}>
+            Define custom fields in Settings → Custom Fields to track partner-specific data.
+          </p>
+        )}
       </div>
     );
   }
@@ -127,25 +167,13 @@ function CustomFieldsTab({ partnerId, spaceId }: { partnerId: string; spaceId: s
               <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.7 }}>· {def.fieldType}</span>
             </label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              {def.fieldType === 'boolean' ? (
-                <select
-                  value={current}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, [def.id]: e.target.value }))}
-                  style={{ ...inp, maxWidth: 160 }}
-                >
-                  <option value="">— not set —</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              ) : (
-                <input
-                  type={def.fieldType === 'number' ? 'number' : def.fieldType === 'date' ? 'date' : 'text'}
-                  value={current}
-                  onChange={(e) => setEditing((prev) => ({ ...prev, [def.id]: e.target.value }))}
-                  placeholder={`Enter ${def.label.toLowerCase()}`}
-                  style={inp}
-                />
-              )}
+              <FieldInput
+                def={def}
+                value={current ?? ''}
+                canRun={canRun}
+                inp={inp}
+                onChange={(v) => setEditing((prev) => ({ ...prev, [def.id]: v }))}
+              />
               {isDirty && (
                 <button
                   onClick={() => saveField(def)}
@@ -381,7 +409,59 @@ function AddContactModal({
   );
 }
 
-function ContactsTab({ partnerId }: { partnerId: string }) {
+function ContactActions({
+  contact,
+  promoting,
+  deleting,
+  onPromote,
+  onDelete,
+}: {
+  contact: DesignatedContact;
+  promoting: boolean;
+  deleting: boolean;
+  onPromote: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: 6 }}>
+      {!contact.isPrimary && (
+        <button
+          onClick={onPromote}
+          disabled={promoting}
+          style={{
+            padding: '5px 12px',
+            border: '1px solid var(--color-border)',
+            borderRadius: 6,
+            background: 'var(--color-surface)',
+            fontSize: 12,
+            cursor: 'pointer',
+            opacity: promoting ? 0.7 : 1,
+          }}
+        >
+          {promoting ? '…' : 'Make primary'}
+        </button>
+      )}
+      <button
+        onClick={onDelete}
+        disabled={deleting}
+        style={{
+          padding: '5px 12px',
+          border: '1px solid #fca5a5',
+          borderRadius: 6,
+          background: '#fff5f5',
+          color: '#dc2626',
+          fontSize: 12,
+          cursor: 'pointer',
+          opacity: deleting ? 0.7 : 1,
+        }}
+      >
+        {deleting ? '…' : 'Remove'}
+      </button>
+    </div>
+  );
+}
+
+function ContactsTab({ partnerId, canRun }: { partnerId: string; canRun: boolean }) {
   const [contacts, setContacts] = useState<DesignatedContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -423,29 +503,33 @@ function ContactsTab({ partnerId }: { partnerId: string }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
-        <button
-          onClick={() => setShowModal(true)}
-          style={{
-            padding: '7px 16px',
-            background: '#C84000',
-            color: 'white',
-            border: 'none',
-            borderRadius: 6,
-            fontSize: 14,
-            cursor: 'pointer',
-          }}
-        >
-          Add contact
-        </button>
-      </div>
+      {canRun && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+          <button
+            onClick={() => setShowModal(true)}
+            style={{
+              padding: '7px 16px',
+              background: '#C84000',
+              color: 'white',
+              border: 'none',
+              borderRadius: 6,
+              fontSize: 14,
+              cursor: 'pointer',
+            }}
+          >
+            Add contact
+          </button>
+        </div>
+      )}
       {contacts.length === 0 ? (
         <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>👤</div>
           <p style={{ margin: 0, fontWeight: 500 }}>No designated contacts</p>
-          <p style={{ margin: '8px 0 0', fontSize: 13 }}>
-            Add contacts to specify who can confirm acknowledgments on behalf of this partner.
-          </p>
+          {canRun && (
+            <p style={{ margin: '8px 0 0', fontSize: 13 }}>
+              Add contacts to specify who can confirm acknowledgments on behalf of this partner.
+            </p>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -492,41 +576,15 @@ function ContactsTab({ partnerId }: { partnerId: string }) {
                     .join(' · ')}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {!c.isPrimary && (
-                  <button
-                    onClick={() => handleMakePrimary(c)}
-                    disabled={promoting === c.id}
-                    style={{
-                      padding: '5px 12px',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 6,
-                      background: 'var(--color-surface)',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      opacity: promoting === c.id ? 0.7 : 1,
-                    }}
-                  >
-                    {promoting === c.id ? '…' : 'Make primary'}
-                  </button>
-                )}
-                <button
-                  onClick={() => handleDelete(c.id)}
-                  disabled={deleting === c.id}
-                  style={{
-                    padding: '5px 12px',
-                    border: '1px solid #fca5a5',
-                    borderRadius: 6,
-                    background: '#fff5f5',
-                    color: '#dc2626',
-                    fontSize: 12,
-                    cursor: 'pointer',
-                    opacity: deleting === c.id ? 0.7 : 1,
-                  }}
-                >
-                  {deleting === c.id ? '…' : 'Remove'}
-                </button>
-              </div>
+              {canRun && (
+                <ContactActions
+                  contact={c}
+                  promoting={promoting === c.id}
+                  deleting={deleting === c.id}
+                  onPromote={() => handleMakePrimary(c)}
+                  onDelete={() => handleDelete(c.id)}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -558,6 +616,7 @@ export default function PartnerDetailPage() {
   const [tab, setTab] = useState<Tab>('overview');
   const [verifying, setVerifying] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState('');
+  const canRun = useCanRunSpace(spaceId);
 
   useEffect(() => {
     partnersApi
@@ -711,9 +770,11 @@ export default function PartnerDetailPage() {
         </div>
       )}
 
-      {tab === 'overview' && <PartnerLinks partner={partner} onPartner={(fn) => setPartner((p) => (p ? fn(p) : p))} />}
+      {tab === 'overview' && (
+        <PartnerLinks canRun={canRun} partner={partner} onPartner={(fn) => setPartner((p) => (p ? fn(p) : p))} />
+      )}
 
-      {tab === 'overview' && partner.contactEmail && (
+      {tab === 'overview' && canRun && partner.contactEmail && (
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
             onClick={handleVerifyContact}
@@ -737,8 +798,8 @@ export default function PartnerDetailPage() {
           )}
         </div>
       )}
-      {tab === 'custom-fields' && <CustomFieldsTab partnerId={partnerId} spaceId={spaceId} />}
-      {tab === 'contacts' && <ContactsTab partnerId={partnerId} />}
+      {tab === 'custom-fields' && <CustomFieldsTab partnerId={partnerId} spaceId={spaceId} canRun={canRun} />}
+      {tab === 'contacts' && <ContactsTab partnerId={partnerId} canRun={canRun} />}
     </PageContainer>
   );
 }

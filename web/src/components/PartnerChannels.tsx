@@ -6,9 +6,11 @@ import type { PartnerChannel } from '../lib/api';
 export default function PartnerChannels({
   channels,
   onUnlink,
+  readOnly = false,
 }: {
   channels: PartnerChannel[];
   onUnlink?: ((channelId: string) => void) | undefined;
+  readOnly?: boolean;
 }) {
   return (
     <section style={{ marginTop: 24 }}>
@@ -26,7 +28,9 @@ export default function PartnerChannels({
       </h2>
       {channels.length === 0 ? (
         <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: 0 }}>
-          No channels linked yet. Link a channel to see who you have messaged and how often.
+          {readOnly
+            ? 'No channels linked yet.'
+            : 'No channels linked yet. Link a channel to see who you have messaged and how often.'}
         </p>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>

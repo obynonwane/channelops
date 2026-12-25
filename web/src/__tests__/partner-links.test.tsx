@@ -39,7 +39,7 @@ beforeEach(() => {
 describe('PartnerLinks', () => {
   it("offers the partner's own Space's tags and saves a changed list", async () => {
     const onPartner = vi.fn();
-    render(<PartnerLinks partner={partner} onPartner={onPartner} />);
+    render(<PartnerLinks canRun partner={partner} onPartner={onPartner} />);
     await waitFor(() => expect(tags).toHaveBeenCalledWith('s1'));
     fireEvent.click(await screen.findByRole('button', { name: 'validators' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save tags' }));
@@ -49,7 +49,7 @@ describe('PartnerLinks', () => {
 
   it('shows a refusal when saving tags fails, and Cancel puts the saved tags back', async () => {
     update.mockRejectedValue(new Error('Could not save.'));
-    render(<PartnerLinks partner={partner} onPartner={vi.fn()} />);
+    render(<PartnerLinks canRun partner={partner} onPartner={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'validators' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save tags' }));
     await screen.findByText('Could not save.');
@@ -59,7 +59,7 @@ describe('PartnerLinks', () => {
 
   it('unlinks a channel and reloads the partner', async () => {
     const onPartner = vi.fn();
-    render(<PartnerLinks partner={partner} onPartner={onPartner} />);
+    render(<PartnerLinks canRun partner={partner} onPartner={onPartner} />);
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     await waitFor(() => expect(channelUpdate).toHaveBeenCalledWith('c1', { partnerId: null }));
     await waitFor(() => expect(get).toHaveBeenCalledWith('p1'));
@@ -68,7 +68,7 @@ describe('PartnerLinks', () => {
 
   it('says so in plain words when unlinking is refused', async () => {
     channelUpdate.mockRejectedValue(new Error('You do not have access to change this channel.'));
-    render(<PartnerLinks partner={partner} onPartner={vi.fn()} />);
+    render(<PartnerLinks canRun partner={partner} onPartner={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     await screen.findByText('You do not have access to change this channel.');
   });
