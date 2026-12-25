@@ -810,7 +810,10 @@ adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), a
 
   const newTrialEnd = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
-  const updated = await updateOrgForStaff(db, orgId, { trialEndsAt: newTrialEnd });
+  const updated = await updateOrgForStaff(db, orgId, {
+    trialEndsAt: newTrialEnd,
+    plan: current.plan === 'seat' ? 'seat' : 'trial',
+  });
 
   await recordTrialEvent(db, {
     orgId,
@@ -828,7 +831,7 @@ adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), a
     targetId: orgId,
     targetName: current.name,
     beforeState: { trialEndsAt: current.trialEndsAt, plan: current.plan },
-    afterState: { trialEndsAt: newTrialEnd, plan: 'trial', daysAdded: days },
+    afterState: { trialEndsAt: newTrialEnd, plan: updated?.plan, daysAdded: days },
     reason,
   });
 

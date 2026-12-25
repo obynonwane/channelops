@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { orgs, users, trialEvents, adminAuditLog } from '../db/index.js';
-import { eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
@@ -172,11 +172,11 @@ describe('trials', () => {
     expect(saved?.plan).toBe('growth');
   });
 
-  it('lets only a super admin reset a trial, leaving the plan as it is', async () => {
+  it('lets only a super admin reset a trial, putting the organisation back on the trial plan', async () => {
     const org = await makeOrg('reset', { plan: 'pro' });
     expect((await asSupport('POST', `/admin/orgs/${org.id}/trial/reset`, { reason: 'x' })).status).toBe(403);
     const res = await asSuper('POST', `/admin/orgs/${org.id}/trial/reset`, { days: 7, reason: 'restart' });
-    expect(((await res.json()) as { org: { plan: string } }).org.plan).toBe('pro');
+    expect(((await res.json()) as { org: { plan: string } }).org.plan).toBe('trial');
     const events = await getDb().query.trialEvents.findMany({ where: eq(trialEvents.orgId, org.id) });
     expect(events).toEqual([expect.objectContaining({ eventType: 'reset', daysAdded: 7, actorRole: 'superadmin' })]);
     expect((await asSuper('POST', `/admin/orgs/${randomUUID()}/trial/reset`, { reason: 'x' })).status).toBe(404);
@@ -188,6 +188,11 @@ describe('trials', () => {
     expect(res.status).toBe(200);
     const saved = await getDb().query.orgs.findFirst({ where: eq(orgs.id, org.id) });
     expect(saved?.plan).toBe('seat');
+    expect(saved?.trialEndsAt && saved.trialEndsAt.getTime() > Date.now() + 6 * 86_400_000).toBe(true);
+    const audit = await getDb().query.adminAuditLog.findFirst({
+      where: and(eq(adminAuditLog.targetId, org.id), eq(adminAuditLog.action, 'trial.reset')),
+    });
+    expect((audit?.afterState as { plan: string }).plan).toBe('seat');
   });
 
   it('pauses and resumes a trial, refusing a repeat of either', async () => {
