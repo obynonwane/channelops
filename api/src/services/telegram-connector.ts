@@ -267,7 +267,7 @@ export async function handleMyChatMember(
   // Adding the bot proves nothing about who added it, so a chat is linked only by /start or /connect with an invite code.
   await sendBotMessage(
     chatId,
-    `The ChannelOps bot is here. If you added it with the link from ChannelOps, this group links in a few seconds. If not, ${ADD_A_GROUP_STEPS}`,
+    `The ChannelOps bot is here. If you added it with the link from ChannelOps, this group links in a few seconds. If not, link it by hand. ${ADD_A_GROUP_STEPS}`,
   );
   return null;
 }
