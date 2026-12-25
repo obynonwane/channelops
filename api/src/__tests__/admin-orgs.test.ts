@@ -161,6 +161,15 @@ describe('trials', () => {
     const res = await asSupport('POST', `/admin/orgs/${org.id}/trial/extend`, { days: 5, reason: 'goodwill' });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { org: { plan: string } }).org.plan).toBe('seat');
+    const saved = await getDb().query.orgs.findFirst({ where: eq(orgs.id, org.id) });
+    expect(saved?.plan).toBe('seat');
+  });
+
+  it('keeps an organisation on an older paid plan when its trial is extended', async () => {
+    const org = await makeOrg('extend-growth', { plan: 'growth' });
+    await asSupport('POST', `/admin/orgs/${org.id}/trial/extend`, { days: 5, reason: 'goodwill' });
+    const saved = await getDb().query.orgs.findFirst({ where: eq(orgs.id, org.id) });
+    expect(saved?.plan).toBe('growth');
   });
 
   it('lets only a super admin reset a trial, putting the organisation back on the trial plan', async () => {
