@@ -29,8 +29,8 @@ export const audiencesPage = (db: DbOrTx, orgId: string, page: Page, scope: Spac
 export const templatesPage = (db: Db, orgId: string, userId: string, page: Page, scope: SpaceScope) =>
   readPage(page, 'text', (p) => listVisibleAnnouncementTemplatesPage(db, orgId, userId, p, scope));
 
-export const campaignsPage = (db: Db, orgId: string, spaceId: string | undefined, page: Page) =>
-  readPage(page, 'time', (p) => listCampaignsPage(db, orgId, spaceId, p));
+export const campaignsPage = (db: Db, orgId: string, scope: SpaceScope, page: Page) =>
+  readPage(page, 'time', (p) => listCampaignsPage(db, orgId, scope, p));
 
 export const announcementsWithoutCampaignPage = (db: Db, orgId: string, spaceId: string, page: Page) =>
   readPage(page, 'time', (p) => listAnnouncementsWithoutCampaign(db, orgId, spaceId, p));

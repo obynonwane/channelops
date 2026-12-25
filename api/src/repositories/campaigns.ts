@@ -2,6 +2,8 @@ import { and, asc, count, desc, eq, inArray, ne, notExists, sql } from 'drizzle-
 import { announcements, campaignAnnouncements, campaigns } from '../db/schema.js';
 import type { Db } from '../db/index.js';
 import { firstPageTotal, type PageCursor } from '../lib/paging.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { spaceInScope } from './space-channels.js';
 
 export type CampaignChanges = {
   name?: string | undefined;
@@ -9,16 +11,14 @@ export type CampaignChanges = {
   status?: 'draft' | 'active' | 'completed' | 'archived' | undefined;
 };
 
-/** One keyset page of campaigns, oldest first; the total is counted on the first page only. */
+/** One keyset page of campaigns in the scope's Spaces, oldest first; the total is counted on the first page only. */
 export async function listCampaignsPage(
   db: Db,
   orgId: string,
-  spaceId: string | undefined,
+  scope: SpaceScope,
   page: { limit: number; after?: PageCursor | undefined },
 ) {
-  const matching = spaceId
-    ? and(eq(campaigns.orgId, orgId), eq(campaigns.spaceId, spaceId))
-    : eq(campaigns.orgId, orgId);
+  const matching = and(eq(campaigns.orgId, orgId), spaceInScope(campaigns.spaceId, scope));
   const after = page.after
     ? sql`(${campaigns.createdAt}, ${campaigns.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
     : undefined;

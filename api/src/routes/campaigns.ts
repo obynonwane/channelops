@@ -4,9 +4,11 @@ import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { callerOf, canOperateSpace, canSeeSpace, resolveSpaceScope } from '../lib/space-access.js';
 import { logActivity } from '../services/activity.js';
 import { announcementsWithoutCampaignPage, campaignsPage } from '../services/small-lists.js';
 import { CAMPAIGN_OTHER_SPACE } from '../services/campaign-links.js';
+import type { Context } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import {
@@ -21,6 +23,25 @@ import {
 } from '../repositories/campaigns.js';
 export const campaignsRoute = new Hono<HonoEnv>();
 campaignsRoute.use(orgContext);
+
+const NOT_OPERATOR = { error: 'You need to be an operator in this space to do this.' };
+
+/**
+ * The campaign, once the caller may see its Space (otherwise "not found") and, for a change, may operate it (otherwise
+ * "forbidden"). Returns the response to send when they may not.
+ */
+async function campaignFor(c: Context<HonoEnv>, id: string, change: boolean) {
+  const db = getDb();
+  const caller = callerOf(c);
+  const campaign = await getCampaign(db, caller.orgId, id);
+  if (!campaign || !(await canSeeSpace(db, caller, campaign.spaceId))) {
+    return { response: c.json({ error: 'Not found' }, 404) };
+  }
+  if (change && !(await canOperateSpace(db, caller.userId, caller.orgRole, campaign.spaceId))) {
+    return { response: c.json(NOT_OPERATOR, 403) };
+  }
+  return { campaign };
+}
 
 const createSchema = z.object({
   name: z.string().min(1).max(200),
@@ -42,7 +63,10 @@ const addAnnouncementSchema = z.object({
 // GET /api/campaigns?spaceId=
 campaignsRoute.get('/', zValidator('query', pageQuery.extend({ spaceId: z.string().uuid().optional() })), async (c) => {
   const { spaceId, ...paging } = c.req.valid('query');
-  const page = await campaignsPage(getDb(), c.get('orgId'), spaceId, paging);
+  const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+  const page = await campaignsPage(db, c.get('orgId'), scope, paging);
   if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
   const { items, ...rest } = page;
   return c.json({ campaigns: items, ...rest });
@@ -54,6 +78,9 @@ campaignsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const userId = c.get('userId');
   const { name, description, spaceId } = c.req.valid('json');
   const db = getDb();
+  const caller = callerOf(c);
+  if (!(await canSeeSpace(db, caller, spaceId))) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canOperateSpace(db, userId, caller.orgRole, spaceId))) return c.json(NOT_OPERATOR, 403);
 
   const campaign = await createCampaign(db, {
     orgId,
@@ -80,8 +107,9 @@ campaignsRoute.get('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const campaign = await getCampaign(db, orgId, id);
-  if (!campaign) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, id, false);
+  if ('response' in found) return found.response;
+  const campaign = found.campaign;
 
   const [items, totals] = await Promise.all([listCampaignAnnouncements(db, orgId, id), campaignTotals(db, orgId, id)]);
   return c.json({ campaign, announcements: items, totals });
@@ -91,8 +119,9 @@ campaignsRoute.get('/:id', async (c) => {
 campaignsRoute.get('/:id/available-announcements', zValidator('query', pageQuery), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const campaign = await getCampaign(db, orgId, c.req.param('id'));
-  if (!campaign) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, c.req.param('id'), false);
+  if ('response' in found) return found.response;
+  const campaign = found.campaign;
   const page = await announcementsWithoutCampaignPage(db, orgId, campaign.spaceId, c.req.valid('query'));
   if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
   const { items, ...rest } = page;
@@ -107,8 +136,9 @@ campaignsRoute.put('/:id', zValidator('json', updateSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getCampaign(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, id, true);
+  if ('response' in found) return found.response;
+  const existing = found.campaign;
 
   const updated = await updateCampaign(db, orgId, id, body);
   await logActivity(db, {
@@ -130,8 +160,9 @@ campaignsRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const existing = await getCampaign(db, orgId, id);
-  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, id, true);
+  if ('response' in found) return found.response;
+  const existing = found.campaign;
 
   await deleteCampaign(db, orgId, id);
   await logActivity(db, {
@@ -153,8 +184,9 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
   const { announcementId, sendOrder } = c.req.valid('json');
   const db = getDb();
 
-  const campaign = await getCampaign(db, orgId, campaignId);
-  if (!campaign) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, campaignId, true);
+  if ('response' in found) return found.response;
+  const campaign = found.campaign;
 
   const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
@@ -172,8 +204,8 @@ campaignsRoute.delete('/:id/announcements/:annId', async (c) => {
   const annId = c.req.param('annId');
   const db = getDb();
 
-  const campaign = await getCampaign(db, orgId, campaignId);
-  if (!campaign) return c.json({ error: 'Not found' }, 404);
+  const found = await campaignFor(c, campaignId, true);
+  if ('response' in found) return found.response;
 
   await removeCampaignAnnouncement(db, campaignId, annId);
   return c.json({ ok: true });

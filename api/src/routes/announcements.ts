@@ -45,9 +45,11 @@ import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can
 import { findEmailDomainById } from '../repositories/org-email-domains.js';
 import {
   callerOf,
+  type Caller,
   canApproveInSpace,
   canDraftInSpace,
   canManageSpace,
+  canSeeSpace,
   canOperateSpace,
   resolveSpaceScope,
 } from '../lib/space-access.js';
@@ -119,6 +121,20 @@ const createSchema = z.object({
   viaConnections: viaSchema.optional(),
 });
 
+async function callerRefusal(
+  db: ReturnType<typeof getDb>,
+  drafter: Caller,
+  choice: { spaceId: string; campaignId?: string | null | undefined },
+) {
+  if (!(await canSeeSpace(db, drafter, choice.spaceId))) return { error: 'Space not found', status: 404 as const };
+  if (!(await canDraftInSpace(db, drafter.userId, drafter.orgRole, choice.spaceId))) {
+    return { error: NOT_DRAFTER.error, status: 403 as const };
+  }
+  if (choice.campaignId === undefined) return null;
+  const mayLink = await canOperateSpace(db, drafter.userId, drafter.orgRole, choice.spaceId);
+  return mayLink ? null : { error: NOT_OPERATOR.error, status: 403 as const };
+}
+
 async function draftRefusal(
   db: ReturnType<typeof getDb>,
   orgId: string,
@@ -128,8 +144,11 @@ async function draftRefusal(
     viaConnections?: Record<string, string> | undefined;
     attachmentUrls?: string[] | undefined;
     keepAttachments?: string[] | null | undefined;
+    drafter: Caller;
   },
 ) {
+  const refusedCaller = await callerRefusal(db, choice.drafter, choice);
+  if (refusedCaller) return refusedCaller;
   if (hasForeignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
     return { error: FOREIGN_ATTACHMENT_MESSAGE, status: 400 as const };
   }
@@ -146,7 +165,13 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     c.req.valid('json');
   const db = getDb();
 
-  const refused = await draftRefusal(db, orgId, { spaceId, campaignId, viaConnections, attachmentUrls });
+  const refused = await draftRefusal(db, orgId, {
+    spaceId,
+    campaignId,
+    viaConnections,
+    attachmentUrls,
+    drafter: callerOf(c),
+  });
   if (refused) return c.json({ error: refused.error }, refused.status);
 
   try {
@@ -287,6 +312,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     spaceId: announcement.spaceId,
     ...body,
     keepAttachments: announcement.attachmentUrls,
+    drafter: callerOf(c),
   });
   if (wrong) return c.json({ error: wrong.error }, wrong.status);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
