@@ -42,6 +42,11 @@ const db = {
 const partnersPage = vi.fn();
 vi.mock('../services/partner-list.js', () => ({ partnersPage: (...args: unknown[]) => partnersPage(...args) }));
 vi.mock('../database.js', () => ({ getDb: () => db }));
+vi.mock('../lib/space-access.js', () => ({
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' }),
+  canSeeSpace: async () => true,
+  canOperateSpace: async () => true,
+}));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');

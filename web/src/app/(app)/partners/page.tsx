@@ -12,6 +12,7 @@ import { WhatIsThis } from '../../../components/WhatIsThis';
 import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
+import { useCanRunActiveSpace } from '../../../lib/use-can-run-space';
 import { useDebounced } from '../../../lib/use-debounced';
 
 function ImportCsvModal({
@@ -621,7 +622,7 @@ function AddPartnerModal({
   );
 }
 
-function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Partner) => void }) {
+function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove?: ((p: Partner) => void) | undefined }) {
   const initials = partner.name
     .split(' ')
     .map((w) => w[0])
@@ -761,31 +762,33 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
         </p>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove(partner);
-          }}
-          style={{
-            fontSize: 11,
-            color: '#DC2626',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: '2px 4px',
-            borderRadius: 4,
-          }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.background = 'rgba(220,38,38,0.08)';
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.background = 'none';
-          }}
-        >
-          Remove
-        </button>
-      </div>
+      {onRemove && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove(partner);
+            }}
+            style={{
+              fontSize: 11,
+              color: '#DC2626',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '2px 4px',
+              borderRadius: 4,
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.background = 'rgba(220,38,38,0.08)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.background = 'none';
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -793,6 +796,7 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
 export default function PartnersPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const canRun = useCanRunActiveSpace();
   const [search, setSearch] = useState('');
   const [engagementFilter, setEngagementFilter] = useState<'all' | 'active' | 'at_risk' | 'inactive'>('all');
   const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
@@ -833,26 +837,28 @@ export default function PartnersPage() {
           title="Partners"
           optional
           action={
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={() => setShowImport(true)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 7,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  background: 'none',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Import CSV
-              </button>
-              <button onClick={() => setShowAdd(true)} className="btn btn-primary">
-                + Add partner
-              </button>
-            </div>
+            canRun && (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={() => setShowImport(true)}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 7,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    background: 'none',
+                    border: '1px solid var(--color-border)',
+                    color: 'var(--color-text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Import CSV
+                </button>
+                <button onClick={() => setShowAdd(true)} className="btn btn-primary">
+                  + Add partner
+                </button>
+              </div>
+            )
           }
         />
         <WhatIsThis line="A partner is a company or person you work with. Link their channels to them to see who you have messaged and how often.">
@@ -981,23 +987,29 @@ export default function PartnersPage() {
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
             }
-            message="No partners yet. Add your first partner to group their channels together."
+            message={
+              canRun
+                ? 'No partners yet. Add your first partner to group their channels together.'
+                : 'No partners yet. An operator of this Space can add them.'
+            }
             action={
-              <button
-                onClick={() => setShowAdd(true)}
-                style={{
-                  padding: '9px 18px',
-                  borderRadius: 8,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  background: '#C84000',
-                  border: 'none',
-                  color: '#fff',
-                  cursor: 'pointer',
-                }}
-              >
-                + Add partner
-              </button>
+              canRun && (
+                <button
+                  onClick={() => setShowAdd(true)}
+                  style={{
+                    padding: '9px 18px',
+                    borderRadius: 8,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: '#C84000',
+                    border: 'none',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Add partner
+                </button>
+              )
             }
           />
         ) : rows.length === 0 ? (
@@ -1013,7 +1025,7 @@ export default function PartnersPage() {
             }}
           >
             {rows.map((p) => (
-              <PartnerCard key={p.id} partner={p} onRemove={setRemoveTarget} />
+              <PartnerCard key={p.id} partner={p} onRemove={canRun ? setRemoveTarget : undefined} />
             ))}
           </div>
         )}

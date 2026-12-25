@@ -6,7 +6,8 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { getSpace } from '../repositories/spaces.js';
-import { canSeeSpace } from '../lib/space-access.js';
+import { callerOf, canOperateSpace, canSeeSpace } from '../lib/space-access.js';
+import { partnerFor } from '../lib/partner-access.js';
 import {
   countPartnerSendsSince,
   createPartner,
@@ -91,8 +92,9 @@ partnersRoute.get('/', zValidator('query', listQuery), async (c) => {
   const { spaceId, limit, cursor, ...filter } = c.req.valid('query');
   if (!spaceId) return c.json({ error: 'spaceId query param is required' }, 400);
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canSeeSpace(db, callerOf(c), spaceId)) || !(await getSpace(db, spaceId, orgId))) {
+    return c.json({ error: 'Space not found' }, 404);
+  }
 
   try {
     const page = await partnersPage(db, orgId, spaceId, filter, { limit, cursor });
@@ -147,7 +149,9 @@ partnersRoute.get('/:id', async (c) => {
   try {
     const partner = await getVisiblePartner(db, orgId, partnerId);
 
-    if (!partner) return c.json({ error: 'Partner not found' }, 404);
+    if (!partner || !(await canSeeSpace(db, callerOf(c), partner.spaceId))) {
+      return c.json({ error: 'Partner not found' }, 404);
+    }
 
     const partnerChannels = await listPartnerChannelsWithHealth(db, orgId, partnerId);
 
@@ -185,9 +189,11 @@ partnersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  // Verify space belongs to this org
   const space = await getSpace(db, body.spaceId, orgId);
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  const caller = callerOf(c);
+  if (!space || !(await canSeeSpace(db, caller, body.spaceId))) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, body.spaceId)))
+    return c.json({ error: 'You need to be an operator in this space to do this.' }, 403);
 
   try {
     const userId = c.get('userId');
@@ -226,8 +232,9 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getPartner(db, orgId, partnerId);
-  if (!existing) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const existing = found.partner;
 
   const existingMeta = (existing.meta ?? {}) as Record<string, unknown>;
   const newMeta = {
@@ -260,8 +267,9 @@ partnersRoute.get('/:id/frequency', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await getPartner(db, orgId, partnerId);
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, false);
+  if (found.response) return found.response;
+  const partner = found.partner;
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const sends = await countPartnerSendsSince(db, orgId, partnerId, sevenDaysAgo);
@@ -275,8 +283,9 @@ partnersRoute.get('/:id/portal-token', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await getPartner(db, orgId, partnerId);
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const partner = found.partner;
 
   const existing = await getPartnerPortalToken(db, orgId, partnerId);
 
@@ -305,8 +314,9 @@ partnersRoute.post('/:id/portal-token/regenerate', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await getPartner(db, orgId, partnerId);
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const partner = found.partner;
 
   const newToken = randomBytes(32).toString('hex');
 
@@ -324,8 +334,9 @@ partnersRoute.delete('/:id', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const existing = await getPartner(db, orgId, partnerId);
-  if (!existing) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const existing = found.partner;
 
   const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
   if (partnerChannels.length > 0) {
@@ -359,8 +370,9 @@ partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async (c) =>
   const { sendFarewell } = c.req.valid('json');
   const db = getDb();
 
-  const partner = await getPartner(db, orgId, partnerId);
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const partner = found.partner;
 
   const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
 
@@ -393,8 +405,9 @@ partnersRoute.post('/:id/verify-contact', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await getPartner(db, orgId, partnerId);
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  const found = await partnerFor(c, partnerId, true);
+  if (found.response) return found.response;
+  const partner = found.partner;
 
   // Find the preferred channel or first active channel for this partner
   const partnerChannels = await listPartnerChannels(db, orgId, partnerId);

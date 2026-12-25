@@ -28,6 +28,11 @@ vi.mock('../db/index.js', () => ({
   spaces: {},
 }));
 
+vi.mock('../lib/space-access.js', () => ({
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' }),
+  canSeeSpace: async () => true,
+  canOperateSpace: async () => true,
+}));
 vi.mock('../database.js', () => ({
   getDb: vi.fn(() => ({
     select: mockSelect,

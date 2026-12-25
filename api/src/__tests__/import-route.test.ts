@@ -5,6 +5,11 @@ import { chain } from './helpers/db-chain.js';
 const select = vi.fn();
 const insert = vi.fn();
 const spaceFindFirst = vi.fn();
+vi.mock('../lib/space-access.js', () => ({
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' }),
+  canSeeSpace: async () => true,
+  canOperateSpace: async () => true,
+}));
 vi.mock('../database.js', () => ({
   getDb: () => ({ select, insert, query: { spaces: { findFirst: spaceFindFirst } } }),
 }));

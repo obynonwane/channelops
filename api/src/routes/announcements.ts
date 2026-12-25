@@ -362,6 +362,8 @@ announcementsRoute.post('/:id/format', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
 
   try {
     const result = await formatAnnouncement(db, id, orgId);
@@ -375,7 +377,9 @@ announcementsRoute.post('/:id/format', async (c) => {
 async function draftingAnnouncement(c: Context<HonoEnv>) {
   const db = getDb();
   const announcement = await getAnnouncement(db, c.req.param('id') ?? '', c.get('orgId'));
-  if (!announcement) return { response: c.json({ error: 'Not found' }, 404) };
+  if (!announcement || !(await canSeeSpace(db, callerOf(c), announcement.spaceId))) {
+    return { response: c.json({ error: 'Not found' }, 404) };
+  }
   if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
     return { response: c.json(NOT_DRAFTER, 403) };
   }
@@ -835,7 +839,9 @@ announcementsRoute.get('/:id/versions', async (c) => {
 
   try {
     const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    if (!announcement || !(await canSeeSpace(db, callerOf(c), announcement.spaceId))) {
+      return c.json({ error: 'Not found' }, 404);
+    }
 
     const versions = await listVersions(db, orgId, id);
 
@@ -857,8 +863,9 @@ announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), 
   const { saveType } = c.req.valid('json');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
+  const { announcement } = found;
 
   const version = await saveVersion(db, orgId, {
     announcementId: id,
@@ -877,8 +884,9 @@ announcementsRoute.post('/:id/versions/:version/restore', async (c) => {
   const versionNum = parseInt(c.req.param('version'), 10);
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const found = await draftingAnnouncement(c);
+  if (found.response) return found.response;
+  const { announcement } = found;
   if (announcement.status !== 'draft') {
     return c.json({ error: 'Can only restore on draft announcements' }, 400);
   }
