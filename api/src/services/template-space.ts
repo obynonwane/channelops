@@ -1,5 +1,12 @@
 import type { Db } from '../db/index.js';
-import { canDraftInSpace, canSeeSpace, isOrgAdmin, resolveAddSpace, type Caller } from '../lib/space-access.js';
+import {
+  canDraftInAnySpace,
+  canDraftInSpace,
+  canSeeSpace,
+  isOrgAdmin,
+  resolveAddSpace,
+  type Caller,
+} from '../lib/space-access.js';
 
 type Choice = { shared?: boolean | undefined; spaceId?: string | undefined };
 export type TemplateSpace =
@@ -34,9 +41,13 @@ export async function templateSeen(db: Db, caller: Caller, template: { spaceId: 
   return template.spaceId === null || (await canSeeSpace(db, caller, template.spaceId));
 }
 
-/** A template of a Space is changed by someone who may draft in it; a shared one by its author, as before. */
+/**
+ * A template of a Space is changed by someone who may draft in it. A shared one is changed by anyone who may draft in some
+ * Space, so a Viewer who can read it cannot change it for every Space.
+ */
 export async function templateEditable(db: Db, caller: Caller, template: { spaceId: string | null }): Promise<boolean> {
-  return template.spaceId === null || (await canDraftInSpace(db, caller.userId, caller.orgRole, template.spaceId));
+  if (template.spaceId === null) return canDraftInAnySpace(db, caller.userId, caller.orgRole);
+  return canDraftInSpace(db, caller.userId, caller.orgRole, template.spaceId);
 }
 
 type Stored = { spaceId: string | null; visibility: string };
