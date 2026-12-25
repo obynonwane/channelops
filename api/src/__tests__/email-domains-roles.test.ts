@@ -73,16 +73,25 @@ describe('email domains: who sees and changes them', () => {
     expect(verified?.['dnsRecords']).toBeTruthy();
   });
 
-  it('shows a Space Admin only domain names and status, with no provider ids or DNS records', async () => {
+  it('shows a Space Admin only names, status and from fields, with no provider ids or DNS records', async () => {
     const res = await adminA.call('GET', '/api/email-domains');
     expect(res.status).toBe(200);
     const body = (await res.json()) as Listed;
     const verified = body.domains.find((d) => d['id'] === verifiedId);
-    expect(verified).toEqual({ id: verifiedId, domain: 'verified.example.com', status: 'verified', isPrimary: true });
+    expect(verified).toEqual({
+      id: verifiedId,
+      domain: 'verified.example.com',
+      status: 'verified',
+      isPrimary: true,
+      fromName: '',
+      fromAddress: '',
+    });
   });
 
-  it('keeps domains from people who are not Space Admins', async () => {
-    expect((await operatorA.call('GET', '/api/email-domains')).status).toBe(403);
+  it('shows any member the same names-only list, so the composer can show the sender', async () => {
+    const body = (await (await operatorA.call('GET', '/api/email-domains')).json()) as Listed;
+    expect(body.domains.map((d) => d['domain']).sort()).toEqual(['pending.example.com', 'verified.example.com']);
+    expect(body.domains.every((d) => !('resendDomainId' in d) && !('dnsRecords' in d))).toBe(true);
   });
 
   it('lets only an Org Owner or Org Admin add, verify, change or remove a domain', async () => {
@@ -114,6 +123,27 @@ describe('a Space chooses its sender domain', () => {
 
   it('refuses a Space Admin changing another Space’s sender', async () => {
     const res = await adminA.call('PATCH', `/api/spaces/${spaceB}/email-sender`, { emailDomainId: verifiedId });
-    expect([403, 404]).toContain(res.status);
+    expect(res.status).toBe(403);
+  });
+
+  it('keeps a Space on its current domain when it later stops being verified, so the from name can still change', async () => {
+    await getDb().update(orgEmailDomains).set({ status: 'failed' }).where(eq(orgEmailDomains.id, verifiedId));
+    const res = await adminA.call('PATCH', `/api/spaces/${owner.spaceId}/email-sender`, {
+      emailDomainId: verifiedId,
+      emailFromName: 'Sales team',
+    });
+    expect(res.status).toBe(200);
+    await getDb().update(orgEmailDomains).set({ status: 'verified' }).where(eq(orgEmailDomains.id, verifiedId));
+  });
+
+  it('refuses a from address that is not a plain local part', async () => {
+    for (const bad of ['x@evil', 'a b', 'ceo\n']) {
+      const res = await adminA.call('PATCH', `/api/spaces/${owner.spaceId}/email-sender`, { emailFromAddress: bad });
+      expect(res.status, bad).toBe(400);
+    }
+  });
+
+  it('shows an Org Owner’s writes still work: an Org Owner may remove a domain', async () => {
+    expect((await owner.call('DELETE', `/api/email-domains/${pendingId}`)).status).toBe(200);
   });
 });

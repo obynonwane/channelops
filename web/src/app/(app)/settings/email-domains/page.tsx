@@ -55,8 +55,8 @@ function DnsRecordsPanel({ id, onClose }: { id: string; onClose: () => void }) {
     try {
       const d = await api.dns(id);
       setData(d);
-    } catch {
-      setMsg('Failed to load DNS records');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Failed to load DNS records');
     }
     setLoading(false);
   };
@@ -72,8 +72,8 @@ function DnsRecordsPanel({ id, onClose }: { id: string; onClose: () => void }) {
       const d = await api.verify(id);
       setMsg(d.verified ? 'Domain verified!' : 'Not verified yet — DNS may still be propagating.');
       void load();
-    } catch {
-      setMsg('Verification check failed');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Verification check failed');
     }
     setVerifying(false);
   };
@@ -213,8 +213,8 @@ function EditDomainPanel({
       await api.update(domain.id, { fromName, fromAddress });
       onSave();
       onClose();
-    } catch {
-      setMsg('Failed to save');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Failed to save');
     }
     setSaving(false);
   };
@@ -324,8 +324,8 @@ export default function EmailDomainsPage() {
     try {
       const d = await api.list();
       setDomains(d.domains);
-    } catch {
-      /* silent */
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : 'Could not load email domains.');
     }
     setLoading(false);
   };
@@ -353,8 +353,8 @@ export default function EmailDomainsPage() {
     try {
       await api.update(id, { isPrimary: true });
       await load();
-    } catch {
-      /* silent */
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : 'Could not change the primary domain.');
     }
   };
 
@@ -363,8 +363,8 @@ export default function EmailDomainsPage() {
     try {
       await api.remove(id);
       await load();
-    } catch {
-      /* silent */
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : 'Could not remove the domain.');
     }
     setRemoving(null);
   };

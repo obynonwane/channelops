@@ -94,12 +94,6 @@ export async function canSendInAnySpace(db: Db, userId: string, orgRole: string 
   return memberships.some((m) => OPERATOR_ROLES.has(m.role));
 }
 
-/** Space Admins of at least one Space, and Org Owners and Org Admins. */
-export async function isAdminOfAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
-  if (isOrgAdmin(orgRole)) return true;
-  return (await listUserSpaceIds(db, userId)).some((m) => m.role === 'space_admin');
-}
-
 export type Caller = { orgId: string; userId: string; orgRole: string | null | undefined };
 
 export const callerOf = (c: Context<HonoEnv>): Caller => ({

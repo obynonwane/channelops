@@ -511,7 +511,10 @@ spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), 
 
 const emailSenderSchema = z.object({
   emailDomainId: z.string().uuid().nullable().optional(),
-  emailFromAddress: z.string().max(80).optional(),
+  emailFromAddress: z
+    .string()
+    .regex(/^[a-z0-9._+-]{0,64}$/i, 'Use letters, numbers and . _ + - only')
+    .optional(),
   emailFromName: z.string().max(80).optional(),
 });
 
@@ -528,7 +531,7 @@ spacesRoute.patch(
     const space = await getSpace(db, id, orgId);
     if (!space) return c.json({ error: 'Not found' }, 404);
 
-    const refused = await senderDomainError(db, orgId, body.emailDomainId);
+    const refused = await senderDomainError(db, orgId, body.emailDomainId, space.emailDomainId);
     if (refused) return c.json({ error: refused.error }, refused.status);
 
     const updates: SpaceChanges = {};

@@ -2269,16 +2269,16 @@ export const aiCompose = {
 
 export type EmailDomain = {
   id: string;
-  orgId: string;
+  orgId?: string;
   domain: string;
-  resendDomainId: string | null;
+  resendDomainId?: string | null;
   status: string;
   fromName: string;
   fromAddress: string;
-  dnsRecords: DnsRecord[] | null;
+  dnsRecords?: DnsRecord[] | null;
   isPrimary: boolean;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export const emailDomains = {
