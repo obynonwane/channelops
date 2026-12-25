@@ -1,5 +1,5 @@
 import type { Db } from '../db/index.js';
-import { canOperateSpace, canSendInAnySpace, isOrgAdmin } from '../lib/space-access.js';
+import { canOperateSpace, canSeeSpace, canSendInAnySpace, isOrgAdmin, type Caller } from '../lib/space-access.js';
 import { listChannelSpaceIds } from '../repositories/channels.js';
 import { getPartner } from '../repositories/partners.js';
 
@@ -14,6 +14,17 @@ export async function canChangeChannelSetting(
   if (spaceIds.length === 0) return canSendInAnySpace(db, caller.userId, caller.orgRole);
   for (const spaceId of spaceIds) {
     if (await canOperateSpace(db, caller.userId, caller.orgRole, spaceId)) return true;
+  }
+  return false;
+}
+
+/** Who may read a channel: anyone who can see a Space it is in, or anyone who can send when it is in none. */
+export async function canSeeChannel(db: Db, caller: Caller, channelId: string): Promise<boolean> {
+  if (isOrgAdmin(caller.orgRole)) return true;
+  const spaceIds = await listChannelSpaceIds(db, channelId);
+  if (spaceIds.length === 0) return canSendInAnySpace(db, caller.userId, caller.orgRole);
+  for (const spaceId of spaceIds) {
+    if (await canSeeSpace(db, caller, spaceId)) return true;
   }
   return false;
 }
