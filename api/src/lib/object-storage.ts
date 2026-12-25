@@ -32,20 +32,19 @@ export function publicUrlFor(key: string): string {
   return `https://${process.env['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com/${process.env['R2_BUCKET_NAME']}/${key}`;
 }
 
-function storageBase(): string | null {
+function orgStorageBase(orgId: string): string | null {
   if (!storageConfigured()) return null;
-  const base = publicUrlFor('');
   try {
-    const parsed = new URL(base);
+    const parsed = new URL(publicUrlFor(`attachments/${orgId}/`));
     return parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
     return null;
   }
 }
 
-/** True only for an https address inside the configured file storage. */
-export function isStorageUrl(raw: string): boolean {
-  const base = storageBase();
+/** True only for an https address inside this organisation's own upload folder in the file storage. */
+export function isOrgStorageUrl(raw: string, orgId: string): boolean {
+  const base = orgStorageBase(orgId);
   if (!base) return false;
   try {
     const url = new URL(raw);

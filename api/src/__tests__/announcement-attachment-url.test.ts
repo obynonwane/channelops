@@ -5,7 +5,7 @@ import { getDb } from '../database.js';
 import { announcements, audiences } from '../db/index.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
-const STORAGE = 'https://files.channelops.test/attachments';
+const HOST = 'https://files.channelops.test';
 
 let org: TestOrg;
 
@@ -22,7 +22,7 @@ beforeAll(async () => {
   vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
   vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
   vi.stubEnv('R2_BUCKET_NAME', 'bucket');
-  vi.stubEnv('R2_PUBLIC_URL', STORAGE);
+  vi.stubEnv('R2_PUBLIC_URL', HOST);
   org = await signUpTestOrg('attach-url');
 }, 60_000);
 
@@ -33,30 +33,45 @@ afterAll(async () => {
   await removeTestOrg(org);
 }, 60_000);
 
-const refused = [
+const refused = (orgId: string) => [
   'https://evil.example/a.pdf',
   'file:///etc/passwd',
-  'http://files.channelops.test/attachments/a.pdf',
-  'https://files.channelops.test.evil.example/attachments/a.pdf',
-  'https://files.channelops.test@evil.example/attachments/a.pdf',
-  'https://files.channelops.test/other/a.pdf',
-  'https://files.channelops.test/attachments/../secret.pdf',
+  `http://files.channelops.test/attachments/${orgId}/a.pdf`,
+  `https://files.channelops.test.evil.example/attachments/${orgId}/a.pdf`,
+  `https://files.channelops.test@evil.example/attachments/${orgId}/a.pdf`,
+  'https://files.channelops.test/exports/private.csv',
+  'https://files.channelops.test/attachments/00000000-0000-4000-8000-000000000000/a.pdf',
+  `https://files.channelops.test/attachments/${orgId}/../other/a.pdf`,
 ];
 
 describe('attachment links on a draft', () => {
-  it.each(refused)('are refused when created with %s', async (url) => {
-    expect((await create([url])).status).toBe(400);
+  it('are refused when created', async () => {
+    for (const url of refused(org.orgId)) expect([url, (await create([url])).status]).toEqual([url, 400]);
   });
 
-  it.each(refused)('are refused when saved with %s', async (url) => {
+  it('are refused when saved', async () => {
     const id = await newDraft();
-    expect((await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: [url] })).status).toBe(400);
+    for (const url of refused(org.orgId)) {
+      const res = await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: [url] });
+      expect([url, res.status]).toEqual([url, 400]);
+    }
   });
 
-  it('are accepted on the file storage address', async () => {
-    const url = `${STORAGE}/org/abc-report.pdf`;
+  it('are accepted in the organisation’s own upload folder', async () => {
+    const url = `${HOST}/attachments/${org.orgId}/abc/report.pdf`;
     expect((await create([url])).status).toBe(201);
     const id = await newDraft();
     expect((await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: [url] })).status).toBe(200);
+  });
+
+  it('that were saved before stay when the draft is saved again', async () => {
+    const id = await newDraft();
+    const old = 'https://example.com/old-report.pdf';
+    await getDb()
+      .update(announcements)
+      .set({ attachmentUrls: [old] })
+      .where(eq(announcements.id, id));
+    const res = await org.call('PATCH', `/api/announcements/${id}`, { title: 'New title', attachmentUrls: [old] });
+    expect(res.status).toBe(200);
   });
 });

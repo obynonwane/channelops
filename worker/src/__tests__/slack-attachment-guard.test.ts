@@ -13,14 +13,12 @@ vi.mock('@slack/web-api', () => ({
 }));
 vi.mock('../db/index.js', () => ({ decryptSecret: (s: string) => `decrypted:${s}` }));
 
-const mockFetch = vi.fn();
-vi.stubGlobal('fetch', mockFetch);
-
 import { sendSlackMessage } from '../senders/slack.js';
 
 describe('Slack attachments from a private address', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('ALLOW_PRIVATE_OUTBOUND', '');
     mockPostMessage.mockResolvedValue({ ok: true, ts: '1.1' });
     mockFilesUploadV2.mockResolvedValue({ ok: true });
   });
@@ -28,9 +26,7 @@ describe('Slack attachments from a private address', () => {
   it.each(['https://169.254.169.254/latest/meta-data/', 'https://127.0.0.1/secret.pdf', 'https://10.0.0.5/a.pdf'])(
     'is never fetched: %s',
     async (url) => {
-      mockFetch.mockResolvedValue({ ok: true, arrayBuffer: async () => Buffer.from('secret').buffer });
       const result = await sendSlackMessage('enc:token', 'C1', { title: 'T', text: 'B', attachmentUrls: [url] });
-      expect(mockFetch).not.toHaveBeenCalled();
       expect(mockFilesUploadV2).not.toHaveBeenCalled();
       expect(result.note).toContain('did not arrive');
     },

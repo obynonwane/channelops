@@ -32,7 +32,7 @@ beforeAll(async () => {
   vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
   vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
   vi.stubEnv('R2_BUCKET_NAME', 'bucket');
-  vi.stubEnv('R2_PUBLIC_URL', 'https://files.channelops.test/attachments');
+  vi.stubEnv('R2_PUBLIC_URL', 'https://files.channelops.test');
   org = await signUpTestOrg('draft-update');
   other = await signUpTestOrg('draft-update-other');
   viewer = await addTestMember(org, 'draft-update-viewer', 'space_viewer');
@@ -66,19 +66,19 @@ describe('updating a draft', () => {
     const id = await newDraft();
     const res = await org.call('PATCH', `/api/announcements/${id}`, {
       emailDomainId: ownDomain,
-      attachmentUrls: ['https://files.channelops.test/attachments/a.pdf'],
+      attachmentUrls: [`https://files.channelops.test/attachments/${org.orgId}/a.pdf`],
     });
     expect(res.status).toBe(200);
     const saved = await getDb().query.announcements.findFirst({ where: eq(announcements.id, id) });
     expect(saved?.emailDomainId).toBe(ownDomain);
-    expect(saved?.attachmentUrls).toEqual(['https://files.channelops.test/attachments/a.pdf']);
+    expect(saved?.attachmentUrls).toEqual([`https://files.channelops.test/attachments/${org.orgId}/a.pdf`]);
   });
 
   it('clears the email sender domain and the attachments', async () => {
     const id = await newDraft();
     await org.call('PATCH', `/api/announcements/${id}`, {
       emailDomainId: ownDomain,
-      attachmentUrls: ['https://files.channelops.test/attachments/a.pdf'],
+      attachmentUrls: [`https://files.channelops.test/attachments/${org.orgId}/a.pdf`],
     });
     const res = await org.call('PATCH', `/api/announcements/${id}`, { emailDomainId: null, attachmentUrls: [] });
     expect(res.status).toBe(200);
@@ -89,7 +89,7 @@ describe('updating a draft', () => {
 
   it('refuses more than 5 attachments', async () => {
     const id = await newDraft();
-    const urls = Array.from({ length: 6 }, (_, i) => `https://files.channelops.test/attachments/${i}.pdf`);
+    const urls = Array.from({ length: 6 }, (_, i) => `https://files.channelops.test/attachments/${org.orgId}/${i}.pdf`);
     expect((await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: urls })).status).toBe(400);
   });
 

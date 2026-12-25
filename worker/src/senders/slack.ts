@@ -98,7 +98,7 @@ export async function sendSlackMessage(
   const failed: string[] = [];
   for (const url of attachments) {
     try {
-      const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
+      const fileRes = await safeFetch(url, { maxBytes: 25_000_000, followRedirects: true });
       if (!fileRes.ok) {
         failed.push(fileNameOf(url));
         continue;
