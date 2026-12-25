@@ -87,6 +87,13 @@ export async function canApproveInSpace(
   return (await getSpaceMember(db, space.id, userId)) !== undefined;
 }
 
+/** Who may draft in at least one Space: anyone holding a drafting role in some Space, and Org Owners and Org Admins. */
+export async function canDraftInAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
+  if (isOrgAdmin(orgRole)) return true;
+  const memberships = await listUserSpaceIds(db, userId);
+  return memberships.some((m) => DRAFT_ROLES.has(m.role));
+}
+
 /** Who may change audiences: anyone who may send in at least one Space, and Org Owners and Org Admins. */
 export async function canSendInAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
   if (isOrgAdmin(orgRole)) return true;
