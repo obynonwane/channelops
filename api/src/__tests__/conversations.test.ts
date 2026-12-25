@@ -227,6 +227,21 @@ describe('POST /api/conversations/:id/internal-note', () => {
     const body = (await res.json()) as { note: { note: string } };
     expect(body.note.note).toBe('Checking with the on-call team.');
   });
+
+  it('keeps every note when several are added at the same moment', async () => {
+    const before = await getDb().query.monitoredMessages.findFirst({ where: eq(monitoredMessages.id, conversationId) });
+    const start = (before?.internalNotes ?? []).length;
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        apiPost(`/api/conversations/${conversationId}/internal-note`, { note: `Parallel note ${i}` }),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
+    const after = await getDb().query.monitoredMessages.findFirst({ where: eq(monitoredMessages.id, conversationId) });
+    expect((after?.internalNotes ?? []).length).toBe(start + 8);
+    const kept = (after?.internalNotes ?? []).map((n) => n.note).filter((n) => n.startsWith('Parallel note'));
+    expect(kept.sort()).toEqual(Array.from({ length: 8 }, (_, i) => `Parallel note ${i}`));
+  });
 });
 
 describe('POST /api/conversations/:id/reply', () => {
