@@ -164,7 +164,7 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
 }
 
 const ADD_A_GROUP_STEPS =
-  'In ChannelOps, open Integrations → Platforms and choose Add a group on the Telegram card. Copy the message it shows you: it is /connect followed by a code. Send that whole message in this group.';
+  'In ChannelOps, open Integrations → Platforms and choose Add a group on the Telegram card. Pick an audience and press Get the link. Copy the message it shows you, which ends with a code, and send all of it in this group.';
 
 const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
 
@@ -292,7 +292,10 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
       return;
     }
   }
-  await sendBotMessage(chatId, `This group is not linked yet. ${ADD_A_GROUP_STEPS} /connect on its own does not work.`);
+  await sendBotMessage(
+    chatId,
+    `This group is not linked yet. ${ADD_A_GROUP_STEPS} Sending just the command without a code does not work.`,
+  );
 }
 
 // ─── a bot of the organisation's own (custom, or managed by ChannelOps) ──────
