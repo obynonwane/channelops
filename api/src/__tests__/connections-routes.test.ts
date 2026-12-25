@@ -4,7 +4,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcements, channelConnections, channels, connectionBrandings, platformConnections } from '../db/index.js';
 import { encryptSecret } from '../lib/secrets.js';
-import { upsertChannel } from '../repositories/channels.js';
+import { upsertChannel, upsertChannelHealth } from '../repositories/channels.js';
 import {
   addTestMember,
   signUpTestOrg,
@@ -93,6 +93,18 @@ describe('listing bots and apps', () => {
     expect(byId.get(sharedId)?.shared).toBe(true);
     expect(byId.get(ownId)).toMatchObject({ shared: false, channelCount: 1 });
     expect(byId.has(foreignId)).toBe(false);
+  });
+
+  it('says how many of a bot\u2019s groups need attention', async () => {
+    const botId = await connection(org.orgId, '@AttentionBot', { sharedBot: false, token: encryptSecret('444:ddd') });
+    await group(botId, 'att-ok', [await testAudienceId(org.orgId)]);
+    const down = await group(botId, 'att-down', [await testAudienceId(org.orgId)]);
+    await upsertChannelHealth(getDb(), down.id, 'disconnected');
+    const res = await org.call('GET', '/api/connections?platform=telegram');
+    const body = (await res.json()) as { connections: Array<{ id: string; needsAttention?: number }> };
+    const row = body.connections.find((c) => c.id === botId);
+    expect(row?.needsAttention).toBe(1);
+    expect(body.connections.find((c) => c.id === sharedId)?.needsAttention).toBe(0);
   });
 });
 
