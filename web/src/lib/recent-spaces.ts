@@ -42,3 +42,17 @@ export function matchesSpace(space: { name: string; description?: string | null 
   const q = query.trim().toLowerCase();
   return !q || space.name.toLowerCase().includes(q) || (space.description ?? '').toLowerCase().includes(q);
 }
+
+/** The Space the person is working in, which an add-channel or audience request is made for. */
+export function activeSpaceId(): string | undefined {
+  try {
+    return localStorage.getItem(ACTIVE_SPACE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function inActiveSpace<T extends object>(body: T): T & { spaceId?: string } {
+  const spaceId = activeSpaceId();
+  return spaceId ? { ...body, spaceId } : body;
+}
