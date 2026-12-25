@@ -18,6 +18,7 @@ export type NewReminderConfig = {
   createdBy: string;
   announcementId?: string | undefined;
   viaConnections?: Record<string, string> | undefined;
+  env?: 'live' | 'test' | undefined;
 };
 
 /** A value left undefined takes the column's default. */
@@ -133,6 +134,7 @@ export type ReminderPatch = {
   timeZone?: string;
   attachmentUrls?: string[];
   viaConnections?: Record<string, string>;
+  env?: 'live' | 'test';
 };
 
 export async function updateReminderConfig(db: Db | Tx, id: string, orgId: string, patch: ReminderPatch) {

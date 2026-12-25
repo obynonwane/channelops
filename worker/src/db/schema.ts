@@ -456,6 +456,7 @@ export const reminderConfigs = pgTable(
       .references(() => spaces.id),
     title: text('title').notNull(),
     message: text('message').notNull(),
+    env: text('env').notNull().default('live'),
     status: text('status').notNull().default('active'),
     intervalHours: integer('interval_hours').notNull().default(24),
     deadlineAt: timestamp('deadline_at', { withTimezone: true }),

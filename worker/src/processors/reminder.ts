@@ -67,6 +67,9 @@ export async function processReminder(data: ReminderJob): Promise<void> {
       continue;
     }
 
+    // Test and live never cross: a channel switched since the reminder was made is left alone.
+    if (ch.env !== reminder.env) continue;
+
     // Get platform connection for the token.
     const connectionId = connectionIdFor(ch, reminder.viaConnections);
     const conn = await db.query.platformConnections.findFirst({

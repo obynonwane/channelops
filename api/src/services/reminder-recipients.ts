@@ -13,7 +13,9 @@ type Input = {
   channelIds?: string[] | undefined;
 };
 
-type SpaceChannel = { id: string; audiences: { id: string }[] };
+type SpaceChannel = { id: string; env: string; audiences: { id: string }[] };
+
+export const MIXED_ENV = 'A reminder goes to live channels or to test channels, not both.';
 
 function channelsOfAudience(spaceChannels: SpaceChannel[], audienceId: string, reached: Set<string> | null) {
   const members = spaceChannels.filter((ch) => ch.audiences.some((a) => a.id === audienceId));
@@ -34,7 +36,11 @@ function checkedChannelIds(channelIds: string[], inSpace: Set<string>, reached: 
  * The channels a reminder is sent to. Without an announcement any channel or audience of the Space will do; with one,
  * only channels that received it (ADR 0027 keeps that list as delivery rows).
  */
-export async function resolveReminderChannels(db: Db, orgId: string, input: Input): Promise<string[]> {
+export async function resolveReminderChannels(
+  db: Db,
+  orgId: string,
+  input: Input,
+): Promise<{ channelIds: string[]; env: 'live' | 'test' }> {
   const audienceIds = [...new Set(input.audienceIds ?? [])];
   if (audienceIds.length > 0 && (await countOwnedAudiences(db, orgId, audienceIds)) !== audienceIds.length) {
     throw new RecipientError('That audience does not belong to this organisation.');
@@ -46,10 +52,13 @@ export async function resolveReminderChannels(db: Db, orgId: string, input: Inpu
   const fromAudiences = audienceIds.flatMap((id) => channelsOfAudience(spaceChannels, id, reached));
   const all = [...new Set([...fromChannels, ...fromAudiences])];
   if (all.length === 0) throw new RecipientError(CHOOSE_RECIPIENTS);
-  return all;
+  const envs = new Set(spaceChannels.filter((ch) => all.includes(ch.id)).map((ch) => ch.env));
+  if (envs.size > 1) throw new RecipientError(MIXED_ENV);
+  return { channelIds: all, env: envs.has('test') ? 'test' : 'live' };
 }
 
-type Prepared = { ok: true; channelIds: string[] } | { ok: false; status: 400 | 404; error: string };
+type Prepared =
+  { ok: true; channelIds: string[]; env: 'live' | 'test' } | { ok: false; status: 400 | 404; error: string };
 
 /** The reminder's channels, or the plain-language reason it cannot be created. */
 export async function prepareReminderTargets(db: Db, orgId: string, input: Input): Promise<Prepared> {
@@ -61,7 +70,7 @@ export async function prepareReminderTargets(db: Db, orgId: string, input: Input
     }
   }
   try {
-    return { ok: true, channelIds: await resolveReminderChannels(db, orgId, input) };
+    return { ok: true, ...(await resolveReminderChannels(db, orgId, input)) };
   } catch (err) {
     if (err instanceof RecipientError) return { ok: false, status: 400, error: err.message };
     throw err;
