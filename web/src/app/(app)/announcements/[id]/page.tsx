@@ -86,6 +86,28 @@ const ANN_STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
+function ReminderLink({
+  announcementId,
+  gate,
+}: {
+  announcementId: string;
+  gate: { disabled: boolean; title?: string };
+}) {
+  const style = 'text-sm px-4 py-2 rounded-lg border border-slate-300 text-slate-700';
+  if (gate.disabled) {
+    return (
+      <button type="button" disabled title={gate.title} className={`${style} opacity-50`}>
+        Send a reminder
+      </button>
+    );
+  }
+  return (
+    <Link href={`/reminders/new?announcementId=${announcementId}`} className={`${style} hover:bg-slate-50`}>
+      Send a reminder
+    </Link>
+  );
+}
+
 export default function AnnouncementDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -338,12 +360,14 @@ export default function AnnouncementDetailPage() {
           <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
             Partners are seeing your message. You won&apos;t know if they acted on it without confirmation tracking.
           </p>
-          <a
-            href="/reminders/new"
-            style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-brand)', textDecoration: 'none' }}
-          >
-            Enable confirmation tracking on your next announcement →
-          </a>
+          {!operatorGate(ann).disabled && (
+            <a
+              href="/reminders/new"
+              style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-brand)', textDecoration: 'none' }}
+            >
+              Enable confirmation tracking on your next announcement →
+            </a>
+          )}
         </div>
       )}
 
@@ -417,14 +441,7 @@ export default function AnnouncementDetailPage() {
                 onEdit={() => router.push(`/announcements/new?draftId=${ann.id}`)}
               />
             )}
-            {ann.status === 'sent' && (
-              <Link
-                href={`/reminders/new?announcementId=${ann.id}`}
-                className="text-sm px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
-              >
-                Send a reminder
-              </Link>
-            )}
+            {ann.status === 'sent' && <ReminderLink announcementId={ann.id} gate={operatorGate(ann)} />}
             {ann.status === 'sent' && (
               <button
                 onClick={() => {

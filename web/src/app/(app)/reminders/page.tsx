@@ -107,6 +107,15 @@ function ReminderRow({ reminder: r }: { reminder: ReminderConfig }) {
   );
 }
 
+function NewReminderLink({ label = 'New reminder' }: { label?: string }) {
+  if (!useCanRunActiveSpace()) return null;
+  return (
+    <Link href="/reminders/new" className="btn btn-primary">
+      {label}
+    </Link>
+  );
+}
+
 function ListEmpty({ filtered }: { filtered: boolean }) {
   if (filtered) return <EmptyState icon={null} message="No reminders match. Clear the search or the status." />;
   return (
@@ -125,11 +134,7 @@ function ListEmpty({ filtered }: { filtered: boolean }) {
         </svg>
       }
       message="No reminders yet."
-      action={
-        <Link href="/reminders/new" className="btn btn-primary">
-          Create your first reminder
-        </Link>
-      }
+      action={<NewReminderLink label="Create your first reminder" />}
     />
   );
 }
@@ -175,15 +180,6 @@ function Filters(props: {
         ))}
       </select>
     </div>
-  );
-}
-
-function NewReminderLink() {
-  if (!useCanRunActiveSpace()) return null;
-  return (
-    <Link href="/reminders/new" className="btn btn-primary">
-      New reminder
-    </Link>
   );
 }
 

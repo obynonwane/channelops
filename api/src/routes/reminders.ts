@@ -110,13 +110,14 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const body = c.req.valid('json');
   const db = getDb();
-  const blocked = await readOnlyMessage(db, orgId);
-  if (blocked) return c.json({ error: blocked }, 402);
   const caller = callerOf(c);
   if (!(await canSeeSpace(db, caller, body.spaceId))) return c.json({ error: SPACE_NOT_FOUND }, 404);
   if (!(await canOperateSpace(db, userId, caller.orgRole, body.spaceId))) {
     return c.json({ error: 'You need to be an operator in this space to do this.' }, 403);
   }
+
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
 
   const prepared = await prepareReminderTargets(db, orgId, body);
   if (!prepared.ok) return c.json({ error: prepared.error }, prepared.status);

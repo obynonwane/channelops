@@ -13,9 +13,11 @@ import {
   type TestOrg,
 } from './helpers/test-org.js';
 
+const queueAdd = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 'job-1' }));
+
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
-  reminderQueue: { add: vi.fn().mockResolvedValue({ id: 'job-1' }), remove: vi.fn() },
+  reminderQueue: { add: queueAdd, removeRepeatable: vi.fn() },
   correctionQueue: { add: vi.fn() },
 }));
 
@@ -45,7 +47,7 @@ beforeAll(async () => {
     .values({ orgId: org.orgId, name: 'Hidden team', createdBy: org.userId })
     .returning({ id: spaces.id });
   hiddenSpaceId = hidden!.id;
-  for (const role of ['space_operator', 'space_drafter', 'space_viewer'] as const) {
+  for (const role of ['space_operator', 'space_admin', 'space_drafter', 'space_viewer'] as const) {
     members[role] = await addTestMember(org, `rem-create-role-${role}`, role);
   }
 }, 120_000);
@@ -59,12 +61,22 @@ afterAll(async () => {
 }, 60_000);
 
 describe('POST /api/reminders', () => {
-  it.each(['space_viewer', 'space_drafter'] as const)('refuses a %s of the Space', async (role) => {
+  const reminderCount = async () =>
+    (await getDb().select({ id: reminderConfigs.id }).from(reminderConfigs).where(eq(reminderConfigs.orgId, org.orgId)))
+      .length;
+
+  it.each(['space_viewer', 'space_drafter'] as const)('refuses a %s of the Space and creates nothing', async (role) => {
+    queueAdd.mockClear();
     expect((await remind(members[role]!.call, org.spaceId)).status).toBe(403);
+    expect(await reminderCount()).toBe(0);
+    expect(queueAdd).not.toHaveBeenCalled();
   });
 
-  it('answers not found for a Space the caller cannot see', async () => {
+  it('answers not found for a Space the caller cannot see, and creates nothing', async () => {
+    queueAdd.mockClear();
     expect((await remind(members['space_operator']!.call, hiddenSpaceId)).status).toBe(404);
+    expect(await reminderCount()).toBe(0);
+    expect(queueAdd).not.toHaveBeenCalled();
   });
 
   it('lets an Operator of the Space and the Org Owner create one', async () => {
