@@ -10,6 +10,7 @@ type Props = {
   env?: string;
   audiences: { id: string; name: string }[];
   onChanged: () => void;
+  canEdit?: boolean;
 };
 
 const SAVE_FAILED = 'We could not save the audiences. Please try again.';
@@ -25,7 +26,7 @@ async function idsFor(names: string[]): Promise<string[]> {
   return ids;
 }
 
-export default function ChannelAudiences({ channelId, env = 'live', audiences, onChanged }: Props) {
+export default function ChannelAudiences({ channelId, env = 'live', audiences, onChanged, canEdit = true }: Props) {
   const mayBeEmpty = env === 'test';
   const [editing, setEditing] = useState(false);
   const [names, setNames] = useState<string[]>([]);
@@ -55,16 +56,18 @@ export default function ChannelAudiences({ channelId, env = 'live', audiences, o
             {a.name}
           </span>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            setNames(audiences.map((a) => a.name));
-            setEditing(true);
-          }}
-          className="text-xs text-slate-600 underline underline-offset-2 hover:text-slate-900"
-        >
-          Change audiences
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => {
+              setNames(audiences.map((a) => a.name));
+              setEditing(true);
+            }}
+            className="text-xs text-slate-600 underline underline-offset-2 hover:text-slate-900"
+          >
+            Change audiences
+          </button>
+        )}
       </div>
     );
   }

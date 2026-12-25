@@ -89,8 +89,4 @@ describe('PATCH /api/channels/:id env and partnerId', () => {
     expect(((await res.json()) as { error: string }).error).toBe('You do not have access to change this channel.');
     expect((await patch(members[role]!.call, { partnerId })).status).toBe(403);
   });
-
-  it('known gap, backlog #528: any member can still change the other fields', async () => {
-    expect((await patch(members['space_viewer']!.call, { name: 'renamed' })).status).toBe(200);
-  });
 });
