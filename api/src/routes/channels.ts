@@ -224,6 +224,12 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
 
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canOperateSpace(db, userId, c.get('orgRole'), spaceId))) {
+    return c.json({ error: 'You do not have access to add channels to that team.' }, 403);
+  }
+  if (await takesOverChannel(db, { userId, orgRole: c.get('orgRole'), channelId, spaceId })) {
+    return c.json({ error: 'That channel belongs to another team. Ask someone who runs that team to move it.' }, 403);
+  }
 
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
@@ -248,6 +254,10 @@ channelsRoute.delete('/:channelId/spaces/:spaceId', async (c) => {
 
   const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  if (!(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) {
+    return c.json({ error: 'You do not have access to take channels out of that team.' }, 403);
+  }
 
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (!existing) return c.json({ error: 'Assignment not found' }, 404);
