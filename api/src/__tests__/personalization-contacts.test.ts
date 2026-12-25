@@ -11,6 +11,11 @@ const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
 
+vi.mock('../lib/space-access.js', () => ({
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' }),
+  canSeeSpace: async () => true,
+  canOperateSpace: async () => true,
+}));
 vi.mock('../database.js', () => ({ getDb: () => ({ query: q, select, insert, update, delete: del }) }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
