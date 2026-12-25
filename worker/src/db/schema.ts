@@ -242,11 +242,17 @@ export const audiences = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('audiences_org_name_idx').on(t.orgId, sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex('audiences_space_name_idx').on(t.spaceId, sql`lower(${t.name})`),
+    index('audiences_org_idx').on(t.orgId),
+  ],
 );
 
 export const channelAudiences = pgTable(

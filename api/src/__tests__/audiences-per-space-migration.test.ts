@@ -129,7 +129,9 @@ describe('0117 audiences belong to a Space', () => {
         expect(await connectionLabels()).toEqual(['Sales@A', 'Sales@B']);
 
         await expect(
-          tx.execute(sql`insert into audiences (org_id, name, space_id) values (${orgId}, 'sales', ${spaceA})`),
+          tx.transaction((inner) =>
+            inner.execute(sql`insert into audiences (org_id, name, space_id) values (${orgId}, 'sales', ${spaceA})`),
+          ),
         ).rejects.toThrow();
 
         await tx.execute(sql.raw(downPart));
