@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { monitorAccess, NO_ACCESS_TO_MANAGE_MONITORS } from '../lib/monitor-access.js';
+import { monitorAccess, spaceChoiceError } from '../lib/monitor-access.js';
 import { callerOf, canManageSpace, resolveAddSpace } from '../lib/space-access.js';
 import {
   channelsInSpace,
@@ -80,8 +80,7 @@ endpointMonitorsRoute.get(
   async (c) => {
     const db = getDb();
     const space = await resolveAddSpace(db, callerOf(c), c.req.valid('query').spaceId, canManageSpace);
-    if ('error' in space)
-      return c.json({ error: space.status === 403 ? NO_ACCESS_TO_MANAGE_MONITORS : space.error }, space.status);
+    if ('error' in space) return c.json(spaceChoiceError(space), space.status);
     const monitors = await listEndpointMonitors(db, c.get('orgId'), space.spaceId);
     return c.json({ monitors });
   },
@@ -94,8 +93,7 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
   const db = getDb();
 
   const space = await resolveAddSpace(db, callerOf(c), body.spaceId, canManageSpace);
-  if ('error' in space)
-    return c.json({ error: space.status === 403 ? NO_ACCESS_TO_MANAGE_MONITORS : space.error }, space.status);
+  if ('error' in space) return c.json(spaceChoiceError(space), space.status);
   if (body.partnerId && !(await partnerInSpace(db, orgId, space.spaceId, body.partnerId))) {
     return c.json({ error: PARTNER_NOT_IN_SPACE }, 404);
   }

@@ -42,9 +42,24 @@ describe('0120 endpoint monitors belong to a Space', () => {
           tx,
           sql`insert into partners (org_id, space_id, name) values (${orgId}, ${second}, 'P2') returning id`,
         );
+        const connId = await idOf(
+          tx,
+          sql`insert into platform_connections (org_id, platform, name, meta) values (${orgId}, 'slack', 'Ws', '{}'::jsonb) returning id`,
+        );
+        const chanIn = await idOf(
+          tx,
+          sql`insert into channels (org_id, platform_connection_id, platform, external_id, name) values (${orgId}, ${connId}, 'slack', 'in', 'in') returning id`,
+        );
+        const chanOut = await idOf(
+          tx,
+          sql`insert into channels (org_id, platform_connection_id, platform, external_id, name) values (${orgId}, ${connId}, 'slack', 'out', 'out') returning id`,
+        );
+        await tx.execute(
+          sql`insert into channel_space_assignments (channel_id, space_id, assigned_by) values (${chanIn}, ${second}, ${userId}), (${chanOut}, ${first}, ${userId})`,
+        );
         const withPartner = await idOf(
           tx,
-          sql`insert into endpoint_monitors (org_id, name, url, partner_id) values (${orgId}, 'With partner', 'https://e.test/a', ${partnerSecond}) returning id`,
+          sql`insert into endpoint_monitors (org_id, name, url, partner_id, alert_channel_ids) values (${orgId}, 'With partner', 'https://e.test/a', ${partnerSecond}, ${JSON.stringify([chanIn, chanOut])}::jsonb) returning id`,
         );
         const without = await idOf(
           tx,
@@ -72,7 +87,13 @@ describe('0120 endpoint monitors belong to a Space', () => {
         ]);
         expect(monitors[0]?.['attention_note']).toMatch(/1 partner mapping/);
         expect(monitors[0]?.['attention_note']).toMatch(/1 rule destination/);
+        expect(monitors[0]?.['attention_note']).toMatch(/alert channels/);
         expect(monitors[1]?.['attention_note']).toBeNull();
+        const alerts = await rows(
+          tx,
+          sql`select alert_channel_ids::text as ids from endpoint_monitors where id = ${withPartner}`,
+        );
+        expect(alerts).toEqual([{ ids: JSON.stringify([chanIn]) }]);
         expect(without).not.toBe('');
 
         const kept = await rows(

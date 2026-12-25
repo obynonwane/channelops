@@ -47,6 +47,20 @@ SET attention_note = concat_ws(' ', m.attention_note,
 FROM (SELECT monitor_id, count(*)::int AS n FROM gone GROUP BY monitor_id) g
 WHERE g.monitor_id = m.id;
 
+UPDATE endpoint_monitors m
+SET alert_channel_ids = COALESCE((
+  SELECT jsonb_agg(c.value)
+  FROM jsonb_array_elements(m.alert_channel_ids) AS c(value)
+  WHERE EXISTS (
+    SELECT 1 FROM channel_space_assignments a WHERE a.channel_id::text = c.value #>> '{}' AND a.space_id = m.space_id)
+), '[]'::jsonb),
+  attention_note = concat_ws(' ', m.attention_note, 'Removed alert channels that belong to another Space.')
+WHERE jsonb_typeof(m.alert_channel_ids) = 'array' AND EXISTS (
+  SELECT 1 FROM jsonb_array_elements(m.alert_channel_ids) AS c(value)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM channel_space_assignments a WHERE a.channel_id::text = c.value #>> '{}' AND a.space_id = m.space_id)
+);
+
 ALTER TABLE endpoint_monitors ALTER COLUMN space_id SET NOT NULL;
 ALTER TABLE endpoint_monitor_rules ALTER COLUMN space_id SET NOT NULL;
 CREATE INDEX IF NOT EXISTS endpoint_monitors_space_idx ON endpoint_monitors (space_id);

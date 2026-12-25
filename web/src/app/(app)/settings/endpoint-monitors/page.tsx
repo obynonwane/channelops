@@ -853,9 +853,12 @@ export default function EndpointMonitorsPage() {
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     if (!activeSpaceId) {
+      setMonitors([]);
+      setFetchError('');
       setLoading(false);
       return;
     }
@@ -874,7 +877,7 @@ export default function EndpointMonitorsPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeSpaceId]);
+  }, [activeSpaceId, reloads]);
 
   function onCreated(m: Monitor) {
     setMonitors((p) => [m, ...p]);
@@ -1027,17 +1030,7 @@ export default function EndpointMonitorsPage() {
         ) : fetchError ? (
           <div style={{ padding: '40px 32px', textAlign: 'center' }}>
             <p style={{ fontSize: 13, color: '#F87171', marginBottom: 12 }}>{fetchError}</p>
-            <button
-              onClick={() => {
-                setFetchError('');
-                setLoading(true);
-                apiReq<{ monitors: Monitor[] }>(`/api/endpoint-monitors?spaceId=${activeSpaceId ?? ''}`)
-                  .then((r) => setMonitors(r.monitors))
-                  .catch((e) => setFetchError(e instanceof Error ? e.message : 'Failed'))
-                  .finally(() => setLoading(false));
-              }}
-              className="btn btn-secondary"
-            >
+            <button onClick={() => setReloads((n) => n + 1)} className="btn btn-secondary">
               Retry
             </button>
           </div>
