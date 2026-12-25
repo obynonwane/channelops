@@ -1,7 +1,7 @@
 /** Who may put a channel into a Space or take it out. Requires a live DATABASE_URL. */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { addChannelAudiences } from '../repositories/audiences.js';
 import { channelSpaceAssignments, channels, platformConnections, spaces } from '../db/index.js';
@@ -20,6 +20,7 @@ let viewer: TestMember;
 let otherSpaceId = '';
 let ownChannel = '';
 let theirChannel = '';
+const extra: string[] = [];
 
 async function channelIn(connectionId: string, name: string, spaceId: string) {
   const db = getDb();
@@ -53,7 +54,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await getDb()
     .delete(channelSpaceAssignments)
-    .where(inArray(channelSpaceAssignments.channelId, [ownChannel, theirChannel]));
+    .where(inArray(channelSpaceAssignments.channelId, [ownChannel, theirChannel, ...extra]));
   await operator.remove();
   await viewer.remove();
   await removeTestOrg(org);
@@ -72,8 +73,23 @@ describe('POST /api/channels/:id/spaces', () => {
 
   it('refuses a Viewer', async () => {
     const res = await viewer.call('POST', `/api/channels/${ownChannel}/spaces`, { spaceId: org.spaceId });
-    expect([403, 409]).toContain(res.status);
     expect(res.status).toBe(403);
+  });
+
+  it('lets an Operator place a channel they run into a Space they run', async () => {
+    const db = getDb();
+    const [conn] = await db
+      .select({ id: platformConnections.id })
+      .from(platformConnections)
+      .where(eq(platformConnections.orgId, org.orgId));
+    const [ch] = await db
+      .insert(channels)
+      .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'slack', externalId: 'free', name: 'free' })
+      .returning({ id: channels.id });
+    extra.push(ch!.id);
+    const res = await operator.call('POST', `/api/channels/${ch!.id}/spaces`, { spaceId: org.spaceId });
+    expect(res.status).toBe(201);
+    expect((await operator.call('DELETE', `/api/channels/${ch!.id}/spaces/${org.spaceId}`)).status).toBe(200);
   });
 
   it('lets an Org Owner place any channel in any Space', async () => {
@@ -83,6 +99,11 @@ describe('POST /api/channels/:id/spaces', () => {
 });
 
 describe('DELETE /api/channels/:id/spaces/:spaceId', () => {
+  it('lets an Org Owner take a channel out of a Space', async () => {
+    const res = await org.call('DELETE', `/api/channels/${theirChannel}/spaces/${org.spaceId}`);
+    expect(res.status).toBe(200);
+  });
+
   it('refuses a Viewer, and an Operator of another Space', async () => {
     expect((await viewer.call('DELETE', `/api/channels/${ownChannel}/spaces/${org.spaceId}`)).status).toBe(403);
     expect((await operator.call('DELETE', `/api/channels/${theirChannel}/spaces/${otherSpaceId}`)).status).toBe(403);
