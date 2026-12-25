@@ -11,6 +11,7 @@ let pathname = '/dashboard';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }), usePathname: () => pathname }));
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: 'space-1' }) }));
+vi.mock('../lib/use-can-run-space', () => ({ useCanRunActiveSpace: () => true }));
 vi.mock('../components/DiscoveryBanner', () => ({ DiscoveryBanner: () => null }));
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
