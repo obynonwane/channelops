@@ -1,9 +1,10 @@
-/** Who may change a channel's name, replies setting, noise setting and audiences. Requires a live DATABASE_URL. */
+/** Who may change a channel's name, replies setting, noise setting and audiences (the PATCH and the audiences PUT). Requires a live DATABASE_URL. */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { addChannelAudiences } from '../repositories/audiences.js';
-import { channelSpaceAssignments, channels, platformConnections } from '../db/index.js';
+import { channelSpaceAssignments, channels, platformConnections, spaces } from '../db/index.js';
 import {
   addTestMember,
   removeTestOrg,
@@ -55,5 +56,45 @@ describe('PATCH /api/channels/:id name, monitor, sendOnly and noiseThreshold', (
   it('lets a Space Operator and the Org Owner change them', async () => {
     expect((await patch(members['space_operator']!.call, { name: 'by operator' })).status).toBe(200);
     expect((await patch(org.call, { name: 'by owner' })).status).toBe(200);
+  });
+});
+
+describe('the audiences of a channel', () => {
+  it.each(['space_viewer', 'space_drafter'] as const)('cannot be changed by a %s', async (role) => {
+    const audienceIds = [await testAudienceId(org.orgId)];
+    expect((await members[role]!.call('PUT', `/api/channels/${channelId}/audiences`, { audienceIds })).status).toBe(
+      403,
+    );
+    expect((await patch(members[role]!.call, { audiences: ['Everyone'] })).status).toBe(403);
+  });
+
+  it('can be changed by an Operator of the channel’s Space, and not by an Operator of another one', async () => {
+    const audienceIds = [await testAudienceId(org.orgId)];
+    expect(
+      (await members['space_operator']!.call('PUT', `/api/channels/${channelId}/audiences`, { audienceIds })).status,
+    ).toBe(200);
+    const db = getDb();
+    const [other] = await db
+      .insert(spaces)
+      .values({ orgId: org.orgId, name: 'Elsewhere', createdBy: org.userId })
+      .returning({ id: spaces.id });
+    const [conn] = await db
+      .select({ id: platformConnections.id })
+      .from(platformConnections)
+      .where(eq(platformConnections.orgId, org.orgId));
+    const [ch] = await db
+      .insert(channels)
+      .values({
+        orgId: org.orgId,
+        platformConnectionId: conn!.id,
+        platform: 'slack',
+        externalId: 'c2',
+        name: 'elsewhere',
+      })
+      .returning({ id: channels.id });
+    await db.insert(channelSpaceAssignments).values({ channelId: ch!.id, spaceId: other!.id, assignedBy: org.userId });
+    const res = await members['space_operator']!.call('PATCH', `/api/channels/${ch!.id}`, { name: 'taken' });
+    expect(res.status).toBe(403);
+    await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.channelId, ch!.id));
   });
 });

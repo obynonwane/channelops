@@ -84,7 +84,13 @@ export default function ChannelRow(p: Props) {
           <NameCell channel={ch} />
         </td>
         <td style={cell}>
-          <ChannelAudiences channelId={ch.id} env={ch.env} audiences={ch.audiences ?? []} onChanged={p.onChanged} />
+          <ChannelAudiences
+            channelId={ch.id}
+            env={ch.env}
+            audiences={ch.audiences ?? []}
+            onChanged={p.onChanged}
+            canEdit={p.canRun}
+          />
         </td>
         <td style={cell}>
           <ChannelEnvControl

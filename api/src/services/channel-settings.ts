@@ -1,16 +1,18 @@
 import type { Db } from '../db/index.js';
-import { canOperateSpace, isOrgAdmin } from '../lib/space-access.js';
+import { canOperateSpace, canSendInAnySpace, isOrgAdmin } from '../lib/space-access.js';
 import { listChannelSpaceIds } from '../repositories/channels.js';
 import { getPartner } from '../repositories/partners.js';
 
-/** Who may change a channel's settings, make it Live or Test, or link it to a partner: anyone who can operate a Space the channel is in (ADR 0028). */
+/** Who may change a channel's settings, make it Live or Test, or link it to a partner: anyone who can operate a Space the channel is in, or anyone who can send when it is in none (SAAS_PRD.md section 16.3). */
 export async function canChangeChannelSetting(
   db: Db,
   caller: { userId: string; orgRole: string | null | undefined },
   channelId: string,
 ): Promise<boolean> {
   if (isOrgAdmin(caller.orgRole)) return true;
-  for (const spaceId of await listChannelSpaceIds(db, channelId)) {
+  const spaceIds = await listChannelSpaceIds(db, channelId);
+  if (spaceIds.length === 0) return canSendInAnySpace(db, caller.userId, caller.orgRole);
+  for (const spaceId of spaceIds) {
     if (await canOperateSpace(db, caller.userId, caller.orgRole, spaceId)) return true;
   }
   return false;
