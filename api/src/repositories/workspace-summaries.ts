@@ -10,6 +10,8 @@ import {
 } from '../db/index.js';
 import { partnerNotRemoved } from '../lib/partner-visibility.js';
 import type { Db } from '../db/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { channelInScope } from './space-channels.js';
 
 // Compact reads and two small writes for the MCP tools. Every query is scoped to `orgId`; delivery and
 // acknowledgement counts are scoped through an announcement the caller has already loaded with `orgId`.
@@ -66,11 +68,11 @@ export async function countDeliveriesByStatus(db: Db, announcementId: string) {
     .groupBy(deliveryLog.status);
 }
 
-export async function countConversationsByStatus(db: Db, orgId: string) {
+export async function countConversationsByStatus(db: Db, orgId: string, scope: SpaceScope) {
   return db
     .select({ status: monitoredMessages.status, count: sql<number>`count(*)::int` })
     .from(monitoredMessages)
-    .where(eq(monitoredMessages.orgId, orgId))
+    .where(and(eq(monitoredMessages.orgId, orgId), channelInScope(db, monitoredMessages.channelId, scope)))
     .groupBy(monitoredMessages.status);
 }
 

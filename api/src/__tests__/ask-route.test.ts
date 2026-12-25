@@ -5,6 +5,7 @@ import { chain } from './helpers/db-chain.js';
 const orgFindFirst = vi.fn();
 const announcementsFindMany = vi.fn();
 const select = vi.fn();
+const resolveSpaceScope = vi.fn();
 const insert = vi.fn();
 const create = vi.fn();
 
@@ -23,6 +24,10 @@ vi.mock('../database.js', () => ({
     select,
     insert,
   }),
+}));
+vi.mock('../lib/space-access.js', () => ({
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' }),
+  resolveSpaceScope: (...a: unknown[]) => resolveSpaceScope(...a),
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -48,6 +53,7 @@ function counts(...totals: number[]) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  resolveSpaceScope.mockResolvedValue(null);
   vi.stubEnv('ANTHROPIC_API_KEY', 'key');
   orgFindFirst.mockResolvedValue({ name: 'Acme', plan: 'pro' });
   announcementsFindMany.mockResolvedValue([]);
@@ -105,6 +111,13 @@ describe('POST /api/ask', () => {
       question: 'How many did we send?',
       answer: 'You sent 1 announcement.',
     });
+  });
+
+  it('answers not found for a Space the person cannot see, and reads nothing', async () => {
+    resolveSpaceScope.mockResolvedValue(undefined);
+    const res = await ask({ question: 'How many did we send?', spaceId: SPACE });
+    expect(res.status).toBe(404);
+    expect(select).not.toHaveBeenCalled();
   });
 
   it('skips the delivery query when there are no recent announcements', async () => {

@@ -248,7 +248,10 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
 async function toolGetConversationSummary(orgId: string, args: Record<string, unknown>) {
   const db = getDb();
 
-  const stats = await countConversationsByStatus(db, orgId);
+  const spaceId = typeof args['spaceId'] === 'string' ? args['spaceId'] : null;
+  if (spaceId && !(await getSpace(db, spaceId, orgId)))
+    return textContent(JSON.stringify({ error: 'Space not found' }));
+  const stats = await countConversationsByStatus(db, orgId, spaceId ? { spaceIds: [spaceId] } : null);
 
   const byStatus: Record<string, number> = {};
   let total = 0;
