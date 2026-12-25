@@ -24,6 +24,11 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
+vi.mock('../lib/space-access.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canSeeSpace: async () => true,
+  canManageSpace: async () => true,
+}));
 vi.mock('../repositories/agent-trigger-rules.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getAgentTrigger,

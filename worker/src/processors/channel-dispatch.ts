@@ -98,6 +98,7 @@ async function reportFailures(
   await emitWebhookEvent({
     event: 'announcement.delivery_failed',
     orgId: announcement.orgId,
+    spaceId: announcement.spaceId,
     payload: { announcementId, failureCount, total },
   }).catch(() => {});
 
@@ -145,6 +146,7 @@ async function completeIfDone(
   await emitWebhookEvent({
     event: 'announcement.sent',
     orgId: announcement.orgId,
+    spaceId: announcement.spaceId,
     payload: { announcementId, successCount, failureCount },
   }).catch(() => {});
 

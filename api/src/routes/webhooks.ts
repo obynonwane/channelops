@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes } from 'crypto';
@@ -16,6 +16,7 @@ import {
   markOutboundWebhookTriggered,
 } from '../repositories/outbound-webhooks.js';
 import { orgContext } from '../middleware/org-context.js';
+import { canManageSpace, callerOf, canSeeSpace, resolveAddSpace } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const webhookDeliveryQueue = new Queue('webhook-delivery', {
@@ -40,16 +41,36 @@ const createSchema = z.object({
   url: z.string().url(),
   events: z.array(z.enum(VALID_EVENTS)).min(1),
   secret: z.string().optional(),
+  spaceId: z.string().uuid().optional(),
 });
 
-webhooksRoute.get('/', async (c) => {
+const anyone: typeof canManageSpace = async () => true;
+
+const NO_ACCESS_TO_MANAGE = 'You do not have access to manage webhooks in that Space.';
+
+/** A webhook of a Space the caller cannot see is not found; one they may see but not manage is forbidden. */
+async function webhookAccess(c: Context<HonoEnv>, id: string, manage: boolean) {
+  const db = getDb();
+  const webhook = await getOutboundWebhook(db, c.get('orgId'), id);
+  if (!webhook || !(await canSeeSpace(db, callerOf(c), webhook.spaceId)))
+    return { error: c.json({ error: 'Not found' }, 404) };
+  if (manage && !(await canManageSpace(db, c.get('userId'), c.get('orgRole'), webhook.spaceId))) {
+    return { error: c.json({ error: NO_ACCESS_TO_MANAGE }, 403) };
+  }
+  return { webhook };
+}
+
+webhooksRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await listOutboundWebhooks(db, orgId);
+  const space = await resolveAddSpace(db, callerOf(c), c.req.valid('query').spaceId, anyone);
+  if ('error' in space) return c.json({ error: space.error }, space.status);
+  const rows = await listOutboundWebhooks(db, orgId, space.spaceId);
 
   return c.json({
     webhooks: rows.map((w) => ({
       id: w.id,
+      spaceId: w.spaceId,
       name: w.name,
       url: w.url,
       events: w.events,
@@ -65,8 +86,13 @@ webhooksRoute.post('/', zValidator('json', createSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
+  const space = await resolveAddSpace(db, callerOf(c), body.spaceId, canManageSpace);
+  if ('error' in space)
+    return c.json({ error: space.status === 403 ? NO_ACCESS_TO_MANAGE : space.error }, space.status);
+
   const created = await createOutboundWebhook(db, {
     orgId,
+    spaceId: space.spaceId,
     name: body.name,
     url: body.url,
     events: body.events,
@@ -79,11 +105,11 @@ webhooksRoute.post('/', zValidator('json', createSchema), async (c) => {
 });
 
 webhooksRoute.delete('/:id', async (c) => {
-  const orgId = c.get('orgId');
   const id = c.req.param('id');
-  const db = getDb();
+  const access = await webhookAccess(c, id, true);
+  if ('error' in access) return access.error;
 
-  const deleted = await deleteOutboundWebhook(db, orgId, id);
+  const deleted = await deleteOutboundWebhook(getDb(), c.get('orgId'), id);
 
   if (!deleted) return c.json({ error: 'Not found' }, 404);
   return c.json({ deleted: true });
@@ -94,9 +120,9 @@ webhooksRoute.post('/:id/test', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const webhook = await getOutboundWebhook(db, orgId, id);
-
-  if (!webhook) return c.json({ error: 'Not found' }, 404);
+  const access = await webhookAccess(c, id, true);
+  if ('error' in access) return access.error;
+  const { webhook } = access;
 
   const testPayload = {
     event: 'test',
@@ -145,9 +171,8 @@ webhooksRoute.get('/:id/deliveries', async (c) => {
   const offset = Number(c.req.query('offset') ?? 0);
   const db = getDb();
 
-  const webhook = await getOutboundWebhook(db, orgId, id);
-
-  if (!webhook) return c.json({ error: 'Not found' }, 404);
+  const access = await webhookAccess(c, id, false);
+  if ('error' in access) return access.error;
 
   const deliveries = await listWebhookDeliveries(db, orgId, id, limit, offset);
 
@@ -176,6 +201,8 @@ webhooksRoute.post('/deliveries/:deliveryId/resend', async (c) => {
   const delivery = await getWebhookDelivery(db, orgId, deliveryId);
 
   if (!delivery) return c.json({ error: 'Not found' }, 404);
+  const access = await webhookAccess(c, delivery.webhookId, true);
+  if ('error' in access) return access.error;
 
   // Reset and re-enqueue as a new delivery record
   const fresh = await createPendingWebhookDelivery(db, {

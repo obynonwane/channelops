@@ -594,6 +594,9 @@ export const outboundWebhooks = pgTable('outbound_webhooks', {
   orgId: uuid('org_id')
     .notNull()
     .references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id')
+    .notNull()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   url: text('url').notNull(),
   events: text('events').array().notNull().default([]),

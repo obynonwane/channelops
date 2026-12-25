@@ -2,17 +2,18 @@ import { and, desc, eq } from 'drizzle-orm';
 import { outboundWebhookDeliveries, outboundWebhooks } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
-export async function listOutboundWebhooks(db: Db, orgId: string) {
+export async function listOutboundWebhooks(db: Db, orgId: string, spaceId: string) {
   return db
     .select()
     .from(outboundWebhooks)
-    .where(eq(outboundWebhooks.orgId, orgId))
-    .orderBy(outboundWebhooks.createdAt);
+    .where(and(eq(outboundWebhooks.orgId, orgId), eq(outboundWebhooks.spaceId, spaceId)))
+    .orderBy(outboundWebhooks.createdAt)
+    .limit(200);
 }
 
 export async function createOutboundWebhook(
   db: Db,
-  data: { orgId: string; name: string; url: string; events: string[]; secret: string },
+  data: { orgId: string; spaceId: string; name: string; url: string; events: string[]; secret: string },
 ) {
   const [created] = await db.insert(outboundWebhooks).values(data).returning();
   return created;

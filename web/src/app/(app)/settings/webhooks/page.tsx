@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 type WebhookEvent =
   | 'announcement.sent'
@@ -46,8 +47,10 @@ async function apiReq<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export default function WebhooksPage() {
+  const { activeSpaceId, activeSpace } = useSpace();
   const [webhooks, setWebhooks] = useState<WebhookSub[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
@@ -60,11 +63,26 @@ export default function WebhooksPage() {
   const [testMsg, setTestMsg] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    apiReq<{ webhooks: WebhookSub[] }>('/api/webhooks')
-      .then((r) => setWebhooks(r.webhooks))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+    if (!activeSpaceId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setShowForm(false);
+    setLoadError('');
+    apiReq<{ webhooks: WebhookSub[] }>(`/api/webhooks?spaceId=${activeSpaceId}`)
+      .then((r) => !cancelled && setWebhooks(r.webhooks))
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setWebhooks([]);
+        setLoadError(err instanceof Error ? err.message : 'Could not load webhooks.');
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSpaceId]);
 
   function toggleEvent(ev: WebhookEvent) {
     setNewEvents((prev) => {
@@ -82,6 +100,7 @@ export default function WebhooksPage() {
       const res = await apiReq<{ webhook: WebhookSub }>('/api/webhooks', {
         method: 'POST',
         body: JSON.stringify({
+          spaceId: activeSpaceId,
           name: newName,
           url: newUrl,
           events: [...newEvents],
@@ -159,8 +178,12 @@ export default function WebhooksPage() {
     <div className="max-w-2xl">
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold mb-1">Outbound Webhooks</h1>
-          <p className="text-slate-600 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
+          <h1 className="text-2xl font-bold mb-1">
+            {activeSpace ? `Webhooks in ${activeSpace.name}` : 'Outbound Webhooks'}
+          </h1>
+          <p className="text-slate-600 text-sm">
+            Send what happens in this Space to your own systems as it happens. Each Space has its own webhooks.
+          </p>
         </div>
         <button
           onClick={() => {
@@ -289,6 +312,10 @@ export default function WebhooksPage() {
       {/* Webhooks list */}
       {loading ? (
         <p className="text-slate-500 text-sm">Loading…</p>
+      ) : loadError ? (
+        <p className="text-sm" style={{ color: 'var(--color-error)' }}>
+          {loadError}
+        </p>
       ) : webhooks.length === 0 ? (
         <div style={card} className="text-center py-12">
           <p className="text-3xl mb-3">🔗</p>

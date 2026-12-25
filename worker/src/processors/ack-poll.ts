@@ -48,12 +48,13 @@ async function markAcknowledged(
       .where(eq(announcementAcks.announcementId, announcementId));
     const ann = await db.query.announcements.findFirst({
       where: eq(announcements.id, announcementId),
-      columns: { orgId: true },
+      columns: { orgId: true, spaceId: true },
     });
     if (ann) {
       await emitWebhookEvent({
         event: 'ack.completed',
         orgId: ann.orgId,
+        spaceId: ann.spaceId,
         payload: { announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
       }).catch(() => {});
     }

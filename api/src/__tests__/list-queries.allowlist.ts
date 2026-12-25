@@ -73,7 +73,6 @@ export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
       'listOrgFeatureOverrides',
       'listOrgWallets',
       'listOrphanedHolds',
-      'listOutboundWebhooks',
       'listPendingRequests',
       'listPlainTextEins',
       'listRoutingRules',

@@ -17,7 +17,10 @@ vi.mock('../db/index.js', () => ({
     query: new Proxy(
       {},
       {
-        get: () => ({ findFirst: mockFindFirst, findMany: vi.fn().mockResolvedValue([]) }),
+        get: (_target, table) => ({
+          findFirst: mockFindFirst,
+          findMany: vi.fn().mockResolvedValue(table === 'channelSpaceAssignments' ? [{ spaceId: 'space-1' }] : []),
+        }),
       },
     ),
     update: mockUpdate,
@@ -28,6 +31,7 @@ vi.mock('../db/index.js', () => ({
   orgs: {},
   channels: {},
   channelHealth: {},
+  channelSpaceAssignments: {},
   variants: {},
   platformConnections: {},
   partners: {},
