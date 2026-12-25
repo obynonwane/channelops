@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { mayChooseApproval, sendStepFor, submitOptions } from '../../../../lib/submit-options';
 import { saveDraft } from '../../../../lib/save-draft';
+import { senderAddress } from '../../../../lib/sender-address';
 import { useDraftToContinue, type LoadedDraft } from '../../../../lib/use-draft-to-continue';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -135,7 +136,6 @@ export default function NewAnnouncementPage() {
   const [emailDomainId, setEmailDomainId] = useState('');
   const [emailDomainOverride, setEmailDomainOverride] = useState(false);
   const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
-  const [emailFromPrefix, setEmailFromPrefix] = useState('');
   const [textareaFocused, setTextareaFocused] = useState(false);
   const [confettiParticles, setConfettiParticles] = useState<
     Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>
@@ -832,11 +832,11 @@ export default function NewAnnouncementPage() {
             {connectedPlatforms.includes('email') &&
               (() => {
                 const verifiedDomains = orgDomains.filter((d) => d.status === 'verified');
-                const selectedDomain =
-                  verifiedDomains.find((d) => d.id === emailDomainId) ?? verifiedDomains[0] ?? null;
-                const effectiveAddr = selectedDomain
-                  ? `${emailFromPrefix.trim() || selectedDomain.fromAddress || 'noreply'}@${selectedDomain.domain}`
-                  : null;
+                const effectiveAddr = senderAddress({
+                  announcementDomainId: emailDomainId,
+                  space: chosenSpace,
+                  domains: orgDomains,
+                });
                 return (
                   <div
                     style={{ marginBottom: 24, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}
@@ -861,7 +861,7 @@ export default function NewAnnouncementPage() {
                         Sending from
                       </span>
                       <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                        {effectiveAddr ?? 'platform default'}
+                        {effectiveAddr ?? "your email connection's address"}
                       </span>
                       {verifiedDomains.length > 0 && (
                         <button
@@ -924,42 +924,6 @@ export default function NewAnnouncementPage() {
                               </option>
                             ))}
                           </select>
-                        </div>
-                        <div>
-                          <label
-                            style={{
-                              display: 'block',
-                              fontSize: 11,
-                              fontWeight: 600,
-                              marginBottom: 4,
-                              color: 'var(--color-text-secondary)',
-                            }}
-                          >
-                            From prefix (optional)
-                          </label>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <input
-                              value={emailFromPrefix}
-                              onChange={(e) => setEmailFromPrefix(e.target.value)}
-                              placeholder={selectedDomain?.fromAddress || 'noreply'}
-                              style={{
-                                flex: 1,
-                                padding: '7px 10px',
-                                borderRadius: 6,
-                                border: '1px solid var(--color-border)',
-                                fontSize: 13,
-                                background: 'var(--color-surface)',
-                                color: 'var(--color-text)',
-                              }}
-                            />
-                            {selectedDomain && (
-                              <span
-                                style={{ fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}
-                              >
-                                @{selectedDomain.domain}
-                              </span>
-                            )}
-                          </div>
                         </div>
                       </div>
                     )}

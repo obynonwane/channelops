@@ -8,7 +8,9 @@ const noSender = { emailDomainId: null, emailFromAddress: '' };
 
 describe('senderAddress: the address the worker sends an email announcement from', () => {
   it('uses the organisation primary domain and its default address when the Space has no sender', () => {
-    expect(senderAddress({ announcementDomainId: '', space: noSender, domains: [mail, org] })).toBe('hello@org.example');
+    expect(senderAddress({ announcementDomainId: '', space: noSender, domains: [mail, org] })).toBe(
+      'hello@org.example',
+    );
   });
 
   it('falls back to noreply when the domain has no default address', () => {
