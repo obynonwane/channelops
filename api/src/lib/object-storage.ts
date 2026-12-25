@@ -54,6 +54,17 @@ export function isOrgStorageUrl(raw: string, orgId: string): boolean {
   }
 }
 
+export const FOREIGN_ATTACHMENT_MESSAGE = 'Attachments must be files uploaded to ChannelOps.';
+
+/** True when a link is not in the organisation's upload folder and was not already saved on the item being changed. */
+export function hasForeignAttachment(
+  urls: string[] | undefined,
+  orgId: string,
+  keep: string[] | null | undefined,
+): boolean {
+  return (urls ?? []).some((url) => !keep?.includes(url) && !isOrgStorageUrl(url, orgId));
+}
+
 export async function putObject(
   key: string,
   body: Buffer,

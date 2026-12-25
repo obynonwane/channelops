@@ -17,7 +17,7 @@ import { callerOf, canOperateSpace, canSeeSpace, resolveSpaceScope } from '../li
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { remindersPage } from '../services/reminder-list.js';
 import { readOnlyMessage } from '../services/can-send.js';
-import { assertAllowedUrl } from '../lib/safe-fetch.js';
+import { FOREIGN_ATTACHMENT_MESSAGE, hasForeignAttachment } from '../lib/object-storage.js';
 import { editReminder } from '../services/reminder-update.js';
 import { prepareReminderTargets } from '../services/reminder-recipients.js';
 import { checkViaChoice, viaRefusalFor } from '../services/via-connections.js';
@@ -76,15 +76,7 @@ const timeZone = z.string().refine((zone) => {
     return false;
   }
 }, 'That is not a time zone we know.');
-const allowedUrl = z.string().refine((raw) => {
-  try {
-    assertAllowedUrl(raw, true);
-    return true;
-  } catch {
-    return false;
-  }
-}, 'That attachment address is not allowed.');
-const attachmentUrls = z.array(allowedUrl).max(5);
+const attachmentUrls = z.array(z.string().url()).max(5);
 const futureDeadline = z
   .string()
   .datetime()
@@ -116,6 +108,9 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     return c.json({ error: 'You need to be an operator in this space to do this.' }, 403);
   }
 
+  if (hasForeignAttachment(body.attachmentUrls, orgId, null)) {
+    return c.json({ error: FOREIGN_ATTACHMENT_MESSAGE }, 400);
+  }
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
 

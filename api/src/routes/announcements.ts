@@ -51,7 +51,7 @@ import {
   canOperateSpace,
   resolveSpaceScope,
 } from '../lib/space-access.js';
-import { isOrgStorageUrl } from '../lib/object-storage.js';
+import { FOREIGN_ATTACHMENT_MESSAGE, hasForeignAttachment } from '../lib/object-storage.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
@@ -107,12 +107,6 @@ const viaSchema = z.record(z.string(), z.string().uuid());
 
 const attachmentUrl = z.string().url();
 
-const FOREIGN_ATTACHMENT = 'Attachments must be files uploaded to ChannelOps.';
-
-function foreignAttachment(urls: string[] | undefined, orgId: string, keep: string[] | null | undefined): boolean {
-  return (urls ?? []).some((url) => !keep?.includes(url) && !isOrgStorageUrl(url, orgId));
-}
-
 const createSchema = z.object({
   spaceId: z.string().uuid(),
   title: z.string().min(1).max(200),
@@ -136,8 +130,8 @@ async function draftRefusal(
     keepAttachments?: string[] | null | undefined;
   },
 ) {
-  if (foreignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
-    return { error: FOREIGN_ATTACHMENT, status: 400 as const };
+  if (hasForeignAttachment(choice.attachmentUrls, orgId, choice.keepAttachments)) {
+    return { error: FOREIGN_ATTACHMENT_MESSAGE, status: 400 as const };
   }
   const wrongBot = await checkViaChoice(db, orgId, choice.viaConnections);
   if (wrongBot) return { error: wrongBot, status: 400 as const };
