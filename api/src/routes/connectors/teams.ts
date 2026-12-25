@@ -246,6 +246,8 @@ teamsRoute.post(
     }
 
     const db = getDb();
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
     const externalId = `${teamId}:${channelId}`;
 
     const connection = await createPlatformConnection(db, {
@@ -265,8 +267,6 @@ teamsRoute.post(
       },
     });
 
-    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
-    if (!add.ok) return c.json({ error: add.error }, add.status);
     await upsertChannel(
       db,
       {

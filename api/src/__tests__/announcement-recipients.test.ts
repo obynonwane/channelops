@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { deliveryLog, platformConnections, variants } from '../db/index.js';
+import { deliveryLog, platformConnections, spaces, variants } from '../db/index.js';
 import { upsertChannel } from '../repositories/channels.js';
+import { ensureAudience } from '../repositories/audiences.js';
 import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -33,6 +34,15 @@ async function channel(connId: string, platform: 'slack' | 'telegram', externalI
     { orgId: org.orgId, platformConnectionId: connId, platform, externalId, name: externalId },
     { audienceIds },
   );
+  return row.id;
+}
+
+async function audienceOfAnotherSpace(owner: TestOrg): Promise<string> {
+  const [second] = await getDb()
+    .insert(spaces)
+    .values({ orgId: owner.orgId, name: 'Elsewhere', createdBy: owner.userId })
+    .returning({ id: spaces.id });
+  const row = await ensureAudience(getDb(), { orgId: owner.orgId, spaceId: second!.id }, 'Elsewhere', owner.userId);
   return row.id;
 }
 
@@ -109,6 +119,13 @@ describe('choosing recipients on a draft', () => {
     const id = await draft();
     const res = await patch(id, { audienceMode: 'audiences', audienceIds: [foreignAudience] });
     expect(res.status).toBe(400);
+  });
+
+  it("refuses another Space's audience", async () => {
+    const id = await draft();
+    const res = await patch(id, { audienceMode: 'audiences', audienceIds: [await audienceOfAnotherSpace(org)] });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('That audience is not in this Space.');
   });
 
   it('refuses a channel that is not in the Space', async () => {

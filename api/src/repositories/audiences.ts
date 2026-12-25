@@ -1,5 +1,5 @@
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { audiences, channelAudiences, channels } from '../db/index.js';
+import { audiences, channelAudiences, channels, connectionAudiences } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
 import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 import type { SpaceScope } from '../lib/space-access.js';
@@ -68,6 +68,20 @@ export async function findAudiencesByName(db: DbOrTx, orgId: string, spaceId: st
     );
 }
 
+/** A bot or app limited to an audience name is limited to it in every Space, so a copy of that name joins the limit (ADR 0033). */
+async function joinLimitsOfName(db: DbOrTx, orgId: string, audienceId: string, name: string) {
+  const limited = await db
+    .selectDistinct({ connectionId: connectionAudiences.connectionId })
+    .from(connectionAudiences)
+    .innerJoin(audiences, eq(audiences.id, connectionAudiences.audienceId))
+    .where(and(eq(connectionAudiences.orgId, orgId), sql`lower(${audiences.name}) = lower(${name})`));
+  if (limited.length === 0) return;
+  await db
+    .insert(connectionAudiences)
+    .values(limited.map((l) => ({ orgId, connectionId: l.connectionId, audienceId })))
+    .onConflictDoNothing();
+}
+
 /** Returns the new audience, or undefined when the Space already has an audience with that name. */
 export async function insertAudience(
   db: DbOrTx,
@@ -80,6 +94,7 @@ export async function insertAudience(
     .values({ ...where, name, createdBy })
     .onConflictDoNothing()
     .returning();
+  if (row) await joinLimitsOfName(db, where.orgId, row.id, name);
   return row;
 }
 
@@ -117,6 +132,7 @@ export async function renameAudience(db: DbOrTx, orgId: string, id: string, name
     if (isUniqueViolation(err)) return false;
     throw err;
   }
+  await joinLimitsOfName(db, orgId, id, name);
   return true;
 }
 

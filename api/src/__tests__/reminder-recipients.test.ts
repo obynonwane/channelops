@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, deliveryLog, platformConnections, reminderConfigs } from '../db/index.js';
+import { announcements, deliveryLog, platformConnections, reminderConfigs, spaces } from '../db/index.js';
 import { upsertChannel } from '../repositories/channels.js';
+import { ensureAudience } from '../repositories/audiences.js';
 import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -37,6 +38,15 @@ const remind = (body: Record<string, unknown>) =>
 const targetIds = async (res: Response) =>
   ((await res.json()) as { targets: { channelId: string }[] }).targets.map((t) => t.channelId).sort();
 const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error;
+
+async function audienceOfAnotherSpace(owner: TestOrg): Promise<string> {
+  const [second] = await getDb()
+    .insert(spaces)
+    .values({ orgId: owner.orgId, name: 'Elsewhere', createdBy: owner.userId })
+    .returning({ id: spaces.id });
+  const row = await ensureAudience(getDb(), { orgId: owner.orgId, spaceId: second!.id }, 'Elsewhere', owner.userId);
+  return row.id;
+}
 
 beforeAll(async () => {
   org = await signUpTestOrg('remrec');
@@ -94,6 +104,12 @@ describe('a reminder with no announcement', () => {
     const res = await remind({ audienceIds: [validators, exchanges] });
     expect(res.status).toBe(201);
     expect(await targetIds(res)).toEqual([a, b, c].sort());
+  });
+
+  it("refuses another Space's audience", async () => {
+    const res = await remind({ audienceIds: [await audienceOfAnotherSpace(org)] });
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe('That audience is not in this Space.');
   });
 
   it("refuses another organisation's channel", async () => {

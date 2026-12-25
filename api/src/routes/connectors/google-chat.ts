@@ -191,6 +191,8 @@ googleChatRoute.post(
     }
 
     const db = getDb();
+    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
+    if (!add.ok) return c.json({ error: add.error }, add.status);
     const externalId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
 
     const connection = await createPlatformConnection(db, {
@@ -208,8 +210,6 @@ googleChatRoute.post(
       },
     });
 
-    const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
-    if (!add.ok) return c.json({ error: add.error }, add.status);
     await upsertChannel(
       db,
       {

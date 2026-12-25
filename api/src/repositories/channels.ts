@@ -138,8 +138,8 @@ export async function channelHasSpaceAssignment(db: Db, channelId: string): Prom
 }
 
 /**
- * With exactly one active Space there is no choice, so a channel that has no Space belongs to it. Connectors do not pick
- * a Space, and nothing else assigns one. With several Spaces nothing is assigned.
+ * With exactly one active Space there is no choice, so a channel that has no Space (one added before channels were
+ * placed when added) belongs to it. With several Spaces nothing is assigned.
  */
 export async function assignLooseChannelsToOnlySpace(db: Db, orgId: string, spaceId: string): Promise<void> {
   const active = await db

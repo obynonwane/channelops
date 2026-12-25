@@ -118,19 +118,25 @@ connectionsRoute.get('/:connectionId/audiences', zValidator('param', connectionP
   const orgId = c.get('orgId');
   const { connectionId } = c.req.valid('param');
   if (!(await ownedConnection(orgId, connectionId))) return c.json({ error: NOT_FOUND }, 404);
-  return c.json({ audiences: await audiencesOfConnection(getDb(), orgId, connectionId) });
+  const asked = z.string().uuid().safeParse(c.req.query('spaceId'));
+  const spaceId = asked.success ? asked.data : undefined;
+  return c.json({ audiences: await audiencesOfConnection(getDb(), orgId, connectionId, spaceId) });
 });
 
 connectionsRoute.put(
   '/:connectionId/audiences',
   requireConnectorAdmin,
   zValidator('param', connectionParam),
-  zValidator('json', z.object({ audienceIds: z.array(z.string().uuid()).max(200) })),
+  zValidator(
+    'json',
+    z.object({ audienceIds: z.array(z.string().uuid()).max(200), spaceId: z.string().uuid().optional() }),
+  ),
   async (c) => {
     const orgId = c.get('orgId');
     const { connectionId } = c.req.valid('param');
     if (!(await ownedConnection(orgId, connectionId))) return c.json({ error: NOT_FOUND }, 404);
-    const saved = await setConnectionAudiences(getDb(), orgId, connectionId, c.req.valid('json').audienceIds);
+    const { audienceIds, spaceId } = c.req.valid('json');
+    const saved = await setConnectionAudiences(getDb(), orgId, connectionId, audienceIds, spaceId);
     if (!saved) return c.json({ error: 'One of those audiences was not found.' }, 400);
     return c.json({ ok: true });
   },
