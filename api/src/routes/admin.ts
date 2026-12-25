@@ -764,7 +764,6 @@ adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema),
 
   const updated = await updateOrgForStaff(db, orgId, {
     trialEndsAt: newTrialEnd,
-    plan: current.plan === 'paid' ? current.plan : 'trial',
   });
 
   await recordTrialEvent(db, {
