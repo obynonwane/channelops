@@ -158,6 +158,7 @@ conversationsRoute.post('/:id/internal-note', zValidator('json', internalNoteSch
 
   const newNote = { userId, note, createdAt: new Date().toISOString() };
   const updated = await appendInternalNote(db, orgId, id, newNote);
+  if (!updated) return c.json({ error: 'Not found' }, 404);
 
   return c.json({ conversation: updated, note: newNote });
 });

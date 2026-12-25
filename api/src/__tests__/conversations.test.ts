@@ -239,6 +239,8 @@ describe('POST /api/conversations/:id/internal-note', () => {
     expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
     const after = await getDb().query.monitoredMessages.findFirst({ where: eq(monitoredMessages.id, conversationId) });
     expect((after?.internalNotes ?? []).length).toBe(start + 8);
+    const kept = (after?.internalNotes ?? []).map((n) => n.note).filter((n) => n.startsWith('Parallel note'));
+    expect(kept.sort()).toEqual(Array.from({ length: 8 }, (_, i) => `Parallel note ${i}`));
   });
 });
 
