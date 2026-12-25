@@ -237,8 +237,10 @@ describe('handleMyChatMember', () => {
     createInviteSession('org-c', null);
     await handleMyChatMember(mockDb, 'member', '-3002', 'Group');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
-    expect(sent).toContain('Settings');
-    expect(sent).toContain('/connect');
+    expect(sent).toContain('Integrations → Platforms');
+    expect(sent).toContain('Add a group');
+    expect(sent).toContain('/connect followed by a code');
+    expect(sent).not.toContain('Integrations → Telegram');
     expect(sent).toContain('If you added it with the link');
     expect(sent).not.toContain('Add a Telegram group');
     expect(sent).not.toContain('not linked yet');
@@ -260,8 +262,11 @@ describe('handleConnectWithoutCode', () => {
     await handleConnectWithoutCode(mockDb, '-4001');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
     expect(sent).toContain('not linked yet');
-    expect(sent).toContain('Settings');
-    expect(sent).toContain('/connect');
+    expect(sent).toContain('Integrations → Platforms');
+    expect(sent).toContain('Add a group');
+    expect(sent).toContain('/connect followed by a code');
+    expect(sent).toContain('on its own does not work');
+    expect(sent).not.toContain('Integrations → Telegram');
     expect(sent).not.toContain('Add a Telegram group');
     expect(sent).not.toContain('invite link');
   });
