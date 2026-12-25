@@ -7,6 +7,7 @@ vi.mock('../db/index.js', () => ({
   createDb: vi.fn(),
   channels: {},
   channelHealth: {},
+  channelSpaceAssignments: {},
   platformConnections: {},
   decryptSecret: vi.fn((s: string) => s),
 }));
@@ -65,6 +66,7 @@ const mockDb = {
     channels: { findFirst: vi.fn(), findMany: vi.fn() },
     platformConnections: { findFirst: vi.fn() },
     channelHealth: { findFirst: vi.fn() },
+    channelSpaceAssignments: { findMany: vi.fn() },
   },
 };
 
@@ -75,6 +77,7 @@ beforeEach(() => {
   vi.stubEnv('APP_URL', 'https://app.channelops.io');
   mockDb.insert.mockReturnValue(makeInsertUpsertChain());
   mockDb.update.mockReturnValue(makeUpdateChain());
+  mockDb.query.channelSpaceAssignments.findMany.mockResolvedValue([{ spaceId: 'space-1' }]);
 });
 
 describe('processChannelHealth', () => {

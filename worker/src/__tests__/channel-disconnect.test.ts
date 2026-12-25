@@ -8,6 +8,7 @@ vi.mock('../db/index.js', () => ({
   deliveryLog: { announcementId: 'a', channelId: 'c' },
   platformConnections: { id: 'id' },
   channels: { platformConnectionId: 'pc', orgId: 'o', id: 'id' },
+  channelSpaceAssignments: { channelId: 'channel_id' },
 }));
 
 import { markChannelDisconnected, recordFailedSend } from '../lib/channel-disconnect.js';
@@ -19,6 +20,7 @@ function fakeDb(
   previousStatus: string | undefined,
   siblings: Array<{ id: string; env?: string }> = [],
   alreadyDown: string[] = [],
+  channelSpaces: string[] = ['space-1'],
 ) {
   const onConflictDoUpdate = vi.fn().mockResolvedValue([]);
   const values = vi.fn((_rows: unknown) => ({ onConflictDoUpdate }));
@@ -30,6 +32,7 @@ function fakeDb(
           findMany: vi.fn().mockResolvedValue(alreadyDown.map((channelId) => ({ channelId }))),
         },
         channels: { findMany: vi.fn().mockResolvedValue(siblings) },
+        channelSpaceAssignments: { findMany: vi.fn().mockResolvedValue(channelSpaces.map((spaceId) => ({ spaceId }))) },
         platformConnections: { findFirst: vi.fn().mockResolvedValue({ meta: {} }) },
       },
       insert: vi.fn(() => ({ values })),
@@ -51,6 +54,14 @@ describe('markChannelDisconnected', () => {
     await markChannelDisconnected(db as never, channel);
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ channelId: 'ch-1', status: 'disconnected' }));
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({ event: 'channel.disconnected', orgId: 'org-1' }));
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it('tells each Space the channel belongs to, once, and no other', async () => {
+    const { db } = fakeDb('connected', [], [], ['space-1', 'space-2']);
+    await markChannelDisconnected(db as never, channel);
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit.mock.calls.map((c) => (c[0] as { spaceId: string }).spaceId).sort()).toEqual(['space-1', 'space-2']);
     expect(notify).toHaveBeenCalledOnce();
   });
 
