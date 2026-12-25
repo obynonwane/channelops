@@ -22,6 +22,9 @@ const SETTINGS_FILES = [
   'src/__tests__/system-settings-db-read.test.ts',
 ];
 
+// Changes the shape of tables other files read, so it must not run beside them: `npm test` runs it last, alone.
+const DDL_FILES = ['src/__tests__/audiences-per-space-migration.test.ts'];
+
 export default defineConfig({
   test: {
     globals: true,
@@ -37,7 +40,11 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: 'default', include: ['src/__tests__/**/*.test.ts'], exclude: SETTINGS_FILES },
+        test: { name: 'default', include: ['src/__tests__/**/*.test.ts'], exclude: [...SETTINGS_FILES, ...DDL_FILES] },
+      },
+      {
+        extends: true,
+        test: { name: 'ddl', include: DDL_FILES, fileParallelism: false },
       },
     ],
   },

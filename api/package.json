@@ -14,7 +14,7 @@
     "migrate:prod": "node dist/db/migrate.js up",
     "encrypt-sms-eins": "tsx --env-file=.env src/db/encrypt-sms-eins.ts",
     "encrypt-sms-eins:prod": "node dist/db/encrypt-sms-eins.js",
-    "test": "vitest run",
+    "test": "vitest run --project default --project settings && vitest run --project ddl",
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings 94",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
