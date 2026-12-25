@@ -452,15 +452,22 @@ export default function OrgsPage() {
       alert('A reason is required to reset a trial.');
       return;
     }
-    if (!confirm(`Reset trial for ${org.name}? Plan will be set back to Trial.`)) return;
+    if (
+      !confirm(
+        `Reset trial for ${org.name}? A paying (seat) organisation keeps its plan; any other plan goes back to Trial.`,
+      )
+    )
+      return;
     const days = parseInt(extendDays, 10) || 14;
     try {
-      const d = await adminFetch<{ newTrialEnd: string }>(`/admin/orgs/${org.id}/trial/reset`, {
+      const d = await adminFetch<{ newTrialEnd: string; org: { plan: string } }>(`/admin/orgs/${org.id}/trial/reset`, {
         method: 'POST',
         body: JSON.stringify({ days, reason: extendReason }),
       });
-      setSelected((prev) => (prev ? { ...prev, trialEndsAt: d.newTrialEnd, plan: 'trial' } : null));
-      setOrgs((prev) => prev.map((o) => (o.id === org.id ? { ...o, trialEndsAt: d.newTrialEnd, plan: 'trial' } : o)));
+      setSelected((prev) => (prev ? { ...prev, trialEndsAt: d.newTrialEnd, plan: d.org.plan } : null));
+      setOrgs((prev) =>
+        prev.map((o) => (o.id === org.id ? { ...o, trialEndsAt: d.newTrialEnd, plan: d.org.plan } : o)),
+      );
       const t = await adminFetch<{ events: TrialEvent[]; daysRemaining: number | null }>(`/admin/orgs/${org.id}/trial`);
       setTrialEvents(t.events);
       setTrialDaysRemaining(t.daysRemaining);
