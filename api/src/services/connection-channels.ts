@@ -23,7 +23,6 @@ export async function withChannelPreviews<T extends { id: string }>(db: Db, orgI
     connections.map(async (conn) => {
       const { rows } = await listConnectionChannelsPage(db, orgId, conn.id, {
         limit: CONNECTION_PREVIEW,
-        countTotal: false,
       });
       return {
         ...conn,

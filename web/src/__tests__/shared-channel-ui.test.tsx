@@ -21,24 +21,18 @@ vi.stubGlobal(
   vi.fn(async (url: string) => {
     const body = url.endsWith('/slack/connections/c1/channels')
       ? { channels: slackChannels }
-      : url.includes('/telegram/connections/t1/connected-channels')
+      : url.endsWith('/telegram/connections')
         ? {
-            channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
-            nextCursor: null,
-            total: 1,
+            connections: [
+              {
+                id: 't1',
+                name: 'Telegram',
+                channelCount: 1,
+                channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
+              },
+            ],
           }
-        : url.endsWith('/telegram/connections')
-          ? {
-              connections: [
-                {
-                  id: 't1',
-                  name: 'Telegram',
-                  channelCount: 1,
-                  channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
-                },
-              ],
-            }
-          : { connections: [], channels: [], groups: [], request: null };
+        : { connections: [], channels: [], groups: [], request: null };
     return { ok: true, status: 200, json: async () => body, text: async () => '' };
   }),
 );
