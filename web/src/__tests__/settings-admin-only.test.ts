@@ -40,12 +40,15 @@ describe('connect and disconnect controls', () => {
     expect(layout).toContain("router.replace('/spaces')");
   });
 
-  it('let a Space Admin in only on the two pages that hold no connect or disconnect control', () => {
+  it('let a Space Admin in only on the two page trees that hold no connect or disconnect control', () => {
     const layout = readFileSync(join(SRC, 'app', '(app)', 'settings', 'layout.tsx'), 'utf8');
     expect(layout).toContain("const SPACE_ADMIN_PAGES = ['/settings/webhooks', '/settings/endpoint-monitors'];");
-    for (const page of ['webhooks', 'endpoint-monitors']) {
-      const text = readFileSync(join(SRC, 'app', '(app)', 'settings', page, 'page.tsx'), 'utf8');
-      expect(ADMIN_CONTROLS.some((pattern) => pattern.test(text))).toBe(false);
+    const files = ['webhooks', 'endpoint-monitors'].flatMap((page) =>
+      sourceFiles(join(SRC, 'app', '(app)', 'settings', page)),
+    );
+    expect(files.length).toBeGreaterThan(2);
+    for (const file of files) {
+      expect(ADMIN_CONTROLS.some((pattern) => pattern.test(readFileSync(file, 'utf8')))).toBe(false);
     }
   });
 });

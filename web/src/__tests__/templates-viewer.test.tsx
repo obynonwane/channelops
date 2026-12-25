@@ -57,6 +57,26 @@ describe('templates page for a Viewer', () => {
     expect(screen.getByRole('button', { name: 'Use' })).toBeTruthy();
   });
 
+  it('hides Edit and Delete on a template shared with every Space too', async () => {
+    myRole = 'space_viewer';
+    list.mockResolvedValue({
+      templates: [{ ...template, id: 'b', name: 'Template b', spaceId: null, shared: true }],
+      nextCursor: null,
+      total: 1,
+    });
+    render(<TemplatesPage />);
+    expect(await screen.findByText('Template b')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('does not hide anything when the person’s organisation role cannot be read; the server decides', async () => {
+    myRole = 'space_viewer';
+    me.mockRejectedValue(new Error('offline'));
+    render(<TemplatesPage />);
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+  });
+
   it('keeps the buttons for an Org Admin who is only a Viewer in this Space', async () => {
     myRole = 'space_viewer';
     me.mockResolvedValue({ orgRole: 'org_admin' });
