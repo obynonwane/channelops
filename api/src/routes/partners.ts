@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
@@ -7,6 +7,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { getSpace } from '../repositories/spaces.js';
 import { callerOf, canOperateSpace, canSeeSpace } from '../lib/space-access.js';
+import { partnerFor } from '../lib/partner-access.js';
 import {
   countPartnerSendsSince,
   createPartner,
@@ -31,22 +32,6 @@ import { BAD_CURSOR_MESSAGE, cursorOf, pageOf, pageQuery, searchQuery } from '..
 import { partnersPage } from '../services/partner-list.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
-
-const NOT_OPERATOR = { error: 'You need to be an operator in this space to do this.' };
-
-/** A partner of a Space the caller cannot see is not found; changing one needs the Operator role of its Space. */
-async function partnerFor(c: Context<HonoEnv>, partnerId: string, change: boolean) {
-  const db = getDb();
-  const caller = callerOf(c);
-  const partner = await getPartner(db, caller.orgId, partnerId);
-  if (!partner || !(await canSeeSpace(db, caller, partner.spaceId))) {
-    return { response: c.json({ error: 'Partner not found' }, 404) };
-  }
-  if (change && !(await canOperateSpace(db, caller.userId, caller.orgRole, partner.spaceId))) {
-    return { response: c.json(NOT_OPERATOR, 403) };
-  }
-  return { partner };
-}
 
 partnersRoute.use(orgContext);
 
@@ -107,8 +92,9 @@ partnersRoute.get('/', zValidator('query', listQuery), async (c) => {
   const { spaceId, limit, cursor, ...filter } = c.req.valid('query');
   if (!spaceId) return c.json({ error: 'spaceId query param is required' }, 400);
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canSeeSpace(db, callerOf(c), spaceId)) || !(await getSpace(db, spaceId, orgId))) {
+    return c.json({ error: 'Space not found' }, 404);
+  }
 
   try {
     const page = await partnersPage(db, orgId, spaceId, filter, { limit, cursor });
@@ -206,7 +192,8 @@ partnersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const space = await getSpace(db, body.spaceId, orgId);
   const caller = callerOf(c);
   if (!space || !(await canSeeSpace(db, caller, body.spaceId))) return c.json({ error: 'Space not found' }, 404);
-  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, body.spaceId))) return c.json(NOT_OPERATOR, 403);
+  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, body.spaceId)))
+    return c.json({ error: 'You need to be an operator in this space to do this.' }, 403);
 
   try {
     const userId = c.get('userId');

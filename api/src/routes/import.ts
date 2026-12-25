@@ -5,7 +5,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { insertChannelIfNew } from '../repositories/channels.js';
-import { getSpace } from '../repositories/spaces.js';
+import { spaceFor } from '../lib/partner-access.js';
 import { findConnectionForPlatform } from '../repositories/platform-connections.js';
 import { importPartner, insertPartnerIfNew } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -16,10 +16,10 @@ import type { HonoEnv } from '../hono-types.js';
 export const importRoute = new Hono<HonoEnv>();
 importRoute.use(orgContext);
 
-/** The space in the path must belong to the caller's organisation, or imported partners would point at someone else's space. */
+/** Importing adds partners and channels to a Space, so the caller must be able to see it and be its Operator. */
 const requireSpaceInOrg: MiddlewareHandler<HonoEnv> = async (c, next) => {
-  const space = await getSpace(getDb(), c.req.param('spaceId') ?? '', c.get('orgId'));
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  const access = await spaceFor(c, c.req.param('spaceId') ?? '', true);
+  if (access.response) return access.response;
   await next();
 };
 

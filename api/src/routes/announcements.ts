@@ -377,7 +377,9 @@ announcementsRoute.post('/:id/format', async (c) => {
 async function draftingAnnouncement(c: Context<HonoEnv>) {
   const db = getDb();
   const announcement = await getAnnouncement(db, c.req.param('id') ?? '', c.get('orgId'));
-  if (!announcement) return { response: c.json({ error: 'Not found' }, 404) };
+  if (!announcement || !(await canSeeSpace(db, callerOf(c), announcement.spaceId))) {
+    return { response: c.json({ error: 'Not found' }, 404) };
+  }
   if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
     return { response: c.json(NOT_DRAFTER, 403) };
   }

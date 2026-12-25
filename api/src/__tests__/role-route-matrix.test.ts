@@ -311,6 +311,33 @@ add('GET /partners/:id/portal-token', 'operator', true, async () => ({
   path: `/api/partners/${await createTestPartner(owner)}/portal-token`,
 }));
 
+add('GET /partners?spaceId', 'viewer', true, async () => ({ method: 'GET', path: `/api/partners?spaceId=${spaceA}` }));
+add('PUT /partners/:id/custom-fields/:def', 'operator', false, async () => ({
+  method: 'PUT',
+  path: `/api/personalization/partners/${await createTestPartner(owner)}/custom-fields/${crypto.randomUUID()}`,
+  body: { value: 'x' },
+}));
+add('POST /partners/:id/designated-contacts', 'operator', true, async () => ({
+  method: 'POST',
+  path: `/api/personalization/partners/${await createTestPartner(owner)}/designated-contacts`,
+  body: { name: 'Contact' },
+}));
+add('POST /spaces/:id/field-definitions', 'operator', true, async () => ({
+  method: 'POST',
+  path: `/api/personalization/spaces/${spaceA}/field-definitions`,
+  body: { slug: `f_${Math.random().toString(36).slice(2, 8)}`, label: 'F' },
+}));
+add('POST /spaces/:id/segments', 'operator', true, async () => ({
+  method: 'POST',
+  path: `/api/personalization/spaces/${spaceA}/segments`,
+  body: { name: `S${Math.random()}`, rules: [] },
+}));
+add('POST /import/:spaceId/email-contacts', 'operator', false, async () => ({
+  method: 'POST',
+  path: `/api/import/${spaceA}/email-contacts`,
+  body: { contacts: [{ email: `c${Math.random().toString(36).slice(2, 8)}@example.com` }] },
+}));
+
 afterAll(async () => {
   await getDb().delete(auditLog).where(eq(auditLog.orgId, owner.orgId));
   await getDb().delete(announcements).where(eq(announcements.orgId, owner.orgId));
