@@ -28,6 +28,7 @@ import {
 } from '../db/index.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { skipsLiveSend } from '../lib/send-guard.js';
+import { orgLookFor } from '../lib/own-identity.js';
 import { chosenBotProblem, connectionIdFor, lookOrOrg, ownsChannelsOf } from '../lib/via-connection.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
@@ -217,19 +218,6 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   const connectionId = connectionIdFor(channel, announcement.viaConnections);
-  const branding = {
-    ...orgBranding,
-    ...(await lookOrOrg(db, {
-      orgId: announcement.orgId,
-      connectionId,
-      spaceId: announcement.spaceId,
-      org: orgBranding,
-    })),
-  };
-
-  // A shared channel is read by another company, so a message must always say who it is from.
-  const senderBranding = channel.isShared && !branding.displayName ? { ...branding, displayName: orgName } : branding;
-
   // Circuit breaker check — skip channels that have been tripped open
   const health = await db.query.channelHealth.findFirst({
     where: eq(channelHealth.channelId, channelId),
@@ -280,6 +268,18 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   const meta = conn.meta as Record<string, unknown> | null;
+  const branding = {
+    ...orgBranding,
+    ...(await lookOrOrg(db, {
+      orgId: announcement.orgId,
+      connectionId,
+      spaceId: announcement.spaceId,
+      org: orgLookFor(channel.platform, meta, orgBranding),
+    })),
+  };
+
+  // A shared channel is read by another company, so a message must always say who it is from.
+  const senderBranding = channel.isShared && !branding.displayName ? { ...branding, displayName: orgName } : branding;
   const isOAuth = meta?.['authType'] === 'oauth';
   const isSharedBot = meta?.['sharedBot'] === true; // Telegram shared-bot model
   const encryptedToken = connectionToken(channel.platform, meta);
