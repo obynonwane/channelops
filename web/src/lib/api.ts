@@ -1,5 +1,5 @@
 import type { ViberDisconnect } from './disconnect-notice';
-import { activeSpaceId, inActiveSpace } from './recent-spaces';
+import { activeSpaceId, addingSpaceChoice, inActiveSpace } from './recent-spaces';
 import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
 import { threadOf, toConversation, type Conversation } from './conversation-row';
 
@@ -489,7 +489,7 @@ export type Audience = { id: string; name: string; channelCount: number };
 export const audiences = {
   list: (opts: PageOptions & { spaceId?: string } = {}) =>
     req<{ audiences: Audience[]; nextCursor: string | null; total?: number }>(
-      `/api/audiences${listQueryString({ ...opts, spaceId: opts.spaceId ?? activeSpaceId() })}`,
+      `/api/audiences${listQueryString({ ...opts, spaceId: opts.spaceId ?? addingSpaceChoice() ?? activeSpaceId() })}`,
     ),
   create: (name: string) =>
     req<{ audience: { id: string; name: string } }>('/api/audiences', {
@@ -552,7 +552,7 @@ export const connectors = {
         {
           method: 'POST',
           body: JSON.stringify({
-            spaceId: spaceId ?? activeSpaceId(),
+            spaceId: addingSpaceChoice() ?? spaceId ?? activeSpaceId(),
             audiences,
             env,
             ...(connectionId && { connectionId }),

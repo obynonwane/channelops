@@ -31,12 +31,12 @@ describe('AddingToSpace', () => {
     expect(line.textContent).toBe('Adding to the Default Space.');
   });
 
-  it('offers only the Spaces the person can add channels to, and switches when another is chosen', async () => {
+  it('offers only the Spaces the person can add channels to, and keeps the choice to the form when another is chosen', async () => {
     render(<AddingToSpace />);
     const select = (await screen.findByLabelText('Space')) as HTMLSelectElement;
     expect([...select.options].map((o) => o.text)).toEqual(['Default', 'Partners']);
     fireEvent.change(select, { target: { value: 'b' } });
-    expect(setActiveSpaceId).toHaveBeenCalledWith('b');
+    expect(setActiveSpaceId).not.toHaveBeenCalled();
   });
 
   it('asks to choose a Space when none is active', async () => {
