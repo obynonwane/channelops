@@ -18,9 +18,10 @@ describe('the admin app calling the api from its own origin', () => {
   });
 
   it('still allows the headers it allowed before', async () => {
-    const res = await preflight('authorization,content-type');
+    const res = await preflight('authorization,content-type,x-api-key');
     const allowed = res.headers.get('access-control-allow-headers')?.toLowerCase() ?? '';
     expect(allowed).toContain('authorization');
     expect(allowed).toContain('content-type');
+    expect(allowed).toContain('x-api-key');
   });
 });
