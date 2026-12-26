@@ -1055,7 +1055,10 @@ export default function IntegrationsPage() {
                       </p>
                       <p className="text-slate-700">
                         Type a <strong className="text-slate-900">@username</strong> that ends in{' '}
-                        <code className="bg-slate-800 px-1 rounded text-xs">bot</code>. Example:
+                        <code className="bg-white text-slate-700 border border-[var(--color-border)] px-1 rounded text-xs">
+                          bot
+                        </code>
+                        . Example:
                       </p>
                       <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono">
                         AcmePartnersBot
