@@ -154,7 +154,7 @@ async function draftRefusal(
   }
   const wrongBot = await checkViaChoice(db, orgId, choice.viaConnections);
   if (wrongBot) return { error: wrongBot, status: 400 as const };
-  return choice.campaignId ? checkCampaignFor(db, orgId, choice.spaceId, choice.campaignId) : null;
+  return choice.campaignId ? checkCampaignFor(db, choice.drafter, choice.spaceId, choice.campaignId) : null;
 }
 
 // Create a draft.
