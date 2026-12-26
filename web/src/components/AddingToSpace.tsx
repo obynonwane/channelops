@@ -1,17 +1,11 @@
 'use client';
 
-import { useEffect, useId, useSyncExternalStore } from 'react';
+import { useEffect, useId } from 'react';
 import { useSpace } from '../contexts/SpaceContext';
 import { useOrgRole } from '../lib/use-can-run-space';
 import { canRunSpace } from '../lib/space-permissions';
-import { addingSpaceChoice, onAddingSpaceChange, setAddingSpace } from '../lib/recent-spaces';
-
-/** The Space a channel is added to: the one chosen in the form, else the active one. */
-export function useAddingSpaceId(): string | null {
-  const { activeSpaceId } = useSpace();
-  const chosen = useSyncExternalStore(onAddingSpaceChange, addingSpaceChoice, () => undefined);
-  return chosen ?? activeSpaceId;
-}
+import { setAddingSpace } from '../lib/recent-spaces';
+import { useAddingSpaceId } from '../lib/use-adding-space';
 
 type Option = { id: string; name: string };
 

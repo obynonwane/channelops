@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
-import AddingToSpace, { useAddingSpaceId } from './AddingToSpace';
+import AddingToSpace from './AddingToSpace';
+import { useAddingSpaceId } from '../lib/use-adding-space';
 import AudiencePicker from './AudiencePicker';
 
 export type ChannelEnv = 'live' | 'test';

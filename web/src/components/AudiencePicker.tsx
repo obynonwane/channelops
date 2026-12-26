@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { allAudiences } from '../lib/all-audiences';
 import { useSpace } from '../contexts/SpaceContext';
-import { useAddingSpaceId } from './AddingToSpace';
+import { useAddingSpaceId } from '../lib/use-adding-space';
 
 type Props = { value: string[]; onChange: (names: string[]) => void };
 
