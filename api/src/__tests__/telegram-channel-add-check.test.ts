@@ -6,12 +6,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 import { encryptSecret } from '../lib/secrets.js';
 
-const { resolveAddRequest, addTelegramChannel, checkBotCanPost, getPlatformConnection } = vi.hoisted(() => ({
-  resolveAddRequest: vi.fn(),
-  addTelegramChannel: vi.fn(),
-  checkBotCanPost: vi.fn(),
-  getPlatformConnection: vi.fn(),
-}));
+const { resolveAddRequest, addTelegramChannel, checkBotCanPost, getPlatformConnection, refreshOwnBotWebhook } =
+  vi.hoisted(() => ({
+    refreshOwnBotWebhook: vi.fn().mockResolvedValue(undefined),
+    resolveAddRequest: vi.fn(),
+    addTelegramChannel: vi.fn(),
+    checkBotCanPost: vi.fn(),
+    getPlatformConnection: vi.fn(),
+  }));
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
@@ -42,6 +44,7 @@ vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
   getSharedBotToken: () => '777:shared',
   createInviteSession: vi.fn().mockReturnValue('code-1'),
   addTelegramChannel,
+  refreshOwnBotWebhook,
 }));
 
 const { telegramRoute } = await import('../routes/connectors/telegram.js');
@@ -69,6 +72,25 @@ describe('POST /invite', () => {
     const body = (await (await call('/invite', {})).json()) as { startchannelLink: string; startgroupLink: string };
     expect(body.startgroupLink).toBe('https://t.me/SharedBot?startgroup=code-1');
     expect(body.startchannelLink).toBe('https://t.me/SharedBot?startchannel&admin=post_messages');
+  });
+});
+
+describe('POST /invite with a bot of the organisation’s own', () => {
+  it('sets the bot’s webhook again, so bots connected before channel posts existed hear them', async () => {
+    const CONN = '22222222-2222-4222-8222-222222222222';
+    getPlatformConnection.mockResolvedValue({
+      id: CONN,
+      platform: 'telegram',
+      status: 'active',
+      meta: { sharedBot: false, botUsername: 'OwnBot', token: encryptSecret('555:own-bot') },
+    });
+    expect((await call('/invite', { connectionId: CONN })).status).toBe(200);
+    expect(refreshOwnBotWebhook).toHaveBeenCalledWith(expect.anything(), CONN);
+  });
+
+  it('leaves the shared bot alone', async () => {
+    await call('/invite', {});
+    expect(refreshOwnBotWebhook).not.toHaveBeenCalled();
   });
 });
 
