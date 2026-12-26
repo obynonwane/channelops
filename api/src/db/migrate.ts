@@ -44,16 +44,27 @@ function parseSqlSection(content: string, direction: 'up' | 'down'): string {
 }
 
 /**
- * A migration whose first line is `-- NO TRANSACTION` runs each statement on its own, outside a transaction, for
- * `CREATE INDEX CONCURRENTLY`. Every statement ends with `;` at the end of a line and holds no other `;` line end.
- * A failed run can leave an invalid index: write `IF NOT EXISTS` and drop the invalid one before running again.
+ * A migration whose first line is `-- NO TRANSACTION` runs each statement of UP, and of DOWN, on its own outside a
+ * transaction, for `CREATE INDEX CONCURRENTLY`. Every statement ends with `;` at the end of a line (a comment may
+ * follow it) and holds no dollar-quoted body.
+ *
+ * Such a migration is not atomic: a failure leaves the statements before it applied and an invalid index it was
+ * building. Write every statement so it can run again (`IF NOT EXISTS`, `IF EXISTS`), drop an invalid index, then run
+ * again. Keep the file to index work.
  */
 function runsOutsideTransaction(content: string): boolean {
   return NO_TRANSACTION.test(content.split('\n', 1)[0] ?? '');
 }
 
-function statementsOf(upSql: string): string[] {
-  return upSql
+function statementsOf(sqlText: string): string[] {
+  if (sqlText.includes('$$')) {
+    throw new Error('A NO TRANSACTION migration cannot hold a dollar-quoted body ($$); move it to its own migration.');
+  }
+  return sqlText
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .replace(/;[ \t]*--.*$/gm, ';')
     .split(/;[ \t]*$/m)
     .map((statement) => statement.trim())
     .filter(Boolean);
@@ -108,7 +119,8 @@ async function migrateDown(sql: postgres.Sql, dir: string, files: string[], step
     // Run DOWN outside a transaction first so table drops complete cleanly,
     // then remove the tracking row (schema_migrations should still exist;
     // 0001's DOWN intentionally does not drop it).
-    await sql.unsafe(downSql);
+    if (runsOutsideTransaction(content)) for (const statement of statementsOf(downSql)) await sql.unsafe(statement);
+    else await sql.unsafe(downSql);
 
     try {
       await sql`DELETE FROM schema_migrations WHERE version = ${version}`;
