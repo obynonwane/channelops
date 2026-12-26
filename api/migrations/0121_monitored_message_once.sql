@@ -1,7 +1,8 @@
 -- UP
 -- A partner message is stored once per channel. Two bots in one group each receive the same message, and platforms
 -- retry a webhook they think failed. Rows already stored twice keep both rows; the later copy loses its external id
--- so the index can be built.
+-- so the index can be built. That nulling is not reversed by the DOWN: nothing records which copies it touched, and
+-- the copy only repeated the id the earlier row keeps.
 UPDATE monitored_messages m
 SET external_msg_id = NULL
 WHERE m.external_msg_id IS NOT NULL

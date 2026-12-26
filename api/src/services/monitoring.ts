@@ -5,8 +5,13 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { eq, and, isNull } from 'drizzle-orm';
-import { channels, monitoredMessages } from '../db/index.js';
+import { channels } from '../db/index.js';
 import { isChannelDisconnected } from '../repositories/channels.js';
+import {
+  claimMonitoredMessage,
+  dropMonitoredMessage,
+  finishMonitoredMessage,
+} from '../repositories/monitored-messages.js';
 import type { Db } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import { withAiCredits } from './ai-credits.js';
@@ -65,14 +70,6 @@ async function classify(db: Db, orgId: string, body: string): Promise<Classified
   return result;
 }
 
-async function alreadyStored(db: Db, channelId: string, externalMsgId: string): Promise<boolean> {
-  const found = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.channelId, channelId), eq(monitoredMessages.externalMsgId, externalMsgId)),
-    columns: { id: true },
-  });
-  return found !== undefined;
-}
-
 export async function ingestMessage(
   db: Db,
   opts: {
@@ -104,33 +101,26 @@ export async function ingestMessage(
 
   if (await isChannelDisconnected(db, channel.id)) return { stored: false, skipped: 'disconnected' };
 
-  if (opts.externalMsgId && (await alreadyStored(db, channel.id, opts.externalMsgId))) {
-    return { stored: false, skipped: 'duplicate' };
-  }
+  const base = {
+    orgId: opts.orgId,
+    channelId: channel.id,
+    ...(opts.externalMsgId && { externalMsgId: opts.externalMsgId }),
+    ...(opts.senderId && { senderId: opts.senderId }),
+    ...(opts.senderName && { senderName: opts.senderName }),
+    body: opts.body,
+  };
+  // The message is claimed before it is sorted, so a second delivery of it stops here and does not spend credits.
+  const claimed = await claimMonitoredMessage(db, base);
+  if (!claimed) return { stored: false, skipped: 'duplicate' };
 
   const { classification, confidence, priority, unpaid } = await classify(db, opts.orgId, opts.body);
 
   if (!unpaid && classification === 'noise' && channel.noiseThreshold === 'strict') {
+    await dropMonitoredMessage(db, opts.orgId, claimed.id);
     return { stored: false, skipped: 'noise' };
   }
 
-  const [row] = await db
-    .insert(monitoredMessages)
-    .values({
-      orgId: opts.orgId,
-      channelId: channel.id,
-      ...(opts.externalMsgId && { externalMsgId: opts.externalMsgId }),
-      ...(opts.senderId && { senderId: opts.senderId }),
-      ...(opts.senderName && { senderName: opts.senderName }),
-      body: opts.body,
-      classification,
-      confidence,
-      priority,
-      status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
-    })
-    .onConflictDoNothing()
-    .returning();
-
-  if (!row) return { stored: false, skipped: 'duplicate' };
-  return { stored: true, id: row.id };
+  const status = classification === 'noise' && !unpaid ? 'ignored' : 'pending';
+  await finishMonitoredMessage(db, opts.orgId, claimed.id, { classification, confidence, priority, status });
+  return { stored: true, id: claimed.id };
 }
