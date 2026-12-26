@@ -144,6 +144,51 @@ describe('BringBotFlow step 2: the channels', () => {
     expect(screen.getByText(/“Brand new” is a new audience/)).toBeTruthy();
   });
 
+  it('fills the Name box from Telegram once the chat ID is entered, and keeps a name that was typed', async () => {
+    await toChannels();
+    api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators Announcements' }] });
+    rowId(1, '-1001');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('Validators Announcements'),
+    );
+    type('Name 1', 'My own name');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('My own name');
+    expect(api.check).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not overwrite a name typed while the lookup is running', async () => {
+    await toChannels();
+    api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'From Telegram' }] });
+    rowId(1, '-1001');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    type('Name 1', 'Typed first');
+    await waitFor(() => expect(api.check).toHaveBeenCalled());
+    expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('Typed first');
+  });
+
+  it('shows the reason at once and leaves the Name box empty when the chat cannot be used', async () => {
+    await toChannels();
+    api.check.mockResolvedValue({
+      results: [{ chatId: '-1002', ok: false, name: '-1002', reason: 'The bot is not in that chat yet.' }],
+    });
+    rowId(1, '-1002');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    expect(await screen.findByText(/The bot is not in that chat yet/)).toBeTruthy();
+    expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('');
+  });
+
+  it('clears a name that Telegram filled when the chat ID is changed', async () => {
+    await toChannels();
+    api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators Announcements' }] });
+    rowId(1, '-1001');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    await waitFor(() => expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).not.toBe(''));
+    rowId(1, '-1009');
+    expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('');
+  });
+
   it('needs at least one chat ID', async () => {
     await toChannels();
     type('Audience for these channels', 'Validators');

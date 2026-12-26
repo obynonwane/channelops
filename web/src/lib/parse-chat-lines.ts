@@ -3,7 +3,7 @@ import type { BringChat } from './bring-bot-api';
 export const MAX_CHANNELS = 30;
 const CHAT_ID = /^(-?\d+|@[A-Za-z0-9_]{4,})$/;
 
-export type ChannelRow = { key: number; chatId: string; name: string };
+export type ChannelRow = { key: number; chatId: string; name: string; auto?: boolean };
 
 export const emptyRow = (key: number): ChannelRow => ({ key, chatId: '', name: '' });
 

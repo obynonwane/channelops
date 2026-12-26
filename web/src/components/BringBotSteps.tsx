@@ -133,6 +133,8 @@ export function StepChannels({
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [lookups, setLookups] = useState<Record<string, ChatCheck>>({});
+  const [looking, setLooking] = useState<string[]>([]);
 
   useEffect(() => {
     allAudiences()
@@ -145,6 +147,24 @@ export function StepChannels({
     setResults(null);
     setPlan(null);
     setError(note);
+  }
+
+  async function lookUpNames(items: { key: number; chatId: string }[]) {
+    const { chats } = chatsOf(items.map((i) => ({ key: i.key, chatId: i.chatId, name: '' })));
+    const fresh = chats.map((c) => c.chatId).filter((id) => !lookups[id] && !looking.includes(id));
+    if (fresh.length === 0) return;
+    setLooking((now) => [...now, ...fresh]);
+    try {
+      const { results: found } = await bringBotApi.check(
+        token,
+        fresh.map((chatId) => ({ chatId })),
+      );
+      setLookups((now) => ({ ...now, ...Object.fromEntries(found.map((r) => [r.chatId, r])) }));
+      setRows((now) => now.map((r) => nameFrom(r, found)));
+    } catch {
+      /* the name can be typed, and Check says what is wrong */
+    }
+    setLooking((now) => now.filter((id) => !fresh.includes(id)));
   }
 
   async function check() {
@@ -168,7 +188,14 @@ export function StepChannels({
 
   return (
     <div className="space-y-4">
-      <ChannelRows rows={rows} results={results} onChange={changed} />
+      <ChannelRows
+        rows={rows}
+        results={results}
+        lookups={lookups}
+        looking={looking}
+        onChange={changed}
+        onLookup={lookUpNames}
+      />
       <p className="text-xs" style={muted}>
         The bot must already be an administrator in each channel. Paste a list of IDs, one per line, into the first box
         to fill the rows.
@@ -322,4 +349,10 @@ function AudienceChoices({ names, value, onPick }: { names: string[]; value: str
       </div>
     </div>
   );
+}
+
+function nameFrom(row: ChannelRow, found: ChatCheck[]): ChannelRow {
+  const hit = found.find((r) => r.chatId === row.chatId.trim());
+  if (!hit || !hit.ok || !hit.name || row.name.trim()) return row;
+  return { ...row, name: hit.name, auto: true };
 }
