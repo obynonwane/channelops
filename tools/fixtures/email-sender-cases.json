@@ -1,0 +1,181 @@
+[
+  {
+    "name": "uses the organisation primary domain and its default address when the Space has no sender",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": ""
+    },
+    "domains": [
+      {
+        "id": "d2",
+        "domain": "mail.example",
+        "status": "verified",
+        "isPrimary": false,
+        "fromAddress": ""
+      },
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      }
+    ],
+    "expected": "hello@org.example"
+  },
+  {
+    "name": "falls back to noreply when the domain has no default address",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": ""
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": ""
+      }
+    ],
+    "expected": "noreply@org.example"
+  },
+  {
+    "name": "uses the Space's domain and prefix when it has its own sender",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": "d2",
+      "emailFromAddress": "alpha"
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      },
+      {
+        "id": "d2",
+        "domain": "mail.example",
+        "status": "verified",
+        "isPrimary": false,
+        "fromAddress": ""
+      }
+    ],
+    "expected": "alpha@mail.example"
+  },
+  {
+    "name": "lets the announcement choose another domain, keeping the Space prefix",
+    "announcementDomainId": "d1",
+    "space": {
+      "emailDomainId": "d2",
+      "emailFromAddress": "alpha"
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      },
+      {
+        "id": "d2",
+        "domain": "mail.example",
+        "status": "verified",
+        "isPrimary": false,
+        "fromAddress": ""
+      }
+    ],
+    "expected": "alpha@org.example"
+  },
+  {
+    "name": "falls back to the primary domain when the Space's domain is not in the list",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": "gone",
+      "emailFromAddress": ""
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      }
+    ],
+    "expected": "hello@org.example"
+  },
+  {
+    "name": "answers null when the chosen domain is not verified (the connection is used)",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": "d3",
+      "emailFromAddress": "alpha"
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      },
+      {
+        "id": "d3",
+        "domain": "new.example",
+        "status": "pending",
+        "isPrimary": false,
+        "fromAddress": ""
+      }
+    ],
+    "expected": null
+  },
+  {
+    "name": "answers null when there is no domain at all",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": ""
+    },
+    "domains": [],
+    "expected": null
+  },
+  {
+    "name": "works without a Space",
+    "announcementDomainId": "",
+    "space": null,
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      }
+    ],
+    "expected": "hello@org.example"
+  },
+  {
+    "name": "trims whitespace around the Space prefix",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": "  alpha  "
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      }
+    ],
+    "expected": "alpha@org.example"
+  }
+]
