@@ -10,6 +10,7 @@ const bot = (over: Partial<BotConnection> = {}): BotConnection => ({
   status: 'active',
   shared: false,
   managedByChannelOps: false,
+  showNameLine: true,
   channelCount: 0,
   needsAttention: 0,
   look: { displayName: null, description: null, logoUrl: null },
