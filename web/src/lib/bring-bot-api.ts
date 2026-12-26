@@ -26,5 +26,7 @@ const post = <T>(path: string, body: unknown) =>
 export const bringBotApi = {
   inspect: (botToken: string) => post<BotInspection & { ok?: true }>('/inspect', { botToken }),
   check: (botToken: string, chats: BringChat[]) => post<{ results: ChatCheck[] }>('/check', { botToken, chats }),
+  chatName: (chatId: string, connectionId?: string) =>
+    post<ChatCheck>('/chat-name', { chatId, ...(connectionId && { connectionId }) }),
   commit: (body: BringCommit) => post<BringOutcome>('/commit', body),
 };

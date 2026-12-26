@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
-const { inspectBot, checkChats, bringBot } = vi.hoisted(() => ({
+const { inspectBot, checkChats, bringBot, lookUpChatName } = vi.hoisted(() => ({
+  lookUpChatName: vi.fn(),
   inspectBot: vi.fn(),
   checkChats: vi.fn(),
   bringBot: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock('../middleware/org-context.js', () => ({
   },
 }));
 vi.mock('../services/telegram-bring-bot.js', () => ({ inspectBot, checkChats, bringBot }));
+vi.mock('../services/telegram-chat-name.js', () => ({ lookUpChatName }));
 
 const { telegramBringRoute } = await import('../routes/connectors/telegram-bring.js');
 const app = new Hono().route('/b', telegramBringRoute);
@@ -103,5 +105,25 @@ describe('POST /commit', () => {
   it('never echoes the token back', async () => {
     bringBot.mockResolvedValue({ ok: true, connectionId: 'c1', botUsername: 'b', results: [] });
     expect(await (await post('/commit', body)).text()).not.toContain('1:x');
+  });
+});
+
+describe('POST /chat-name', () => {
+  it('returns the chat with the name Telegram gives it', async () => {
+    lookUpChatName.mockResolvedValue({ ok: true, chat: { chatId: '-1001', ok: true, name: 'Validators' } });
+    const res = await post('/chat-name', { chatId: '-1001' });
+    expect(await res.json()).toEqual({ chatId: '-1001', ok: true, name: 'Validators' });
+    expect(lookUpChatName).toHaveBeenCalledWith({}, 'org-1', { chatId: '-1001' });
+  });
+
+  it('passes on a plain refusal', async () => {
+    lookUpChatName.mockResolvedValue({ ok: false, status: 404, error: 'We could not find that bot.' });
+    const res = await post('/chat-name', { chatId: '-1', connectionId: '6f1c6a0e-3f0a-4b8e-9a53-2f4f3f6f1b11' });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'We could not find that bot.' });
+  });
+
+  it('needs a chat ID', async () => {
+    expect((await post('/chat-name', {})).status).toBe(400);
   });
 });

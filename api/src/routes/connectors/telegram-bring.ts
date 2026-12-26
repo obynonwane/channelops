@@ -6,6 +6,7 @@ import { callerOf } from '../../lib/space-access.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { bringBot, checkChats, inspectBot } from '../../services/telegram-bring-bot.js';
+import { lookUpChatName } from '../../services/telegram-chat-name.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 const MAX_CHATS = 30;
@@ -32,6 +33,18 @@ telegramBringRoute.post('/check', zValidator('json', z.object({ botToken: token,
   const body = c.req.valid('json');
   return c.json({ results: await checkChats(c.get('orgId'), body.botToken, body.chats) });
 });
+
+telegramBringRoute.post(
+  '/chat-name',
+  zValidator(
+    'json',
+    z.object({ chatId: z.string().trim().min(1).max(40), connectionId: z.string().uuid().optional() }),
+  ),
+  async (c) => {
+    const result = await lookUpChatName(getDb(), c.get('orgId'), c.req.valid('json'));
+    return result.ok ? c.json(result.chat) : c.json({ error: result.error }, result.status);
+  },
+);
 
 telegramBringRoute.post(
   '/commit',

@@ -81,6 +81,7 @@ const guarded: [string, string][] = [
   ['POST', 'telegram/connect-custom-bot'],
   ['POST', 'telegram/bring/inspect'],
   ['POST', 'telegram/bring/check'],
+  ['POST', 'telegram/bring/chat-name'],
   ['POST', 'telegram/bring/commit'],
 ];
 
