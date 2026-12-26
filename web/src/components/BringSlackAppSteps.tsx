@@ -140,9 +140,9 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
   return (
     <div className="space-y-4">
       <p className="text-sm" style={muted}>
-        Two ways to set up your app. Either replace its manifest with ours (just below), or keep everything it has and add
-        only what is missing from the two lists, then set the three addresses. Slack keeps one Events address and one
-        Interactivity address per app, so those two now point here.
+        Two ways to set up your app. Either replace its manifest with ours (just below), or keep everything it has and
+        add only what is missing from the two lists, then set the three addresses. Slack keeps one Events address and
+        one Interactivity address per app, so those two now point here.
       </p>
       <details className="text-sm">
         <summary className="cursor-pointer" style={muted}>
