@@ -65,6 +65,14 @@ async function classify(db: Db, orgId: string, body: string): Promise<Classified
   return result;
 }
 
+async function alreadyStored(db: Db, channelId: string, externalMsgId: string): Promise<boolean> {
+  const found = await db.query.monitoredMessages.findFirst({
+    where: and(eq(monitoredMessages.channelId, channelId), eq(monitoredMessages.externalMsgId, externalMsgId)),
+    columns: { id: true },
+  });
+  return found !== undefined;
+}
+
 export async function ingestMessage(
   db: Db,
   opts: {
@@ -76,7 +84,11 @@ export async function ingestMessage(
     senderName?: string;
     body: string;
   },
-): Promise<{ stored: boolean; id?: string; skipped?: 'unknown_channel' | 'not_monitored' | 'disconnected' | 'noise' }> {
+): Promise<{
+  stored: boolean;
+  id?: string;
+  skipped?: 'unknown_channel' | 'not_monitored' | 'disconnected' | 'noise' | 'duplicate';
+}> {
   // Find the ChannelOps channel record for this incoming message
   const channel = await db.query.channels.findFirst({
     where: and(
@@ -91,6 +103,10 @@ export async function ingestMessage(
   if (!channel.monitor) return { stored: false, skipped: 'not_monitored' };
 
   if (await isChannelDisconnected(db, channel.id)) return { stored: false, skipped: 'disconnected' };
+
+  if (opts.externalMsgId && (await alreadyStored(db, channel.id, opts.externalMsgId))) {
+    return { stored: false, skipped: 'duplicate' };
+  }
 
   const { classification, confidence, priority, unpaid } = await classify(db, opts.orgId, opts.body);
 
@@ -112,7 +128,9 @@ export async function ingestMessage(
       priority,
       status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
     })
+    .onConflictDoNothing()
     .returning();
 
-  return { stored: true, ...(row?.id && { id: row.id }) };
+  if (!row) return { stored: false, skipped: 'duplicate' };
+  return { stored: true, id: row.id };
 }

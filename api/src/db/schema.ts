@@ -683,6 +683,9 @@ export const monitoredMessages = pgTable(
     index('monitored_messages_org_idx').on(t.orgId, t.receivedAt),
     index('monitored_messages_channel_idx').on(t.channelId, t.receivedAt),
     index('monitored_messages_status_idx').on(t.orgId, t.status),
+    uniqueIndex('monitored_messages_channel_msg_uniq')
+      .on(t.channelId, t.externalMsgId)
+      .where(sql`${t.externalMsgId} is not null`),
   ],
 );
 
