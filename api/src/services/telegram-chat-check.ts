@@ -8,7 +8,7 @@ const NOT_IN_CHAT = 'The bot is not in that chat yet. Add it first, then try aga
 const CANNOT_POST =
   'The bot is in that channel but cannot post. Make it an administrator with permission to post messages.';
 
-const IN_CHAT = ['creator', 'administrator', 'member'];
+const IN_CHAT = ['creator', 'administrator', 'member', 'restricted'];
 
 function canPostInChannel(member: Record<string, unknown>): boolean {
   const status = String(member['status'] ?? '');
@@ -20,7 +20,8 @@ type Member = Record<string, unknown>;
 async function askChat(ask: Ask, token: string, chatId: string): Promise<{ type: string } | ChatCheck | null> {
   const chat = await ask('getChat', { chat_id: chatId }, token);
   if (chat['ok']) return { type: String((chat['result'] as Member | undefined)?.['type'] ?? '') };
-  return /chat not found/i.test(String(chat['description'] ?? '')) ? { ok: false, reason: NOT_FOUND } : null;
+  if (/chat not found/i.test(String(chat['description'] ?? ''))) return { ok: false, reason: NOT_FOUND };
+  return chat['error_code'] === 403 ? { ok: false, reason: NOT_IN_CHAT } : null;
 }
 
 function judge(type: string, member: Member): ChatCheck {

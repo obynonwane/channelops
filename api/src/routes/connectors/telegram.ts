@@ -161,10 +161,10 @@ telegramRoute.post(
     const bot = await inviteBotUsername(db, orgId, connectionId);
     if ('error' in bot) return c.json({ error: bot.error }, bot.status);
     const botUsername = bot.username;
-    if (bot.ownConnectionId) await refreshOwnBotWebhook(db, bot.ownConnectionId);
 
     const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
     if (!add.ok) return c.json({ error: add.error }, add.status);
+    if (bot.ownConnectionId) await refreshOwnBotWebhook(db, bot.ownConnectionId);
 
     // Fetch the operator's email for group-detected notification
     const user = await getUserContact(db, orgId, userId);
@@ -314,7 +314,9 @@ telegramRoute.post(
     if (connectionId && !chosen) return c.json({ error: 'We could not find that bot.' }, 404);
     const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
     if (!add.ok) return c.json({ error: add.error }, add.status);
-    const check = await checkBotCanPost(await botTokenFor(db, orgId, chosen?.connectionId), chatId);
+    const token = await botTokenFor(db, orgId, chosen?.connectionId).catch(() => null);
+    if (!token) return c.json({ error: 'Telegram bot is not configured on this server.' }, 503);
+    const check = await checkBotCanPost(token, chatId);
     if (!check.ok) return c.json({ error: check.reason }, 400);
     try {
       const channel = await addTelegramChannel(db, orgId, {
