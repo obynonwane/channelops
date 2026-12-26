@@ -1,15 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { telegramApi, connectCustomBot, addTelegramChannel, findTelegramBotConnection, checkBotCanPost, resolveAddRequest, used } =
-  vi.hoisted(() => ({
-    telegramApi: vi.fn(),
-    connectCustomBot: vi.fn(),
-    addTelegramChannel: vi.fn(),
-    findTelegramBotConnection: vi.fn(),
-    checkBotCanPost: vi.fn(),
-    resolveAddRequest: vi.fn(),
-    used: vi.fn(),
-  }));
+const {
+  telegramApi,
+  connectCustomBot,
+  addTelegramChannel,
+  findTelegramBotConnection,
+  checkBotCanPost,
+  resolveAddRequest,
+  used,
+} = vi.hoisted(() => ({
+  telegramApi: vi.fn(),
+  connectCustomBot: vi.fn(),
+  addTelegramChannel: vi.fn(),
+  findTelegramBotConnection: vi.fn(),
+  checkBotCanPost: vi.fn(),
+  resolveAddRequest: vi.fn(),
+  used: vi.fn(),
+}));
 
 vi.stubEnv('APP_URL', 'https://api.channelops.test');
 vi.mock('../database.js', () => ({ getOwnerDb: () => ({}) }));
@@ -19,7 +26,10 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   findTelegramBotConnection,
 }));
 vi.mock('../services/telegram-chat-check.js', () => ({ checkBotCanPost }));
-vi.mock('../services/audiences.js', async (importOriginal) => ({ ...(await importOriginal<object>()), resolveAddRequest }));
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAddRequest,
+}));
 vi.mock('../repositories/shared-chats.js', () => ({ chatUsedByAnotherOrg: used }));
 
 const { inspectBot, checkChats, bringBot } = await import('../services/telegram-bring-bot.js');
@@ -54,7 +64,11 @@ describe('inspectBot', () => {
     telegramApi
       .mockResolvedValueOnce(me)
       .mockResolvedValueOnce(
-        hook({ url: 'https://old.example.com/hooks/abc123secret', pending_update_count: 4, last_error_message: 'boom' }),
+        hook({
+          url: 'https://old.example.com/hooks/abc123secret',
+          pending_update_count: 4,
+          last_error_message: 'boom',
+        }),
       );
     const r = await inspectBot(db, 'org-1', TOKEN);
     expect(r).toMatchObject({
@@ -100,10 +114,12 @@ describe('checkChats', () => {
 
   it('says in plain words why a channel cannot be added, without stopping the others', async () => {
     telegramApi.mockResolvedValue({ ok: true, result: { title: 'T' } });
-    checkBotCanPost
-      .mockResolvedValueOnce({ ok: false, reason: 'The bot is not in that chat yet. Add it first, then try again.' })
-      .mockResolvedValueOnce({ ok: true });
-    used.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    checkBotCanPost.mockImplementation(async (_t: string, id: string) =>
+      id === '-1'
+        ? { ok: false, reason: 'The bot is not in that chat yet. Add it first, then try again.' }
+        : { ok: true },
+    );
+    used.mockImplementation(async (_db: unknown, _org: string, _p: string, id: string) => id === '-2');
     const out = await checkChats('org-1', TOKEN, [{ chatId: '-1' }, { chatId: '-2' }, { chatId: '-3' }]);
     expect(out.map((r) => r.ok)).toEqual([false, false, true]);
     expect(out[0]).toMatchObject({ reason: expect.stringContaining('not in that chat') });
