@@ -11,10 +11,11 @@ import {
 } from '../repositories/scheduled-reports.js';
 import type { ScheduledReportChanges } from '../repositories/scheduled-reports.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const scheduledReportsRoute = new Hono<HonoEnv>();
-scheduledReportsRoute.use(orgContext);
+scheduledReportsRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can manage scheduled reports.'));
 
 function nextSendAt(frequency: 'weekly' | 'monthly'): Date {
   const now = new Date();

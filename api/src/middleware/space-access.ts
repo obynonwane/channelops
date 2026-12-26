@@ -1,5 +1,12 @@
 import { getDb } from '../database.js';
-import { canManageSpace, canOperateSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
+import {
+  canDraftInAnySpace,
+  canManageSpace,
+  canOperateSpace,
+  canSendInAnySpace,
+  isOrgAdmin,
+  isOrgOwner,
+} from '../lib/space-access.js';
 import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -18,6 +25,14 @@ export const requireSender =
   (message: string): MiddlewareHandler<HonoEnv> =>
   async (c, next) => {
     if (!(await canSendInAnySpace(getDb(), c.get('userId'), c.get('orgRole')))) return c.json({ error: message }, 403);
+    await next();
+  };
+
+/** Anyone who may draft in at least one Space (Drafters and above), Org Admins and the Org Owner. */
+export const requireDrafter =
+  (message: string): MiddlewareHandler<HonoEnv> =>
+  async (c, next) => {
+    if (!(await canDraftInAnySpace(getDb(), c.get('userId'), c.get('orgRole')))) return c.json({ error: message }, 403);
     await next();
   };
 

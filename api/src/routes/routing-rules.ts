@@ -11,11 +11,12 @@ import {
   updateRoutingRule,
 } from '../repositories/routing-rules.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const routingRulesRoute = new Hono<HonoEnv>();
 
-routingRulesRoute.use(orgContext);
+routingRulesRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can manage routing rules.'));
 
 const conditionSchema = z.object({
   field: z.string().min(1),

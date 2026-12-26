@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { getAnnouncement } from '../repositories/announcements.js';
+import { announcementFor } from '../lib/announcement-access.js';
 import {
   endAckConfig,
   getAckConfig,
@@ -40,8 +40,8 @@ ackConfigRoute.post('/:id/ack-config', zValidator('json', upsertSchema), async (
   const body = c.req.valid('json');
   const db = getDb();
 
-  const ann = await getAnnouncement(db, announcementId, orgId);
-  if (!ann) return c.json({ error: 'Announcement not found' }, 404);
+  const access = await announcementFor(c, announcementId, true);
+  if ('response' in access) return access.response;
 
   const cfg = await upsertAckConfig(db, orgId, announcementId, {
     intervalHours: body.intervalHours,
@@ -58,6 +58,9 @@ ackConfigRoute.get('/:id/ack-config', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
+  const access = await announcementFor(c, announcementId, false);
+  if ('response' in access) return access.response;
+
   const cfg = await getAckConfig(db, orgId, announcementId);
   if (!cfg) return c.json({ error: 'Not found' }, 404);
   return c.json({ config: cfg });
@@ -68,6 +71,9 @@ ackConfigRoute.delete('/:id/ack-config', async (c) => {
   const orgId = c.get('orgId') as string;
   const announcementId = c.req.param('id');
   const db = getDb();
+
+  const access = await announcementFor(c, announcementId, true);
+  if ('response' in access) return access.response;
 
   const ended = await endAckConfig(db, orgId, announcementId);
 
@@ -87,8 +93,8 @@ ackConfigRoute.patch('/:id/ack/:partnerId', zValidator('json', partnerActionSche
   const { action } = c.req.valid('json');
   const db = getDb();
 
-  const ann = await getAnnouncement(db, announcementId, orgId);
-  if (!ann) return c.json({ error: 'Ack record not found' }, 404);
+  const access = await announcementFor(c, announcementId, true);
+  if ('response' in access) return access.response;
 
   const ack = await getAckForPartner(db, announcementId, partnerId);
   if (!ack) return c.json({ error: 'Ack record not found' }, 404);
@@ -120,6 +126,9 @@ ackConfigRoute.post('/:id/ack-followup', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
+  const access = await announcementFor(c, announcementId, true);
+  if ('response' in access) return access.response;
+
   const cfg = await getAckConfig(db, orgId, announcementId);
   if (!cfg) return c.json({ error: 'No ack config found' }, 404);
   if (cfg.status === 'ended') return c.json({ error: 'Ack config is ended' }, 409);
@@ -141,8 +150,8 @@ ackConfigRoute.get('/:id/ack-export', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
-  const ann = await getAnnouncement(db, announcementId, orgId);
-  if (!ann) return c.json({ error: 'Not found' }, 404);
+  const access = await announcementFor(c, announcementId, false);
+  if ('response' in access) return access.response;
 
   const acks = await listAcksForExport(db, announcementId);
   // Load partner names

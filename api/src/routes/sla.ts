@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import { getDb } from '../database.js';
 import {
   createSlaConfig,
@@ -16,6 +17,9 @@ import type { HonoEnv } from '../hono-types.js';
 export const slaRoute = new Hono<HonoEnv>();
 
 slaRoute.use(orgContext);
+const settingsAdmin = requireOrgAdmin('Only Org Owners and Org Admins can manage SLA settings.');
+slaRoute.use('/configs', settingsAdmin);
+slaRoute.use('/configs/*', settingsAdmin);
 
 const configSchema = z.object({
   name: z.string().min(1).max(200),
