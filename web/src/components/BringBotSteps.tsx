@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { allAudiences } from '../lib/all-audiences';
 import {
   bringBotApi,
@@ -58,14 +58,20 @@ export function StepBot({ onFound }: { onFound: (token: string, bot: BotInspecti
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const current = useRef(token.trim());
+
   async function lookUp() {
     setBusy(true);
     setError('');
+    const asked = token.trim();
     try {
-      setBot(await bringBotApi.inspect(token.trim()));
-      setSure(false);
+      const found = await bringBotApi.inspect(asked);
+      if (current.current === asked) {
+        setBot(found);
+        setSure(false);
+      }
     } catch (err) {
-      setError(messageOf(err));
+      if (current.current === asked) setError(messageOf(err));
     }
     setBusy(false);
   }
@@ -82,6 +88,7 @@ export function StepBot({ onFound }: { onFound: (token: string, bot: BotInspecti
           value={token}
           onChange={(e) => {
             setToken(e.target.value);
+            current.current = e.target.value.trim();
             setBot(null);
           }}
         />
@@ -151,7 +158,7 @@ export function StepChannels({
 
   async function lookUpNames(items: { key: number; chatId: string }[]) {
     const fresh = [...new Set(items.map((i) => i.chatId.trim()))].filter(
-      (id) => isChatId(id) && !lookups[id] && !looking.includes(id),
+      (id) => isChatId(id) && !lookups[id]?.ok && !looking.includes(id),
     );
     if (fresh.length === 0) return;
     setLooking((now) => [...now, ...fresh]);
@@ -305,7 +312,7 @@ export function Outcome({ outcome, onClose }: { outcome: BringOutcome; onClose: 
       <ul className="space-y-1.5">
         {outcome.results.map((r) => (
           <li key={r.chatId} className="text-sm">
-            <span className="font-medium">{r.name}</span>
+            <span className="font-medium">{r.name || r.chatId}</span>
             <span style={muted}>
               <span aria-hidden> · </span>
               {r.ok ? (r.note ?? 'Added') : r.reason}

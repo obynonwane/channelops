@@ -12,6 +12,7 @@ export function useChatName(botId: string) {
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState<ChatCheck | null>(null);
   const typed = useRef('');
+  const asking = useRef(0);
   useEffect(() => {
     typed.current = name;
   }, [name]);
@@ -19,21 +20,25 @@ export function useChatName(botId: string) {
   async function lookUp(id: string, bot: string) {
     const wanted = id.trim();
     if (!isChatId(wanted)) return;
+    const mine = ++asking.current;
     setLooking(true);
     try {
       const chat = await bringBotApi.chatName(wanted, bot || undefined);
+      if (mine !== asking.current) return;
       setFound(chat);
       if (chat.ok && chat.name && !typed.current.trim()) {
         setName(chat.name);
         setFilled(true);
       }
     } catch {
-      setFound(null);
+      if (mine === asking.current) setFound(null);
     }
-    setLooking(false);
+    if (mine === asking.current) setLooking(false);
   }
 
   function forgetFilledName() {
+    asking.current += 1;
+    setLooking(false);
     setFound(null);
     if (!filled) return;
     setName('');
@@ -51,7 +56,8 @@ export function useChatName(botId: string) {
     },
     leaveChatId: () => lookUp(chatId, botId),
     changeBot(id: string) {
-      setFound(null);
+      forgetFilledName();
+      typed.current = filled ? '' : typed.current;
       if (chatId.trim()) void lookUp(chatId, id);
     },
     changeName(value: string) {

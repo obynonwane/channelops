@@ -68,7 +68,7 @@ describe('POST /check', () => {
 });
 
 describe('POST /commit', () => {
-  const body = { botToken: '1:x', env: 'live', audience: 'Validators', chats: [{ chatId: '-1' }] };
+  const body = { botToken: '1:x', env: 'live', audience: 'Validators', chats: [{ chatId: '-1', name: 'One' }] };
 
   it('connects the bot and returns the per-channel results with 201', async () => {
     bringBot.mockResolvedValue({ ok: true, connectionId: 'c1', botUsername: 'b', results: [] });
@@ -95,6 +95,12 @@ describe('POST /commit', () => {
     const res = await post('/commit', body);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toContain('Nothing was changed');
+  });
+
+  it('needs a name on every channel', async () => {
+    const res = await post('/commit', { ...body, chats: [{ chatId: '-1' }] });
+    expect(res.status).toBe(400);
+    expect(bringBot).not.toHaveBeenCalled();
   });
 
   it('refuses test text over 300 characters', async () => {

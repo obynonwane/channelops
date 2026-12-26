@@ -21,6 +21,16 @@ const chats = z
   .min(1, 'Add at least one chat ID.')
   .max(MAX_CHATS, `Add up to ${MAX_CHATS} channels at a time.`);
 
+const namedChats = z
+  .array(
+    z.object({
+      chatId: z.string().trim().min(1).max(40),
+      name: z.string().trim().min(1, 'Add a name for each channel.').max(100),
+    }),
+  )
+  .min(1, 'Add at least one chat ID.')
+  .max(MAX_CHATS, `Add up to ${MAX_CHATS} channels at a time.`);
+
 export const telegramBringRoute = new Hono<HonoEnv>();
 telegramBringRoute.use('*', orgContext, requireConnectorAdmin);
 
@@ -52,7 +62,7 @@ telegramBringRoute.post(
     'json',
     z.object({
       botToken: token,
-      chats,
+      chats: namedChats,
       env: z.enum(['live', 'test']).default('live'),
       audience: z.string().trim().max(60).optional(),
       spaceId: z.string().uuid().optional(),

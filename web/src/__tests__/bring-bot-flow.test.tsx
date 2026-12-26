@@ -36,6 +36,20 @@ async function lookUp(state: 'none' | 'here' | 'elsewhere' = 'none', onDone: () 
 }
 
 describe('BringBotFlow step 1: the bot', () => {
+  it('ignores an answer for a token that was edited while it was being looked up', async () => {
+    let answer: (v: unknown) => void = () => {};
+    api.inspect.mockImplementation(() => new Promise((r) => (answer = r)));
+    render(<BringBotFlow onDone={() => {}} />);
+    open();
+    type('Bot token', '123:OLD');
+    press('Look up the bot');
+    type('Bot token', '123:NEW');
+    answer(found('none'));
+    await Promise.resolve();
+    expect(screen.queryByText('@old_bot')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
   it('stays folded until it is asked for, and keeps the token out of sight', () => {
     render(<BringBotFlow onDone={() => {}} />);
     expect(screen.queryByLabelText('Bot token')).toBeNull();
@@ -190,6 +204,20 @@ describe('BringBotFlow step 2: the channels', () => {
     await waitFor(() => expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).not.toBe(''));
     type('Chat ID 1', '-1009');
     expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('');
+  });
+
+  it('asks again when a chat that was not ready is left once more', async () => {
+    await toChannels();
+    api.check.mockResolvedValueOnce({
+      results: [{ chatId: '-1001', ok: false, name: '', reason: 'The bot is not in that chat yet.' }],
+    });
+    api.check.mockResolvedValueOnce({ results: [{ chatId: '-1001', ok: true, name: 'Now ready' }] });
+    type('Chat ID 1', '-1001');
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    expect(await screen.findByText(/not in that chat yet/)).toBeTruthy();
+    fireEvent.blur(screen.getByLabelText('Chat ID 1'));
+    await waitFor(() => expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('Now ready'));
+    expect(api.check).toHaveBeenCalledTimes(2);
   });
 
   it('needs a name on every row and says which one is missing', async () => {

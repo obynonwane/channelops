@@ -154,4 +154,30 @@ describe('TelegramAddByChatId', () => {
     fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '-1009999' } });
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
   });
+
+  it('ignores a late answer for a chat ID that is no longer in the box', async () => {
+    let answerA: (v: unknown) => void = () => {};
+    chatName.mockImplementationOnce(() => new Promise((r) => (answerA = r)));
+    chatName.mockResolvedValueOnce({ chatId: '-2002', ok: true, name: 'Chat B' });
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '-1001' } });
+    fireEvent.blur(screen.getByLabelText('Chat ID'));
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '-2002' } });
+    fireEvent.blur(screen.getByLabelText('Chat ID'));
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Chat B'));
+    answerA({ chatId: '-1001', ok: true, name: 'Chat A' });
+    await Promise.resolve();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Chat B');
+  });
+
+  it('leaves the Name empty when Telegram gives no title', async () => {
+    chatName.mockResolvedValue({ chatId: '-1001234', ok: true, name: '' });
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '-1001234' } });
+    fireEvent.blur(screen.getByLabelText('Chat ID'));
+    await waitFor(() => expect(chatName).toHaveBeenCalled());
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+  });
 });

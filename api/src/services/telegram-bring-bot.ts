@@ -4,6 +4,7 @@ import { apiPublicUrl } from '../lib/public-url.js';
 import type { Caller } from '../lib/space-access.js';
 import { findTelegramBotConnection } from '../repositories/platform-connections.js';
 import { chatUsedByAnotherOrg } from '../repositories/shared-chats.js';
+import { ChannelChoiceError } from '../repositories/channels.js';
 import { resolveAddRequest } from './audiences.js';
 import { checkBotCanPost } from './telegram-chat-check.js';
 import { addTelegramChannel, connectCustomBot, telegramApi } from './telegram-connector.js';
@@ -66,7 +67,7 @@ export async function inspectBot(db: Db, orgId: string, token: string): Promise<
 async function checkOne(orgId: string, token: string, line: BringChat): Promise<ChatResult> {
   const chat = await telegramApi('getChat', { chat_id: line.chatId }, token).catch(() => null);
   const title = chat?.['ok'] ? String((chat['result'] as Record<string, unknown>)['title'] ?? '') : '';
-  const name = line.name?.trim() || title || line.chatId;
+  const name = line.name?.trim() || title;
   const reach = await checkBotCanPost(token, line.chatId);
   if (!reach.ok) return { chatId: line.chatId, ok: false, name, reason: reach.reason };
   if (await chatUsedByAnotherOrg(getOwnerDb(), orgId, 'telegram', line.chatId)) {
@@ -106,20 +107,25 @@ export type BringResult =
   | { ok: true; connectionId: string; botUsername: string; results: ChatResult[] }
   | { ok: false; status: 400 | 502; error: string };
 
-type AddOne = { db: Db; caller: Caller; connectionId: string; input: BringInput; line: BringChat; checked: ChatResult };
+type Placement = Extract<Awaited<ReturnType<typeof resolveAddRequest>>, { ok: true }>['placement'];
+type AddOne = {
+  db: Db;
+  caller: Caller;
+  connectionId: string;
+  input: BringInput;
+  line: BringChat;
+  checked: ChatResult;
+  placement: Placement;
+};
 
 const fail = (checked: ChatResult, reason: string): ChatResult => ({ ...checked, ok: false, reason });
 const audiencesOf = (input: BringInput): string[] => (input.audience?.trim() ? [input.audience.trim()] : []);
 
-async function addOne({ db, caller, connectionId, input, line, checked }: AddOne): Promise<ChatResult> {
-  const audiences = audiencesOf(input);
+async function addOne({ db, caller, connectionId, input, line, checked, placement }: AddOne): Promise<ChatResult> {
   try {
-    const add = await resolveAddRequest(db, caller, { spaceId: input.spaceId, audiences });
-    if (!add.ok) return fail(checked, add.error);
-    const { placement } = add;
     await addTelegramChannel(db, caller.orgId, {
       chatId: line.chatId,
-      chatName: checked.name,
+      chatName: checked.name || line.chatId,
       env: input.env,
       connectionId,
       ...placement,
@@ -129,7 +135,7 @@ async function addOne({ db, caller, connectionId, input, line, checked }: AddOne
     }
     return checked;
   } catch (err) {
-    return fail(checked, err instanceof Error ? err.message : 'We could not add this channel.');
+    return fail(checked, err instanceof ChannelChoiceError ? err.message : 'We could not add this channel.');
   }
 }
 
@@ -146,13 +152,19 @@ export async function bringBot(db: Db, caller: Caller, input: BringInput): Promi
   if (!checked.some((r) => r.ok)) {
     return { ok: false, status: 400, error: 'None of these channels can be added yet. Nothing was changed.' };
   }
-  const connected = await connectCustomBot(db, caller.orgId, input.token);
+  const add = await resolveAddRequest(db, caller, { spaceId: input.spaceId, audiences: audiencesOf(input) });
+  if (!add.ok) return { ok: false, status: 400, error: `${add.error} Nothing was changed.` };
+  const connected = await connectCustomBot(db, caller.orgId, input.token).catch(() => null);
+  if (!connected) return { ok: false, status: 502, error: 'We could not reach Telegram. Nothing was changed.' };
   if (!connected.ok) return connected;
   const results: ChatResult[] = [];
   for (const [i, line] of lines.entries()) {
     const result = checked[i]!;
     const connectionId = connected.connectionId;
-    results.push(result.ok ? await addOne({ db, caller, connectionId, input, line, checked: result }) : result);
+    const placement = add.placement;
+    results.push(
+      result.ok ? await addOne({ db, caller, connectionId, input, line, checked: result, placement }) : result,
+    );
   }
   return { ok: true, connectionId: connected.connectionId, botUsername: connected.botUsername, results };
 }

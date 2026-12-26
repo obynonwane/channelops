@@ -13,7 +13,7 @@ function Result({ result }: { result: ChatCheck }) {
     >
       <span aria-hidden>{result.ok ? '✓' : '✕'}</span>
       <span>
-        <span className="font-medium">{result.name}</span>
+        <span className="font-medium">{result.name || result.chatId}</span>
         <span aria-hidden> · </span>
         {result.ok ? 'Ready' : result.reason}
       </span>

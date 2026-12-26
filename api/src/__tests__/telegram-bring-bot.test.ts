@@ -150,10 +150,36 @@ describe('bringBot', () => {
     expect(connectCustomBot).not.toHaveBeenCalled();
   });
 
+  it('refuses a Space or audience it cannot use before the bot is connected', async () => {
+    resolveAddRequest.mockResolvedValue({ ok: false, status: 404, error: 'We could not find that Space.' });
+    const r = await bringBot(db, caller, base);
+    expect(r).toEqual({ ok: false, status: 400, error: 'We could not find that Space. Nothing was changed.' });
+    expect(connectCustomBot).not.toHaveBeenCalled();
+  });
+
+  it('answers in plain words when Telegram cannot be reached while connecting', async () => {
+    connectCustomBot.mockRejectedValue(new Error('fetch failed'));
+    const r = await bringBot(db, caller, base);
+    expect(r).toEqual({ ok: false, status: 502, error: 'We could not reach Telegram. Nothing was changed.' });
+    expect(addTelegramChannel).not.toHaveBeenCalled();
+  });
+
+  it('never shows a raw error for a channel that could not be added', async () => {
+    addTelegramChannel.mockRejectedValue(new Error('duplicate key value violates unique constraint "x"'));
+    const r = await bringBot(db, caller, base);
+    expect(r.ok && r.results[0]?.reason).toBe('We could not add this channel.');
+  });
+
+  it('leaves the name empty when Telegram gives no title', async () => {
+    telegramApi.mockResolvedValue({ ok: false });
+    const [one] = await checkChats('org-1', TOKEN, [{ chatId: '-5' }]);
+    expect(one).toMatchObject({ ok: true, name: '' });
+  });
+
   it('connects the bot, then adds each checked channel with the batch audience', async () => {
     const r = await bringBot(db, caller, { ...base, chats: [{ chatId: '-1' }, { chatId: '-2' }] });
     expect(connectCustomBot).toHaveBeenCalledWith(db, 'org-1', TOKEN);
-    expect(resolveAddRequest).toHaveBeenCalledTimes(2);
+    expect(resolveAddRequest).toHaveBeenCalledTimes(1);
     expect(resolveAddRequest).toHaveBeenCalledWith(db, caller, { spaceId: undefined, audiences: ['Validators'] });
     expect(addTelegramChannel).toHaveBeenCalledTimes(2);
     expect(addTelegramChannel.mock.calls[0]![2]).toMatchObject({ connectionId: 'conn-1', env: 'live', chatId: '-1' });
