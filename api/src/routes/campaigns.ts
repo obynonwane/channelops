@@ -10,7 +10,7 @@ import { announcementsWithoutCampaignPage, campaignsPage } from '../services/sma
 import { CAMPAIGN_OTHER_SPACE } from '../services/campaign-links.js';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
-import { getAnnouncement } from '../repositories/announcements.js';
+import { announcementFor } from '../lib/announcement-access.js';
 import {
   campaignTotals,
   createCampaign,
@@ -188,8 +188,9 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
   if ('response' in found) return found.response;
   const campaign = found.campaign;
 
-  const ann = await getAnnouncement(db, announcementId, orgId);
-  if (!ann) return c.json({ error: 'Announcement not found' }, 404);
+  const seen = await announcementFor(c, announcementId, false);
+  if ('response' in seen) return seen.response;
+  const ann = seen.announcement;
 
   if (ann.spaceId !== campaign.spaceId) return c.json({ error: CAMPAIGN_OTHER_SPACE }, 400);
 
