@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-26
 branch: feat/dev-167-bring-slack-app
@@ -37,11 +37,11 @@ A guided "move a Slack app you already use" flow, in the same spirit as the Tele
 - Verifying it needs a real Slack app and workspace.
 
 ## Open questions
-- [ ] Should we show the full list of scopes, and also a ready-to-paste Slack app manifest (scopes, events, redirect and interactivity addresses) so a new or existing app can be set up by pasting once? Owner: Obinna. Recommendation: yes, both: the plain list for people comparing an existing app, the manifest for the quickest set-up.
+- [x] (owner, 2026-12-26: yes, both) Should we show the full list of scopes, and also a ready-to-paste Slack app manifest (scopes, events, redirect and interactivity addresses) so a new or existing app can be set up by pasting once? Owner: Obinna. Recommendation: yes, both: the plain list for people comparing an existing app, the manifest for the quickest set-up.
 - [ ] Does our own-app service handle button clicks (Interactivity) today, or only events? If not, is that in this unit or its own? Owner: engineering, to answer in the spec.
 - [ ] After install, can we read the scopes Slack actually granted and name any that are missing? Owner: engineering, to answer in the spec.
 - [ ] Does reinstalling an app that is already installed keep the same bot token? Matters for the old system. Owner: engineering, to try on a real workspace.
-- [ ] Private channels: the app must be invited by a person. Do we list them as "invite the app first" rather than hide them? Owner: Obinna.
+- [x] (owner, 2026-12-26: yes, list them) Private channels: the app must be invited by a person. We list them as "invite the app first" rather than hide them.
 
 ## Acceptance
 - Someone with a Slack app already running on other channels can follow the flow, understand what will stop working elsewhere, install with all permissions present, and add their channels, without asking us anything.
