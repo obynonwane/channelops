@@ -29,6 +29,7 @@ export type TestOrg = {
     body?: unknown,
     headers?: Record<string, string>,
   ) => Response | Promise<Response>;
+  callForm: (method: string, path: string, form: FormData) => Response | Promise<Response>;
 };
 
 /** Signs up a throwaway user (which creates its organisation and space) and returns an authenticated caller. */
@@ -59,7 +60,15 @@ export async function signUpTestOrg(label: string): Promise<TestOrg> {
         ...(body !== undefined && { body: JSON.stringify(body) }),
       }),
     );
-  return { userId, orgId, spaceId, call };
+  const callForm: TestOrg['callForm'] = (method, path, form) =>
+    app.fetch(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: { Cookie: `better-auth.session_token=${token}` },
+        body: form,
+      }),
+    );
+  return { userId, orgId, spaceId, call, callForm };
 }
 
 export async function removeTestOrg({ userId, orgId }: TestOrg): Promise<void> {

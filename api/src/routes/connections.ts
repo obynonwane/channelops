@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
@@ -12,6 +13,8 @@ import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace } from '../repositories/spaces.js';
 import { deleteConnectionBranding, saveConnectionBranding } from '../repositories/connection-brandings.js';
 import { audiencesOfConnection, setConnectionAudiences } from '../repositories/connection-audiences.js';
+import { storeLookPicture } from '../services/look-picture.js';
+import { LOGO_MAX_BYTES } from '../services/org-logo.js';
 import { PLATFORMS } from '../types/index.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -40,6 +43,28 @@ const lookBody = z.object({
     )
     .optional(),
 });
+
+const pictureLimit = bodyLimit({
+  maxSize: LOGO_MAX_BYTES + 64 * 1024,
+  onError: (c) => c.json({ error: 'That picture is larger than 1 MB. Use a smaller one.' }, 400),
+});
+
+async function savePicture(c: Context<HonoEnv>) {
+  let file: unknown = null;
+  try {
+    file = (await c.req.formData()).get('file');
+  } catch {
+    file = null;
+  }
+  if (!(file instanceof File)) return c.json({ error: 'Choose a picture to upload.' }, 400);
+  const result = await storeLookPicture(c.get('orgId'), {
+    type: file.type,
+    size: file.size,
+    bytes: Buffer.from(await file.arrayBuffer()),
+  });
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  return c.json({ logoUrl: result.logoUrl }, 201);
+}
 
 const spaceOf = async (orgId: string, id: string) => getSpace(getDb(), id, orgId);
 const ownedConnection = async (orgId: string, id: string) => getPlatformConnection(getDb(), id, orgId);
@@ -70,6 +95,18 @@ connectionsRoute.put(
   },
 );
 
+connectionsRoute.post(
+  '/:connectionId/branding/picture',
+  requireConnectorAdmin,
+  zValidator('param', connectionParam),
+  pictureLimit,
+  async (c) => {
+    const { connectionId } = c.req.valid('param');
+    if (!(await ownedConnection(c.get('orgId'), connectionId))) return c.json({ error: NOT_FOUND }, 404);
+    return savePicture(c);
+  },
+);
+
 connectionsRoute.delete(
   '/:connectionId/branding',
   requireConnectorAdmin,
@@ -97,6 +134,20 @@ connectionsRoute.put(
     if (!(await spaceOf(orgId, id))) return c.json({ error: 'We could not find that Space.' }, 404);
     await saveConnectionBranding(getDb(), orgId, connectionId, id, c.req.valid('json'));
     return c.json({ ok: true });
+  },
+);
+
+connectionsRoute.post(
+  '/:connectionId/branding/spaces/:id/picture',
+  requireSpaceManager(SPACE_ADMINS_ONLY),
+  zValidator('param', spaceParam),
+  pictureLimit,
+  async (c) => {
+    const orgId = c.get('orgId');
+    const { connectionId, id } = c.req.valid('param');
+    if (!(await ownedConnection(orgId, connectionId))) return c.json({ error: NOT_FOUND }, 404);
+    if (!(await spaceOf(orgId, id))) return c.json({ error: 'We could not find that Space.' }, 404);
+    return savePicture(c);
   },
 );
 

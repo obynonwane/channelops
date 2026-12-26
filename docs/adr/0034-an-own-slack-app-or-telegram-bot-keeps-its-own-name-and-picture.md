@@ -20,3 +20,7 @@ ADR 0033 point 3 gives the look partners see as the first of the Space's row, th
 
 ## Consequences
 `orgLookFor` and `sharedAwareLook` (`worker/src/lib/own-identity.ts`) decide the fallback for announcements, reminders and the older announcement path. The look form says which identity applies when its fields are empty. Existing own apps and bots with no look set stop carrying the organisation's name on their next send.
+
+## Later changes
+- Point 5 does not apply today: no Slack connection is made with a pasted token, so every Slack connection is an own app and keeps its own identity.
+- A bot or app look can carry a picture the customer uploads (PNG or JPG, up to 1 MB). The file is stored under `logos/<org>/look-…` and its address is saved in the look like a pasted one. A file that is replaced or unsaved is not deleted.
