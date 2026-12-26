@@ -126,7 +126,11 @@ Migration rules:
 - Never drop a column in the same migration that removes the code using it
 - Additive changes first, removals in a later migration
 - NOT NULL columns always have a DEFAULT or a backfill in the same migration
-- UNIQUE and index additions use CONCURRENTLY in production
+- UNIQUE and index additions on a table that grows use CONCURRENTLY in production: make `-- NO TRANSACTION` the first
+  line of the file (ADR 0035). The runner then runs each statement of UP and DOWN on its own, outside a transaction
+  (every statement ends with `;` at the end of a line, no `$$` bodies). Such a file is not atomic, so keep it to index
+  work and make every statement safe to run again (`IF NOT EXISTS`, `IF EXISTS`); after a failure drop the invalid index
+  and run again.
 
 Tracking table (created in 0001):
 ```sql
@@ -138,7 +142,7 @@ CREATE TABLE schema_migrations (
 ```
 
 Runner: auto-runs on startup before first request. Wraps each migration in a
-transaction — partial applies are impossible. Manual rollback: `node migrate down`
+transaction — partial applies are impossible, except in a `-- NO TRANSACTION` file. Manual rollback: `node migrate down`
 applies the DOWN of the most recent migration. `--steps N` rolls back N.
 
 ---
@@ -171,7 +175,7 @@ users                 — org members; org_role = org_owner | org_admin | NULL
 spaces                — isolated operational contexts within an org
 space_members         — user ↔ space with a role (space_admin|operator|drafter|viewer)
 platform_connections  — one row per connected workspace/account per platform; one per Telegram bot or Slack app (ADR 0033)
-channel_connections, connection_brandings, connection_audiences — which bots/apps reach a channel, their look (Space → bot/app → org), audience limits
+channel_connections, connection_brandings, connection_audiences — which bots/apps reach a channel, their look (Space → bot/app → org; an own app or bot has no org fallback, ADR 0034), audience limits
 channels              — one row per connected channel/group (linked to platform_connection)
 audiences, channel_audiences — named labels on channels, one set per Space (at least one per live channel; a test channel needs none, ADR 0032)
 announcement_templates, outbound_webhooks, endpoint_monitors — each has a Space (a template may be shared with every Space, space_id null); webhooks and monitors are managed by Space Admins of that Space

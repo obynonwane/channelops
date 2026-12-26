@@ -70,7 +70,9 @@ function LookForm({
         <input className={field} style={fieldStyle} value={logo} onChange={(e) => setLogo(e.target.value)} />
       </label>
       <p className="text-xs" style={muted}>
-        Left empty, this {noun} uses your organisation&apos;s name and picture. A Space can use its own.
+        {bot.shared
+          ? `Left empty, this ${noun} uses your organisation's name and picture. A Space can use its own.`
+          : `Left empty, partners see the name and picture you gave this ${noun} where you made it. A Space can use its own.`}
       </p>
       {error && (
         <p className="text-sm text-red-600" role="alert">
