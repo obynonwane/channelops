@@ -1,3 +1,4 @@
+import { announcementFor } from '../lib/announcement-access.js';
 import { AiCreditsError } from '../services/ai-credits.js';
 import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -298,8 +299,9 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (announcement.status !== 'draft') {
     return c.json({ error: 'Can only update draft announcements' }, 400);
   }
