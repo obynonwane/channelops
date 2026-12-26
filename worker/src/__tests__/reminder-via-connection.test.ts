@@ -98,11 +98,11 @@ describe('reminder through a chosen bot', () => {
     });
   });
 
-  it('uses the organisation look when the bot has none', async () => {
+  it('leaves an own bot under its own name when it has no look set', async () => {
     answers({ ok: true, result: { status: 'member' } });
     state.look = [];
     await processReminder({ reminderId: 'r1' });
-    expect(telegram.mock.calls[0]![3]).toEqual({ displayName: 'Acme Partners', logoUrl: null });
+    expect(telegram.mock.calls[0]![3]).toEqual({ displayName: null, logoUrl: null });
   });
 
   it('prefers the Space look over the bot look', async () => {
