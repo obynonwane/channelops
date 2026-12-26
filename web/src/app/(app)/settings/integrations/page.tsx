@@ -313,6 +313,7 @@ export default function IntegrationsPage() {
     setSlackPickerFailed(false);
     setArrival((a) => ({ ...a, connected: null }));
     refreshConnections();
+    refreshSlackApps();
   }
 
   useEffect(() => {

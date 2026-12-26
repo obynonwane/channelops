@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('connected=slack&id=c1&already=1'),
@@ -46,5 +46,16 @@ describe('Slack connect, second time', () => {
     expect(screen.getByText(/only shows a private channel that the app is already in/)).toBeTruthy();
     const ops = screen.getByText('#ops').closest('label') as HTMLElement;
     expect((ops.querySelector('input') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('reloads the list of Slack apps when the picker closes, so channel counts are current', async () => {
+    const fetchMock = vi.mocked(fetch);
+    const appListCalls = () =>
+      fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/connections?platform=slack')).length;
+    render(<IntegrationsPage />);
+    await waitFor(() => expect(screen.getByText('#ops')).toBeTruthy());
+    const before = appListCalls();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(appListCalls()).toBeGreaterThan(before));
   });
 });
