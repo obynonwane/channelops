@@ -90,13 +90,26 @@ describe('who is told how a bot request went', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'newest@acme.test' }));
   });
 
+  it('the newest user, when looking up the person who asked fails', async () => {
+    getContact.mockRejectedValue(new Error('db down'));
+    await post('fulfil', fulfil);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'newest@acme.test' }));
+  });
+
+  it('the newest user, when the person who asked has no email', async () => {
+    getContact.mockResolvedValue({ id: 'user-asker', email: '', name: 'Asker', deactivatedAt: null });
+    await post('fulfil', fulfil);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'newest@acme.test' }));
+  });
+
   it('a failed email is logged and the request still finishes', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     send.mockRejectedValue(new Error('smtp down'));
     const res = await post('fulfil', fulfil);
     await new Promise((r) => setTimeout(r, 0));
     expect(res.status).toBe(200);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('managed-bot-requests'), expect.anything());
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('request req-1'), 'Error');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('asker@acme.test');
     log.mockRestore();
   });
 });

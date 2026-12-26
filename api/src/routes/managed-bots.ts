@@ -54,7 +54,7 @@ managedBotsRoute.post('/request', orgContext, requireConnectorAdmin, zValidator(
   await logActivity(getDb(), {
     orgId: c.get('orgId'),
     actorId: c.get('userId'),
-    action: 'managed_request.create',
+    action: 'managed_request.created',
     targetType: 'managed_bot_request',
     targetId: created.id,
     metadata: { platform: body.platform, name: body.botDisplayName },
@@ -91,7 +91,7 @@ managedBotsRoute.delete(
     await logActivity(getDb(), {
       orgId: c.get('orgId'),
       actorId: c.get('userId'),
-      action: 'managed_request.cancel',
+      action: 'managed_request.cancelled',
       targetType: 'managed_bot_request',
       targetId: id,
     });

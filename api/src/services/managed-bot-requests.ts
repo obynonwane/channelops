@@ -48,7 +48,10 @@ async function tellCustomer(db: Db, request: Request, subject: string, lines: st
     html: '',
     fromName: appName(),
   }).catch((err: unknown) => {
-    console.error('[managed-bot-requests] could not email the customer:', err instanceof Error ? err.message : err);
+    console.error(
+      `[managed-bot-requests] could not email the customer about request ${request.id}:`,
+      err instanceof Error ? err.name : 'error',
+    );
   });
 }
 

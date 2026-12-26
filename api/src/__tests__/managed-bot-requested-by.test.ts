@@ -54,7 +54,7 @@ describe('asking us to make a bot or app', () => {
       expect.objectContaining({
         orgId: 'org-123',
         actorId: 'user-456',
-        action: 'managed_request.create',
+        action: 'managed_request.created',
         targetId: 'req-1',
       }),
     );
@@ -66,7 +66,7 @@ describe('asking us to make a bot or app', () => {
     expect(res.status).toBe(200);
     expect(logActivity).toHaveBeenCalledWith(
       {},
-      expect.objectContaining({ actorId: 'user-456', action: 'managed_request.cancel', targetId: id }),
+      expect.objectContaining({ actorId: 'user-456', action: 'managed_request.cancelled', targetId: id }),
     );
   });
 });
