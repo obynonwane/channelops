@@ -72,6 +72,7 @@ function Segment({ label, checked, onSelect }: { label: string; checked: boolean
     <label
       className="focus-within:ring-2"
       style={{
+        position: 'relative',
         flex: 1,
         textAlign: 'center',
         padding: '8px 14px',

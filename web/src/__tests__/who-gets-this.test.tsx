@@ -37,6 +37,13 @@ describe('Who gets this card', () => {
     expect(within(group).getAllByRole('radio')).toHaveLength(3);
   });
 
+  it('keeps the hidden radio inputs inside their labels so they cannot stretch the page', () => {
+    card({ mode: 'all', audienceIds: [], channelIds: [] });
+    for (const radio of screen.getAllByRole('radio')) {
+      expect((radio.closest('label') as HTMLElement).style.position).toBe('relative');
+    }
+  });
+
   it('shows each channel with a platform mark and its audiences', async () => {
     card({ mode: 'channels', audienceIds: [], channelIds: [] });
     const row = (await screen.findByRole('checkbox', { name: 'beta' })).closest('li') as HTMLElement;
