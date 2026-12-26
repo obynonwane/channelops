@@ -226,7 +226,7 @@ roleMatrix({
       method: 'DELETE',
       path: `/api/sla/configs/${await sla()}`,
     }));
-    m.add('GET /sla/breaches', 'admin', true, async () => ({ method: 'GET', path: '/api/sla/breaches' }));
+    m.add('GET /sla/breaches', 'outsider', true, async () => ({ method: 'GET', path: '/api/sla/breaches' }));
 
     const label = async () =>
       (await create<{ label: { id: string } }>('/api/labels', { name: `L${Math.random()}` })).label?.id ?? '';
