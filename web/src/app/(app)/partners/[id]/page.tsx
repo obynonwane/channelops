@@ -14,7 +14,7 @@ import {
 } from '../../../../lib/api';
 import { PageContainer } from '../../../../components/PageContainer';
 import { PartnerLinks } from '../../../../components/PartnerLinks';
-import { useCanRunSpace } from '../../../../lib/use-can-run-space';
+import { useRunRights } from '../../../../lib/use-can-run-space';
 
 type Tab = 'overview' | 'custom-fields' | 'contacts';
 
@@ -446,10 +446,10 @@ function ContactActions({
         disabled={deleting}
         style={{
           padding: '5px 12px',
-          border: '1px solid #fca5a5',
+          border: '1px solid var(--color-error)',
           borderRadius: 6,
-          background: '#fff5f5',
-          color: '#dc2626',
+          background: 'var(--color-error-light)',
+          color: 'var(--color-error)',
           fontSize: 12,
           cursor: 'pointer',
           opacity: deleting ? 0.7 : 1,
@@ -616,7 +616,7 @@ export default function PartnerDetailPage() {
   const [tab, setTab] = useState<Tab>('overview');
   const [verifying, setVerifying] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState('');
-  const canRun = useCanRunSpace(spaceId);
+  const { canRun, ready: roleReady } = useRunRights(spaceId);
 
   useEffect(() => {
     partnersApi
@@ -664,7 +664,7 @@ export default function PartnerDetailPage() {
     }
   }
 
-  if (loading) {
+  if (loading || !roleReady) {
     return (
       <PageContainer>
         <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
