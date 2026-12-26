@@ -64,6 +64,26 @@ describe('checkBotCanPost', () => {
     });
   });
 
+  it('says the bot is not in the chat when Telegram refuses because the bot was removed', async () => {
+    const t = telegram({
+      getChat: { ok: false, error_code: 403, description: 'Forbidden: bot was kicked from the channel chat' },
+    });
+    expect(await checkBotCanPost(TOKEN, '-1005982630644', t.ask)).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/not in that chat/i),
+    });
+  });
+
+  it('does not tell the person to add a bot that is already in the group but restricted', async () => {
+    const t = telegram({ getChat: group, getChatMember: member({ status: 'restricted' }) });
+    expect(await checkBotCanPost(TOKEN, '-4001', t.ask)).toEqual({ ok: true });
+  });
+
+  it('lets the chat through when Telegram is busy and gives no definite answer', async () => {
+    const t = telegram({ getChat: { ok: false, error_code: 429, description: 'Too Many Requests' } });
+    expect(await checkBotCanPost(TOKEN, '-4001', t.ask)).toEqual({ ok: true });
+  });
+
   it('lets the chat through when Telegram cannot be reached, because nothing is known', async () => {
     const ask = async (): Promise<Reply> => {
       throw new Error('network');

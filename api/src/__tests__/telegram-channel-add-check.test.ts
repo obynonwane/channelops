@@ -6,19 +6,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 import { encryptSecret } from '../lib/secrets.js';
 
-const { resolveAddRequest, addTelegramChannel, checkBotCanPost, getPlatformConnection, refreshOwnBotWebhook } =
-  vi.hoisted(() => ({
-    refreshOwnBotWebhook: vi.fn().mockResolvedValue(undefined),
-    resolveAddRequest: vi.fn(),
-    addTelegramChannel: vi.fn(),
-    checkBotCanPost: vi.fn(),
-    getPlatformConnection: vi.fn(),
-  }));
+const {
+  resolveAddRequest,
+  addTelegramChannel,
+  checkBotCanPost,
+  getPlatformConnection,
+  refreshOwnBotWebhook,
+  findConnection,
+  sharedToken,
+} = vi.hoisted(() => ({
+  findConnection: vi.fn(),
+  sharedToken: vi.fn(),
+  refreshOwnBotWebhook: vi.fn().mockResolvedValue(undefined),
+  resolveAddRequest: vi.fn(),
+  addTelegramChannel: vi.fn(),
+  checkBotCanPost: vi.fn(),
+  getPlatformConnection: vi.fn(),
+}));
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  findConnectionForPlatform: vi.fn().mockResolvedValue(undefined),
+  findConnectionForPlatform: findConnection,
   getPlatformConnection,
 }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
@@ -41,7 +50,7 @@ vi.mock('../services/telegram-chat-check.js', () => ({ checkBotCanPost }));
 vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSharedBotInfo: vi.fn().mockResolvedValue({ id: '1', username: 'SharedBot' }),
-  getSharedBotToken: () => '777:shared',
+  getSharedBotToken: sharedToken,
   createInviteSession: vi.fn().mockReturnValue('code-1'),
   addTelegramChannel,
   refreshOwnBotWebhook,
@@ -65,6 +74,8 @@ beforeEach(() => {
   });
   addTelegramChannel.mockResolvedValue({ id: 'chan-1', name: 'Private' });
   checkBotCanPost.mockResolvedValue({ ok: true });
+  findConnection.mockResolvedValue(undefined);
+  sharedToken.mockReturnValue('777:shared');
 });
 
 describe('POST /invite', () => {
@@ -88,6 +99,18 @@ describe('POST /invite with a bot of the organisation’s own', () => {
     expect(refreshOwnBotWebhook).toHaveBeenCalledWith(expect.anything(), CONN);
   });
 
+  it('does not touch the webhook when the request is refused', async () => {
+    resolveAddRequest.mockResolvedValueOnce({ ok: false, status: 400, error: 'Pick an audience.' });
+    getPlatformConnection.mockResolvedValue({
+      id: '22222222-2222-4222-8222-222222222222',
+      platform: 'telegram',
+      status: 'active',
+      meta: { sharedBot: false, botUsername: 'OwnBot', token: encryptSecret('555:own-bot') },
+    });
+    await call('/invite', { connectionId: '22222222-2222-4222-8222-222222222222' });
+    expect(refreshOwnBotWebhook).not.toHaveBeenCalled();
+  });
+
   it('leaves the shared bot alone', async () => {
     await call('/invite', {});
     expect(refreshOwnBotWebhook).not.toHaveBeenCalled();
@@ -100,6 +123,27 @@ describe('POST /channels (add by chat ID)', () => {
   it('adds the chat when the bot can post there', async () => {
     expect((await add()).status).toBe(201);
     expect(checkBotCanPost).toHaveBeenCalledWith('777:shared', '-1005982630644');
+  });
+
+  it('checks with the organisation’s own bot when it has one and the request names none', async () => {
+    findConnection.mockResolvedValue({
+      id: '22222222-2222-4222-8222-222222222222',
+      platform: 'telegram',
+      status: 'active',
+      meta: { sharedBot: false, botUsername: 'OwnBot', token: encryptSecret('555:own-bot') },
+    });
+    await add();
+    expect(checkBotCanPost).toHaveBeenCalledWith('555:own-bot', '-1005982630644');
+  });
+
+  it('says the bot is not set up, instead of failing, when the server has no shared bot', async () => {
+    sharedToken.mockImplementation(() => {
+      throw new Error('TELEGRAM_BOT_TOKEN is not set');
+    });
+    const res = await add();
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toMatch(/not configured/i);
+    expect(addTelegramChannel).not.toHaveBeenCalled();
   });
 
   it('refuses with Telegram’s reason in plain words when the bot cannot post, and adds nothing', async () => {
