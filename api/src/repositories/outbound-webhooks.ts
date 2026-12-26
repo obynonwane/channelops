@@ -1,14 +1,25 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { outboundWebhookDeliveries, outboundWebhooks } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { PageCursor } from '../lib/paging.js';
 
-export async function listOutboundWebhooks(db: Db, orgId: string, spaceId: string) {
-  return db
-    .select()
+/** One keyset page of a Space's webhooks, oldest first. */
+export async function listOutboundWebhooksPage(
+  db: Db,
+  orgId: string,
+  spaceId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const after = page.after
+    ? sql`(${outboundWebhooks.createdAt}, ${outboundWebhooks.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const rows = await db
+    .select({ webhook: outboundWebhooks, sortKey: sql<string>`${outboundWebhooks.createdAt}::text` })
     .from(outboundWebhooks)
-    .where(and(eq(outboundWebhooks.orgId, orgId), eq(outboundWebhooks.spaceId, spaceId)))
-    .orderBy(outboundWebhooks.createdAt)
-    .limit(200);
+    .where(and(eq(outboundWebhooks.orgId, orgId), eq(outboundWebhooks.spaceId, spaceId), after))
+    .orderBy(outboundWebhooks.createdAt, outboundWebhooks.id)
+    .limit(page.limit + 1);
+  return { rows: rows.map((r) => ({ ...r.webhook, sortKey: r.sortKey })) };
 }
 
 export async function createOutboundWebhook(
