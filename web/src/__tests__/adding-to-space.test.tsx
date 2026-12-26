@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 const setActiveSpaceId = vi.fn();
 let ctx = {
@@ -48,5 +48,38 @@ describe('AddingToSpace', () => {
     ctx = { ...ctx, spacesLoaded: false };
     const { container } = render(<AddingToSpace />);
     expect(container.textContent).toBe('');
+  });
+
+  it('warns when the active Space is one the person cannot add channels to, and offers the ones they can', async () => {
+    ctx = { ...ctx, activeSpaceId: 'c', activeSpace: { id: 'c', name: 'Read only' } };
+    render(<AddingToSpace />);
+    expect(await screen.findByText(/cannot add channels to the/)).toBeTruthy();
+    const select = screen.getByLabelText('Space') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect([...select.options].map((o) => o.text)).toEqual(['Choose a Space…', 'Default', 'Partners']);
+  });
+
+  it('offers the one Space they can use when it differs from the active one', async () => {
+    ctx = {
+      ...ctx,
+      activeSpaceId: 'c',
+      activeSpace: { id: 'c', name: 'Read only' },
+      joinedSpaces: ctx.joinedSpaces.filter((s) => s.id !== 'b'),
+    };
+    render(<AddingToSpace />);
+    const select = (await screen.findByLabelText('Space')) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['Choose a Space…', 'Default']);
+  });
+
+  it('tells a person with no Space to add to, that they cannot add channels', async () => {
+    ctx = { ...ctx, joinedSpaces: ctx.joinedSpaces.filter((s) => s.id === 'c') };
+    render(<AddingToSpace />);
+    expect(await screen.findByText(/cannot add channels in any of your Spaces/)).toBeTruthy();
+    expect(screen.queryByLabelText('Space')).toBeNull();
+  });
+
+  it('shows the Space line before the role has loaded', () => {
+    render(<AddingToSpace />);
+    expect(screen.getByText(/Adding to the/)).toBeTruthy();
   });
 });
