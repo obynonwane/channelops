@@ -16,12 +16,12 @@ export async function getEndpointMonitor(db: Db, orgId: string, id: string) {
 }
 
 /** The caller has checked the monitor's organisation; mappings have no organisation column of their own. */
-export async function listMonitorMappings(db: Db, monitorId: string) {
+export async function listMonitorMappings(db: Db, orgId: string, monitorId: string) {
   const rows = await db
     .select({ mapping: endpointMonitorPartnerMappings, partnerName: partners.name })
     .from(endpointMonitorPartnerMappings)
     .innerJoin(partners, eq(partners.id, endpointMonitorPartnerMappings.partnerId))
-    .where(eq(endpointMonitorPartnerMappings.monitorId, monitorId));
+    .where(and(eq(endpointMonitorPartnerMappings.monitorId, monitorId), eq(partners.orgId, orgId)));
   return rows.map((r) => ({ ...r.mapping, partnerName: r.partnerName }));
 }
 

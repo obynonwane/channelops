@@ -39,7 +39,7 @@ monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async (c) => {
   if ('error' in access) return access.error;
   const monitor = access.monitor;
 
-  const mappings = await listMonitorMappings(db, monitorId);
+  const mappings = await listMonitorMappings(db, orgId, monitorId);
 
   return c.json({ mappings });
 });
