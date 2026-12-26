@@ -12,7 +12,7 @@ import type { HonoEnv } from '../hono-types.js';
 export const labelsRoute = new Hono<HonoEnv>();
 
 labelsRoute.use(orgContext, async (c, next) => {
-  if (c.req.method === 'GET') return next();
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
   return requireDrafter('Only people who can write announcements can change labels.')(c, next);
 });
 

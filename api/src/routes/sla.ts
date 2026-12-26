@@ -44,10 +44,7 @@ slaRoute.get('/configs', async (c) => {
 
 // POST /api/sla/configs
 slaRoute.post('/configs', async (c) => {
-  const { orgId, orgRole } = c.var;
-  if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
-    return c.json({ error: 'Only org owners and admins can manage SLA configurations' }, 403);
-  }
+  const { orgId } = c.var;
   const body = await c.req.json<unknown>();
   const parsed = configSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
@@ -62,10 +59,7 @@ slaRoute.post('/configs', async (c) => {
 
 // PATCH /api/sla/configs/:id
 slaRoute.patch('/configs/:id', async (c) => {
-  const { orgId, orgRole } = c.var;
-  if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
-    return c.json({ error: 'Forbidden' }, 403);
-  }
+  const { orgId } = c.var;
   const { id } = c.req.param();
   const body = await c.req.json<unknown>();
   const parsed = configSchema.partial().safeParse(body);
@@ -83,10 +77,7 @@ slaRoute.patch('/configs/:id', async (c) => {
 
 // DELETE /api/sla/configs/:id
 slaRoute.delete('/configs/:id', async (c) => {
-  const { orgId, orgRole } = c.var;
-  if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
-    return c.json({ error: 'Forbidden' }, 403);
-  }
+  const { orgId } = c.var;
   const { id } = c.req.param();
   const db = getDb();
   try {
