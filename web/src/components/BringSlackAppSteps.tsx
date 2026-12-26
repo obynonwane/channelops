@@ -88,10 +88,11 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
   );
 }
 
-function List({ title, items }: { title: string; items: Described[] }) {
+function List({ title, how, items }: { title: string; how: string; items: Described[] }) {
   return (
     <div className="text-sm">
       <p className="font-medium">{title}</p>
+      <p style={muted}>{how}</p>
       <ul className="mt-1 space-y-1">
         {items.map((i) => (
           <li key={i.name} className="flex gap-2">
@@ -100,6 +101,17 @@ function List({ title, items }: { title: string; items: Described[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function Address({ how, label, value }: { how: string; label: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-sm" style={muted}>
+        {how}
+      </p>
+      <CopyField label={label} value={value} />
     </div>
   );
 }
@@ -156,11 +168,31 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
           <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
         </div>
       </details>
-      <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
-      <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
-      <CopyField label="Redirect URL" value={setup.redirectUrl} />
-      <CopyField label="Events Request URL" value={setup.eventsUrl} />
-      <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
+      <List
+        title="Permissions"
+        how="In your app at api.slack.com/apps, open OAuth & Permissions and scroll to Bot Token Scopes. Choose Add an OAuth Scope and pick each one you do not have."
+        items={setup.scopes}
+      />
+      <List
+        title="Events"
+        how="Open Event Subscriptions, turn Enable Events on, then open Subscribe to bot events. Choose Add Bot User Event and pick each one you do not have. Save Changes."
+        items={setup.events}
+      />
+      <Address
+        how="Back in OAuth & Permissions, find Redirect URLs, choose Add New Redirect URL, paste this and choose Save URLs."
+        label="Redirect URL"
+        value={setup.redirectUrl}
+      />
+      <Address
+        how="In Event Subscriptions, paste this in the Request URL box. Slack shows Verified when it works."
+        label="Events Request URL"
+        value={setup.eventsUrl}
+      />
+      <Address
+        how="Open Interactivity & Shortcuts, turn Interactivity on, paste this in the Request URL box and choose Save Changes."
+        label="Interactivity Request URL"
+        value={setup.interactionsUrl}
+      />
       <a
         className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
         href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
