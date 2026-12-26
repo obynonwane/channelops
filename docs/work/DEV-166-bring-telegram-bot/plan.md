@@ -45,3 +45,4 @@ One PR for the whole unit.
 
 ## Deviations log
 - 2026-12-26: the api prototype was written before the intent, spec and plan; the plan's step 1 brings it in line with the accepted spec.
+- 2026-12-26: step 2 of the web flow changed from a text box to rows (Chat ID and Name boxes) on the owner's request after seeing it in the browser; spec amended.

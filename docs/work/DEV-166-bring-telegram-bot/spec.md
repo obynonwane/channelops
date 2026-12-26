@@ -17,7 +17,7 @@ A guided three-step flow. Step one reads the bot and says where its messages go 
 4. A live batch with no audience is refused with 400 "Choose an audience for these channels." before anything changes; a test batch needs none (ADR 0032). There is no per-channel audience.
 5. When `testText` is given, each added channel gets that text as one message from the bot; a failed test message does not undo the add and is reported as "added, test message not sent". Without `testText` nothing is sent.
 6. All three routes need Org Owner or Org Admin; Space Admins and members get the usual 403 message. No response, log line or error contains the token.
-7. Web: "Move a bot you already use here" in the Telegram card's "Other ways to add" opens the flow. Step one shows the bot and the webhook state in plain words; when the state is `elsewhere` the person must tick a confirmation before going on. Step two takes the pasted list (one chat ID per line, optional name after a comma) and one audience for the batch, and shows one line of result per chat. Step three shows what will happen, an unticked "Send a test message" box that opens a text box prefilled with "Test message, please ignore.", and a Confirm button, then the per-channel outcome.
+7. Web: "Move a bot you already use here" in the Telegram card's "Other ways to add" opens the flow. Step one shows the bot and the webhook state in plain words; when the state is `elsewhere` the person must tick a confirmation before going on. Step two is a list of rows, each with a "Chat ID" box and an optional "Name" box, an "Add another channel" button (up to 30 rows), a remove button on each row, and one audience for the batch. Pasting several IDs, one per line, into a Chat ID box fills one row each. The result of the check shows on the row itself. Changing any row clears the results, so only a fresh check can be confirmed. Step three shows what will happen, an unticked "Send a test message" box that opens a text box prefilled with "Test message, please ignore.", and a Confirm button, then the per-channel outcome.
 8. Existing routes `connect-custom-bot` and `channels` behave as before.
 
 ## Design
@@ -62,6 +62,9 @@ Proven by `connector-access-rules.test.ts` (refused for no role and Space Admin,
 - Test message? -> optional, off by default, with an editable text prefilled "Test message, please ignore."
 - Batch size? -> 30.
 - Confirmation when delivered elsewhere? -> yes, a tick box.
+
+## Amendments
+- 2026-12-26 (owner): requirement 7 step two changed from a text box with "id, name" lines to rows with separate Chat ID and Name boxes, because the comma rule was easy to get wrong.
 
 ## Out of scope
 - Finding channels automatically; importing history; re-syncing; per-line audience or live/test; moving Slack or other platforms; stopping the old system.
