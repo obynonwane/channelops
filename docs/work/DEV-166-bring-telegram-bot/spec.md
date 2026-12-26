@@ -66,6 +66,7 @@ Proven by `connector-access-rules.test.ts` (refused for no role and Space Admin,
 ## Amendments
 - 2026-12-26 (owner): requirement 7 step two changed from a text box with "id, name" lines to rows with separate Chat ID and Name boxes, because the comma rule was easy to get wrong.
 - 2026-12-26 (owner): once a chat ID is entered (box left, or a list pasted) the Name box is filled from Telegram's title. The person can change it. A name typed by the person is never overwritten, a name Telegram filled is cleared if the chat ID changes, and a chat that cannot be used shows its reason at once with the Name box left empty. Uses the existing check route.
+- 2026-12-26 (owner): the Name box is required, not optional, in the move-a-bot rows and in "Add a channel or group by chat ID"; both fill it from Telegram. A row with a chat ID and no name stops the check with "Add a name for <id>". The add-by-chat-ID form gets a new api route that returns the chat's title for the chosen bot.
 
 ## Out of scope
 - Finding channels automatically; importing history; re-syncing; per-line audience or live/test; moving Slack or other platforms; stopping the old system.

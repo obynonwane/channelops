@@ -9,7 +9,7 @@ import {
   type BringOutcome,
   type ChatCheck,
 } from '../lib/bring-bot-api';
-import { chatsOf, emptyRow, type ChannelRow } from '../lib/parse-chat-lines';
+import { chatsOf, emptyRow, isChatId, type ChannelRow } from '../lib/parse-chat-lines';
 import ChannelRows from './ChannelRows';
 import { activeSpaceId } from '../lib/recent-spaces';
 
@@ -150,8 +150,9 @@ export function StepChannels({
   }
 
   async function lookUpNames(items: { key: number; chatId: string }[]) {
-    const { chats } = chatsOf(items.map((i) => ({ key: i.key, chatId: i.chatId, name: '' })));
-    const fresh = chats.map((c) => c.chatId).filter((id) => !lookups[id] && !looking.includes(id));
+    const fresh = [...new Set(items.map((i) => i.chatId.trim()))].filter(
+      (id) => isChatId(id) && !lookups[id] && !looking.includes(id),
+    );
     if (fresh.length === 0) return;
     setLooking((now) => [...now, ...fresh]);
     try {

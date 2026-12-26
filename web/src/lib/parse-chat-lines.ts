@@ -3,6 +3,8 @@ import type { BringChat } from './bring-bot-api';
 export const MAX_CHANNELS = 30;
 const CHAT_ID = /^(-?\d+|@[A-Za-z0-9_]{4,})$/;
 
+export const isChatId = (value: string) => CHAT_ID.test(value.trim());
+
 export type ChannelRow = { key: number; chatId: string; name: string; auto?: boolean };
 
 export const emptyRow = (key: number): ChannelRow => ({ key, chatId: '', name: '' });
@@ -28,8 +30,9 @@ export function chatsOf(rows: ChannelRow[]): { chats: BringChat[]; problems: str
     const chatId = row.chatId.trim();
     const name = row.name.trim();
     if (!chatId) continue;
-    if (CHAT_ID.test(chatId)) chats.push(name ? { chatId, name } : { chatId });
-    else problems.push(`"${chatId}" is not a chat ID. A chat ID looks like -1001234567890.`);
+    if (!isChatId(chatId)) problems.push(`"${chatId}" is not a chat ID. A chat ID looks like -1001234567890.`);
+    else if (!name) problems.push(`Add a name for ${chatId}. It is filled in when Telegram can see the chat.`);
+    else chats.push({ chatId, name });
   }
   return { chats, problems };
 }

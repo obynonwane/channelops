@@ -73,8 +73,11 @@ describe('BringBotFlow step 1: the bot', () => {
   });
 });
 
-const rowId = (n: number, v: string) => type(`Chat ID ${n}`, v);
 const rowName = (n: number, v: string) => type(`Name ${n}`, v);
+const rowId = (n: number, v: string) => {
+  type(`Chat ID ${n}`, v);
+  rowName(n, `Channel ${n}`);
+};
 const addRow = () => press('Add another channel');
 const paste = (label: string, text: string) =>
   fireEvent.paste(screen.getByLabelText(label), { clipboardData: { getData: () => text } });
@@ -147,7 +150,7 @@ describe('BringBotFlow step 2: the channels', () => {
   it('fills the Name box from Telegram once the chat ID is entered, and keeps a name that was typed', async () => {
     await toChannels();
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators Announcements' }] });
-    rowId(1, '-1001');
+    type('Chat ID 1', '-1001');
     fireEvent.blur(screen.getByLabelText('Chat ID 1'));
     await waitFor(() =>
       expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('Validators Announcements'),
@@ -161,7 +164,7 @@ describe('BringBotFlow step 2: the channels', () => {
   it('does not overwrite a name typed while the lookup is running', async () => {
     await toChannels();
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'From Telegram' }] });
-    rowId(1, '-1001');
+    type('Chat ID 1', '-1001');
     fireEvent.blur(screen.getByLabelText('Chat ID 1'));
     type('Name 1', 'Typed first');
     await waitFor(() => expect(api.check).toHaveBeenCalled());
@@ -173,7 +176,7 @@ describe('BringBotFlow step 2: the channels', () => {
     api.check.mockResolvedValue({
       results: [{ chatId: '-1002', ok: false, name: '-1002', reason: 'The bot is not in that chat yet.' }],
     });
-    rowId(1, '-1002');
+    type('Chat ID 1', '-1002');
     fireEvent.blur(screen.getByLabelText('Chat ID 1'));
     expect(await screen.findByText(/The bot is not in that chat yet/)).toBeTruthy();
     expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('');
@@ -182,11 +185,21 @@ describe('BringBotFlow step 2: the channels', () => {
   it('clears a name that Telegram filled when the chat ID is changed', async () => {
     await toChannels();
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators Announcements' }] });
-    rowId(1, '-1001');
+    type('Chat ID 1', '-1001');
     fireEvent.blur(screen.getByLabelText('Chat ID 1'));
     await waitFor(() => expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).not.toBe(''));
-    rowId(1, '-1009');
+    type('Chat ID 1', '-1009');
     expect((screen.getByLabelText('Name 1') as HTMLInputElement).value).toBe('');
+  });
+
+  it('needs a name on every row and says which one is missing', async () => {
+    await toChannels();
+    type('Chat ID 1', '-1001');
+    type('Audience for these channels', 'Validators');
+    press('Check these channels');
+    expect((await screen.findByRole('alert')).textContent).toContain('Add a name for -1001');
+    expect(api.check).not.toHaveBeenCalled();
+    expect(screen.queryByText(/optional/i)).toBeNull();
   });
 
   it('needs at least one chat ID', async () => {
@@ -218,7 +231,10 @@ describe('BringBotFlow step 2: the channels', () => {
     press('Check these channels');
     await screen.findByText('Validators chat');
     expect(screen.getByText(/not in that chat yet/)).toBeTruthy();
-    expect(api.check).toHaveBeenCalledWith('123:SECRET', [{ chatId: '-1001' }, { chatId: '-1002', name: 'Second' }]);
+    expect(api.check).toHaveBeenCalledWith('123:SECRET', [
+      { chatId: '-1001', name: 'Channel 1' },
+      { chatId: '-1002', name: 'Second' },
+    ]);
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
   });
 

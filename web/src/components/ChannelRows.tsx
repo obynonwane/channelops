@@ -56,7 +56,7 @@ export default function ChannelRows({
     <div className="space-y-3">
       <div className="hidden sm:grid grid-cols-[1fr_1fr_28px] gap-3 text-sm" style={muted}>
         <span>Chat ID</span>
-        <span>Name (optional)</span>
+        <span>Name</span>
         <span />
       </div>
       {rows.map((row, i) => {
