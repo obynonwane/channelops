@@ -140,15 +140,25 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
   return (
     <div className="space-y-4">
       <p className="text-sm" style={muted}>
-        Quickest: in Slack, open your app, choose App Manifest, replace what is there with the manifest below and save.
-        Or set each item by hand from the lists.
+        Keep everything your app already has. Add only what is missing from the two lists below, then set the three
+        addresses. Slack keeps one Events address and one Interactivity address per app, so those two now point here.
       </p>
-      <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
       <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
       <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
       <CopyField label="Redirect URL" value={setup.redirectUrl} />
       <CopyField label="Events Request URL" value={setup.eventsUrl} />
       <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
+      <details className="text-sm">
+        <summary className="cursor-pointer" style={muted}>
+          Setting up a new, empty app? Use a manifest instead
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p style={muted}>
+            Do not paste this over an app that already does other things: it replaces everything the app has.
+          </p>
+          <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
+        </div>
+      </details>
       <a
         className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
         href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
