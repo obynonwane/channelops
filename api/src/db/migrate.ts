@@ -74,6 +74,52 @@ async function applyUp(sql: postgres.Sql, version: string, content: string): Pro
   });
 }
 
+async function migrateUp(sql: postgres.Sql, dir: string, files: string[]): Promise<void> {
+  const rows = await sql<{ version: string }[]>`
+    SELECT version FROM schema_migrations
+  `;
+  const applied = new Set(rows.map((r) => r.version));
+
+  for (const file of files) {
+    const version = file.replace('.sql', '');
+    if (applied.has(version)) continue;
+
+    const content = fs.readFileSync(path.join(dir, file), 'utf-8');
+    await applyUp(sql, version, content);
+
+    console.log(`  applied  ${version}`);
+  }
+}
+
+async function migrateDown(sql: postgres.Sql, dir: string, files: string[], steps: number): Promise<void> {
+  const rows = await sql<{ version: string }[]>`
+    SELECT version FROM schema_migrations
+    ORDER BY applied_at DESC, version DESC
+    LIMIT ${steps}
+  `;
+
+  for (const { version } of rows) {
+    const file = files.find((f) => f.startsWith(version));
+    if (!file) throw new Error(`Migration file not found for version: ${version}`);
+
+    const content = fs.readFileSync(path.join(dir, file), 'utf-8');
+    const downSql = parseSqlSection(content, 'down');
+
+    // Run DOWN outside a transaction first so table drops complete cleanly,
+    // then remove the tracking row (schema_migrations should still exist;
+    // 0001's DOWN intentionally does not drop it).
+    await sql.unsafe(downSql);
+
+    try {
+      await sql`DELETE FROM schema_migrations WHERE version = ${version}`;
+    } catch {
+      // schema_migrations may have been dropped (e.g. full wipe) — that is fine.
+    }
+
+    console.log(`  rolled back  ${version}`);
+  }
+}
+
 export async function runMigrations(
   connectionString: string,
   direction: 'up' | 'down' = 'up',
@@ -86,50 +132,8 @@ export async function runMigrations(
   try {
     await ensureMigrationsTable(sql);
     const files = getMigrationFiles(dir);
-
-    if (direction === 'up') {
-      const rows = await sql<{ version: string }[]>`
-        SELECT version FROM schema_migrations
-      `;
-      const applied = new Set(rows.map((r) => r.version));
-
-      for (const file of files) {
-        const version = file.replace('.sql', '');
-        if (applied.has(version)) continue;
-
-        const content = fs.readFileSync(path.join(dir, file), 'utf-8');
-        await applyUp(sql, version, content);
-
-        console.log(`  applied  ${version}`);
-      }
-    } else {
-      const rows = await sql<{ version: string }[]>`
-        SELECT version FROM schema_migrations
-        ORDER BY applied_at DESC, version DESC
-        LIMIT ${steps}
-      `;
-
-      for (const { version } of rows) {
-        const file = files.find((f) => f.startsWith(version));
-        if (!file) throw new Error(`Migration file not found for version: ${version}`);
-
-        const content = fs.readFileSync(path.join(dir, file), 'utf-8');
-        const downSql = parseSqlSection(content, 'down');
-
-        // Run DOWN outside a transaction first so table drops complete cleanly,
-        // then remove the tracking row (schema_migrations should still exist;
-        // 0001's DOWN intentionally does not drop it).
-        await sql.unsafe(downSql);
-
-        try {
-          await sql`DELETE FROM schema_migrations WHERE version = ${version}`;
-        } catch {
-          // schema_migrations may have been dropped (e.g. full wipe) — that is fine.
-        }
-
-        console.log(`  rolled back  ${version}`);
-      }
-    }
+    if (direction === 'up') await migrateUp(sql, dir, files);
+    else await migrateDown(sql, dir, files, steps);
   } finally {
     await sql.end();
   }
