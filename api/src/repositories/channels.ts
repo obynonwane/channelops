@@ -524,7 +524,7 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
 export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
     where: and(eq(channels.platform, platform), eq(channels.externalId, externalId), channelInUse),
-    columns: { id: true, platformConnectionId: true, partnerId: true },
+    columns: { id: true, orgId: true, platformConnectionId: true, partnerId: true },
   });
 }
 

@@ -18,7 +18,7 @@ import {
   ownAppKeys,
   saveOwnSlackApp,
 } from '../../services/slack-own-app.js';
-import { handleOwnAppEvent } from '../../services/slack-own-app-events.js';
+import { handleOwnAppEvent, handleOwnAppInteraction } from '../../services/slack-own-app-events.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const slackAppsRoute = new Hono<HonoEnv>();
@@ -88,4 +88,15 @@ slackAppsRoute.post('/:id/events', zValidator('param', idParam), async (c) => {
     rawBody: await c.req.text(),
   });
   return c.json(result.body, result.status);
+});
+
+// A tap on a button in a message of that app: signed with its own secret, no sign-in. Slack wants an empty 200.
+slackAppsRoute.post('/:id/interactions', zValidator('param', idParam), async (c) => {
+  const result = await handleOwnAppInteraction(getDb(), {
+    connectionId: c.req.valid('param').id,
+    timestamp: c.req.header('x-slack-request-timestamp') ?? '',
+    signature: c.req.header('x-slack-signature') ?? '',
+    rawBody: await c.req.text(),
+  });
+  return result.status === 200 ? c.body(null, 200) : c.json(result.body, result.status);
 });

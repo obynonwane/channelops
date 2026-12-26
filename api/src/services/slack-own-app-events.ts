@@ -4,6 +4,7 @@ import { channelHealthQueue } from '../queues.js';
 import { findChannelByExternalId, listChannelIdsForConnectionsAcrossOrgs } from '../repositories/channels.js';
 import { getSlackConnectionAcrossOrgs, setConnectionsRevokedAcrossOrgs } from '../repositories/platform-connections.js';
 import { ownAppKeys } from './slack-own-app.js';
+import { handleSlackConfirm } from './slack-ack.js';
 
 export type OwnAppEventResult =
   { status: 200; body: Record<string, unknown> } | { status: 400 | 403 | 404; body: { error: string } };
@@ -107,5 +108,17 @@ async function handleSigned(
   } catch (err) {
     console.error('Slack app event could not be handled:', err instanceof Error ? err.message : 'unknown error');
   }
+  return { status: 200, body: { ok: true } };
+}
+
+/** A button tap in a message sent by one customer's own Slack app, checked with that app's own signing secret. */
+export async function handleOwnAppInteraction(db: Db, req: Request): Promise<OwnAppEventResult> {
+  const conn = await getSlackConnectionAcrossOrgs(db, req.connectionId);
+  const keys = conn ? ownAppKeys(conn.meta) : null;
+  if (!conn || !keys) return { status: 404, body: { error: 'Not found' } };
+  const signature = checkSlackSignature(keys.signingSecret, req);
+  if (signature === 'stale') return { status: 400, body: { error: 'Request too old' } };
+  if (signature === 'bad') return { status: 403, body: { error: 'Invalid signature' } };
+  await handleSlackConfirm(db, new URLSearchParams(req.rawBody).get('payload'), conn.orgId);
   return { status: 200, body: { ok: true } };
 }

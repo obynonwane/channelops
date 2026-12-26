@@ -62,15 +62,19 @@ function parseTap(rawPayload: string | null) {
   return TOKEN.test(token) ? { click: parsed.data, token } : null;
 }
 
-/** Records a confirmation from a button tap. Anything that is not a valid tap from the right channel records nothing. */
-export async function handleSlackConfirm(db: Db, rawPayload: string | null): Promise<void> {
+/**
+ * Records a confirmation from a button tap. Anything that is not a valid tap from the right channel records nothing.
+ * A tap that came through one organisation's own app passes its organisation, so it can only confirm that organisation's channels.
+ */
+export async function handleSlackConfirm(db: Db, rawPayload: string | null, orgId?: string): Promise<void> {
   const tap = parseTap(rawPayload);
   if (!tap) return;
   try {
     const ack = await getAckByTokenAcrossOrgs(db, tap.token);
     if (!ack) return;
     const channels = await listChannelsOnPlatformAcrossOrgs(db, 'slack', tap.click.channel.id);
-    if (!channels.some((channel) => channelOwnsAck(ack, channel))) return;
+    const ownChannels = orgId ? channels.filter((channel) => channel.orgId === orgId) : channels;
+    if (!ownChannels.some((channel) => channelOwnsAck(ack, channel))) return;
     if (ack.status !== 'acknowledged') await markAckAcknowledgedByToken(db, tap.token, 'slack');
     void showConfirmed(tap.click);
   } catch (err) {
