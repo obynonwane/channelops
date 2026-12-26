@@ -78,6 +78,9 @@ const guarded: [string, string][] = [
   ['POST', 'whatsapp/connect'],
   ['POST', 'email/connect'],
   ['POST', 'telegram/connect-custom-bot'],
+  ['POST', 'telegram/bring/inspect'],
+  ['POST', 'telegram/bring/check'],
+  ['POST', 'telegram/bring/commit'],
 ];
 
 const refused = [
