@@ -26,8 +26,7 @@ export default function BringSlackAppFlow({ onDone }: { onDone: () => void }) {
       <div>
         <p className="text-sm font-semibold">Move a Slack app you already use here</p>
         <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-          {setup ? 'Steps 2 and 3 of 4 · Set it up in Slack, then install' : 'Step 1 of 4 · The app'}. Then you choose
-          the channels.
+          Six short steps, then you choose the channels.
         </p>
       </div>
       {setup ? <StepSetup setup={setup} /> : <StepApp onSaved={setSetup} />}

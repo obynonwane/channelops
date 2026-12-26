@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import CopyField from './CopyField';
+import StepCard from './StepCard';
 import { useSpace } from '../contexts/SpaceContext';
 import { connectionsApi, slackAppInstallUrl } from '../lib/connections-api';
 import { bringSlackAppApi, type Described, type SlackAppSetup } from '../lib/bring-slack-app-api';
@@ -39,7 +40,7 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
   }
 
   return (
-    <div className="space-y-3">
+    <StepCard n={1} title="Copy your app's keys here">
       <p className="text-sm" style={muted}>
         Open your app at api.slack.com/apps, go to Basic Information and copy its keys here. Nothing changes in Slack
         until you finish the next step.
@@ -84,14 +85,13 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
       >
         Save and continue
       </button>
-    </div>
+    </StepCard>
   );
 }
 
-function List({ title, how, items }: { title: string; how: string; items: Described[] }) {
+function List({ how, items }: { how: string; items: Described[] }) {
   return (
     <div className="text-sm">
-      <p className="font-medium">{title}</p>
       <p style={muted}>{how}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {items.map((i) => (
@@ -153,55 +153,71 @@ function Manifest({ value }: { value: string }) {
 export function StepSetup({ setup }: { setup: SlackAppSetup }) {
   const { activeSpaceId } = useSpace();
   return (
-    <div className="space-y-4">
-      <p className="text-sm" style={muted}>
-        Two ways to set up your app. Either replace its manifest with ours (just below), or keep everything it has and
-        add only what is missing from the two lists, then set the three addresses. Slack keeps one Events address and
-        one Interactivity address per app, so those two now point here.
+    <div className="space-y-3">
+      <p className="text-sm font-semibold" role="status">
+        Keys saved. Now set the app up in Slack.
       </p>
-      <details className="text-sm">
-        <summary className="cursor-pointer" style={muted}>
-          Or replace your app's manifest with ours
-        </summary>
-        <div className="mt-2 space-y-2">
-          <p style={muted}>
-            Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
-            things too.
-          </p>
-          <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
-        </div>
-      </details>
-      <List
-        title="Permissions"
-        how="In your app at api.slack.com/apps, open OAuth & Permissions and scroll to Bot Token Scopes. Choose Add an OAuth Scope and pick each one you do not have."
-        items={setup.scopes}
-      />
-      <List
-        title="Events"
-        how="Open Event Subscriptions, turn Enable Events on, then open Subscribe to bot events. Choose Add Bot User Event and pick each one you do not have. Save Changes."
-        items={setup.events}
-      />
-      <Address
-        how="Back in OAuth & Permissions, find Redirect URLs, choose Add New Redirect URL, paste this and choose Save URLs."
-        label="Redirect URL"
-        value={setup.redirectUrl}
-      />
-      <Address
-        how="In Event Subscriptions, paste this in the Request URL box. Slack shows Verified when it works."
-        label="Events Request URL"
-        value={setup.eventsUrl}
-      />
-      <Address
-        how="Open Interactivity & Shortcuts, turn Interactivity on, paste this in the Request URL box and choose Save Changes."
-        label="Interactivity Request URL"
-        value={setup.interactionsUrl}
-      />
-      <a
-        className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
-        href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
-      >
-        Install in Slack
-      </a>
+      <StepCard n={2} title="Choose how to set up your app">
+        <p className="text-sm" style={muted}>
+          Either keep everything your app has and add only what is missing (steps 3 to 5), or replace its manifest with
+          ours.
+        </p>
+        <details className="text-sm">
+          <summary className="cursor-pointer" style={muted}>
+            Or replace your app&apos;s manifest with ours
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p style={muted}>
+              Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
+              things too. Then go straight to step 6.
+            </p>
+            <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
+          </div>
+        </details>
+      </StepCard>
+      <StepCard n={3} title="Add the permissions">
+        <List
+          how="In your app at api.slack.com/apps, open OAuth & Permissions and scroll to Bot Token Scopes. Choose Add an OAuth Scope and pick each one you do not have."
+          items={setup.scopes}
+        />
+      </StepCard>
+      <StepCard n={4} title="Subscribe to events">
+        <List
+          how="Open Event Subscriptions, turn Enable Events on, then open Subscribe to bot events. Choose Add Bot User Event and pick each one you do not have. Save Changes."
+          items={setup.events}
+        />
+      </StepCard>
+      <StepCard n={5} title="Set the three addresses">
+        <p className="text-sm" style={muted}>
+          Slack keeps one Events address and one Interactivity address per app, so those two now point here.
+        </p>
+        <Address
+          how="In OAuth & Permissions, find Redirect URLs, choose Add New Redirect URL, paste this and choose Save URLs."
+          label="Redirect URL"
+          value={setup.redirectUrl}
+        />
+        <Address
+          how="In Event Subscriptions, paste this in the Request URL box. Slack shows Verified when it works."
+          label="Events Request URL"
+          value={setup.eventsUrl}
+        />
+        <Address
+          how="Open Interactivity & Shortcuts, turn Interactivity on, paste this in the Request URL box and choose Save Changes."
+          label="Interactivity Request URL"
+          value={setup.interactionsUrl}
+        />
+      </StepCard>
+      <StepCard n={6} title="Install it in Slack">
+        <p className="text-sm" style={muted}>
+          Slack will ask you to allow the app. You then come back here to choose the channels.
+        </p>
+        <a
+          className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
+          href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
+        >
+          Install in Slack
+        </a>
+      </StepCard>
     </div>
   );
 }
