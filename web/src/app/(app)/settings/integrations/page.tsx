@@ -167,6 +167,7 @@ export default function IntegrationsPage() {
   // Telegram — shared-bot model
   const [tgBotUsername, setTgBotUsername] = useState('');
   const [tgStartgroupLink, setTgStartgroupLink] = useState('');
+  const [tgStartchannelLink, setTgStartchannelLink] = useState('');
   const [tgInviteCode, setTgInviteCode] = useState(''); // active invite session
   const [tgPolling, setTgPolling] = useState(false);
   const [tgDetected, setTgDetected] = useState<{ id: string; name: string } | null>(null);
@@ -403,7 +404,7 @@ export default function IntegrationsPage() {
     setTgDetected(null);
     setTgWaitSeconds(0);
     try {
-      const { code, botUsername, startgroupLink } = await connectors.telegram.invite(
+      const { code, botUsername, startgroupLink, startchannelLink } = await connectors.telegram.invite(
         activeSpaceId ?? undefined,
         channelEnv === 'test' ? [] : audienceNames,
         channelEnv,
@@ -412,6 +413,7 @@ export default function IntegrationsPage() {
       setTgInviteCode(code);
       setTgBotUsername(botUsername);
       setTgStartgroupLink(startgroupLink);
+      setTgStartchannelLink(startchannelLink ?? '');
       setTgStep('waiting');
 
       // Poll every 3 s for detection
@@ -891,6 +893,7 @@ export default function IntegrationsPage() {
                 <TelegramWaitingSteps
                   botUsername={tgBotUsername}
                   startgroupLink={tgStartgroupLink}
+                  startchannelLink={tgStartchannelLink}
                   inviteCode={tgInviteCode}
                   showHelp={tgWaitSeconds >= 20}
                   onCancel={resetTelegramInvite}

@@ -6,7 +6,8 @@
 import { z } from 'zod';
 import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken } from '../repositories/ack.js';
 import { listChannelsOnPlatformAcrossOrgs } from '../repositories/channels.js';
-import { handleCustomBotUpdate, telegramApi, type CustomBot } from './telegram-connector.js';
+import { telegramApi, type CustomBot } from './telegram-connector.js';
+import { handleCustomBotUpdate } from './telegram-updates.js';
 import { channelOwnsAck } from './ack-channel.js';
 import type { Db } from '../db/index.js';
 

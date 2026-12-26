@@ -9,6 +9,11 @@ const { getConn, addChannel, resolveAdd, getContact } = vi.hoisted(() => ({
 }));
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
+vi.mock('../services/telegram-chat-check.js', () => ({ checkBotCanPost: vi.fn().mockResolvedValue({ ok: true }) }));
+vi.mock('../services/telegram-bot-choice.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  botTokenFor: vi.fn().mockResolvedValue('777:token'),
+}));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPlatformConnection: getConn,

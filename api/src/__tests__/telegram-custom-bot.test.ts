@@ -279,7 +279,7 @@ describe("connections, invite, branding and disconnect with a bot of the organis
     const body = (await res.json()) as { botUsername: string; startgroupLink: string };
     expect(body.botUsername).toBe('AcmeBot');
     expect(body.startgroupLink).toContain('t.me/AcmeBot?startgroup=');
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls.map((c) => String(c[0])).filter((u) => u.endsWith('/getMe'))).toEqual([]);
   });
 
   it("PATCH /branding renames the organisation's own bot with its own token", async () => {

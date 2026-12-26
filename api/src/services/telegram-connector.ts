@@ -27,16 +27,8 @@ import {
   getTelegramConnectionAcrossOrgs,
   renamePlatformConnectionWithMeta,
 } from '../repositories/platform-connections.js';
-import {
-  upsertChannel,
-  findMonitoredChannelsAcrossOrgs,
-  listChannelsOnPlatformAcrossOrgs,
-  markChannelDisconnected,
-  upsertChannelHealth,
-  ChannelChoiceError,
-} from '../repositories/channels.js';
+import { upsertChannel, upsertChannelHealth, ChannelChoiceError } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
-import { soleOwner } from '../lib/sole-owner.js';
 import { getOwnerDb } from '../database.js';
 import { chatUsedByAnotherOrg, markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
 import type { Db } from '../db/index.js';
@@ -50,7 +42,7 @@ import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
 import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE, OLD_INVITE_MESSAGE } from './telegram-messages.js';
 
-export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
+export const WEBHOOK_UPDATES = ['message', 'channel_post', 'my_chat_member', 'callback_query'];
 
 // ─── shared bot token ────────────────────────────────────────────────────────
 
@@ -326,6 +318,16 @@ export async function registerCustomBotWebhook(
   }
 }
 
+/** Sets a bot's webhook again with its stored secret, so a bot connected before an update was added hears it. Never throws. */
+export async function refreshOwnBotWebhook(db: Db, connectionId: string): Promise<void> {
+  try {
+    const bot = await getCustomBotForWebhook(db, connectionId);
+    if (bot) await registerCustomBotWebhook(bot.token, connectionId, bot.webhookSecret);
+  } catch (err) {
+    console.error('[Telegram] could not refresh the webhook of a bot:', err);
+  }
+}
+
 export type ConnectCustomBotResult =
   { ok: true; connectionId: string; botUsername: string } | { ok: false; status: 400 | 502; error: string };
 
@@ -499,58 +501,6 @@ export function inviteCodeFrom(text: string, chatType: string): string | undefin
   if (connect) return connect[1];
   const start = text.match(/^\/start(?:@\S+)?\s+([A-Za-z0-9]+)/);
   return start && chatType !== 'private' ? start[1] : undefined;
-}
-
-async function ingestForBot(db: Db, bot: CustomBot, m: TelegramMessage): Promise<void> {
-  const known = (await findMonitoredChannelsAcrossOrgs(db, 'telegram', m.chatId)).filter(
-    (c) => c.platformConnectionId === bot.connectionId,
-  );
-  const chan = soleOwner(known);
-  if (!chan) return;
-  const { ingestMessage } = await import('./monitoring.js');
-  await ingestMessage(db, {
-    orgId: chan.orgId,
-    platform: 'telegram',
-    externalChannelId: m.chatId,
-    externalMsgId: m.msgId,
-    senderId: m.senderId,
-    senderName: m.senderName,
-    body: m.text,
-  });
-}
-
-async function handleCustomBotMessage(db: Db, bot: CustomBot, message: Record<string, unknown>): Promise<void> {
-  const m = readTelegramMessage(message);
-  const code = inviteCodeFrom(m.text, m.chatType);
-  if (code) {
-    await handleStartCommand(db, code, m.chatId, m.chatTitle, bot);
-  } else if (m.chatId && m.text.trim()) {
-    await ingestForBot(db, bot, m);
-  }
-}
-
-async function handleCustomBotMembership(db: Db, bot: CustomBot, member: Record<string, unknown>): Promise<void> {
-  const newMember = (member['new_chat_member'] ?? {}) as Record<string, unknown>;
-  const status = asText(newMember['status']);
-  const chatId = asText(((member['chat'] ?? {}) as Record<string, unknown>)['id']);
-  if (status !== 'kicked' && status !== 'left') return;
-  if (!chatId) return;
-  const chans = await listChannelsOnPlatformAcrossOrgs(db, 'telegram', chatId);
-  for (const chan of chans) {
-    if (chan.platformConnectionId === bot.connectionId) await markChannelDisconnected(db, chan.id);
-  }
-}
-
-/**
- * An update sent to a bot of the organisation's own. It only ever acts for that bot's organisation: a group is linked by
- * an invite code of that organisation, messages are read only for that bot's channels, and being removed from a group
- * marks that bot's channel disconnected.
- */
-export async function handleCustomBotUpdate(db: Db, bot: CustomBot, update: Record<string, unknown>): Promise<void> {
-  const message = update['message'] as Record<string, unknown> | undefined;
-  if (message) await handleCustomBotMessage(db, bot, message);
-  const member = update['my_chat_member'] as Record<string, unknown> | undefined;
-  if (member) await handleCustomBotMembership(db, bot, member);
 }
 
 // ─── manual channel addition (fallback / Enterprise) ─────────────────────────
