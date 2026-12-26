@@ -547,15 +547,18 @@ export const connectors = {
       ),
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
     invite: (spaceId: string | undefined, audiences: string[], env: 'live' | 'test' = 'live', connectionId?: string) =>
-      req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
-        method: 'POST',
-        body: JSON.stringify({
-          spaceId: spaceId ?? activeSpaceId(),
-          audiences,
-          env,
-          ...(connectionId && { connectionId }),
-        }),
-      }),
+      req<{ code: string; botUsername: string; startgroupLink: string; startchannelLink?: string }>(
+        '/api/connectors/telegram/invite',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            spaceId: spaceId ?? activeSpaceId(),
+            audiences,
+            env,
+            ...(connectionId && { connectionId }),
+          }),
+        },
+      ),
     pollPending: (code: string) =>
       req<{
         detected: boolean;

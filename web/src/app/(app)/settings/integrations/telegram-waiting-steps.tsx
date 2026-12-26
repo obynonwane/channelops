@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 interface Props {
   botUsername: string;
   startgroupLink: string;
+  startchannelLink?: string;
   inviteCode: string;
   showHelp: boolean;
   onCancel: () => void;
@@ -24,7 +25,15 @@ function messageForAdmin(botUsername: string, link: string, connectLine: string)
 
 const BOX = { background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' };
 
-export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, showHelp, onCancel, onRetry }: Props) {
+export function TelegramWaitingSteps({
+  botUsername,
+  startgroupLink,
+  startchannelLink,
+  inviteCode,
+  showHelp,
+  onCancel,
+  onRetry,
+}: Props) {
   const [copied, setCopied] = useState<'line' | 'message' | null>(null);
   const connectLine = `/connect ${inviteCode}`;
   const adminMessage = messageForAdmin(botUsername, startgroupLink, connectLine);
@@ -91,6 +100,30 @@ export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, 
             </button>
           </div>
         </div>
+        {startchannelLink && (
+          <div className="text-slate-600 space-y-1.5 leading-relaxed">
+            <p>
+              <strong className="text-slate-700">D. Channels, not groups.</strong> Our link for groups cannot list
+              channels. Use this one, which adds the bot to a channel as an admin who can post:{' '}
+              <a
+                href={startchannelLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--color-brand)] underline underline-offset-2"
+              >
+                Open Telegram → Add @{botUsername} to a channel
+              </a>
+              . Then post this message in the channel:
+            </p>
+            <code className="inline-block text-slate-700 bg-white rounded px-2 py-1 border border-[var(--color-border)]">
+              {connectLine}
+            </code>
+            <p className="text-xs text-slate-500">
+              A channel has no start message, so the bot learns it is yours from this post. You can delete the post
+              afterwards.
+            </p>
+          </div>
+        )}
         <div className="text-slate-600 space-y-1.5 leading-relaxed">
           <p>
             <strong className="text-slate-700">C. Not the admin of the group?</strong> Send this message to someone who
