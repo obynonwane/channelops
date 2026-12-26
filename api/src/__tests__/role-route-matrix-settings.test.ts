@@ -36,6 +36,10 @@ roleMatrix({
     await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
   },
   fill: (m) => {
+    const need = (id: string | undefined, what: string): string => {
+      if (!id) throw new Error(`fixture failed: ${what}`);
+      return id;
+    };
     const create = async <T>(path: string, body: unknown): Promise<T> =>
       json<T>(m.owner.call('POST', path, body, fresh()));
     const monitor = async () =>
@@ -54,7 +58,7 @@ roleMatrix({
     const rule = async () => {
       const id = await monitor();
       const r = await create<{ rule: { id: string } }>(`/api/monitors/${id}/rules`, ruleBody);
-      return { id, ruleId: r.rule?.id ?? crypto.randomUUID() };
+      return { id, ruleId: need(r.rule?.id, 'monitor rule') };
     };
     const draft = async () =>
       (
@@ -110,11 +114,11 @@ roleMatrix({
       method: 'DELETE',
       path: `/api/announcements/${await withAck()}/ack-config`,
     }));
-    m.add('POST /announcements/:id/ack-followup', 'operator', false, async () => ({
+    m.add('POST /announcements/:id/ack-followup', 'operator', true, async () => ({
       method: 'POST',
       path: `/api/announcements/${await withAck()}/ack-followup`,
     }));
-    m.add('GET /announcements/:id/ack-export', 'viewer', false, async () => ({
+    m.add('GET /announcements/:id/ack-export', 'viewer', true, async () => ({
       method: 'GET',
       path: `/api/announcements/${await withAck()}/ack-export`,
     }));
@@ -131,7 +135,7 @@ roleMatrix({
           recipientEmails: ['a@example.com'],
           spaceId: m.spaceA,
         })
-      ).report?.id ?? '';
+      ).report?.id ?? need(undefined, 'scheduled report');
     m.add('POST /scheduled-reports', 'admin', true, async () => ({
       method: 'POST',
       path: '/api/scheduled-reports',
@@ -154,7 +158,7 @@ roleMatrix({
           spaceId: m.spaceA,
           destinations: [{ type: 'webhook', webhookUrl: 'https://example.com/h' }],
         })
-      ).routingRule?.id ?? '';
+      ).routingRule?.id ?? need(undefined, 'routing rule');
     m.add('GET /routing-rules', 'admin', true, async () => ({ method: 'GET', path: '/api/routing-rules' }));
     m.add('POST /routing-rules', 'admin', true, async () => ({
       method: 'POST',
@@ -182,7 +186,7 @@ roleMatrix({
           source: 'webhook',
           spaceId: m.spaceA,
         })
-      ).trigger?.id ?? '';
+      ).trigger?.id ?? need(undefined, 'agent trigger');
     m.add('GET /agent-triggers', 'admin', true, async () => ({ method: 'GET', path: '/api/agent-triggers' }));
     m.add('POST /agent-triggers', 'admin', true, async () => ({
       method: 'POST',
@@ -198,7 +202,7 @@ roleMatrix({
       method: 'DELETE',
       path: `/api/agent-triggers/${await trigger()}`,
     }));
-    m.add('POST /agent-triggers/:id/test', 'admin', false, async () => ({
+    m.add('POST /agent-triggers/:id/test', 'admin', true, async () => ({
       method: 'POST',
       path: `/api/agent-triggers/${await trigger()}/test`,
     }));
@@ -210,7 +214,7 @@ roleMatrix({
           responseTimeMinutes: 30,
           spaceId: m.spaceA,
         })
-      ).id ?? '';
+      ).id ?? need(undefined, 'SLA setting');
     m.add('GET /sla/configs', 'admin', true, async () => ({ method: 'GET', path: '/api/sla/configs' }));
     m.add('POST /sla/configs', 'admin', true, async () => ({
       method: 'POST',
@@ -229,7 +233,8 @@ roleMatrix({
     m.add('GET /sla/breaches', 'outsider', true, async () => ({ method: 'GET', path: '/api/sla/breaches' }));
 
     const label = async () =>
-      (await create<{ label: { id: string } }>('/api/labels', { name: `L${Math.random()}` })).label?.id ?? '';
+      (await create<{ label: { id: string } }>('/api/labels', { name: `L${Math.random()}` })).label?.id ??
+      need(undefined, 'label');
     m.add('POST /labels', 'drafter', true, async () => ({
       method: 'POST',
       path: '/api/labels',
