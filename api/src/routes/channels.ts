@@ -1,8 +1,13 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { canChangeChannelSetting, refusePatchChannel } from '../services/channel-settings.js';
+import {
+  canChangeChannelSetting,
+  canRemoveChannel,
+  canSeeChannel,
+  refusePatchChannel,
+} from '../services/channel-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   BELONGS_ELSEWHERE,
@@ -39,6 +44,15 @@ import type { HonoEnv } from '../hono-types.js';
 export const channelsRoute = new Hono<HonoEnv>();
 
 channelsRoute.use(orgContext);
+
+async function visibleChannel(c: Context<HonoEnv>, channelId: string) {
+  const db = getDb();
+  const channel = await getChannel(db, c.get('orgId'), channelId);
+  return channel && (await canSeeChannel(db, callerOf(c), channelId)) ? channel : undefined;
+}
+
+const NO_ACCESS_TO_REMOVE = 'You need to run every Space this channel is in to remove it.';
+const NO_ACCESS_TO_CHANGE = 'You do not have access to change this channel.';
 
 const listQuery = pageQuery.extend({
   spaceId: z.string().optional(),
@@ -79,7 +93,7 @@ channelsRoute.put(
     if (!(await getChannel(db, c.get('orgId'), channelId)))
       return c.json({ error: 'Channel or audience not found' }, 404);
     if (!(await canChangeChannelSetting(db, callerOf(c), channelId))) {
-      return c.json({ error: 'You do not have access to change this channel.' }, 403);
+      return c.json({ error: NO_ACCESS_TO_CHANGE }, 403);
     }
     const { audienceIds, spaceId } = c.req.valid('json');
     const space = await resolveAddSpace(db, callerOf(c), spaceId);
@@ -226,8 +240,8 @@ channelsRoute.delete('/:channelId', async (c) => {
   const channelId = c.req.param('channelId');
   const db = getDb();
 
-  const existing = await getChannel(db, orgId, channelId);
-  if (!existing) return c.json({ error: 'Channel not found' }, 404);
+  if (!(await visibleChannel(c, channelId))) return c.json({ error: 'Channel not found' }, 404);
+  if (!(await canRemoveChannel(db, callerOf(c), channelId))) return c.json({ error: NO_ACCESS_TO_REMOVE }, 403);
 
   await deleteChannel(db, orgId, channelId);
   return c.json({ deleted: true });
@@ -300,7 +314,7 @@ channelsRoute.get('/:channelId/onboarding-kit', async (c) => {
   const channelId = c.req.param('channelId');
   const db = getDb();
 
-  const channel = await getChannel(db, orgId, channelId);
+  const channel = await visibleChannel(c, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
   const conn = await getPlatformConnection(db, channel.platformConnectionId, orgId);
@@ -387,7 +401,7 @@ channelsRoute.get('/:id/effectiveness', async (c) => {
   const channelId = c.req.param('id');
   const db = getDb();
 
-  const channel = await getChannel(db, orgId, channelId);
+  const channel = await visibleChannel(c, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
   try {
@@ -414,8 +428,8 @@ channelsRoute.post('/:id/reset-circuit', async (c) => {
   const channelId = c.req.param('id');
   const db = getDb();
 
-  const channel = await getChannel(db, orgId, channelId);
-  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+  if (!(await visibleChannel(c, channelId))) return c.json({ error: 'Channel not found' }, 404);
+  if (!(await canChangeChannelSetting(db, callerOf(c), channelId))) return c.json({ error: NO_ACCESS_TO_CHANGE }, 403);
 
   await resetChannelCircuit(db, channelId);
 
