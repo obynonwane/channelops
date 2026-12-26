@@ -1,0 +1,64 @@
+---
+stage: spec
+status: draft
+intent: ./intent.md
+author: Claude (for the owner)
+created: 2026-12-26
+---
+
+# Spec: Bring a Telegram bot you already use into ChannelOps
+
+A guided three-step flow. Step one reads the bot and says where its messages go today. Step two checks each pasted chat with Telegram and reports one result per chat. Step three, only after the person confirms, connects the bot and adds the checked channels. Nothing changes before step three.
+
+## Requirements
+1. `POST /api/connectors/telegram/bring/inspect` takes `{ botToken }` and returns the bot's username and name, whether the organisation already has it, and its webhook: `state` (`none`, `here` or `elsewhere`), `host` only (never the path), pending update count and last error. It changes nothing.
+2. `POST /api/connectors/telegram/bring/check` takes `{ botToken, chats }` (1 to 30 items of `chatId`, optional `name`, optional `audience`) and returns one result per distinct chat: `ok`, the name (given, else the chat's title from Telegram), and a plain reason when not ok (bot not in the chat, cannot post, used by another company). A bad chat never fails the request.
+3. `POST /api/connectors/telegram/bring/commit` takes the same chats plus `env` (`live`|`test`), an optional default `audience`, optional `spaceId`, optional `sendTest`. It checks every chat first. If none can be added it returns 400 and changes nothing. Otherwise it connects the bot (existing `connectCustomBot`), then adds each good chat (existing `addTelegramChannel`) in the chosen Space with its audience, returns 201 and one result per chat.
+4. A live channel with no audience (its own or the default) is reported as not added with "Choose an audience for this channel."; a test channel needs none (ADR 0032).
+5. When `sendTest` is true, each added channel gets one short test message; a failed test message does not undo the add.
+6. All three routes need Org Owner or Org Admin; Space Admins and members get the usual 403 message. No response, log line or error contains the token.
+7. Web: "Move a bot you already use here" in the Telegram card's "Other ways to add" opens the flow. Step one shows the bot and the webhook state in plain words; when the state is `elsewhere` the person must tick a confirmation before going on. Step two takes the pasted list and shows one line of result per chat. Step three shows what will happen and a Confirm button, then the per-channel outcome.
+8. Existing routes `connect-custom-bot` and `channels` behave as before.
+
+## Design
+Route file `telegram-bring.ts` handles HTTP and Zod only; `services/telegram-bring-bot.ts` holds the logic and calls Telegram (`getMe`, `getWebhookInfo`, `getChat`, existing `checkBotCanPost`, `sendMessage`); no new repository. Chats are checked five at a time. Audience and Space resolve through the existing `resolveAddRequest`, so a channel lands in a Space the caller can see (ADR 0028).
+
+### Data
+No tables, no migration.
+
+### Interfaces
+Three routes as above, mounted at `/api/connectors/telegram/bring`. Web adds `connectionsApi`/`telegramBring` client calls and one component. No new environment variables.
+
+### Role and route matrix
+| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
+|---|---|---|---|---|---|---|---|
+| POST bring/inspect | Org Admin | refused | refused | refused | refused | refused | allowed |
+| POST bring/check | Org Admin | refused | refused | refused | refused | refused | allowed |
+| POST bring/commit | Org Admin | refused | refused | refused | refused | refused | allowed |
+
+Proven by `connector-access-rules.test.ts` (refused for no role and Space Admin, allowed for Org Admin and Owner).
+
+## Policy check
+| Policy | Result | Note |
+|--------|--------|------|
+| Consistent with SAAS_PRD.md (or the departure is stated) | pass | connectors section to be updated |
+| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | |
+| CLAUDE.md product rules hold | pass | plain words, no jargon ("webhook" is not shown) |
+| Layering | pass | route, service; no repository needed |
+| Migrations | n/a | none |
+| Tenant isolation | pass | org id on every call; chats used by another company are refused |
+| Access: role-by-route table | pass | above |
+| Secrets | pass | token never returned or logged; no new env vars |
+| API contract change: api and web released together | pass | new routes only; web ships after api |
+| CLAUDE.md, deploy docs and the PRD updated | pending | PRD in the same PR |
+| Decision made or changed | no | |
+
+## Flagged concerns
+- Between "confirm" and the first add, a failure leaves the bot connected with fewer channels than asked; the response says which were not added so the person can retry only those.
+- Old reminder buttons already sent by the previous system report taps to whoever holds the webhook after the move; the flow says so, it cannot fix it.
+
+## Open questions resolved
+Pending the owner (see intent).
+
+## Out of scope
+- Finding channels automatically; importing history; re-syncing; per-line live/test; moving Slack or other platforms; stopping the old system.
