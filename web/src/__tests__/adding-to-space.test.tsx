@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 const setActiveSpaceId = vi.fn();
-let ctx = {
+const freshCtx = () => ({
   spacesLoaded: true,
   activeSpaceId: 'a' as string | null,
   activeSpace: { id: 'a', name: 'Default' } as { id: string; name: string } | null,
@@ -12,7 +12,8 @@ let ctx = {
     { id: 'c', name: 'Read only', myRole: 'space_viewer' },
   ] as { id: string; name: string; myRole: string | null }[],
   setActiveSpaceId,
-};
+});
+let ctx = freshCtx();
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ctx }));
 vi.mock('../lib/api', () => ({ auth: { me: vi.fn(async () => ({ orgRole: null })) } }));
 
@@ -21,7 +22,7 @@ import AddingToSpace from '../components/AddingToSpace';
 describe('AddingToSpace', () => {
   beforeEach(() => {
     setActiveSpaceId.mockClear();
-    ctx = { ...ctx, activeSpaceId: 'a', activeSpace: { id: 'a', name: 'Default' } };
+    ctx = freshCtx();
   });
 
   it('says which Space the channel goes to', async () => {

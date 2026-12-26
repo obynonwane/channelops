@@ -1,6 +1,7 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
+import { useSpace } from '../contexts/SpaceContext';
 import AddingToSpace from './AddingToSpace';
 import AudiencePicker from './AudiencePicker';
 
@@ -29,6 +30,13 @@ const OPTIONS: Array<{ value: ChannelEnv; title: string; hint: string }> = [
 
 export default function ChannelEnvAndAudience({ env, onEnvChange, audienceNames, onAudienceNamesChange }: Props) {
   const name = useId();
+  const { activeSpaceId } = useSpace();
+  const seenSpace = useRef(activeSpaceId);
+  useEffect(() => {
+    if (seenSpace.current === activeSpaceId) return;
+    seenSpace.current = activeSpaceId;
+    onAudienceNamesChange([]);
+  }, [activeSpaceId, onAudienceNamesChange]);
   return (
     <div className="space-y-3 text-sm">
       <AddingToSpace />
