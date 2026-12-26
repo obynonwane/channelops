@@ -8,6 +8,7 @@ import ChannelEnvAndAudience, {
   envAndAudiences,
   type ChannelEnv,
 } from '@/components/ChannelEnvAndAudience';
+import { inActiveSpace } from '@/lib/recent-spaces';
 
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -76,14 +77,16 @@ export default function TeamsPickPage() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session,
-          teamId: selectedTeam.id,
-          teamName: selectedTeam.name,
-          channelId: selectedChannel.id,
-          channelName: selectedChannel.name,
-          ...envAndAudiences(env, audienceNames),
-        }),
+        body: JSON.stringify(
+          inActiveSpace({
+            session,
+            teamId: selectedTeam.id,
+            teamName: selectedTeam.name,
+            channelId: selectedChannel.id,
+            channelName: selectedChannel.name,
+            ...envAndAudiences(env, audienceNames),
+          }),
+        ),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || data.error) {
