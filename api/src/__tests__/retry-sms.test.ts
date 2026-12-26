@@ -49,7 +49,11 @@ vi.mock('../services/send-credits.js', () => ({
   quoteSend: vi.fn(async (_db: unknown, _send: unknown, channels: unknown[]) => new Map([['sms', channels.length]])),
   payerOf: (row: { createdBy: string; payerUserId: string | null }) => row.payerUserId ?? row.createdBy,
 }));
-vi.mock('../lib/space-access.js', () => ({ canOperateSpace: vi.fn().mockResolvedValue(true) }));
+vi.mock('../lib/space-access.js', () => ({
+  canOperateSpace: vi.fn().mockResolvedValue(true),
+  canSeeSpace: vi.fn().mockResolvedValue(true),
+  callerOf: () => ({ orgId: 'org-1', userId: 'user-1', orgRole: null }),
+}));
 
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
