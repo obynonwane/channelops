@@ -1,5 +1,6 @@
 'use client';
 
+import DisclosureButton from './DisclosureButton';
 import { useState } from 'react';
 import CopyField from './CopyField';
 import StepCard from './StepCard';
@@ -7,8 +8,6 @@ import { useSpace } from '../contexts/SpaceContext';
 import { connectionsApi, slackAppInstallUrl, type OwnSlackAppSaved } from '../lib/connections-api';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
-const field = 'w-full rounded-lg px-3 py-2 text-sm';
-const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
 
 const FIELDS = [
   { key: 'name', label: 'Name for this app here', type: 'text', max: 64 },
@@ -81,9 +80,9 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
 
   if (!open) {
     return (
-      <button type="button" className="text-sm underline mt-2" style={muted} onClick={() => setOpen(true)}>
+      <DisclosureButton open={false} onClick={() => setOpen(true)}>
         Use your own Slack app, with its own name and picture
-      </button>
+      </DisclosureButton>
     );
   }
 
@@ -117,8 +116,7 @@ export default function SlackOwnAppForm({ onSaved }: { onSaved?: () => void }) {
               <label key={f.key} className="block text-sm">
                 <span style={muted}>{f.label}</span>
                 <input
-                  className={field}
-                  style={fieldStyle}
+                  className="field"
                   type={f.type}
                   value={values[f.key]}
                   maxLength={f.max}

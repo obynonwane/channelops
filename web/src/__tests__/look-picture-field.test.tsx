@@ -134,6 +134,7 @@ describe('the look forms', () => {
     );
     pick(png(10, 'image/gif'));
     await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Or paste a picture address' }));
     fireEvent.change(screen.getByLabelText('Picture address (https)'), { target: { value: 'https://x.test/b.png' } });
     expect(screen.queryByRole('alert')).toBeNull();
   });

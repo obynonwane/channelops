@@ -4,8 +4,6 @@ import { useRef, useState } from 'react';
 
 const MAX_BYTES = 1024 * 1024;
 const muted = { color: 'var(--color-text-secondary)' } as const;
-const field = 'w-full rounded-lg px-3 py-2 text-sm';
-const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
 const button =
   'px-3 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50 border border-[var(--color-border)] bg-[var(--color-surface-subtle)]';
 
@@ -13,6 +11,33 @@ function problemWith(file: File): string | null {
   if (file.type !== 'image/png' && file.type !== 'image/jpeg') return 'Use a PNG or JPG picture.';
   if (file.size > MAX_BYTES) return 'That picture is larger than 1 MB. Use a smaller one.';
   return null;
+}
+
+function AddressBox({
+  value,
+  label,
+  forceOpen,
+  onType,
+}: {
+  value: string;
+  label: string;
+  forceOpen: boolean;
+  onType: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(Boolean(value));
+  if (open || forceOpen) {
+    return (
+      <label className="block">
+        <span style={muted}>{label}</span>
+        <input className="field" value={value} onChange={(e) => onType(e.target.value)} />
+      </label>
+    );
+  }
+  return (
+    <button type="button" className="underline underline-offset-2 text-sm" style={muted} onClick={() => setOpen(true)}>
+      Or paste a picture address
+    </button>
+  );
 }
 
 /** A small picture for a look: upload one, or paste an https address. `upload` is null while there is nowhere to send it. */
@@ -65,10 +90,26 @@ export default function LookPictureField({
           />
         ) : (
           <div
-            className="h-12 w-12 rounded-lg flex items-center justify-center text-[11px]"
-            style={{ border: '1px dashed var(--color-border)', color: 'var(--color-text-disabled)' }}
+            role="img"
+            aria-label="No picture yet"
+            className="h-12 w-12 rounded-lg flex items-center justify-center"
+            style={{ border: '1px dashed var(--color-border-strong)', color: 'var(--color-text-disabled)' }}
           >
-            No picture
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              <circle cx="7" cy="8" r="1.3" />
+              <path d="m3 15 4.5-4.5 3 3L13 11l4 4" />
+            </svg>
           </div>
         )}
         <div className="flex gap-2">
@@ -113,19 +154,16 @@ export default function LookPictureField({
           {error}
         </p>
       )}
-      <label className="block">
-        <span style={muted}>{addressLabel}</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={value}
-          onChange={(e) => {
-            setBroken(false);
-            setError('');
-            onChange(e.target.value);
-          }}
-        />
-      </label>
+      <AddressBox
+        value={value}
+        label={addressLabel}
+        forceOpen={broken || !upload}
+        onType={(v) => {
+          setBroken(false);
+          setError('');
+          onChange(v);
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
+import ActionRow from '@/components/ActionRow';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
@@ -709,17 +710,18 @@ export default function IntegrationsPage() {
               <>
                 <SlackInstallHelp spaceId={activeSpaceId} />
                 <SlackOwnAppForm onSaved={refreshSlackApps} />
-                <AskUs platform="slack" onChanged={refreshSlackApps} />
               </>
             ),
           }}
-        />
+        >
+          <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
+          <AskUs platform="slack" onChanged={refreshSlackApps} />
+        </PlatformCard>
         {slackNotice && (
           <p className="text-xs text-slate-600" role="status">
             {slackNotice}
           </p>
         )}
-        <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
 
         {/* Discord */}
         <PlatformCard
@@ -734,13 +736,9 @@ export default function IntegrationsPage() {
           more={{
             label: 'More ways to connect',
             content: (
-              <button
-                className="text-sm underline underline-offset-2"
-                style={{ color: 'var(--color-text-secondary)' }}
-                onClick={() => setDiscordWebhookModal(true)}
-              >
+              <ActionRow onClick={() => setDiscordWebhookModal(true)}>
                 No Manage Server permission? Connect a send-only webhook instead
-              </button>
+              </ActionRow>
             ),
           }}
         />
@@ -923,6 +921,7 @@ export default function IntegrationsPage() {
               )}
 
               <div hidden={!(tgStep === 'idle' && !tgCustomOpen)}>
+                <AskUs platform="telegram" />
                 <MoreWays label="Other ways to add">
                   <TelegramAddByChatId
                     onAdded={() =>
@@ -932,17 +931,14 @@ export default function IntegrationsPage() {
                         .catch(() => {})
                     }
                   />
-                  <button
+                  <ActionRow
                     onClick={() => {
                       setTgAddOpen(false);
                       setTgCustomOpen(true);
                     }}
-                    className="block text-sm underline underline-offset-2"
-                    style={{ color: 'var(--color-text-secondary)' }}
                   >
-                    Use your own named bot →
-                  </button>
-                  <AskUs platform="telegram" />
+                    Use your own named bot
+                  </ActionRow>
                 </MoreWays>
               </div>
 
@@ -2169,6 +2165,7 @@ type PlatformCardProps = {
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
   more?: { label: string; content: React.ReactNode; forceOpen?: boolean };
+  children?: React.ReactNode;
 };
 
 function DisconnectControl({
@@ -2247,6 +2244,7 @@ function PlatformCard({
   scopeChecks,
   onDisconnect,
   more,
+  children,
 }: PlatformCardProps) {
   return (
     <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
@@ -2354,6 +2352,7 @@ function PlatformCard({
           })}
         </div>
       )}
+      {children}
       {more && (
         <MoreWays label={more.label} forceOpen={more.forceOpen ?? false}>
           {more.content}

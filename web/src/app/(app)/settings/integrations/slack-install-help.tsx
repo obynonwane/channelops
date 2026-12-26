@@ -1,16 +1,12 @@
 'use client';
 
+import DisclosureButton from '@/components/DisclosureButton';
 import { useCallback, useEffect, useState } from 'react';
 import { req } from '../../../../lib/api';
 
 type WaitingLink = { id: string; createdAt: string; expiresAt: string };
 
 const BASE_PATH = '/api/connectors/slack';
-const inputStyle = {
-  background: 'var(--color-surface-subtle)',
-  border: '1px solid var(--color-border)',
-  color: 'var(--color-text)',
-};
 
 export function shareMessage(url: string): string {
   return [
@@ -59,16 +55,14 @@ function EmailForm({ spaceId, onSent }: { spaceId: string | null | undefined; on
     <div className="space-y-2">
       <p className="text-sm text-slate-700">Or have us email the link to them.</p>
       <input
-        className="w-full text-sm rounded-lg px-3 py-2"
-        style={inputStyle}
+        className="field"
         placeholder="Admin's email address"
         type="email"
         value={adminEmail}
         onChange={(e) => setAdminEmail(e.target.value)}
       />
       <input
-        className="w-full text-sm rounded-lg px-3 py-2"
-        style={inputStyle}
+        className="field"
         placeholder="Workspace name (optional)"
         value={workspaceName}
         onChange={(e) => setWorkspaceName(e.target.value)}
@@ -154,26 +148,12 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
   };
 
   return (
-    <div
-      className="rounded-xl"
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--surface-border)',
-        marginTop: -8,
-        borderTop: 'none',
-        borderRadius: '0 0 12px 12px',
-        padding: '0 20px 4px',
-      }}
-    >
-      <button
-        className="text-xs text-slate-500 hover:text-slate-700 transition-colors py-2"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {open ? '▾' : '▸'} Not a Slack admin? Get your admin to connect it
-      </button>
+    <div>
+      <DisclosureButton open={open} onClick={() => setOpen((o) => !o)}>
+        Not a Slack admin? Get your admin to connect it
+      </DisclosureButton>
       {open && (
-        <div className="pb-4 space-y-4">
+        <div className="pt-3 space-y-4">
           <div className="space-y-2">
             <p className="text-sm text-slate-700">
               Make a link and send it to your Slack admin. They approve the app in Slack, with no ChannelOps login.
@@ -191,8 +171,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
                   readOnly
                   rows={8}
                   aria-label="Message to send to your Slack admin"
-                  className="w-full text-sm rounded-lg px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                   value={message}
                 />
                 <p className="text-xs text-slate-500">

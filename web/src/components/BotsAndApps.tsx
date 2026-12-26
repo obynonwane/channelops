@@ -14,8 +14,6 @@ import TelegramNameNote from './TelegramNameNote';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 const muted = { color: 'var(--color-text-secondary)' } as const;
-const field = 'w-full rounded-lg px-3 py-2 text-sm';
-const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
 
@@ -50,27 +48,22 @@ function LookForm({
   }
 
   return (
-    <div className="mt-3 space-y-2">
-      <label className="block text-sm">
-        <span style={muted}>{isOwnTelegram(bot) ? 'Name in your list' : 'Name partners see'}</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={name}
-          maxLength={64}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="block text-sm">
-        <span style={muted}>Description</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={description}
-          maxLength={120}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </label>
+    <div className="mt-3 space-y-3 pt-3" style={{ borderTop: '1px solid var(--color-border)' }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span style={muted}>{isOwnTelegram(bot) ? 'Name in your list' : 'Name partners see'}</span>
+          <input className="field" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span style={muted}>Description</span>
+          <input
+            className="field"
+            value={description}
+            maxLength={120}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </label>
+      </div>
       {bot.platform !== 'telegram' && (
         <LookPictureField
           value={logo}

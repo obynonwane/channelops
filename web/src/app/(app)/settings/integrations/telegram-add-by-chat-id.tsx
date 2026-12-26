@@ -1,5 +1,6 @@
 'use client';
 
+import ActionRow from '@/components/ActionRow';
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
 import TelegramBotChoice from '@/components/TelegramBotChoice';
@@ -55,15 +56,14 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
             ✓ <strong>{added}</strong> added.
           </p>
         )}
-        <button
+        <ActionRow
           onClick={() => {
             setAdded('');
             setOpen(true);
           }}
-          className="text-sm text-slate-600 hover:text-slate-900 underline underline-offset-2"
         >
-          Add a channel or group by chat ID →
-        </button>
+          Add a channel or group by chat ID
+        </ActionRow>
       </div>
     );
   }

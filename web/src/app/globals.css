@@ -9,6 +9,7 @@
 :root {
   /* Brand */
   --color-brand: #c84000;
+  --focus-ring: 0 0 0 3px rgba(200, 64, 0, 0.1);
   --color-brand-hover: #a33500;
   --color-brand-light: #fef0e6;
   --color-brand-border: #f9c4a0;
@@ -330,6 +331,63 @@ h3 {
 .input:focus {
   border-color: var(--color-brand);
   box-shadow: 0 0 0 3px rgba(200, 64, 0, 0.1);
+}
+
+/* One height for every field, select and menu button on settings screens. */
+.field {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  margin-top: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.field:focus,
+.field:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: var(--focus-ring);
+}
+select.field {
+  appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+.disclosure {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.disclosure:hover {
+  background: var(--color-surface-subtle);
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-surface-subtle);
 }
 
 /* ─── Sidebar nav items (dark sidebar context) ────────────────────────────── */

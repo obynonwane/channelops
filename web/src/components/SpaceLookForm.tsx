@@ -6,8 +6,6 @@ import LookPictureField from './LookPictureField';
 import { connectionsApi, type LookChange } from '../lib/connections-api';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
-const field = 'w-full rounded-lg px-3 py-2 text-sm';
-const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
 
 /** A Space can show a bot or app with its own name, description and picture. A field left empty keeps what it had. */
@@ -55,13 +53,13 @@ export default function SpaceLookForm({
   });
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className="mt-3 space-y-3 pt-3" style={{ borderTop: '1px solid var(--color-border)' }}>
       <p className="text-sm" style={muted}>
         Show this {noun} differently in one Space. Messages sent from that Space use this name and picture.
       </p>
       <label className="block text-sm">
         <span style={muted}>Space</span>
-        <select className={field} style={fieldStyle} value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
+        <select className="field" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
           <option value="">Choose a Space</option>
           {list?.map((s) => (
             <option key={s.id} value={s.id}>
@@ -70,26 +68,21 @@ export default function SpaceLookForm({
           ))}
         </select>
       </label>
-      <label className="block text-sm">
-        <span style={muted}>Name partners see in this Space</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={name}
-          maxLength={64}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="block text-sm">
-        <span style={muted}>Description in this Space</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={description}
-          maxLength={120}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span style={muted}>Name partners see in this Space</span>
+          <input className="field" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span style={muted}>Description in this Space</span>
+          <input
+            className="field"
+            value={description}
+            maxLength={120}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </label>
+      </div>
       {withPicture && (
         <LookPictureField
           value={logo}
