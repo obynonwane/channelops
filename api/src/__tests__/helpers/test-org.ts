@@ -38,7 +38,7 @@ export async function signUpTestOrg(label: string): Promise<TestOrg> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: `vitest-${label}-${Date.now()}@example.com`,
+        email: `vitest-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
         password: 'Test!Password1234',
         name: label,
       }),
