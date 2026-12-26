@@ -18,7 +18,7 @@ const write = (name: string, body: string) => fs.writeFileSync(path.join(dir, `$
 
 async function clean() {
   await sql`DROP TABLE IF EXISTS migration_probe`;
-  await sql`DELETE FROM schema_migrations WHERE version LIKE '9001_%' OR version LIKE '9002_%'`;
+  await sql`DELETE FROM schema_migrations WHERE version ~ '^900[0-9]_'`;
 }
 
 beforeAll(async () => {
@@ -78,5 +78,92 @@ DROP TABLE IF EXISTS migration_probe;
     fs.rmSync(path.join(dir, `${VERSION}.sql`));
     await expect(runMigrations(URL, 'up', 999, { dir })).rejects.toThrow();
     expect(await sql`SELECT to_regclass('migration_probe')::text AS t`).toEqual([{ t: null }]);
+  });
+
+  it('runs DOWN one statement at a time too, so DROP INDEX CONCURRENTLY works', async () => {
+    write(
+      '9003_down_probe',
+      `-- NO TRANSACTION
+-- UP
+CREATE TABLE migration_probe (id int);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS migration_probe_id_uniq ON migration_probe (id);
+
+-- DOWN
+DROP INDEX CONCURRENTLY IF EXISTS migration_probe_id_uniq;
+DROP TABLE IF EXISTS migration_probe;
+`,
+    );
+    fs.rmSync(path.join(dir, '9002_plain_probe.sql'), { force: true });
+    await runMigrations(URL, 'up', 999, { dir });
+    await runMigrations(URL, 'down', 1, { dir });
+    expect(await sql`SELECT to_regclass('migration_probe')::text AS t`).toEqual([{ t: null }]);
+  });
+
+  it('can be run again after a failed run, because each statement is idempotent', async () => {
+    write(
+      '9004_retry_probe',
+      `-- NO TRANSACTION
+-- UP
+CREATE TABLE IF NOT EXISTS migration_probe (id int);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS migration_probe_id_uniq ON migration_probe (id);
+SELECT 1/0;
+
+-- DOWN
+DROP INDEX CONCURRENTLY IF EXISTS migration_probe_id_uniq;
+DROP TABLE IF EXISTS migration_probe;
+`,
+    );
+    fs.rmSync(path.join(dir, '9003_down_probe.sql'), { force: true });
+    await expect(runMigrations(URL, 'up', 999, { dir })).rejects.toThrow();
+    expect(await sql`SELECT version FROM schema_migrations WHERE version = '9004_retry_probe'`).toHaveLength(0);
+    write(
+      '9004_retry_probe',
+      `-- NO TRANSACTION
+-- UP
+CREATE TABLE IF NOT EXISTS migration_probe (id int);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS migration_probe_id_uniq ON migration_probe (id);
+
+-- DOWN
+DROP INDEX CONCURRENTLY IF EXISTS migration_probe_id_uniq;
+DROP TABLE IF EXISTS migration_probe;
+`,
+    );
+    await runMigrations(URL, 'up', 999, { dir });
+    expect(await sql`SELECT version FROM schema_migrations WHERE version = '9004_retry_probe'`).toHaveLength(1);
+  });
+
+  it('ignores comment lines and a comment after a statement', async () => {
+    write(
+      '9005_comment_probe',
+      `-- NO TRANSACTION
+-- UP
+-- the table
+CREATE TABLE IF NOT EXISTS migration_probe (id int); -- one per probe
+-- the index
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS migration_probe_id_uniq ON migration_probe (id); -- unique
+
+-- DOWN
+DROP INDEX CONCURRENTLY IF EXISTS migration_probe_id_uniq;
+DROP TABLE IF EXISTS migration_probe;
+`,
+    );
+    fs.rmSync(path.join(dir, '9004_retry_probe.sql'), { force: true });
+    await runMigrations(URL, 'up', 999, { dir });
+    expect(await sql`SELECT version FROM schema_migrations WHERE version = '9005_comment_probe'`).toHaveLength(1);
+  });
+
+  it('refuses a dollar-quoted body, which cannot be split safely', async () => {
+    write(
+      '9006_dollar_probe',
+      `-- NO TRANSACTION
+-- UP
+DO $$ BEGIN PERFORM 1; END $$;
+
+-- DOWN
+SELECT 1;
+`,
+    );
+    fs.rmSync(path.join(dir, '9005_comment_probe.sql'), { force: true });
+    await expect(runMigrations(URL, 'up', 999, { dir })).rejects.toThrow(/dollar/i);
   });
 });

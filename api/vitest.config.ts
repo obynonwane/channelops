@@ -28,6 +28,7 @@ const DDL_FILES = [
   'src/__tests__/template-spaces-migration.test.ts',
   'src/__tests__/webhook-spaces-migration.test.ts',
   'src/__tests__/monitor-spaces-migration.test.ts',
+  'src/__tests__/migration-no-transaction.test.ts',
 ];
 
 export default defineConfig({
