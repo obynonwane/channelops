@@ -63,6 +63,18 @@ const btn = (variant: 'primary' | 'secondary' | 'danger' = 'primary'): React.CSS
       : { background: '#fff', color: '#0F0E0C', border: '1px solid #E0DDD7' }),
 });
 
+async function loadAllPartners(spaceId: string): Promise<Partner[]> {
+  const all: Partner[] = [];
+  let cursor: string | null = null;
+  do {
+    const qs: string = `spaceId=${encodeURIComponent(spaceId)}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    const page: { partners: Partner[]; nextCursor: string | null } = await apiReq(`/api/partners?${qs}`);
+    all.push(...page.partners);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return all;
+}
+
 const EMPTY = { arrayPath: '', idField: '', fieldValue: '', partnerId: '' };
 
 export default function MonitorPartnerMappingsPage() {
@@ -90,12 +102,12 @@ export default function MonitorPartnerMappingsPage() {
     async function init() {
       setLoading(true);
       try {
-        const [mappingData, partnerData] = await Promise.all([
+        const [mappingData, monitorData] = await Promise.all([
           apiReq<{ mappings: Mapping[] }>(`/api/monitors/${monitorId}/partner-mappings`),
-          apiReq<{ partners: Partner[] }>('/api/partners?limit=200'),
+          apiReq<{ monitor: { spaceId: string } }>(`/api/endpoint-monitors/${monitorId}`),
         ]);
         setMappings(mappingData.mappings);
-        setPartners(partnerData.partners);
+        setPartners(await loadAllPartners(monitorData.monitor.spaceId));
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load');
       } finally {
