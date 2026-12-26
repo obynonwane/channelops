@@ -150,11 +150,12 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
       <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
       <details className="text-sm">
         <summary className="cursor-pointer" style={muted}>
-          Setting up a new, empty app? Use a manifest instead
+          Or replace your app's manifest with ours
         </summary>
         <div className="mt-2 space-y-2">
           <p style={muted}>
-            Do not paste this over an app that already does other things: it replaces everything the app has.
+            Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
+            things too.
           </p>
           <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
         </div>
