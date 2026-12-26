@@ -293,14 +293,8 @@ function OpenPanel({
   return null;
 }
 
-function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; onChanged: () => void }) {
-  const [panel, setPanel] = useState<Panel>(null);
-  const { activeSpaceId } = useSpace();
-  const done = () => {
-    setPanel(null);
-    onChanged();
-  };
-  const items: ManageItem[] = [
+function manageItems(bot: BotConnection, setPanel: (panel: Panel) => void): ManageItem[] {
+  return [
     ...(bot.platform === 'slack' && bot.status === 'pending'
       ? [{ key: 'setup', label: 'Set up in Slack', onSelect: () => setPanel('setup') }]
       : []),
@@ -309,6 +303,16 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
     { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },
     ...(bot.shared ? [] : [{ key: 'delete', label: 'Delete…', danger: true, onSelect: () => setPanel('delete') }]),
   ];
+}
+
+function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; onChanged: () => void }) {
+  const [panel, setPanel] = useState<Panel>(null);
+  const { activeSpaceId } = useSpace();
+  const done = () => {
+    setPanel(null);
+    onChanged();
+  };
+  const items = manageItems(bot, setPanel);
   const count = bot.status === 'pending' ? '' : countOf(bot.channelCount, noun) + attentionOf(bot.needsAttention);
   return (
     <li className="rounded-xl p-4" style={box}>
