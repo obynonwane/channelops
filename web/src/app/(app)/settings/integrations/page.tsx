@@ -176,6 +176,7 @@ export default function IntegrationsPage() {
   const [tgSharedWithOthers, setTgSharedWithOthers] = useState(false);
   const [tgInviteLoading, setTgInviteLoading] = useState(false);
   const [tgInviteError, setTgInviteError] = useState('');
+  const [tgBump, setTgBump] = useState(0);
   const [tgConns, setTgConns] = useState<
     {
       id: string;
@@ -841,7 +842,7 @@ export default function IntegrationsPage() {
               )}
 
               <BotsAndApps
-                refreshKey={tgConns.length}
+                refreshKey={tgConns.length + tgBump}
                 onChanged={() =>
                   void connectors.telegram
                     .connections()
@@ -933,12 +934,13 @@ export default function IntegrationsPage() {
                     }
                   />
                   <BringBotFlow
-                    onDone={() =>
-                      connectors.telegram
+                    onDone={() => {
+                      setTgBump((n) => n + 1);
+                      void connectors.telegram
                         .connections()
                         .then((r) => setTgConns(r.connections))
-                        .catch(() => {})
-                    }
+                        .catch(() => {});
+                    }}
                   />
                   <ActionRow
                     onClick={() => {

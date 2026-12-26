@@ -286,8 +286,11 @@ export function Outcome({ outcome, onClose }: { outcome: BringOutcome; onClose: 
       <ul className="space-y-1.5">
         {outcome.results.map((r) => (
           <li key={r.chatId} className="text-sm">
-            <span className="font-medium">{r.name}</span>{' '}
-            <span style={muted}>{r.ok ? (r.note ?? 'Added') : r.reason}</span>
+            <span className="font-medium">{r.name}</span>
+            <span style={muted}>
+              <span aria-hidden> · </span>
+              {r.ok ? (r.note ?? 'Added') : r.reason}
+            </span>
           </li>
         ))}
       </ul>
