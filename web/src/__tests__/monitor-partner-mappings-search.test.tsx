@@ -9,7 +9,14 @@ import Page from '../app/(app)/settings/endpoint-monitors/[id]/partner-mappings/
 
 const json = (body: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
 
-const mapping = { id: 'm1', arrayPath: 'services', idField: 'id', fieldValue: 'pay', partnerId: 'p-mapped' };
+const mapping = {
+  id: 'm1',
+  arrayPath: 'services',
+  idField: 'id',
+  fieldValue: 'pay',
+  partnerId: 'p-mapped',
+  partnerName: 'Mapped Co',
+};
 
 type Call = { url: string; method: string; body?: string | undefined };
 const calls: Call[] = [];
@@ -27,7 +34,6 @@ function answer(url: string, init?: { method?: string; body?: string }) {
   calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
   if (url.includes('/partner-mappings')) return json(init?.method === 'POST' ? { mapping } : { mappings: [mapping] });
   if (url.includes('/api/endpoint-monitors/')) return json({ monitor: { spaceId: 'space-a' } });
-  if (url.includes('/api/partners/p-mapped')) return json({ partner: { id: 'p-mapped', name: 'Mapped Co' } });
   return partnersAnswer(url);
 }
 
@@ -40,9 +46,10 @@ describe('endpoint monitor partner mappings: choosing a partner', () => {
 
   const listCalls = () => calls.filter((c) => /\/api\/partners\?/.test(c.url));
 
-  it('reads one small page of partners, never all of them, and shows a mapped partner by name', async () => {
+  it('reads one small page of partners, never all of them, and shows a mapped partner by name without asking for it', async () => {
     render(<Page />);
     expect(await screen.findByText('Mapped Co')).toBeTruthy();
+    expect(calls.some((c) => /\/api\/partners\/p-mapped/.test(c.url))).toBe(false);
     fireEvent.click(await screen.findByText('+ Add mapping'));
     await screen.findByLabelText('Partner');
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(0));
@@ -66,5 +73,30 @@ describe('endpoint monitor partner mappings: choosing a partner', () => {
     fireEvent.click(screen.getByText('Save mapping'));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === 'POST')?.body ?? '{}')).toMatchObject({ partnerId: 'p-alpha' });
+  });
+
+  it('returns to the search when Change is clicked', async () => {
+    render(<Page />);
+    fireEvent.click(await screen.findByText('+ Add mapping'));
+    fireEvent.click(await screen.findByRole('button', { name: 'First Co' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change partner' }));
+    expect(await screen.findByLabelText('Partner')).toBeTruthy();
+  });
+
+  it('says so and drops the old list when a search fails', async () => {
+    render(<Page />);
+    fireEvent.click(await screen.findByText('+ Add mapping'));
+    await screen.findByRole('button', { name: 'First Co' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        /\/api\/partners\?/.test(url)
+          ? Promise.resolve({ ok: false, statusText: 'x', json: () => Promise.resolve({}) })
+          : answer(url),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText('Partner'), { target: { value: 'xyz' } });
+    expect(await screen.findByText('Could not load partners. Try again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'First Co' })).toBeNull();
   });
 });

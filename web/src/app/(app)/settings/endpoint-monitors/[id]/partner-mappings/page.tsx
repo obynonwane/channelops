@@ -26,6 +26,7 @@ type Mapping = {
   idField: string;
   fieldValue: string;
   partnerId: string;
+  partnerName: string;
 };
 
 type Partner = { id: string; name: string };
@@ -72,7 +73,6 @@ export default function MonitorPartnerMappingsPage() {
   const { id: monitorId } = useParams<{ id: string }>();
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [spaceId, setSpaceId] = useState('');
-  const [names, setNames] = useState<Record<string, string>>({});
   const [chosen, setChosen] = useState<PartnerChoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -101,15 +101,6 @@ export default function MonitorPartnerMappingsPage() {
         ]);
         setMappings(mappingData.mappings);
         setSpaceId(monitorData.monitor.spaceId);
-        const unique = [...new Set(mappingData.mappings.map((m) => m.partnerId))];
-        const known = await Promise.all(
-          unique.map((pid) =>
-            apiReq<{ partner: Partner }>(`/api/partners/${pid}`)
-              .then((r) => [pid, r.partner.name] as const)
-              .catch(() => null),
-          ),
-        );
-        setNames(Object.fromEntries(known.filter((k) => k !== null)));
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load');
       } finally {
@@ -131,7 +122,6 @@ export default function MonitorPartnerMappingsPage() {
         method: 'POST',
         body: JSON.stringify(form),
       });
-      if (chosen) setNames((n) => ({ ...n, [chosen.id]: chosen.name }));
       setCreating(false);
       setForm({ ...EMPTY });
       setChosen(null);
@@ -155,9 +145,9 @@ export default function MonitorPartnerMappingsPage() {
     }
   }
 
-  const partnerName = (id: string) => names[id] ?? 'A partner you cannot see';
   const searchPartners = useCallback(
     async (typed: string) => {
+      if (!spaceId) return [];
       const qs = new URLSearchParams({ spaceId, limit: String(PAGE) });
       if (typed) qs.set('q', typed);
       const page = await apiReq<{ partners: Partner[] }>(`/api/partners?${qs.toString()}`);
@@ -286,7 +276,7 @@ export default function MonitorPartnerMappingsPage() {
                           {m.fieldValue}
                         </code>
                       </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 500 }}>{partnerName(m.partnerId)}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 500 }}>{m.partnerName}</td>
                       <td style={{ padding: '10px 12px' }}>
                         <button
                           onClick={() => handleDelete(m.id)}
@@ -348,8 +338,11 @@ export default function MonitorPartnerMappingsPage() {
                   />
                 </div>
                 <div>
-                  <label style={lbl}>Partner</label>
+                  <label htmlFor="partner-search" style={lbl}>
+                    Partner
+                  </label>
                   <PartnerSearch
+                    id="partner-search"
                     label="Partner"
                     chosen={chosen}
                     search={searchPartners}
