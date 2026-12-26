@@ -224,3 +224,30 @@ describe('channel-dispatch — through a chosen bot', () => {
     expect(asks.mock.calls.some((c) => String(c[0]).includes('chat.postMessage'))).toBe(false);
   });
 });
+
+describe('channel-dispatch — whose name the message carries', () => {
+  const sentText = () => {
+    const send = asks.mock.calls.find((c) => String(c[0]).endsWith('/sendMessage'));
+    return String(JSON.parse(send?.[1].body ?? '{}').text ?? '');
+  };
+
+  it('sends through an own bot without the organisation name', async () => {
+    answerTelegram({ ok: true, result: { status: 'member', message_id: 7 } });
+    setup(announcement, secondBot);
+    rows.mockImplementation(() => Object.assign(Promise.resolve([]), { limit: () => Promise.resolve([]) }));
+
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
+
+    expect(sentText()).not.toBe('');
+    expect(sentText()).not.toContain('Test Org');
+  });
+
+  it('sends through the shared bot under the organisation name', async () => {
+    answerTelegram({ ok: true, result: { status: 'member', message_id: 7 } });
+    setup({ ...announcement, viaConnections: {} }, { ...secondBot, id: 'pc-1', meta: { sharedBot: true } });
+
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
+
+    expect(sentText()).toContain('Test Org');
+  });
+});

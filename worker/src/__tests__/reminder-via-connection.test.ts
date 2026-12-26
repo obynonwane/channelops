@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const { telegram, state } = vi.hoisted(() => ({
   telegram: vi.fn(),
-  state: { look: [] as unknown[], connectionAsked: [] as string[] },
+  state: { look: [] as unknown[], connectionAsked: [] as string[], shared: false },
 }));
 
 vi.mock('../db/index.js', () => {
@@ -37,7 +37,7 @@ vi.mock('../db/index.js', () => {
                 externalId: '-100',
                 platformConnectionId: 'pc1',
                 removedAt: null,
-                isShared: false,
+                isShared: state.shared,
               },
             },
           ],
@@ -83,6 +83,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://x');
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  state.shared = false;
   state.look = [{ spaceId: null, displayName: 'Second Look', logoUrl: 'https://cdn.example.com/b.png' }];
 });
 
@@ -103,6 +104,14 @@ describe('reminder through a chosen bot', () => {
     state.look = [];
     await processReminder({ reminderId: 'r1' });
     expect(telegram.mock.calls[0]![3]).toEqual({ displayName: null, logoUrl: null });
+  });
+
+  it('names the organisation, without its logo, on a shared channel reached by an own bot with no look', async () => {
+    answers({ ok: true, result: { status: 'member' } });
+    state.look = [];
+    state.shared = true;
+    await processReminder({ reminderId: 'r1' });
+    expect(telegram.mock.calls[0]![3]).toEqual({ displayName: 'Acme Partners', logoUrl: null });
   });
 
   it('prefers the Space look over the bot look', async () => {

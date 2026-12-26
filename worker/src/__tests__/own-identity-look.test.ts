@@ -14,6 +14,10 @@ describe('orgLookFor', () => {
     expect(orgLookFor('telegram', { customBotToken: 'enc:abc' }, org)).toEqual(none);
   });
 
+  it("treats a Slack connection made with a pasted bot token as the customer's own app", () => {
+    expect(orgLookFor('slack', { token: 'enc:abc' }, org)).toEqual(none);
+  });
+
   it('still uses the organisation look on the shared Telegram bot and shared Slack app', () => {
     expect(orgLookFor('telegram', { sharedBot: true }, org)).toEqual(org);
     expect(orgLookFor('slack', { authType: 'oauth' }, org)).toEqual(org);
