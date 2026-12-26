@@ -350,7 +350,9 @@ h3 {
     border-color 150ms,
     box-shadow 150ms;
 }
-.field:focus {
+.field:focus,
+.field:focus-visible {
+  outline: none;
   border-color: var(--color-brand);
   box-shadow: 0 0 0 3px rgba(200, 64, 0, 0.1);
 }
