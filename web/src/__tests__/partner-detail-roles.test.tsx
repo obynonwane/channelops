@@ -27,6 +27,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({
     activeSpaceId: 's1',
+    spacesLoaded: true,
     activeSpace: { id: 's1', name: 'Main', myRole },
     joinedSpaces: [{ id: 's1', name: 'Main', myRole }],
   }),

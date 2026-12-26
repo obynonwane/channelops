@@ -22,8 +22,10 @@ export function useCanRunActiveSpace(): boolean {
   return canRunSpace(useOrgRole(), activeSpace?.myRole);
 }
 
-/** Whether the person may run one given Space (the Space a partner or a channel belongs to), not only the active one. */
-export function useCanRunSpace(spaceId: string | null | undefined): boolean {
-  const { joinedSpaces } = useSpace();
-  return canRunSpace(useOrgRole(), joinedSpaces.find((s) => s.id === spaceId)?.myRole);
+/** Whether the person may run one given Space, and whether that answer is final (the profile and the person's Spaces have both loaded). */
+export function useRunRights(spaceId: string | null | undefined): { canRun: boolean; ready: boolean } {
+  const { joinedSpaces, spacesLoaded } = useSpace();
+  const orgRole = useOrgRole();
+  const myRole = joinedSpaces.find((s) => s.id === spaceId)?.myRole;
+  return { canRun: canRunSpace(orgRole, myRole), ready: orgRole !== undefined && spacesLoaded };
 }
