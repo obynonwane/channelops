@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -12,6 +12,9 @@ vi.mock('next/link', () => ({
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: null }) }));
 
 const asked: string[] = [];
+const active = {
+  ...{ id: 'a1', name: 'Live Hub', platform: 'slack', status: 'active', channels: [], channelCount: 0 },
+};
 const pending = {
   id: 'p1',
   name: 'Acme Partner Hub',
@@ -28,7 +31,7 @@ vi.stubGlobal(
     return {
       ok: true,
       status: 200,
-      json: async () => ({ connections: slackList ? [pending] : [], channels: [], groups: [], request: null }),
+      json: async () => ({ connections: slackList ? [pending, active] : [], channels: [], groups: [], request: null }),
       text: async () => '',
     };
   }),
@@ -40,8 +43,8 @@ describe('a Slack app that is not installed yet', () => {
   it('is not listed as a connected workspace, and no permission check is made for it', async () => {
     render(<IntegrationsPage />);
     await screen.findByText('Integrations');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('button', { name: 'Choose channels' })).toBeNull();
+    await waitFor(() => expect(asked.some((u) => u.includes('/connections/a1/scope-check'))).toBe(true));
+    expect(screen.getAllByRole('button', { name: 'Choose channels' })).toHaveLength(1);
     expect(asked.some((u) => u.includes('/connections/p1/scope-check'))).toBe(false);
   });
 });
