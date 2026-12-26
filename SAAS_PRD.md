@@ -750,6 +750,37 @@ This is disclosed at connection time:
   [Continue with ChannelOps app →]
 ```
 
+**Moving a Slack app you already use (built; DEV-167):**
+A team whose Slack app already works elsewhere moves it, and its channels, in one guided flow:
+Settings → Platforms → Slack → More ways to connect → "Move a Slack app you already use here".
+Org Owners and Org Admins only. Six numbered cards, then the channels:
+
+```
+1  Copy the app's keys: a name for it here, Client ID, Client Secret, Signing Secret. A
+   warning says the Events and Interactivity addresses will point at ChannelOps, so replies,
+   removal events and button taps from this app go here only; "I understand, and the old
+   system does not need these." must be ticked. Nothing changes in Slack before step 6.
+2  Choose how to set the app up: keep what it has and add only what is missing (steps 3 to 5),
+   or replace its manifest with ours (a fold; warned as best for a new, empty app).
+3  Add the permissions: a "Go to" click path with arrows, then the permission names.
+4  Subscribe to events: the same.
+5  Set the three addresses (Redirect URL, Events Request URL, Interactivity Request URL),
+   each with its own click path and a Copy button.
+6  Install in Slack. A workspace that needs an admin to approve the app stops at Slack's
+   "Submit Request"; the install finishes after approval.
+```
+
+A saved app that is not installed yet brings these steps back from Manage → "Set up in
+Slack", with the addresses read again. After install the person lands in the channel picker,
+which says which app is installed in which workspace and names any permission Slack did not
+grant, with "Install again". Slack lists only the private or shared channels the app is already
+in, so the picker says how to add the app to a channel. Channels get one audience per batch
+(live needs one, ADR 0032) or Test. A tap on a Confirm button in a message of the app goes to
+`POST /api/connectors/slack/apps/:id/interactions`, signed with that app's own Signing Secret,
+and is recorded only for channels of the app's own organisation. Slack does not reveal an
+app's name from its keys, so the name is typed. Not included: reading the app's current
+manifest, stopping the old system, importing history.
+
 **Multi-workspace — adding channels from different Slack workspaces:**
 
 Partners at different companies use different Slack workspaces. The ChannelOps
