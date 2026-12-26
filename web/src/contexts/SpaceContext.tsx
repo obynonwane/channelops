@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { spaces as spacesApi, type Space } from '../lib/api';
-import { ACTIVE_SPACE_KEY, recordRecentSpace } from '../lib/recent-spaces';
+import { ACTIVE_SPACE_KEY, recordRecentSpace, rememberActiveSpace } from '../lib/recent-spaces';
 
 const LS_KEY = ACTIVE_SPACE_KEY;
 
@@ -39,7 +39,9 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
       setJoinedSpaces(spaces);
       const stored = typeof window !== 'undefined' ? localStorage.getItem(LS_KEY) : null;
       const valid = stored && spaces.find((s) => s.id === stored);
-      setActiveSpaceIdState(valid ? stored : (spaces[0]?.id ?? null));
+      const chosen = valid ? stored : (spaces[0]?.id ?? null);
+      if (chosen && chosen !== stored) rememberActiveSpace(chosen);
+      setActiveSpaceIdState(chosen);
     } catch {
       setShowSpaces(true);
     }
