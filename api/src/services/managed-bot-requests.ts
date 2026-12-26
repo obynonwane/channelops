@@ -125,7 +125,12 @@ export async function fulfilSlackRequest(
   keys: SlackKeys,
   adminNotes: string,
 ): Promise<Outcome> {
-  const saved = await saveOwnSlackApp(db, request.orgId, { name: request.botDisplayName, ...keys }, { reuse: false });
+  const saved = await saveOwnSlackApp(
+    db,
+    request.orgId,
+    { name: request.botDisplayName, ...keys },
+    { reuse: false, managed: true },
+  );
   const claimed = await markManagedBotRequestFulfilled(db, request.id, {
     encryptedToken: null,
     channelId: null,

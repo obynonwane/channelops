@@ -87,6 +87,16 @@ describe('saveOwnSlackApp', () => {
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
+  it('marks the app as set up by the team in the same insert, only when asked', async () => {
+    create.mockResolvedValue({ id: 'conn-new' });
+    const input = { name: 'Acme', clientId: 'client-1', clientSecret: 'c', signingSecret: 's' };
+    await saveOwnSlackApp(db, 'org-a', input, { reuse: false, managed: true });
+    expect(create.mock.calls[0]?.[1].meta.managedByChannelOps).toBe(true);
+    create.mockClear();
+    await saveOwnSlackApp(db, 'org-a', input, { reuse: false });
+    expect(create.mock.calls[0]?.[1].meta.managedByChannelOps).toBeUndefined();
+  });
+
   it('always adds a new row when asked not to reuse (staff fulfilling a request)', async () => {
     findPending.mockResolvedValue({ id: 'conn-old' });
     create.mockResolvedValue({ id: 'conn-new' });

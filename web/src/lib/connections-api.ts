@@ -10,6 +10,7 @@ export type BotConnection = {
   name: string;
   status: string;
   shared: boolean;
+  managedByChannelOps: boolean;
   channelCount: number;
   needsAttention: number;
   look: ConnectionLook;
