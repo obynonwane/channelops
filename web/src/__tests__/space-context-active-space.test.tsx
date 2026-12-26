@@ -13,6 +13,7 @@ vi.mock('../lib/api', () => ({
   },
 }));
 
+import { spaces as spacesApi } from '../lib/api';
 import { SpaceProvider, useSpace } from '../contexts/SpaceContext';
 import { activeSpaceId, inActiveSpace } from '../lib/recent-spaces';
 
@@ -44,5 +45,18 @@ describe('the active Space', () => {
     );
     await waitFor(() => expect(screen.getByText('Default')).toBeTruthy());
     expect(activeSpaceId()).toBe('space-default');
+  });
+
+  it('forgets a remembered Space when the list of Spaces cannot be loaded, so forms do not send one nobody checked', async () => {
+    localStorage.setItem('channelops_active_space', 'space-two');
+    vi.mocked(spacesApi.list).mockRejectedValueOnce(new Error('network'));
+    render(
+      <SpaceProvider>
+        <Shows />
+      </SpaceProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('none')).toBeTruthy());
+    expect(activeSpaceId()).toBeUndefined();
+    expect(inActiveSpace({ name: 'x' })).toEqual({ name: 'x' });
   });
 });
