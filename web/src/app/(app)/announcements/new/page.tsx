@@ -35,7 +35,7 @@ import { type SendTo } from '../../../../components/SendToPicker';
 import WhoGetsThis from '../../../../components/WhoGetsThis';
 import SendSummaryLine from '../../../../components/SendSummaryLine';
 import SpaceChoice from '../../../../components/SpaceChoice';
-import { whoGetsSummary } from '../../../../lib/who-gets-summary';
+import { formatBlockReason, whoGetsSummary } from '../../../../lib/who-gets-summary';
 import { type Via } from '../../../../components/SendThrough';
 import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
@@ -441,7 +441,6 @@ export default function NewAnnouncementPage() {
   const sendToReady = sendTo.mode === 'all' || sendTo.audienceIds.length + sendTo.channelIds.length > 0;
   const canFormat =
     !loading && !noChannel && sendToReady && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
-  const formatReason = title.trim().length > 0 && source.trim().length > 0 ? null : 'Add a title and a message first';
 
   const previewPlatforms = connectedPlatforms.length > 0 ? connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
 
@@ -1201,7 +1200,7 @@ export default function NewAnnouncementPage() {
               <button
                 onClick={() => void handleFormat()}
                 disabled={!canFormat}
-
+                aria-describedby="format-reason"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1254,13 +1253,23 @@ export default function NewAnnouncementPage() {
                 )}
               </button>
               <SendSummaryLine
-                summary={whoGetsSummary({
-                  mode: sendTo.mode,
-                  audienceCount: sendTo.audienceIds.length,
-                  channelCount: sendTo.channelIds.length,
-                  everyoneCount: liveChannelCount,
+                summary={
+                  liveChannelCount > 0
+                    ? whoGetsSummary({
+                        mode: sendTo.mode,
+                        audienceCount: sendTo.audienceIds.length,
+                        channelCount: sendTo.channelIds.length,
+                        everyoneCount: liveChannelCount,
+                      })
+                    : null
+                }
+                reason={formatBlockReason({
+                  loading,
+                  noChannel,
+                  canFormat,
+                  hasTitleAndMessage: title.trim().length > 0 && source.trim().length > 0,
                 })}
-                reason={canFormat || loading ? null : noChannel ? 'Connect a channel first' : formatReason}
+                reasonId="format-reason"
               />
             </div>
           </div>

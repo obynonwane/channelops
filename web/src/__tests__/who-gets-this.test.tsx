@@ -85,6 +85,14 @@ describe('SendSummaryLine', () => {
   });
 });
 
+describe('SendSummaryLine without a summary', () => {
+  it('shows only the reason, tied to its id', () => {
+    render(<SendSummaryLine summary={null} reason="Connect a channel first" reasonId="why" />);
+    expect(screen.getByText('Connect a channel first').getAttribute('id')).toBe('why');
+    expect(screen.queryByText(/Sending to/)).toBeNull();
+  });
+});
+
 describe('SpaceChoice', () => {
   const spaces = [
     { id: 's1', name: 'Default' },

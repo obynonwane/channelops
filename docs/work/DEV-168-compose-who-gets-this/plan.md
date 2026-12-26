@@ -57,4 +57,6 @@ One PR, `feat/dev-168-compose-who-gets-this`, closing #717.
 - 2026-12-26: the sender row keeps the wording "Send Slack messages through" (spec said "as") so the existing Telegram and Slack tests and their label queries stay unchanged; only the note under it is shortened.
 - 2026-12-26: the summary names counts, not platforms ("Sending to 3 channels"), because the page does not know the platforms of picked channels.
 - 2026-12-26: the disabled reason is only about the title and message; "Choose who gets this" is already the summary text, so it is not repeated.
+- 2026-12-26: Audiences mode has no separate one-line summary under its list; the summary beside the main button ("Sending to 2 audiences") carries it.
+- 2026-12-26: after the owner looked at the reminder form ("still clumsy", "proper delineation"), the reminder form is grouped into three section cards (The reminder, When, Who gets this reminder) with a new `FormSection.tsx`, uses the same card for who gets it, and the "One from each audience" action is a quiet outlined button instead of a lone link.
 - 2026-12-26: the message box on Compose is 10 rows via the editor's existing `rows` prop; no test for that (the page has no component test), checked in the browser.

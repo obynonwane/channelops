@@ -15,6 +15,7 @@ function Choice({
   options,
   value,
   onChange,
+  divided,
 }: {
   platform: 'telegram' | 'slack';
   label: string;
@@ -23,6 +24,7 @@ function Choice({
   options: BotConnection[];
   value: Via;
   onChange: (next: Via) => void;
+  divided: boolean;
 }) {
   const id = `send-through-${platform}`;
   function choose(picked: string) {
@@ -30,7 +32,11 @@ function Choice({
     onChange(picked === DEFAULT ? rest : { ...rest, [platform]: picked });
   }
   return (
-    <div style={{ borderTop: '1px solid var(--color-border)', marginTop: 16, paddingTop: 14 }}>
+    <div
+      style={
+        divided ? { borderTop: '1px solid var(--color-border)', marginTop: 16, paddingTop: 14 } : { marginBottom: 20 }
+      }
+    >
       <div
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
       >
@@ -61,7 +67,15 @@ function Choice({
  * Which Telegram bot, and which of the customer's own Slack apps, sends. Shown only when there is something to choose.
  * The server checks the bot or app is in each group or channel before anything is sent and says where it is not.
  */
-export default function SendThrough({ value, onChange }: { value: Via; onChange: (next: Via) => void }) {
+export default function SendThrough({
+  value,
+  onChange,
+  divided = false,
+}: {
+  value: Via;
+  onChange: (next: Via) => void;
+  divided?: boolean;
+}) {
   const bots = useTelegramBots();
   const apps = useSlackApps();
   return (
@@ -75,6 +89,7 @@ export default function SendThrough({ value, onChange }: { value: Via; onChange:
           options={bots}
           value={value}
           onChange={onChange}
+          divided={divided}
         />
       )}
       {apps.length >= 1 && (
@@ -86,6 +101,7 @@ export default function SendThrough({ value, onChange }: { value: Via; onChange:
           options={apps}
           value={value}
           onChange={onChange}
+          divided={divided}
         />
       )}
     </>

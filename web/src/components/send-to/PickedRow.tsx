@@ -26,7 +26,11 @@ export default function PickedRow({ picked, onRemove, onClear, children }: Props
     <div
       role="group"
       aria-label="Your picks"
-      style={{ borderTop: '1px solid var(--color-border)', paddingTop: 12, display: 'grid', gap: 10 }}
+      style={{
+        display: 'grid',
+        gap: 10,
+        ...(picked.length > 0 && { borderTop: '1px solid var(--color-border)', paddingTop: 12 }),
+      }}
     >
       {picked.length > 0 && (
         <ul style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>

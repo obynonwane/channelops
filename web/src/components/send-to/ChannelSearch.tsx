@@ -178,7 +178,7 @@ export default function ChannelSearch({ source, pickedIds, onToggle, onSeen, chi
                     height: 8,
                     borderRadius: '50%',
                     flexShrink: 0,
-                    background: PLATFORM_COLORS[c.platform] ?? '#94A3B8',
+                    background: PLATFORM_COLORS[c.platform] ?? 'var(--color-text-muted)',
                   }}
                 />
                 <span style={{ fontWeight: 600 }}>{c.name}</span>

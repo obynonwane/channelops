@@ -80,7 +80,7 @@ function Segment({ label, checked, onSelect }: { label: string; checked: boolean
         fontSize: 13,
         fontWeight: 600,
         background: checked ? 'var(--color-brand)' : 'transparent',
-        color: checked ? '#fff' : 'var(--color-text-secondary)',
+        color: checked ? 'var(--color-surface)' : 'var(--color-text-secondary)',
       }}
     >
       <input
@@ -217,12 +217,13 @@ export default function SendToPicker({
               <button
                 type="button"
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border-strong)',
+                  borderRadius: 8,
+                  padding: '6px 12px',
                   cursor: 'pointer',
                   fontSize: 12,
-                  color: 'var(--color-brand)',
+                  color: 'var(--color-text)',
                   fontWeight: 600,
                 }}
                 onClick={useOneFromEach}
