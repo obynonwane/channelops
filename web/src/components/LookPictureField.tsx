@@ -13,6 +13,33 @@ function problemWith(file: File): string | null {
   return null;
 }
 
+function AddressBox({
+  value,
+  label,
+  forceOpen,
+  onType,
+}: {
+  value: string;
+  label: string;
+  forceOpen: boolean;
+  onType: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(Boolean(value));
+  if (open || forceOpen) {
+    return (
+      <label className="block">
+        <span style={muted}>{label}</span>
+        <input className="field" value={value} onChange={(e) => onType(e.target.value)} />
+      </label>
+    );
+  }
+  return (
+    <button type="button" className="underline underline-offset-2 text-sm" style={muted} onClick={() => setOpen(true)}>
+      Or paste a picture address
+    </button>
+  );
+}
+
 /** A small picture for a look: upload one, or paste an https address. `upload` is null while there is nowhere to send it. */
 export default function LookPictureField({
   value,
@@ -31,7 +58,6 @@ export default function LookPictureField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [broken, setBroken] = useState(false);
-  const [addressOpen, setAddressOpen] = useState(Boolean(value) || !upload);
 
   async function chosen(file: File | undefined) {
     if (input.current) input.current.value = '';
@@ -128,29 +154,16 @@ export default function LookPictureField({
           {error}
         </p>
       )}
-      {addressOpen || broken ? (
-        <label className="block">
-          <span style={muted}>{addressLabel}</span>
-          <input
-            className="field"
-            value={value}
-            onChange={(e) => {
-              setBroken(false);
-              setError('');
-              onChange(e.target.value);
-            }}
-          />
-        </label>
-      ) : (
-        <button
-          type="button"
-          className="underline underline-offset-2 text-sm"
-          style={muted}
-          onClick={() => setAddressOpen(true)}
-        >
-          Or paste a picture address
-        </button>
-      )}
+      <AddressBox
+        value={value}
+        label={addressLabel}
+        forceOpen={broken || !upload}
+        onType={(v) => {
+          setBroken(false);
+          setError('');
+          onChange(v);
+        }}
+      />
     </div>
   );
 }
