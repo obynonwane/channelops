@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import ManageMenu from '../components/ManageMenu';
+import DisclosureButton from '../components/DisclosureButton';
 import LookPictureField from '../components/LookPictureField';
 
 afterEach(cleanup);
@@ -61,5 +62,24 @@ describe('LookPictureField address', () => {
   it('opens the address box when there is nowhere to upload to', () => {
     render(<LookPictureField value="" onChange={() => {}} upload={null} addressLabel="Picture address" />);
     expect(screen.getByLabelText('Picture address')).toBeTruthy();
+  });
+});
+
+describe('DisclosureButton', () => {
+  it('says whether it is open and draws a turning arrow', () => {
+    const { rerender } = render(
+      <DisclosureButton open={false} onClick={() => {}}>
+        More ways
+      </DisclosureButton>,
+    );
+    const button = screen.getByRole('button', { name: 'More ways' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.querySelector('svg')).toBeTruthy();
+    rerender(
+      <DisclosureButton open onClick={() => {}}>
+        More ways
+      </DisclosureButton>,
+    );
+    expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 });

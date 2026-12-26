@@ -1,5 +1,6 @@
 'use client';
 
+import DisclosureButton from '@/components/DisclosureButton';
 import { useCallback, useEffect, useState } from 'react';
 import { req } from '../../../../lib/api';
 
@@ -154,26 +155,12 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
   };
 
   return (
-    <div
-      className="rounded-xl"
-      style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--surface-border)',
-        marginTop: -8,
-        borderTop: 'none',
-        borderRadius: '0 0 12px 12px',
-        padding: '0 20px 4px',
-      }}
-    >
-      <button
-        className="text-xs text-slate-500 hover:text-slate-700 transition-colors py-2"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {open ? '▾' : '▸'} Not a Slack admin? Get your admin to connect it
-      </button>
+    <div>
+      <DisclosureButton open={open} onClick={() => setOpen((o) => !o)}>
+        Not a Slack admin? Get your admin to connect it
+      </DisclosureButton>
       {open && (
-        <div className="pb-4 space-y-4">
+        <div className="pt-3 space-y-4">
           <div className="space-y-2">
             <p className="text-sm text-slate-700">
               Make a link and send it to your Slack admin. They approve the app in Slack, with no ChannelOps login.

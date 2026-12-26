@@ -365,6 +365,26 @@ select.field {
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
+.disclosure {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.disclosure:hover {
+  background: var(--color-surface-subtle);
+}
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--color-surface-subtle);
