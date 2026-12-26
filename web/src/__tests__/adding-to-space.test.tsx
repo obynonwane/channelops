@@ -26,8 +26,8 @@ describe('AddingToSpace', () => {
 
   it('says which Space the channel goes to', async () => {
     render(<AddingToSpace />);
-    await waitFor(() => expect(screen.getByText(/Adding to the/)).toBeTruthy());
-    expect(screen.getByText('Default')).toBeTruthy();
+    const line = await screen.findByText(/Adding to the/);
+    expect(line.textContent).toBe('Adding to the Default Space.');
   });
 
   it('offers only the Spaces the person can add channels to, and switches when another is chosen', async () => {

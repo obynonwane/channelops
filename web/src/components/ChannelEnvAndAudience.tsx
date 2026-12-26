@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import AddingToSpace from './AddingToSpace';
 import AudiencePicker from './AudiencePicker';
 
 export type ChannelEnv = 'live' | 'test';
@@ -30,6 +31,7 @@ export default function ChannelEnvAndAudience({ env, onEnvChange, audienceNames,
   const name = useId();
   return (
     <div className="space-y-3 text-sm">
+      <AddingToSpace />
       <fieldset>
         <legend className="text-slate-600 mb-2">Live or Test?</legend>
         <div className="grid gap-2 sm:grid-cols-2">

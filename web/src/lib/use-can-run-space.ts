@@ -5,7 +5,7 @@ import { auth } from './api';
 import { canRunSpace } from './space-permissions';
 import { useSpace } from '../contexts/SpaceContext';
 
-function useOrgRole(): string | null | undefined {
+export function useOrgRole(): string | null | undefined {
   const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     auth
