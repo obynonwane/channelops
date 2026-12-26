@@ -2,6 +2,7 @@
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
 import ActionRow from '@/components/ActionRow';
+import BringBotFlow from '@/components/BringBotFlow';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
@@ -175,6 +176,7 @@ export default function IntegrationsPage() {
   const [tgSharedWithOthers, setTgSharedWithOthers] = useState(false);
   const [tgInviteLoading, setTgInviteLoading] = useState(false);
   const [tgInviteError, setTgInviteError] = useState('');
+  const [tgBump, setTgBump] = useState(0);
   const [tgConns, setTgConns] = useState<
     {
       id: string;
@@ -840,7 +842,7 @@ export default function IntegrationsPage() {
               )}
 
               <BotsAndApps
-                refreshKey={tgConns.length}
+                refreshKey={tgConns.length + tgBump}
                 onChanged={() =>
                   void connectors.telegram
                     .connections()
@@ -930,6 +932,15 @@ export default function IntegrationsPage() {
                         .then((r) => setTgConns(r.connections))
                         .catch(() => {})
                     }
+                  />
+                  <BringBotFlow
+                    onDone={() => {
+                      setTgBump((n) => n + 1);
+                      void connectors.telegram
+                        .connections()
+                        .then((r) => setTgConns(r.connections))
+                        .catch(() => {});
+                    }}
                   />
                   <ActionRow
                     onClick={() => {

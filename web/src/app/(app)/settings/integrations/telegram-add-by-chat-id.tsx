@@ -3,6 +3,7 @@
 import ActionRow from '@/components/ActionRow';
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
+import { useChatName } from '@/lib/use-chat-name';
 import TelegramBotChoice from '@/components/TelegramBotChoice';
 import ChannelEnvAndAudience, {
   audienceReady,
@@ -12,28 +13,26 @@ import ChannelEnvAndAudience, {
 
 export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
-  const [chatId, setChatId] = useState('');
-  const [chatName, setChatName] = useState('');
   const [env, setEnv] = useState<ChannelEnv>('live');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState('');
   const [botId, setBotId] = useState('');
+  const chat = useChatName(botId);
 
   async function submit() {
     setBusy(true);
     setError('');
     try {
       const { channel } = await connectors.telegram.addChannel({
-        chatId: chatId.trim(),
-        chatName: chatName.trim(),
+        chatId: chat.chatId.trim(),
+        chatName: chat.name.trim(),
         ...envAndAudiences(env, audienceNames),
         ...(botId && { connectionId: botId }),
       });
       setAdded(channel.name);
-      setChatId('');
-      setChatName('');
+      chat.clear();
       setOpen(false);
       onAdded();
     } catch (err) {
@@ -78,23 +77,32 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <strong className="text-slate-700">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
         <code className="text-slate-700">-1001234567890</code>.
       </p>
-      <TelegramBotChoice value={botId} onChange={setBotId} />
+      <TelegramBotChoice
+        value={botId}
+        onChange={(id) => {
+          setBotId(id);
+          chat.changeBot(id);
+        }}
+      />
       <label className="block">
         <span className="text-slate-600">Chat ID</span>
         <input
-          value={chatId}
-          onChange={(e) => setChatId(e.target.value)}
+          value={chat.chatId}
+          onChange={(e) => chat.changeChatId(e.target.value)}
+          onBlur={() => void chat.leaveChatId()}
           className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
       <label className="block">
         <span className="text-slate-600">Name</span>
         <input
-          value={chatName}
-          onChange={(e) => setChatName(e.target.value)}
+          value={chat.name}
+          placeholder={chat.looking ? 'Looking up the name…' : ''}
+          onChange={(e) => chat.changeName(e.target.value)}
           className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
+      {chat.problem && <p className="text-red-600">{chat.problem}</p>}
       <ChannelEnvAndAudience
         env={env}
         onEnvChange={setEnv}
@@ -105,7 +113,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
       <div className="flex items-center gap-3">
         <button
           onClick={submit}
-          disabled={busy || !chatId.trim() || !chatName.trim() || !audienceReady(env, audienceNames)}
+          disabled={busy || !chat.chatId.trim() || !chat.name.trim() || !audienceReady(env, audienceNames)}
           className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add'}

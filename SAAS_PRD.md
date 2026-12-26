@@ -974,6 +974,29 @@ Settings → Branding → Telegram
 Partners who tap the bot and see relevant org-specific text
 are significantly less likely to question or remove it.
 
+**Moving a bot you already use (built; DEV-166):**
+A team whose bot already works elsewhere (its own script or another tool) moves it, and its
+channels, in one guided flow: Settings → Platforms → Telegram → Other ways to add →
+"Move a bot you already use here". Org Owners and Org Admins only.
+
+```
+Step 1  Paste the token. We show the bot's name and where Telegram delivers its messages
+        today. If that is somewhere else, the person must tick "I understand" first.
+Step 2  Rows of Chat ID + Name (up to 30; pasting several IDs fills one row each; the Name
+        fills from Telegram's title and can be changed, and is required), one audience for the batch, Live or Test. "Check these channels" asks Telegram about
+        each: the bot is there and can post, and no other company uses the chat. The result
+        shows on the row. Changing a row clears the results.
+Step 3  Confirm names the bot. An optional test message (off by default, text editable,
+        prefilled "Test message, please ignore.") goes to each added channel.
+```
+
+Nothing changes before step 3. Connecting moves the bot's incoming messages (replies, button
+taps) to ChannelOps, so the system that received them stops getting them; sending with the same
+token still works elsewhere. Telegram cannot list a bot's chats, so channels are always supplied
+by the person. "Add a channel or group by chat ID" fills and requires the Name the same way.
+Not included: finding channels automatically, importing history, per-channel
+audiences, stopping the old system.
+
 ---
 
 ### 5.5 WhatsApp Business API — The Most Complex Platform

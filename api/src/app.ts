@@ -9,6 +9,7 @@ import { healthRoute } from './routes/health.js';
 import { smokeRoute } from './routes/smoke.js';
 import { slackRoute } from './routes/connectors/slack.js';
 import { telegramRoute } from './routes/connectors/telegram.js';
+import { telegramBringRoute } from './routes/connectors/telegram-bring.js';
 import { discordRoute } from './routes/connectors/discord.js';
 import { channelsRoute } from './routes/channels.js';
 import { channelPickerRoute } from './routes/channel-picker.js';
@@ -267,6 +268,7 @@ app.route('/api/public/branding', publicBrandingRoute);
 
 // Connector OAuth flows + channel management
 app.route('/api/connectors/slack', slackRoute);
+app.route('/api/connectors/telegram/bring', telegramBringRoute);
 app.route('/api/connectors/telegram', telegramRoute);
 app.route('/api/connectors/discord', discordRoute);
 app.route('/api/connectors/email', emailRoute);
