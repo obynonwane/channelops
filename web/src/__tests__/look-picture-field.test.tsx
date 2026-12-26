@@ -117,6 +117,27 @@ const bot = {
 };
 
 describe('the look forms', () => {
+  it('a Telegram bot look has no picture control, because Telegram does not use it', async () => {
+    api.spaceList.mockResolvedValue({ spaces: [] });
+    api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot] : []));
+    render(<BotsAndApps />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Name and picture' }));
+    await screen.findByLabelText(/Name partners see/);
+    expect(screen.queryByRole('button', { name: 'Upload a picture' })).toBeNull();
+    expect(screen.queryByLabelText('Picture address (https)')).toBeNull();
+  });
+
+  it('clears an old error when a picture address is pasted or the picture is removed', async () => {
+    render(
+      <LookPictureField value="" onChange={() => {}} upload={async () => ''} addressLabel="Picture address (https)" />,
+    );
+    pick(png(10, 'image/gif'));
+    await screen.findByRole('alert');
+    fireEvent.change(screen.getByLabelText('Picture address (https)'), { target: { value: 'https://x.test/b.png' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a bot or app look saves the uploaded picture', async () => {
     api.spaceList.mockResolvedValue({ spaces: [] });
     api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot] : []));

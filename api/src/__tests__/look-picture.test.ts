@@ -33,7 +33,7 @@ describe('storeLookPicture', () => {
       logoUrl: expect.stringMatching(/^https:\/\/files\.example\.test\/logos\/1111.*\.png$/),
     });
     expect(putObject).toHaveBeenCalledWith(
-      expect.stringMatching(new RegExp(`^logos/${ORG}/look-\\d+-[a-z0-9]+\\.png$`)),
+      expect.stringMatching(new RegExp(`^logos/${ORG}/looks/look-\\d+-[a-z0-9]+\\.png$`)),
       png.bytes,
       'image/png',
     );

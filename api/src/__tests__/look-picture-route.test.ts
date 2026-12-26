@@ -17,7 +17,7 @@ vi.mock('../queues.js', () => ({
 
 import { getDb } from '../database.js';
 import { platformConnections } from '../db/index.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { addTestMember, removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -54,7 +54,7 @@ describe('POST /api/connections/:connectionId/branding/picture', () => {
     const res = await org.callForm('POST', `/api/connections/${connectionId}/branding/picture`, form());
     expect(res.status).toBe(201);
     const { logoUrl } = (await res.json()) as { logoUrl: string };
-    expect(logoUrl).toMatch(new RegExp(`/logos/${org.orgId}/look-`));
+    expect(logoUrl).toMatch(new RegExp(`/logos/${org.orgId}/looks/look-`));
     const look = await org.call('GET', '/api/connections?platform=telegram');
     const { connections } = (await look.json()) as { connections: { id: string; look: { logoUrl: string | null } }[] };
     expect(connections.find((c) => c.id === connectionId)?.look.logoUrl).toBeNull();
@@ -96,6 +96,32 @@ describe('POST /api/connections/:connectionId/branding/spaces/:id/picture', () =
       form(),
     );
     expect(res.status).toBe(404);
+    expect(putObject).not.toHaveBeenCalled();
+  });
+});
+
+describe('who may upload and how big', () => {
+  it('refuses an Operator on the bot or app route and a Space Operator on the Space route', async () => {
+    const op = await addTestMember(org, 'look-op', 'space_operator');
+    try {
+      const a = await op.call('POST', `/api/connections/${connectionId}/branding/picture`);
+      expect(a.status).toBe(403);
+      const b = await op.call('POST', `/api/connections/${connectionId}/branding/spaces/${org.spaceId}/picture`);
+      expect(b.status).toBe(403);
+      expect(putObject).not.toHaveBeenCalled();
+    } finally {
+      await op.remove();
+    }
+  });
+
+  it('refuses a body over 1 MB with the plain message', async () => {
+    const big = new Uint8Array(1024 * 1024 + 80 * 1024);
+    big.set(PNG);
+    const res = await org.callForm('POST', `/api/connections/${connectionId}/branding/picture`, form('image/png', big));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      'That picture is larger than 1 MB. Use a smaller one.',
+    );
     expect(putObject).not.toHaveBeenCalled();
   });
 });
