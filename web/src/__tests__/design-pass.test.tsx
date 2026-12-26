@@ -45,4 +45,21 @@ describe('LookPictureField address', () => {
     expect(screen.queryByText('No picture')).toBeNull();
     expect(screen.getByRole('img', { name: 'No picture yet' })).toBeTruthy();
   });
+
+  it('opens the address box when an address is already set', () => {
+    render(
+      <LookPictureField
+        value="https://cdn.test/x.png"
+        onChange={() => {}}
+        upload={async () => ''}
+        addressLabel="Picture address"
+      />,
+    );
+    expect((screen.getByLabelText('Picture address') as HTMLInputElement).value).toBe('https://cdn.test/x.png');
+  });
+
+  it('opens the address box when there is nowhere to upload to', () => {
+    render(<LookPictureField value="" onChange={() => {}} upload={null} addressLabel="Picture address" />);
+    expect(screen.getByLabelText('Picture address')).toBeTruthy();
+  });
 });
