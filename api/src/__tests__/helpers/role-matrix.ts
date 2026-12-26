@@ -3,7 +3,7 @@
  * Viewer and a person who is in a different Space only. A probe names a route, the lowest role that may call it and
  * how to build the request; `runMatrix` calls it as every role and checks who was refused.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../database.js';
 import { auditLog, spaces, spaceMembers } from '../../db/index.js';
@@ -117,7 +117,7 @@ export function roleMatrix(opts: {
         ...refused.map((r) => `${r} should have been refused`),
         ...wrongly.map((r) => `${r} should have been allowed`),
       ];
-      expect(problems).toEqual([]);
+      if (problems.length > 0) throw new Error(problems.join('; '));
     });
   });
 }
