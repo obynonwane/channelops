@@ -5,7 +5,8 @@
 
 import { skipsLiveSend } from '../lib/send-guard.js';
 import { channelsToSendTo } from '../lib/announcement-recipients.js';
-import { eq, and, isNull, sql } from 'drizzle-orm';
+import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
+import { chooseSenderAddress, chooseSenderDomain } from '../lib/email-sender.js';
 import {
   createDb,
   announcements,
@@ -383,35 +384,21 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const connFromName = emailMeta?.['fromName'] ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
 
-        // Pick effective domain: announcement-level override → space config → org primary
-        let effectiveDomain: typeof orgEmailDomains.$inferSelect | null = null;
-        if (announcement.emailDomainId) {
-          effectiveDomain =
-            (await db.query.orgEmailDomains.findFirst({
-              where: and(
-                eq(orgEmailDomains.id, announcement.emailDomainId),
-                eq(orgEmailDomains.orgId, announcement.orgId),
-              ),
-            })) ?? null;
-        }
-        if (!effectiveDomain && space?.emailDomainId) {
-          effectiveDomain =
-            (await db.query.orgEmailDomains.findFirst({
-              where: and(eq(orgEmailDomains.id, space.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
-            })) ?? null;
-        }
-        if (!effectiveDomain) effectiveDomain = orgPrimaryDomain ?? null;
-
-        let fromEmail: string;
-        let fromName: string;
-        if (effectiveDomain?.status === 'verified') {
-          const localPart = space?.emailFromAddress?.trim() || effectiveDomain.fromAddress?.trim() || 'noreply';
-          fromEmail = `${localPart}@${effectiveDomain.domain}`;
-          fromName = space?.emailFromName?.trim() || effectiveDomain.fromName?.trim() || connFromName;
-        } else {
-          fromEmail = connFromEmail;
-          fromName = connFromName;
-        }
+        const candidateIds = [announcement.emailDomainId, space?.emailDomainId].filter((id): id is string => !!id);
+        const domains = [
+          ...(candidateIds.length > 0
+            ? await db.query.orgEmailDomains.findMany({
+                where: and(inArray(orgEmailDomains.id, candidateIds), eq(orgEmailDomains.orgId, announcement.orgId)),
+              })
+            : []),
+          ...(orgPrimaryDomain ? [orgPrimaryDomain] : []),
+        ];
+        const pick = { announcementDomainId: announcement.emailDomainId ?? '', space: space ?? undefined, domains };
+        const chosen = chooseSenderDomain(pick);
+        const fromEmail = chooseSenderAddress(pick) ?? connFromEmail;
+        const fromName = chosen
+          ? space?.emailFromName?.trim() || chosen.fromName?.trim() || connFromName
+          : connFromName;
 
         ({ messageId } = await sendEmailMessage(
           fromEmail,
