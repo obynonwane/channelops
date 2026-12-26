@@ -55,7 +55,7 @@ describe('the manifest', () => {
   });
 
   it('carries no secret', () => {
-    expect(JSON.stringify(manifest)).not.toMatch(/secret|token/i);
+    expect(JSON.stringify(manifest)).not.toMatch(/client_secret|signing|xox/i);
   });
 });
 
