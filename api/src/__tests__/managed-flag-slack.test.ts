@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { saveApp, merge, markFulfilled, send } = vi.hoisted(() => ({
+const { saveApp, markFulfilled, send } = vi.hoisted(() => ({
   saveApp: vi.fn(),
-  merge: vi.fn(),
   markFulfilled: vi.fn(),
   send: vi.fn(),
 }));
@@ -19,7 +18,6 @@ vi.mock('../repositories/users.js', () => ({
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn(),
   deletePlatformConnection: vi.fn(),
-  mergePlatformConnectionMeta: merge,
 }));
 vi.mock('../services/slack-own-app.js', () => ({ saveOwnSlackApp: saveApp }));
 vi.mock('../repositories/admin/admin-accounts.js', () => ({ appendAdminAudit: vi.fn() }));
@@ -47,6 +45,6 @@ beforeEach(() => {
 describe('a Slack app the team sets up', () => {
   it('is marked as set up by the team', async () => {
     await fulfilSlackRequest({} as never, request, keys, 'Done');
-    expect(merge).toHaveBeenCalledWith({}, 'conn-9', 'org-1', { managedByChannelOps: true });
+    expect(saveApp).toHaveBeenCalledWith({}, 'org-1', expect.anything(), { reuse: false, managed: true });
   });
 });

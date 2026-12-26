@@ -10,11 +10,7 @@ import { createManagedBotRequest, listPendingManagedBotRequests } from '../repos
 import { getOrg } from '../repositories/orgs.js';
 import { getUserContact } from '../repositories/users.js';
 import { appendAdminAudit } from '../repositories/admin/admin-accounts.js';
-import {
-  createPlatformConnection,
-  deletePlatformConnection,
-  mergePlatformConnectionMeta,
-} from '../repositories/platform-connections.js';
+import { createPlatformConnection, deletePlatformConnection } from '../repositories/platform-connections.js';
 import { logActivity } from './activity.js';
 import { sendEmail } from './mailer.js';
 import { saveOwnSlackApp } from './slack-own-app.js';
@@ -129,8 +125,12 @@ export async function fulfilSlackRequest(
   keys: SlackKeys,
   adminNotes: string,
 ): Promise<Outcome> {
-  const saved = await saveOwnSlackApp(db, request.orgId, { name: request.botDisplayName, ...keys }, { reuse: false });
-  await mergePlatformConnectionMeta(db, saved.connectionId, request.orgId, { managedByChannelOps: true });
+  const saved = await saveOwnSlackApp(
+    db,
+    request.orgId,
+    { name: request.botDisplayName, ...keys },
+    { reuse: false, managed: true },
+  );
   const claimed = await markManagedBotRequestFulfilled(db, request.id, {
     encryptedToken: null,
     channelId: null,

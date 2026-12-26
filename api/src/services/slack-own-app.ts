@@ -40,9 +40,15 @@ export const eventsUrlOf = (connectionId: string) =>
   `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/events`;
 
 /** Saves a customer's own Slack app. Its keys are encrypted and never returned; it connects once the app is installed. */
-export async function saveOwnSlackApp(db: Db, orgId: string, input: OwnAppInput, options?: { reuse?: boolean }) {
+export async function saveOwnSlackApp(
+  db: Db,
+  orgId: string,
+  input: OwnAppInput,
+  options?: { reuse?: boolean; managed?: boolean },
+) {
   const meta = {
     ownApp: true,
+    ...(options?.managed && { managedByChannelOps: true }),
     clientId: input.clientId,
     clientSecret: encryptSecret(input.clientSecret),
     signingSecret: encryptSecret(input.signingSecret),

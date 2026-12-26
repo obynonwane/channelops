@@ -24,6 +24,10 @@ export function isSharedConnection(conn: { platform: string; meta: unknown }): b
   return true;
 }
 
+export function isManagedByChannelOps(meta: unknown): boolean {
+  return (meta as { managedByChannelOps?: unknown } | null)?.managedByChannelOps === true;
+}
+
 export async function deletePreview(db: Db, orgId: string, connectionId: string) {
   const conn = await getPlatformConnection(db, connectionId, orgId);
   if (!conn) return 'not_found' as const;

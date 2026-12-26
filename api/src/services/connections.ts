@@ -2,7 +2,7 @@ import { readPage } from '../lib/paging.js';
 import { listConnectionsPage } from '../repositories/connections.js';
 import { brandingsOfConnections } from '../repositories/connection-brandings.js';
 import { channelStatsByConnection } from '../repositories/channel-connections.js';
-import { isSharedConnection } from './connection-delete.js';
+import { isManagedByChannelOps, isSharedConnection } from './connection-delete.js';
 import type { DbOrTx } from '../db/index.js';
 import type { Platform } from '../types/index.js';
 
@@ -24,7 +24,7 @@ export async function connectionsPage(
     return {
       ...c,
       shared: isSharedConnection({ platform: c.platform, meta }),
-      managedByChannelOps: (meta as { managedByChannelOps?: unknown } | null)?.managedByChannelOps === true,
+      managedByChannelOps: isManagedByChannelOps(meta),
       channelCount: counts.get(c.id)?.total ?? 0,
       needsAttention: counts.get(c.id)?.needsAttention ?? 0,
       look: own
