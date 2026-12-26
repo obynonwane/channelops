@@ -10,6 +10,7 @@ import BotIdentity from './BotIdentity';
 import ManageMenu, { type ManageItem } from './ManageMenu';
 import SpaceLookForm from './SpaceLookForm';
 import LookPictureField from './LookPictureField';
+import TelegramNameNote from './TelegramNameNote';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -74,12 +75,7 @@ function LookForm({
           addressLabel="Picture address (https)"
         />
       )}
-      {bot.platform === 'telegram' && (
-        <p className="text-xs" style={muted}>
-          On Telegram, partners see the name. The picture is the one set for the bot in Telegram itself, so there is
-          nothing to upload here.
-        </p>
-      )}
+      {bot.platform === 'telegram' && <TelegramNameNote bot={bot} />}
       <p className="text-xs" style={muted}>
         {bot.shared
           ? `Left empty, this ${noun} uses your organisation's name and picture. A Space can use its own.`

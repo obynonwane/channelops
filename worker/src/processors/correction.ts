@@ -29,6 +29,7 @@ import {
   PartialEditError,
   type ReplyMarkup,
 } from '../lib/telegram-edit.js';
+import { telegramNameLine } from '../lib/own-identity.js';
 import { sanitizeTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
@@ -55,11 +56,11 @@ type Db = ReturnType<typeof createDb>;
 type CorrectionTarget = {
   announcement: { source: string; requestAck: boolean };
   correction: { announcementId: string; correctedSource: string; correctionType: string };
-  channel: { id: string; platform: string; externalId: string; partnerId: string | null };
+  channel: { id: string; platform: string; externalId: string; partnerId: string | null; isShared: boolean };
   conn: { meta: unknown };
   row: { messageId: string | null; messageIds: string[] | null };
   /** The heading the message went out with, or null when it cannot be rebuilt (the title had per-partner variables). */
-  heading: () => Promise<string | null>;
+  heading: (meta: Record<string, unknown> | null, channelIsShared: boolean) => Promise<string | null>;
 };
 
 /** For a Telegram delivery: which messages to edit and what the button shows after, or null when a new message is sent instead. */
@@ -69,7 +70,7 @@ async function telegramEdit(
 ): Promise<{ ids: string[]; markup: ReplyMarkup | undefined; text: string } | null> {
   const { announcement, correction, channel, row } = target;
   if (channel.platform !== 'telegram') return null;
-  const heading = await target.heading();
+  const heading = await target.heading(target.conn.meta as Record<string, unknown> | null, target.channel.isShared);
   if (heading === null) return null;
   const text = heading + sanitizeTelegramHtml(correction.correctedSource);
   const ids = editTargets(row.messageIds, row.messageId, heading + announcement.source, text);
@@ -113,15 +114,17 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
   return 'follow_up';
 }
 
-/** The heading a Telegram message was sent with: the organisation and the Telegram preview's title. */
-async function headingSent(db: Db, announcement: { id: string; orgId: string }): Promise<string | null> {
+type SentHeading = { title: string; orgName: string | null | undefined };
+
+/** What a Telegram message's heading was built from, or null when it cannot be rebuilt (the title had per-partner variables). */
+async function headingSource(db: Db, announcement: { id: string; orgId: string }): Promise<SentHeading | null> {
   const variant = await db.query.variants.findFirst({
     where: and(eq(variants.announcementId, announcement.id), eq(variants.platform, 'telegram')),
   });
   const title = (variant?.payload as { title?: string } | undefined)?.title ?? '';
   if (title.includes('{{')) return null;
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, announcement.orgId), columns: { displayName: true } });
-  return telegramHeading(title, org?.displayName);
+  return { title, orgName: org?.displayName };
 }
 
 export async function processCorrection(data: CorrectionJob): Promise<void> {
@@ -143,8 +146,11 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     throw new Error(READ_ONLY_FAILED_REASON);
   }
 
-  let sentHeading: Promise<string | null> | undefined;
-  const heading = () => (sentHeading ??= headingSent(db, announcement));
+  let source: Promise<SentHeading | null> | undefined;
+  const heading = async (meta: Record<string, unknown> | null, channelIsShared: boolean) => {
+    const built = await (source ??= headingSource(db, announcement));
+    return built && telegramHeading(built.title, telegramNameLine(meta, channelIsShared, built.orgName));
+  };
 
   const deliveryRows = await db.query.deliveryLog.findMany({
     where: and(eq(deliveryLog.announcementId, correction.announcementId), eq(deliveryLog.status, 'sent')),

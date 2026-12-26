@@ -2,10 +2,12 @@ export function Toggle({
   checked,
   onChange,
   disabled,
+  label,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   return (
     <button
@@ -25,6 +27,7 @@ export function Toggle({
       }}
       aria-checked={checked}
       role="switch"
+      aria-label={label}
     >
       <span
         style={{

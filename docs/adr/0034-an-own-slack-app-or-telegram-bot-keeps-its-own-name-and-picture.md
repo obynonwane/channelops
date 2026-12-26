@@ -24,3 +24,4 @@ ADR 0033 point 3 gives the look partners see as the first of the Space's row, th
 ## Later changes
 - Point 5 does not apply today: no Slack connection is made with a pasted token, so every Slack connection is an own app and keeps its own identity.
 - A bot or app look can carry a picture the customer uploads (PNG or JPG, up to 1 MB). The file is stored under `logos/<org>/look-…` and its address is saved in the look like a pasted one. A file that is replaced or unsaved is not deleted.
+- A Telegram message from a customer's own bot, or one the team set up, has no bold name line: the bot's own name already shows above it, and the look name only labels the bot in the list. The shared ChannelOps bot keeps the line unless the organisation turns it off (`showNameLine` in the connection's meta). A channel shared with another company always keeps it.

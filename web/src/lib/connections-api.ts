@@ -11,6 +11,7 @@ export type BotConnection = {
   status: string;
   shared: boolean;
   managedByChannelOps: boolean;
+  showNameLine: boolean;
   channelCount: number;
   needsAttention: number;
   look: ConnectionLook;
@@ -51,6 +52,8 @@ export const connectionsApi = {
         (page) => page.connections,
       )
     ).items,
+  setNameLine: (id: string, show: boolean) =>
+    req<{ ok: boolean }>(`/api/connections/${id}/name-line`, { method: 'PUT', body: JSON.stringify({ show }) }),
   saveLook: (id: string, look: LookChange) =>
     req<{ ok: boolean }>(`/api/connections/${id}/branding`, { method: 'PUT', body: JSON.stringify(look) }),
   uploadLookPicture: (id: string, file: File) => uploadPicture(`/api/connections/${id}/branding/picture`, file),
