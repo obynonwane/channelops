@@ -7,7 +7,7 @@ import { Toggle } from './Toggle';
 const muted = { color: 'var(--color-text-secondary)' } as const;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
 
-function NameLineSwitch({ bot }: { bot: BotConnection }) {
+function NameLineSwitch({ bot, onChanged }: { bot: BotConnection; onChanged: () => void }) {
   const [show, setShow] = useState(bot.showNameLine);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,6 +21,7 @@ function NameLineSwitch({ bot }: { bot: BotConnection }) {
       await connectionsApi.setNameLine(bot.id, next);
       setShow(next);
       setSaved(true);
+      onChanged();
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -56,11 +57,11 @@ function NameLineSwitch({ bot }: { bot: BotConnection }) {
 }
 
 /** What this bot puts at the top of a Telegram message, in plain words. */
-export default function TelegramNameNote({ bot }: { bot: BotConnection }) {
+export default function TelegramNameNote({ bot, onChanged }: { bot: BotConnection; onChanged: () => void }) {
   return (
     <div className="space-y-2">
       {bot.shared ? (
-        <NameLineSwitch bot={bot} />
+        <NameLineSwitch bot={bot} onChanged={onChanged} />
       ) : (
         <p className="text-xs" style={muted}>
           Telegram shows this bot&apos;s own name above every message, so no name line is added. The name here only

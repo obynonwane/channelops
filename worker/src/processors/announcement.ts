@@ -43,7 +43,7 @@ import type { DispatchJob } from './types.js';
 import { sendEmail } from '../services/mailer.js';
 import { deliveryFailureSummaryEmail } from '../services/email-templates.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
-import { orgLookFor, telegramNameLine } from '../lib/own-identity.js';
+import { orgLookFor, withTelegramNameLine } from '../lib/own-identity.js';
 import { lookOrOrg } from '../lib/via-connection.js';
 import { failUnsendable } from '../lib/fail-unsendable.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -333,7 +333,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           encryptedToken,
           channel.externalId,
           payload,
-          { ...look, displayName: telegramNameLine(meta, channel.isShared, look.displayName) },
+          withTelegramNameLine('telegram', look, meta, channel.isShared),
           {
             ackToken,
           },

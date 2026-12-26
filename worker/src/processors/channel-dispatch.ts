@@ -28,7 +28,7 @@ import {
 } from '../db/index.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { skipsLiveSend } from '../lib/send-guard.js';
-import { orgLookFor, telegramNameLine } from '../lib/own-identity.js';
+import { orgLookFor, withTelegramNameLine } from '../lib/own-identity.js';
 import { chosenBotProblem, connectionIdFor, lookOrOrg, ownsChannelsOf } from '../lib/via-connection.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
@@ -424,12 +424,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         ackToken,
       }));
     } else if (channel.platform === 'telegram') {
-      const nameLine = telegramNameLine(meta, channel.isShared, senderBranding.displayName);
       const sent = await sendTelegramMessage(
         encryptedToken ?? '',
         channel.externalId,
         payload,
-        { ...senderBranding, displayName: nameLine },
+        withTelegramNameLine('telegram', senderBranding, meta, channel.isShared),
         { ackToken },
       );
       ({ messageId, note, messageIds } = sent);

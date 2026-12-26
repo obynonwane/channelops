@@ -19,16 +19,20 @@ const fieldStyle = { border: '1px solid var(--color-border-strong)', background:
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
 
+const isOwnTelegram = (bot: BotConnection) => bot.platform === 'telegram' && !bot.shared;
+
 function LookForm({
   bot,
   noun,
   onSaved,
   onCancel,
+  onRefresh,
 }: {
   bot: BotConnection;
   noun: string;
   onSaved: () => void;
   onCancel: () => void;
+  onRefresh: () => void;
 }) {
   const [name, setName] = useState(bot.look.displayName ?? '');
   const [description, setDescription] = useState(bot.look.description ?? '');
@@ -48,7 +52,7 @@ function LookForm({
   return (
     <div className="mt-3 space-y-2">
       <label className="block text-sm">
-        <span style={muted}>Name partners see</span>
+        <span style={muted}>{isOwnTelegram(bot) ? 'Name in your list' : 'Name partners see'}</span>
         <input
           className={field}
           style={fieldStyle}
@@ -75,12 +79,14 @@ function LookForm({
           addressLabel="Picture address (https)"
         />
       )}
-      {bot.platform === 'telegram' && <TelegramNameNote bot={bot} />}
-      <p className="text-xs" style={muted}>
-        {bot.shared
-          ? `Left empty, this ${noun} uses your organisation's name and picture. A Space can use its own.`
-          : `Left empty, partners see the name and picture you gave this ${noun} where you made it. A Space can use its own.`}
-      </p>
+      {bot.platform === 'telegram' && <TelegramNameNote bot={bot} onChanged={onRefresh} />}
+      {!isOwnTelegram(bot) && (
+        <p className="text-xs" style={muted}>
+          {bot.shared
+            ? `Left empty, this ${noun} uses your organisation's name and picture. A Space can use its own.`
+            : `Left empty, partners see the name and picture you gave this ${noun} where you made it. A Space can use its own.`}
+        </p>
+      )}
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}
@@ -267,14 +273,16 @@ function OpenPanel({
   noun,
   done,
   close,
+  refresh,
 }: {
   panel: Panel;
   bot: BotConnection;
   noun: string;
   done: () => void;
   close: () => void;
+  refresh: () => void;
 }) {
-  if (panel === 'look') return <LookForm bot={bot} noun={noun} onSaved={done} onCancel={close} />;
+  if (panel === 'look') return <LookForm bot={bot} noun={noun} onSaved={done} onCancel={close} onRefresh={refresh} />;
   if (panel === 'space')
     return (
       <SpaceLookForm
@@ -299,7 +307,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
   };
   const items: ManageItem[] = [
     { key: 'look', label: 'Name and picture', onSelect: () => setPanel('look') },
-    { key: 'space', label: 'Look in a Space', onSelect: () => setPanel('space') },
+    ...(isOwnTelegram(bot) ? [] : [{ key: 'space', label: 'Look in a Space', onSelect: () => setPanel('space') }]),
     { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },
     ...(bot.shared ? [] : [{ key: 'delete', label: 'Delete…', danger: true, onSelect: () => setPanel('delete') }]),
   ];
@@ -329,7 +337,7 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
           <ManageMenu items={items} />
         </div>
       </div>
-      <OpenPanel panel={panel} bot={bot} noun={noun} done={done} close={() => setPanel(null)} />
+      <OpenPanel panel={panel} bot={bot} noun={noun} done={done} close={() => setPanel(null)} refresh={onChanged} />
     </li>
   );
 }
