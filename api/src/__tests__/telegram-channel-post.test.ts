@@ -39,12 +39,8 @@ const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
 import { app } from '../app.js';
-import {
-  createInviteSession,
-  getInviteSession,
-  WEBHOOK_UPDATES,
-  handleCustomBotUpdate,
-} from '../services/telegram-connector.js';
+import { createInviteSession, getInviteSession, WEBHOOK_UPDATES } from '../services/telegram-connector.js';
+import { handleCustomBotUpdate } from '../services/telegram-updates.js';
 
 const CHANNEL_ID = -1005982630644;
 const channelPost = (text: string, chatType = 'channel') => ({

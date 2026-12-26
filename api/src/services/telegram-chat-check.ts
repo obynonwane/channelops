@@ -15,6 +15,19 @@ function canPostInChannel(member: Record<string, unknown>): boolean {
   return status === 'creator' || (status === 'administrator' && member['can_post_messages'] !== false);
 }
 
+type Member = Record<string, unknown>;
+
+async function askChat(ask: Ask, token: string, chatId: string): Promise<{ type: string } | ChatCheck | null> {
+  const chat = await ask('getChat', { chat_id: chatId }, token);
+  if (chat['ok']) return { type: String((chat['result'] as Member | undefined)?.['type'] ?? '') };
+  return /chat not found/i.test(String(chat['description'] ?? '')) ? { ok: false, reason: NOT_FOUND } : null;
+}
+
+function judge(type: string, member: Member): ChatCheck {
+  if (!IN_CHAT.includes(String(member['status'] ?? ''))) return { ok: false, reason: NOT_IN_CHAT };
+  return type === 'channel' && !canPostInChannel(member) ? { ok: false, reason: CANNOT_POST } : { ok: true };
+}
+
 /**
  * Asks Telegram whether the bot can reach the chat: in a group it must be a member, in a channel an administrator who can
  * post. Only a definite answer refuses; when Telegram cannot be reached nothing is known and the chat is let through.
@@ -23,18 +36,11 @@ export async function checkBotCanPost(token: string, chatId: string, ask: Ask = 
   const botId = token.split(':')[0];
   if (!botId || !/^\d+$/.test(botId)) return { ok: true };
   try {
-    const chat = await ask('getChat', { chat_id: chatId }, token);
-    if (!chat['ok'])
-      return /chat not found/i.test(String(chat['description'] ?? ''))
-        ? { ok: false, reason: NOT_FOUND }
-        : { ok: true };
-    const type = String((chat['result'] as Record<string, unknown> | undefined)?.['type'] ?? '');
+    const chat = await askChat(ask, token, chatId);
+    if (!chat) return { ok: true };
+    if ('ok' in chat) return chat;
     const answer = await ask('getChatMember', { chat_id: chatId, user_id: Number(botId) }, token);
-    if (!answer['ok']) return { ok: true };
-    const member = answer['result'] as Record<string, unknown>;
-    if (!IN_CHAT.includes(String(member['status'] ?? ''))) return { ok: false, reason: NOT_IN_CHAT };
-    if (type === 'channel' && !canPostInChannel(member)) return { ok: false, reason: CANNOT_POST };
-    return { ok: true };
+    return answer['ok'] ? judge(chat.type, answer['result'] as Member) : { ok: true };
   } catch {
     return { ok: true };
   }

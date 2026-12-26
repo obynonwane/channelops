@@ -31,7 +31,7 @@ import {
   markInviteAsTest,
   getInviteSession,
   handleStartCommand,
-  handleChannelPost,
+  refreshOwnBotWebhook,
   handleMyChatMember,
   handleConnectWithoutCode,
   addTelegramChannel,
@@ -47,6 +47,7 @@ import {
   disconnectOwnBot,
 } from '../../services/telegram-connector.js';
 import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
+import { handleChannelPost } from '../../services/telegram-updates.js';
 import { botTokenFor, telegramBotOfOrg } from '../../services/telegram-bot-choice.js';
 import { checkBotCanPost } from '../../services/telegram-chat-check.js';
 import type { HonoEnv } from '../../hono-types.js';
@@ -110,16 +111,28 @@ function startInvite(o: {
   return code;
 }
 
+type InviteBot = { username: string; ownConnectionId?: string };
+
+async function ownBotOf(db: ReturnType<typeof getDb>, orgId: string, connectionId: string | undefined) {
+  if (connectionId) {
+    const chosen = await telegramBotOfOrg(db, orgId, connectionId);
+    return chosen ? { username: chosen.username, connectionId: chosen.connectionId } : null;
+  }
+  const existing = await findConnectionForPlatform(db, orgId, 'telegram');
+  const username = ownBotUsernameOf(existing?.meta);
+  return username && existing ? { username, connectionId: existing.id } : undefined;
+}
+
 async function inviteBotUsername(
   db: ReturnType<typeof getDb>,
   orgId: string,
   connectionId: string | undefined,
-): Promise<{ username: string } | { error: string; status: 404 | 503 }> {
-  const chosen = connectionId ? await telegramBotOfOrg(db, orgId, connectionId) : null;
-  if (connectionId && !chosen) return { error: 'We could not find that bot.', status: 404 };
-  const own = chosen?.username ?? ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
+): Promise<InviteBot | { error: string; status: 404 | 503 }> {
+  const own = await ownBotOf(db, orgId, connectionId);
+  if (own === null) return { error: 'We could not find that bot.', status: 404 };
+  if (own) return { username: own.username, ownConnectionId: own.connectionId };
   try {
-    return { username: own ?? (await getSharedBotInfo()).username };
+    return { username: (await getSharedBotInfo()).username };
   } catch {
     return { error: 'Telegram bot is not configured on this server.', status: 503 };
   }
@@ -148,6 +161,7 @@ telegramRoute.post(
     const bot = await inviteBotUsername(db, orgId, connectionId);
     if ('error' in bot) return c.json({ error: bot.error }, bot.status);
     const botUsername = bot.username;
+    if (bot.ownConnectionId) await refreshOwnBotWebhook(db, bot.ownConnectionId);
 
     const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
     if (!add.ok) return c.json({ error: add.error }, add.status);
