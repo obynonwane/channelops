@@ -552,7 +552,7 @@ export const connectors = {
         {
           method: 'POST',
           body: JSON.stringify({
-            spaceId: spaceId ?? activeSpaceId(),
+            spaceId: addingSpaceChoice() ?? spaceId ?? activeSpaceId(),
             audiences,
             env,
             ...(connectionId && { connectionId }),

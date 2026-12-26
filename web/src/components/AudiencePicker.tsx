@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { allAudiences } from '../lib/all-audiences';
 import { useSpace } from '../contexts/SpaceContext';
+import { useAddingSpaceId } from './AddingToSpace';
 
 type Props = { value: string[]; onChange: (names: string[]) => void };
 
@@ -10,6 +11,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 function useExistingAudiences(): string[] {
   const { activeSpaceId } = useSpace();
+  const addingSpaceId = useAddingSpaceId();
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
@@ -19,7 +21,7 @@ function useExistingAudiences(): string[] {
     return () => {
       live = false;
     };
-  }, [activeSpaceId]);
+  }, [activeSpaceId, addingSpaceId]);
   return names;
 }
 
