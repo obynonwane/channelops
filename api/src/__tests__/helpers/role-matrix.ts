@@ -113,10 +113,11 @@ export function roleMatrix(opts: {
           wrongly.push(`${role}:${res.status}`);
         }
       }
-      expect({ shouldBeRefused: refused, shouldBeAllowed: wrongly }).toEqual({
-        shouldBeRefused: [],
-        shouldBeAllowed: [],
-      });
+      const problems = [
+        ...refused.map((r) => `${r} should have been refused`),
+        ...wrongly.map((r) => `${r} should have been allowed`),
+      ];
+      expect(problems).toEqual([]);
     });
   });
 }
