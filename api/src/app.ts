@@ -143,7 +143,7 @@ app.use(
       'http://localhost:3002',
     ],
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+    allowHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-Admin-Email'],
     credentials: true,
   }),
 );
