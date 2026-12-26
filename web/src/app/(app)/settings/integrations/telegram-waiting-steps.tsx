@@ -103,7 +103,7 @@ export function TelegramWaitingSteps({
         {startchannelLink && (
           <div className="text-slate-600 space-y-1.5 leading-relaxed">
             <p>
-              <strong className="text-slate-700">D. Channels, not groups.</strong> Our link for groups cannot list
+              <strong className="text-slate-700">C. Channels, not groups.</strong> Our link for groups cannot list
               channels. Use this one, which adds the bot to a channel as an admin who can post:{' '}
               <a
                 href={startchannelLink}
@@ -126,7 +126,7 @@ export function TelegramWaitingSteps({
         )}
         <div className="text-slate-600 space-y-1.5 leading-relaxed">
           <p>
-            <strong className="text-slate-700">C. Not the admin of the group?</strong> Send this message to someone who
+            <strong className="text-slate-700">D. Not the admin of the group?</strong> Send this message to someone who
             is. They do the steps in their own Telegram and you do not need to be in the group.
           </p>
           <pre className="whitespace-pre-wrap break-words text-xs text-slate-700 bg-white rounded px-2 py-2 border border-[var(--color-border)] font-sans">
