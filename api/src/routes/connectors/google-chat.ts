@@ -50,7 +50,7 @@ const SCOPES = [
 
 // ── OAuth: start ─────────────────────────────────────────────────────────────
 
-googleChatRoute.get('/oauth/start', orgContext, async (c) => {
+googleChatRoute.get('/oauth/start', orgContext, requireConnectorAdmin, async (c) => {
   if (!CLIENT_ID()) {
     return c.json(
       { error: 'Google Chat OAuth not configured. Set GOOGLE_CHAT_CLIENT_ID and GOOGLE_CHAT_CLIENT_SECRET.' },

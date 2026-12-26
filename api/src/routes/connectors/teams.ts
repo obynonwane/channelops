@@ -53,7 +53,7 @@ const SCOPES = [
 
 // ── OAuth: start ─────────────────────────────────────────────────────────────
 
-teamsRoute.get('/oauth/start', orgContext, async (c) => {
+teamsRoute.get('/oauth/start', orgContext, requireConnectorAdmin, async (c) => {
   if (!CLIENT_ID()) {
     return c.json({ error: 'Teams OAuth not configured. Set TEAMS_CLIENT_ID and TEAMS_CLIENT_SECRET.' }, 501);
   }
@@ -72,7 +72,7 @@ teamsRoute.get('/oauth/start', orgContext, async (c) => {
 
 // ── Admin consent URL ─────────────────────────────────────────────────────────
 
-teamsRoute.get('/admin-consent-url', orgContext, async (c) => {
+teamsRoute.get('/admin-consent-url', orgContext, requireConnectorAdmin, async (c) => {
   if (!CLIENT_ID()) {
     return c.json({ error: 'Teams OAuth not configured.' }, 501);
   }

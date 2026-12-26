@@ -23,7 +23,7 @@ import { callerOf } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
 import { readStoredLogo } from '../../services/org-logo.js';
 import { orgContext } from '../../middleware/org-context.js';
-import { canChangeChannelSetting } from '../../services/channel-settings.js';
+import { canRemoveChannel, canSeeChannel } from '../../services/channel-settings.js';
 import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
 import {
   getSharedBotInfo,
@@ -323,8 +323,9 @@ telegramRoute.delete(
 
     const chan = await getChannel(db, orgId, channelId);
     if (!chan || chan.platformConnectionId !== conn.id) return c.json({ error: 'Channel not found' }, 404);
-    if (!(await canChangeChannelSetting(db, callerOf(c), chan.id))) {
-      return c.json({ error: 'You do not have access to change this channel.' }, 403);
+    if (!(await canSeeChannel(db, callerOf(c), chan.id))) return c.json({ error: 'Channel not found' }, 404);
+    if (!(await canRemoveChannel(db, callerOf(c), chan.id))) {
+      return c.json({ error: 'You need to run every Space this channel is in to remove it.' }, 403);
     }
 
     await markChannelDisconnected(db, chan.id);
