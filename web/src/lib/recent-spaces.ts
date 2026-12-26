@@ -29,6 +29,14 @@ export function rememberActiveSpace(id: string) {
   recordRecentSpace(id);
 }
 
+export function forgetActiveSpace() {
+  try {
+    localStorage.removeItem(ACTIVE_SPACE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function recentFirst<T extends { id: string }>(spaces: T[]): T[] {
   const order = read();
   const rank = (id: string) => {
