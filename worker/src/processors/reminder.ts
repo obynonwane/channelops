@@ -16,6 +16,7 @@ import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
+import { orgLookFor } from '../lib/own-identity.js';
 import { connectionIdFor, lookOrOrg, ownsChannelsOf, skipsChosenBot } from '../lib/via-connection.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
@@ -76,15 +77,15 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     if (!conn || (connectionId !== ch.platformConnectionId && !ownsChannelsOf(conn, reminder.orgId, ch))) continue;
 
     if (await skipsChosenBot(db, reminder.viaConnections, ch, conn, target)) continue;
+    const meta = conn.meta as Record<string, unknown> | null;
     const lookFor = async () =>
       lookOrOrg(db, {
         orgId: reminder.orgId,
         connectionId,
         spaceId: reminder.spaceId,
-        org: await brandingFor(ch.isShared),
+        org: ch.isShared ? await brandingFor(true) : orgLookFor(ch.platform, meta, await brandingFor(false)),
       });
 
-    const meta = conn.meta as Record<string, unknown> | null;
     const encryptedToken = connectionToken(ch.platform, meta);
     const isSharedBot = meta?.['sharedBot'] === true;
     if (!encryptedToken && !isSharedBot) continue;
