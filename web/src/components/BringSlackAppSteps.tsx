@@ -143,7 +143,7 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
         Quickest: in Slack, open your app, choose App Manifest, replace what is there with the manifest below and save.
         Or set each item by hand from the lists.
       </p>
-      <Manifest value={setup.manifest} />
+      <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
       <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
       <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
       <CopyField label="Redirect URL" value={setup.redirectUrl} />

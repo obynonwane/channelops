@@ -12,7 +12,7 @@ export type SlackAppSetup = {
   redirectUrl: string;
   eventsUrl: string;
   interactionsUrl: string;
-  manifest: string;
+  manifest: Record<string, unknown>;
 };
 
 export const bringSlackAppApi = {

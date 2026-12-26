@@ -30,7 +30,7 @@ const setup = (extra: Record<string, unknown> = {}) => ({
   redirectUrl: 'https://api.test/cb',
   eventsUrl: 'https://api.test/events',
   interactionsUrl: 'https://api.test/interactions',
-  manifest: '{"display_information":{"name":"Acme Bot"}}',
+  manifest: { display_information: { name: 'Acme Bot' } },
   ...extra,
 });
 
