@@ -11,26 +11,30 @@ const json = (body: unknown) => Promise.resolve({ ok: true, json: () => Promise.
 
 const mapping = { id: 'm1', arrayPath: 'services', idField: 'id', fieldValue: 'pay', partnerId: 'p-mapped' };
 
+type Call = { url: string; method: string; body?: string | undefined };
+const calls: Call[] = [];
+
+function partnersAnswer(url: string) {
+  const params = new URL(url).searchParams;
+  const q = params.get('q');
+  return json({
+    partners: q ? [{ id: 'p-alpha', name: 'Alpha Co' }] : [{ id: 'p-first', name: 'First Co' }],
+    nextCursor: params.get('cursor') ? null : 'more',
+  });
+}
+
+function answer(url: string, init?: { method?: string; body?: string }) {
+  calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
+  if (url.includes('/partner-mappings')) return json(init?.method === 'POST' ? { mapping } : { mappings: [mapping] });
+  if (url.includes('/api/endpoint-monitors/')) return json({ monitor: { spaceId: 'space-a' } });
+  if (url.includes('/api/partners/p-mapped')) return json({ partner: { id: 'p-mapped', name: 'Mapped Co' } });
+  return partnersAnswer(url);
+}
+
 describe('endpoint monitor partner mappings: choosing a partner', () => {
-  const calls: Array<{ url: string; method: string; body?: string }> = [];
   beforeEach(() => {
     calls.length = 0;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string, init?: { method?: string; body?: string }) => {
-        calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
-        if (url.includes('/partner-mappings') && init?.method === 'POST') return json({ mapping });
-        if (url.includes('/partner-mappings')) return json({ mappings: [mapping] });
-        if (url.includes('/api/endpoint-monitors/')) return json({ monitor: { spaceId: 'space-a' } });
-        if (url.includes('/api/partners/p-mapped')) return json({ partner: { id: 'p-mapped', name: 'Mapped Co' } });
-        const params = new URL(url).searchParams;
-        const q = params.get('q');
-        return json({
-          partners: q ? [{ id: 'p-alpha', name: 'Alpha Co' }] : [{ id: 'p-first', name: 'First Co' }],
-          nextCursor: params.get('cursor') ? null : 'more',
-        });
-      }),
-    );
+    vi.stubGlobal('fetch', vi.fn(answer));
   });
   afterEach(() => vi.unstubAllGlobals());
 
