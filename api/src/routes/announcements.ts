@@ -702,7 +702,6 @@ announcementsRoute.get('/:id/votes', async (c) => {
   try {
     const seen = await announcementFor(c, id, false);
     if (seen.response) return seen.response;
-    const { announcement } = seen;
 
     const votes = await listApprovalVotes(db, orgId, id);
 
@@ -809,14 +808,12 @@ announcementsRoute.post(
 
 // Get formatted variants per platform.
 announcementsRoute.get('/:id/variants', async (c) => {
-  const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
 
   try {
     const seen = await announcementFor(c, id, false);
     if (seen.response) return seen.response;
-    const { announcement } = seen;
     const rows = await getVariants(db, id);
     return c.json({ variants: rows });
   } catch {
@@ -833,7 +830,6 @@ announcementsRoute.get('/:id/link-stats', async (c) => {
   try {
     const seen = await announcementFor(c, id, false);
     if (seen.response) return seen.response;
-    const { announcement } = seen;
     const clicks = await listLinkClicksForAnnouncement(db, orgId, id);
     return c.json({ links: clicks });
   } catch {
@@ -1036,6 +1032,8 @@ announcementsRoute.get('/:id/acks', async (c) => {
   const db = getDb();
 
   try {
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
     const acks = await listAnnouncementAcks(db, orgId, id);
 
     return c.json({ acks });
