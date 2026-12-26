@@ -17,7 +17,7 @@ A team that already runs a Telegram bot (for example from its own script or anot
 ## Proposed outcome
 An Org Owner or Org Admin can move a working bot into ChannelOps in one guided flow:
 1. Paste the token and see the bot's name and where its messages are delivered today, with a plain warning that connecting moves them here.
-2. Paste a list of chat IDs (one per line, with an optional name and audience).
+2. Paste a list of chat IDs (one per line, with an optional name) and choose one audience for the whole batch.
 3. See, per channel, whether the bot can post there, before anything changes. A bad channel does not block the others.
 4. Confirm. Only then is the bot connected and the good channels added, with an optional test message to each.
 
@@ -33,10 +33,10 @@ An Org Owner or Org Admin can move a working bot into ChannelOps in one guided f
 - Org-level action: Org Owners and Org Admins only, like connecting any platform.
 
 ## Open questions
-- [ ] One audience for the whole batch, a different one per line, or both? Owner: owner.
-- [ ] Is a test message to every added channel wanted, off by default? Owner: owner.
-- [ ] How many channels per batch (proposed 30)? Owner: owner.
-- [ ] What must the person confirm when the bot's messages are delivered elsewhere today? Owner: owner.
+- [x] One audience for the whole batch, a different one per line, or both? Owner: owner. **One for the whole batch.**
+- [x] Is a test message to every added channel wanted? Owner: owner. **Optional, off by default.**
+- [x] How many channels per batch? Owner: owner. **30 at a time.**
+- [x] What must the person confirm when the bot's messages are delivered elsewhere today? Owner: owner. **A tick box before going on.**
 
 ## Acceptance
 - A person with a working bot and ten chat IDs can have all ten channels live in ChannelOps in one sitting, and sees which of them failed and why.
