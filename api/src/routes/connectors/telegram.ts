@@ -31,6 +31,7 @@ import {
   markInviteAsTest,
   getInviteSession,
   handleStartCommand,
+  handleChannelPost,
   handleMyChatMember,
   handleConnectWithoutCode,
   addTelegramChannel,
@@ -46,7 +47,8 @@ import {
   disconnectOwnBot,
 } from '../../services/telegram-connector.js';
 import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
-import { telegramBotOfOrg } from '../../services/telegram-bot-choice.js';
+import { botTokenFor, telegramBotOfOrg } from '../../services/telegram-bot-choice.js';
+import { checkBotCanPost } from '../../services/telegram-chat-check.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 /** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
@@ -158,7 +160,9 @@ telegramRoute.post(
     const code = startInvite({ orgId, spaceId: inSpace, notifyEmail, userId, audienceIds, env });
     const startgroupLink = `https://t.me/${botUsername}?startgroup=${code}`;
 
-    return c.json({ code, botUsername, startgroupLink });
+    const startchannelLink = `https://t.me/${botUsername}?startchannel&admin=post_messages`;
+
+    return c.json({ code, botUsername, startgroupLink, startchannelLink });
   },
 );
 
@@ -248,6 +252,9 @@ telegramRoute.post('/webhook', async (c) => {
     }
   }
 
+  const channelPost = update['channel_post'] as Record<string, unknown> | undefined;
+  if (channelPost) await handleChannelPost(db, channelPost);
+
   // Handle my_chat_member — bot was added/removed from a group
   const myChatMember = update['my_chat_member'] as Record<string, unknown> | undefined;
   if (myChatMember) {
@@ -293,6 +300,8 @@ telegramRoute.post(
     if (connectionId && !chosen) return c.json({ error: 'We could not find that bot.' }, 404);
     const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
     if (!add.ok) return c.json({ error: add.error }, add.status);
+    const check = await checkBotCanPost(await botTokenFor(db, orgId, chosen?.connectionId), chatId);
+    if (!check.ok) return c.json({ error: check.reason }, 400);
     try {
       const channel = await addTelegramChannel(db, orgId, {
         chatId,

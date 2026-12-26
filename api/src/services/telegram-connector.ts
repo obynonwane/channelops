@@ -50,7 +50,7 @@ import { telegramGroupConnectedEmail } from './email-templates.js';
 import { channelIdsOfConnection } from './connection-channels.js';
 import { BOT_ADDED_MESSAGE, NOT_LINKED_MESSAGE, OLD_INVITE_MESSAGE } from './telegram-messages.js';
 
-export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
+export const WEBHOOK_UPDATES = ['message', 'channel_post', 'my_chat_member', 'callback_query'];
 
 // ─── shared bot token ────────────────────────────────────────────────────────
 
@@ -519,6 +519,14 @@ async function ingestForBot(db: Db, bot: CustomBot, m: TelegramMessage): Promise
   });
 }
 
+/** A "/connect <code>" posted in a channel the bot administers: a channel has no /start, so the code travels as a post. */
+export async function handleChannelPost(db: Db, post: Record<string, unknown>, bot?: CustomBot): Promise<void> {
+  const m = readTelegramMessage(post);
+  if (m.chatType !== 'channel') return;
+  const code = inviteCodeFrom(m.text, m.chatType);
+  if (code) await handleStartCommand(db, code, m.chatId, m.chatTitle, bot);
+}
+
 async function handleCustomBotMessage(db: Db, bot: CustomBot, message: Record<string, unknown>): Promise<void> {
   const m = readTelegramMessage(message);
   const code = inviteCodeFrom(m.text, m.chatType);
@@ -549,6 +557,8 @@ async function handleCustomBotMembership(db: Db, bot: CustomBot, member: Record<
 export async function handleCustomBotUpdate(db: Db, bot: CustomBot, update: Record<string, unknown>): Promise<void> {
   const message = update['message'] as Record<string, unknown> | undefined;
   if (message) await handleCustomBotMessage(db, bot, message);
+  const channelPost = update['channel_post'] as Record<string, unknown> | undefined;
+  if (channelPost) await handleChannelPost(db, channelPost, bot);
   const member = update['my_chat_member'] as Record<string, unknown> | undefined;
   if (member) await handleCustomBotMembership(db, bot, member);
 }

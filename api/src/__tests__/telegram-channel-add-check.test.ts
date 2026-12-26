@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
+import { encryptSecret } from '../lib/secrets.js';
 
 const { resolveAddRequest, addTelegramChannel, checkBotCanPost, getPlatformConnection } = vi.hoisted(() => ({
   resolveAddRequest: vi.fn(),
@@ -98,14 +99,10 @@ describe('POST /channels (add by chat ID)', () => {
       id: CONN,
       platform: 'telegram',
       status: 'active',
-      meta: { sharedBot: false, botUsername: 'OwnBot', token: 'plain-for-test' },
+      meta: { sharedBot: false, botUsername: 'OwnBot', token: encryptSecret('555:own-bot') },
     });
-    vi.doMock('../lib/secrets.js', () => ({
-      decryptSecret: (v: string) => `decrypted:${v}`,
-      encryptSecret: (v: string) => v,
-    }));
     await add({ connectionId: CONN });
     expect(checkBotCanPost).toHaveBeenCalledTimes(1);
-    expect(checkBotCanPost.mock.calls[0]?.[0]).not.toBe('777:shared');
+    expect(checkBotCanPost).toHaveBeenCalledWith('555:own-bot', '-1005982630644');
   });
 });
