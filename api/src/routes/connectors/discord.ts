@@ -24,7 +24,7 @@ import { webAppUrl } from '../../lib/web-url.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 import { publicConnection } from '../../lib/public-connection.js';
-import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
 import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
@@ -94,6 +94,7 @@ discordRoute.get('/connections', orgContext, async (c) => {
 discordRoute.post(
   '/connections/:id/sync',
   orgContext,
+  requireSender('Only people who can send announcements can do this.'),
   zValidator('json', audienceRule(z.object(envAndAudienceFields))),
   async (c) => {
     const orgId = c.get('orgId');
@@ -147,7 +148,7 @@ discordRoute.post(
 );
 
 // Get masked webhook URL for a send-only connection (last 5 chars visible)
-discordRoute.get('/connections/:id/webhook', orgContext, async (c) => {
+discordRoute.get('/connections/:id/webhook', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();

@@ -50,7 +50,7 @@ const SCOPES = [
 
 // ── OAuth: start ─────────────────────────────────────────────────────────────
 
-googleChatRoute.get('/oauth/start', orgContext, async (c) => {
+googleChatRoute.get('/oauth/start', orgContext, requireConnectorAdmin, async (c) => {
   if (!CLIENT_ID()) {
     return c.json(
       { error: 'Google Chat OAuth not configured. Set GOOGLE_CHAT_CLIENT_ID and GOOGLE_CHAT_CLIENT_SECRET.' },
@@ -273,16 +273,21 @@ const adminApprovalSchema = z.object({
   orgName: z.string().min(1).max(200),
 });
 
-googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async (c) => {
-  const { adminEmail, orgName } = c.req.valid('json');
-  const appUrl = webAppUrl('https://app.channelops.io');
-  const adminConsoleUrl = 'https://admin.google.com/ac/appsettings/marktoplaceappsettings';
+googleChatRoute.post(
+  '/admin-approval',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('json', adminApprovalSchema),
+  async (c) => {
+    const { adminEmail, orgName } = c.req.valid('json');
+    const appUrl = webAppUrl('https://app.channelops.io');
+    const adminConsoleUrl = 'https://admin.google.com/ac/appsettings/marktoplaceappsettings';
 
-  if (!emailConfigured()) {
-    return c.json({ error: 'Email not configured' }, 501);
-  }
+    if (!emailConfigured()) {
+      return c.json({ error: 'Email not configured' }, 501);
+    }
 
-  const body = `Hi,
+    const body = `Hi,
 
 ${orgName} is trying to connect Google Chat to ChannelOps to send partner announcements.
 
@@ -301,19 +306,20 @@ Questions? Reply to this email or visit ${appUrl}/help.
 
 — The ChannelOps team`;
 
-  try {
-    await sendEmail({
-      to: adminEmail,
-      subject: `⚠ Action needed — Allow ChannelOps in Google Workspace Admin Console (${orgName})`,
-      text: body,
-    });
-  } catch (err) {
-    console.error('[Google Chat admin approval] email failed:', err);
-    return c.json({ error: 'Failed to send approval request email' }, 502);
-  }
+    try {
+      await sendEmail({
+        to: adminEmail,
+        subject: `⚠ Action needed — Allow ChannelOps in Google Workspace Admin Console (${orgName})`,
+        text: body,
+      });
+    } catch (err) {
+      console.error('[Google Chat admin approval] email failed:', err);
+      return c.json({ error: 'Failed to send approval request email' }, 502);
+    }
 
-  return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
-});
+    return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
+  },
+);
 
 // ── Business Plus warning check ────────────────────────────────────────────────
 // Returns whether the connected Google Workspace account supports external guests

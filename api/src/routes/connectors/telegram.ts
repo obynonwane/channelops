@@ -23,7 +23,8 @@ import { callerOf } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
 import { readStoredLogo } from '../../services/org-logo.js';
 import { orgContext } from '../../middleware/org-context.js';
-import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { canRemoveChannel, canSeeChannel } from '../../services/channel-settings.js';
+import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
 import {
   getSharedBotInfo,
   createInviteSession,
@@ -126,6 +127,7 @@ async function inviteBotUsername(
 telegramRoute.post(
   '/invite',
   orgContext,
+  requireSender('Only people who can send announcements can do this.'),
   zValidator(
     'json',
     audienceRule(
@@ -307,21 +309,30 @@ telegramRoute.post(
 );
 
 // ── DELETE /channels/:id — disconnect a Telegram group ───────────────────────
-telegramRoute.delete('/channels/:id', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const channelId = c.req.param('id');
-  const db = getDb();
+telegramRoute.delete(
+  '/channels/:id',
+  orgContext,
+  requireSender('Only people who can send announcements can do this.'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const channelId = c.req.param('id');
+    const db = getDb();
 
-  const conn = await findConnectionForPlatform(db, orgId, 'telegram');
-  if (!conn) return c.json({ error: 'No Telegram connection found' }, 404);
+    const conn = await findConnectionForPlatform(db, orgId, 'telegram');
+    if (!conn) return c.json({ error: 'No Telegram connection found' }, 404);
 
-  const chan = await getChannel(db, orgId, channelId);
-  if (!chan || chan.platformConnectionId !== conn.id) return c.json({ error: 'Channel not found' }, 404);
+    const chan = await getChannel(db, orgId, channelId);
+    if (!chan || chan.platformConnectionId !== conn.id) return c.json({ error: 'Channel not found' }, 404);
+    if (!(await canSeeChannel(db, callerOf(c), chan.id))) return c.json({ error: 'Channel not found' }, 404);
+    if (!(await canRemoveChannel(db, callerOf(c), chan.id))) {
+      return c.json({ error: 'You need to run every Space this channel is in to remove it.' }, 403);
+    }
 
-  await markChannelDisconnected(db, chan.id);
+    await markChannelDisconnected(db, chan.id);
 
-  return c.json({ ok: true });
-});
+    return c.json({ ok: true });
+  },
+);
 
 telegramRoute.post(
   '/channels/:id/remove',
@@ -353,6 +364,7 @@ telegramRoute.get('/branding', orgContext, async (c) => {
 telegramRoute.patch(
   '/branding',
   orgContext,
+  requireConnectorAdmin,
   zValidator('json', z.object({ displayName: z.string().max(64), aboutText: z.string().max(120) })),
   async (c) => {
     const orgId = c.get('orgId');

@@ -31,7 +31,7 @@ import { pageQuery, searchQuery } from '../../lib/paging.js';
 import { findAddedExternalIds } from '../../repositories/connection-channels.js';
 import { externalIdsOfConnection, withChannelPreviews } from '../../services/connection-channels.js';
 import { addInstallLinkRoutes, handleLinkCallback } from './slack-install-link-routes.js';
-import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
 import { slackAppsRoute } from './slack-own-apps.js';
@@ -116,50 +116,61 @@ slackRoute.get('/connections', orgContext, async (c) => {
 });
 
 // Sync channels for a connection (call after install to populate channel list).
-slackRoute.post('/connections/:id/sync', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const connectionId = c.req.param('id');
-  const db = getDb();
+slackRoute.post(
+  '/connections/:id/sync',
+  orgContext,
+  requireSender('Only people who can send announcements can do this.'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const connectionId = c.req.param('id');
+    const db = getDb();
 
-  const connection = await getPlatformConnection(db, connectionId, orgId);
-  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+    const connection = await getPlatformConnection(db, connectionId, orgId);
+    if (!connection) return c.json({ error: 'Connection not found' }, 404);
 
-  const meta = connection.meta as Record<string, string> | null;
-  if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
+    const meta = connection.meta as Record<string, string> | null;
+    if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const known = await externalIdsOfConnection(db, orgId, connectionId);
-  if (known.length === 0) return c.json({ imported: 0, skipped: 0, refused: [] });
-  const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds: known, join: false });
-  return c.json(result);
-});
+    const known = await externalIdsOfConnection(db, orgId, connectionId);
+    if (known.length === 0) return c.json({ imported: 0, skipped: 0, refused: [] });
+    const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds: known, join: false });
+    return c.json(result);
+  },
+);
 
 // One page of the channels Slack lists for the workspace, for the selection UI. The cursor is Slack's own.
-slackRoute.get('/connections/:id/channels', orgContext, zValidator('query', pickerQuery), async (c) => {
-  const orgId = c.get('orgId');
-  const connectionId = c.req.param('id');
-  const { limit, cursor, q } = c.req.valid('query');
-  const db = getDb();
+slackRoute.get(
+  '/connections/:id/channels',
+  orgContext,
+  requireSender('Only people who can send announcements can do this.'),
+  zValidator('query', pickerQuery),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const connectionId = c.req.param('id');
+    const { limit, cursor, q } = c.req.valid('query');
+    const db = getDb();
 
-  const connection = await getPlatformConnection(db, connectionId, orgId);
-  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+    const connection = await getPlatformConnection(db, connectionId, orgId);
+    if (!connection) return c.json({ error: 'Connection not found' }, 404);
 
-  const meta = connection.meta as Record<string, string> | null;
-  if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
+    const meta = connection.meta as Record<string, string> | null;
+    if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const page = await listSlackChannelsPage(decryptSecret(meta['token']), { limit, cursor, q });
-  const added = new Set(
-    await findAddedExternalIds(
-      db,
-      orgId,
-      connectionId,
-      page.channels.map((ch) => ch.id),
-    ),
-  );
-  return c.json({
-    channels: page.channels.map((ch) => ({ ...ch, added: added.has(ch.id) })),
-    nextCursor: page.nextCursor,
-  });
-});
+    const page = await listSlackChannelsPage(decryptSecret(meta['token']), { limit, cursor, q });
+    const added = new Set(
+      await findAddedExternalIds(
+        db,
+        orgId,
+        connectionId,
+        page.channels.map((ch) => ch.id),
+      ),
+    );
+    return c.json({
+      channels: page.channels.map((ch) => ({ ...ch, added: added.has(ch.id) })),
+      nextCursor: page.nextCursor,
+    });
+  },
+);
 
 addInstallLinkRoutes(slackRoute);
 
