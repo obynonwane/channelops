@@ -100,7 +100,11 @@ function Path({ steps }: { steps: string[] }) {
   return (
     <div>
       <p style={label}>Go to</p>
-      <ol aria-label="Where to click" className="flex flex-wrap gap-x-2 text-sm font-semibold mt-0.5">
+      <ol
+        aria-label="Where to click"
+        className="flex flex-wrap gap-x-2 text-xs mt-0.5"
+        style={{ color: 'var(--color-success)' }}
+      >
         {steps.map((step, i) => (
           <li key={step}>
             {step}
