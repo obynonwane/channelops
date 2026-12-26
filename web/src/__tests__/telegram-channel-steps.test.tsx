@@ -30,4 +30,11 @@ describe('TelegramWaitingSteps for a channel', () => {
     expect(screen.getByText(/post this message in the channel/i)).toBeTruthy();
     expect(screen.getAllByText('/connect abc123').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('puts the channel steps in the message for someone else to follow', () => {
+    const { container } = renderSteps();
+    const message = container.querySelector('pre')?.textContent ?? '';
+    expect(message).toContain('https://t.me/channelops_bot?startchannel&admin=post_messages');
+    expect(message).toMatch(/channel.*\/connect abc123/is);
+  });
 });
