@@ -14,11 +14,13 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Somet
 export default function SpaceLookForm({
   connectionId,
   noun,
+  withPicture = true,
   onSaved,
   onCancel,
 }: {
   connectionId: string;
   noun: string;
+  withPicture?: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }) {
@@ -88,13 +90,15 @@ export default function SpaceLookForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <LookPictureField
-        value={logo}
-        onChange={setLogo}
-        upload={spaceId ? (file) => connectionsApi.uploadSpaceLookPicture(connectionId, spaceId, file) : null}
-        whyNot="Choose a Space first."
-        addressLabel="Picture address in this Space (https)"
-      />
+      {withPicture && (
+        <LookPictureField
+          value={logo}
+          onChange={setLogo}
+          upload={spaceId ? (file) => connectionsApi.uploadSpaceLookPicture(connectionId, spaceId, file) : null}
+          whyNot="Choose a Space first."
+          addressLabel="Picture address in this Space (https)"
+        />
+      )}
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}

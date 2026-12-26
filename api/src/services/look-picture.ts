@@ -4,6 +4,6 @@ import { checkLogoFile, storePicture, type LogoResult, type LogoUpload } from '.
 export async function storeLookPicture(orgId: string, file: LogoUpload): Promise<LogoResult> {
   const checked = checkLogoFile(file);
   if (!checked.ok) return checked;
-  const key = `logos/${orgId}/look-${Date.now()}-${randomBytes(4).toString('hex')}.${checked.ext}`;
+  const key = `logos/${orgId}/looks/look-${Date.now()}-${randomBytes(4).toString('hex')}.${checked.ext}`;
   return storePicture(key, file);
 }

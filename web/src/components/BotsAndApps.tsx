@@ -66,15 +66,18 @@ function LookForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <LookPictureField
-        value={logo}
-        onChange={setLogo}
-        upload={(file) => connectionsApi.uploadLookPicture(bot.id, file)}
-        addressLabel="Picture address (https)"
-      />
+      {bot.platform !== 'telegram' && (
+        <LookPictureField
+          value={logo}
+          onChange={setLogo}
+          upload={(file) => connectionsApi.uploadLookPicture(bot.id, file)}
+          addressLabel="Picture address (https)"
+        />
+      )}
       {bot.platform === 'telegram' && (
         <p className="text-xs" style={muted}>
-          On Telegram, partners see the name. The picture is the one set for the bot in Telegram itself.
+          On Telegram, partners see the name. The picture is the one set for the bot in Telegram itself, so there is
+          nothing to upload here.
         </p>
       )}
       <p className="text-xs" style={muted}>
@@ -276,7 +279,16 @@ function OpenPanel({
   close: () => void;
 }) {
   if (panel === 'look') return <LookForm bot={bot} noun={noun} onSaved={done} onCancel={close} />;
-  if (panel === 'space') return <SpaceLookForm connectionId={bot.id} noun={noun} onSaved={done} onCancel={close} />;
+  if (panel === 'space')
+    return (
+      <SpaceLookForm
+        connectionId={bot.id}
+        noun={noun}
+        withPicture={bot.platform !== 'telegram'}
+        onSaved={done}
+        onCancel={close}
+      />
+    );
   if (panel === 'limit') return <LimitForm bot={bot} noun={noun} onSaved={done} onCancel={close} />;
   if (panel === 'delete') return <DeleteForm bot={bot} noun={noun} onDone={done} onCancel={close} />;
   return null;

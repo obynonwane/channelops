@@ -140,10 +140,12 @@ describe('the look forms', () => {
 
   it('a bot or app look saves the uploaded picture', async () => {
     api.spaceList.mockResolvedValue({ spaces: [] });
-    api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot] : []));
+    api.listAll.mockImplementation((p: string) =>
+      Promise.resolve(p === 'slack' ? [{ ...bot, platform: 'slack' }] : []),
+    );
     api.uploadLookPicture.mockResolvedValue('https://files.test/logos/o/look-9.png');
     api.saveLook.mockResolvedValue({ ok: true });
-    render(<BotsAndApps />);
+    render(<BotsAndApps platform="slack" />);
     fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Name and picture' }));
     const file = png();

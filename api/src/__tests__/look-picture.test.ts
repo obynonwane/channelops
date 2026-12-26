@@ -46,10 +46,10 @@ describe('storeLookPicture', () => {
     expect(putObject.mock.calls[0]![0]).not.toBe(putObject.mock.calls[1]![0]);
   });
 
-  it("uses .jpg for a JPG, and the file counts as one of the organisation's own pictures", async () => {
+  it("uses .jpg for a JPG, and the file is not mistaken for the organisation's logo", async () => {
     const res = await storeLookPicture(ORG, jpg);
     expect(putObject.mock.calls[0]![0]).toMatch(/\.jpg$/);
-    expect(res.ok && logoStorageKey(ORG, res.logoUrl)).toBeTruthy();
+    expect(res.ok && logoStorageKey(ORG, res.logoUrl)).toBeFalsy();
   });
 
   it('refuses a type that is not PNG or JPG, in plain words', async () => {

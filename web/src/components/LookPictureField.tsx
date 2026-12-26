@@ -82,7 +82,16 @@ export default function LookPictureField({
             {busy ? 'Working…' : 'Upload a picture'}
           </button>
           {value && (
-            <button type="button" className={button} style={muted} disabled={busy} onClick={() => onChange('')}>
+            <button
+              type="button"
+              className={button}
+              style={muted}
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                onChange('');
+              }}
+            >
               Remove
             </button>
           )}
@@ -112,6 +121,7 @@ export default function LookPictureField({
           value={value}
           onChange={(e) => {
             setBroken(false);
+            setError('');
             onChange(e.target.value);
           }}
         />
