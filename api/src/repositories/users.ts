@@ -82,7 +82,7 @@ export async function getApprovalAvailability(db: Db, orgId: string, userId: str
 export async function getUserContact(db: Db, orgId: string, userId: string) {
   return db.query.users.findFirst({
     where: and(eq(users.id, userId), eq(users.orgId, orgId)),
-    columns: { id: true, name: true, email: true },
+    columns: { id: true, name: true, email: true, deactivatedAt: true },
   });
 }
 

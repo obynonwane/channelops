@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { managedBotRequests, orgs, users } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
 
@@ -23,10 +23,10 @@ export async function getOrgNameForStaff(db: Db, orgId: string) {
   return org?.name;
 }
 
-/** The organisation's most recently created user, who is told how the request went. */
+/** The organisation's most recently created active user: told how a request went when no requester is known. */
 export async function getNewestOrgUserContactForStaff(db: Db, orgId: string) {
   return db.query.users.findFirst({
-    where: and(eq(users.orgId, orgId)),
+    where: and(eq(users.orgId, orgId), isNull(users.deactivatedAt)),
     columns: { email: true, name: true },
     orderBy: desc(users.createdAt),
   });

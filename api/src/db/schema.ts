@@ -2420,6 +2420,7 @@ export const managedBotRequests = pgTable(
     encryptedToken: text('encrypted_token'),
     channelId: uuid('channel_id'),
     adminNotes: text('admin_notes').notNull().default(''),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

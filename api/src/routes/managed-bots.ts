@@ -10,6 +10,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireConnectorAdmin } from '../middleware/space-access.js';
 import { cancelPendingManagedBotRequest, listManagedBotRequests } from '../repositories/managed-bot-requests.js';
+import { logActivity } from '../services/activity.js';
 import { createRequest } from '../services/managed-bot-requests.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -50,6 +51,14 @@ managedBotsRoute.post('/request', orgContext, requireConnectorAdmin, zValidator(
   if (created === 'duplicate') {
     return c.json({ error: 'You already asked for one with this name. We will be in touch soon.' }, 409);
   }
+  await logActivity(getDb(), {
+    orgId: c.get('orgId'),
+    actorId: c.get('userId'),
+    action: 'managed_request.create',
+    targetType: 'managed_bot_request',
+    targetId: created.id,
+    metadata: { platform: body.platform, name: body.botDisplayName },
+  });
   return c.json({ ok: true, requestId: created.id }, 201);
 });
 
@@ -76,8 +85,16 @@ managedBotsRoute.delete(
   requireConnectorAdmin,
   zValidator('param', z.object({ id: z.string().uuid() })),
   async (c) => {
-    const cancelled = await cancelPendingManagedBotRequest(getDb(), c.get('orgId'), c.req.valid('param').id);
+    const { id } = c.req.valid('param');
+    const cancelled = await cancelPendingManagedBotRequest(getDb(), c.get('orgId'), id);
     if (!cancelled) return c.json({ error: 'We could not find an open request to cancel.' }, 404);
+    await logActivity(getDb(), {
+      orgId: c.get('orgId'),
+      actorId: c.get('userId'),
+      action: 'managed_request.cancel',
+      targetType: 'managed_bot_request',
+      targetId: id,
+    });
     return c.json({ ok: true });
   },
 );

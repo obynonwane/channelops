@@ -15,7 +15,14 @@ import { sendEmail } from './mailer.js';
 import { saveOwnSlackApp } from './slack-own-app.js';
 import { customBotMeta, newWebhookSecret, registerCustomBotWebhook } from './telegram-connector.js';
 
-type Request = { id: string; orgId: string; platform: string; botDisplayName: string; botUsername: string };
+type Request = {
+  id: string;
+  orgId: string;
+  platform: string;
+  botDisplayName: string;
+  botUsername: string;
+  requestedBy?: string | null;
+};
 export type Outcome =
   { ok: true; connectionId: string; botUsername?: string } | { ok: false; status: 400 | 409 | 502; error: string };
 
@@ -23,8 +30,16 @@ export type SlackKeys = { clientId: string; clientSecret: string; signingSecret:
 
 const appName = () => process.env['APP_NAME'] ?? 'ChannelOps';
 
-async function tellCustomer(db: Db, orgId: string, subject: string, lines: string[]) {
-  const user = await getNewestOrgUserContactForStaff(db, orgId).catch(() => null);
+async function whoToTell(db: Db, request: Request) {
+  if (request.requestedBy) {
+    const asker = await getUserContact(db, request.orgId, request.requestedBy).catch(() => null);
+    if (asker?.email && !asker.deactivatedAt) return asker;
+  }
+  return getNewestOrgUserContactForStaff(db, request.orgId).catch(() => null);
+}
+
+async function tellCustomer(db: Db, request: Request, subject: string, lines: string[]) {
+  const user = await whoToTell(db, request);
   if (!user?.email) return;
   sendEmail({
     to: user.email,
@@ -32,7 +47,9 @@ async function tellCustomer(db: Db, orgId: string, subject: string, lines: strin
     text: [`Hi ${user.name ?? ''},`, '', ...lines, '', `— The ${appName()} team`].join('\n'),
     html: '',
     fromName: appName(),
-  }).catch(() => {});
+  }).catch((err: unknown) => {
+    console.error('[managed-bot-requests] could not email the customer:', err instanceof Error ? err.message : err);
+  });
 }
 
 const noteLine = (adminNotes: string) => (adminNotes ? [`Note from our team: ${adminNotes}`, ''] : []);
@@ -85,7 +102,7 @@ export async function fulfilTelegramRequest(
     await deletePlatformConnection(db, conn.id, request.orgId);
     return ALREADY_DONE;
   }
-  await tellCustomer(db, request.orgId, `Your Telegram bot @${username} is ready`, [
+  await tellCustomer(db, request, `Your Telegram bot @${username} is ready`, [
     'Your custom Telegram bot is set up and ready to use.',
     '',
     `Bot name:     ${request.botDisplayName}`,
@@ -114,7 +131,7 @@ export async function fulfilSlackRequest(
     await deletePlatformConnection(db, saved.connectionId, request.orgId);
     return ALREADY_DONE;
   }
-  await tellCustomer(db, request.orgId, `Your Slack app ${request.botDisplayName} is ready to install`, [
+  await tellCustomer(db, request, `Your Slack app ${request.botDisplayName} is ready to install`, [
     'We made your Slack app. One step is left: install it in your workspace.',
     '',
     `Open ${webAppUrl('https://app.channelops.io')}/settings/integrations, find "${request.botDisplayName}" under "Your Slack apps",`,
@@ -128,7 +145,7 @@ export async function fulfilSlackRequest(
 export async function rejectRequest(db: Db, request: Request, adminNotes: string, actor: StaffActor): Promise<boolean> {
   if (!(await markManagedBotRequestRejected(db, request.id, adminNotes))) return false;
   const what = request.platform === 'slack' ? 'Slack app' : 'bot';
-  await tellCustomer(db, request.orgId, `Update on your ${what} request`, [
+  await tellCustomer(db, request, `Update on your ${what} request`, [
     `We weren't able to set up your requested ${what} (${request.botUsername ? `@${request.botUsername}` : request.botDisplayName}) at this time.`,
     '',
     `Reason: ${adminNotes}`,
@@ -218,6 +235,7 @@ export async function createRequest(db: Db, r: NewRequest): Promise<'duplicate' 
     botDisplayName: r.name,
     botUsername: r.username,
     notes: r.notes,
+    requestedBy: r.userId,
   });
   await tellStaff(db, r);
   return { id: created!.id };
