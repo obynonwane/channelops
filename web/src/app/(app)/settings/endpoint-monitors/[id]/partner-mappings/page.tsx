@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import PartnerSearch, { type PartnerChoice } from '@/components/PartnerSearch';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -63,24 +64,16 @@ const btn = (variant: 'primary' | 'secondary' | 'danger' = 'primary'): React.CSS
       : { background: '#fff', color: '#0F0E0C', border: '1px solid #E0DDD7' }),
 });
 
-async function loadAllPartners(spaceId: string): Promise<Partner[]> {
-  const all: Partner[] = [];
-  let cursor: string | null = null;
-  do {
-    const qs: string = `spaceId=${encodeURIComponent(spaceId)}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-    const page: { partners: Partner[]; nextCursor: string | null } = await apiReq(`/api/partners?${qs}`);
-    all.push(...page.partners);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return all;
-}
+const PAGE = 20;
 
 const EMPTY = { arrayPath: '', idField: '', fieldValue: '', partnerId: '' };
 
 export default function MonitorPartnerMappingsPage() {
   const { id: monitorId } = useParams<{ id: string }>();
   const [mappings, setMappings] = useState<Mapping[]>([]);
-  const [partners, setPartners] = useState<Partner[]>([]);
+  const [spaceId, setSpaceId] = useState('');
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<PartnerChoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -107,7 +100,16 @@ export default function MonitorPartnerMappingsPage() {
           apiReq<{ monitor: { spaceId: string } }>(`/api/endpoint-monitors/${monitorId}`),
         ]);
         setMappings(mappingData.mappings);
-        setPartners(await loadAllPartners(monitorData.monitor.spaceId));
+        setSpaceId(monitorData.monitor.spaceId);
+        const unique = [...new Set(mappingData.mappings.map((m) => m.partnerId))];
+        const known = await Promise.all(
+          unique.map((pid) =>
+            apiReq<{ partner: Partner }>(`/api/partners/${pid}`)
+              .then((r) => [pid, r.partner.name] as const)
+              .catch(() => null),
+          ),
+        );
+        setNames(Object.fromEntries(known.filter((k) => k !== null)));
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load');
       } finally {
@@ -129,8 +131,10 @@ export default function MonitorPartnerMappingsPage() {
         method: 'POST',
         body: JSON.stringify(form),
       });
+      if (chosen) setNames((n) => ({ ...n, [chosen.id]: chosen.name }));
       setCreating(false);
       setForm({ ...EMPTY });
+      setChosen(null);
       await loadMappings();
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Failed to save');
@@ -151,7 +155,16 @@ export default function MonitorPartnerMappingsPage() {
     }
   }
 
-  const partnerName = (id: string) => partners.find((p) => p.id === id)?.name ?? id;
+  const partnerName = (id: string) => names[id] ?? 'A partner you cannot see';
+  const searchPartners = useCallback(
+    async (typed: string) => {
+      const qs = new URLSearchParams({ spaceId, limit: String(PAGE) });
+      if (typed) qs.set('q', typed);
+      const page = await apiReq<{ partners: Partner[] }>(`/api/partners?${qs.toString()}`);
+      return page.partners;
+    },
+    [spaceId],
+  );
 
   return (
     <div
@@ -336,18 +349,15 @@ export default function MonitorPartnerMappingsPage() {
                 </div>
                 <div>
                   <label style={lbl}>Partner</label>
-                  <select
-                    value={form.partnerId}
-                    onChange={(e) => setForm((f) => ({ ...f, partnerId: e.target.value }))}
-                    style={{ ...inp, appearance: 'auto' }}
-                  >
-                    <option value="">Select a partner…</option>
-                    {partners.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <PartnerSearch
+                    label="Partner"
+                    chosen={chosen}
+                    search={searchPartners}
+                    onChoose={(p) => {
+                      setChosen(p);
+                      setForm((f) => ({ ...f, partnerId: p?.id ?? '' }));
+                    }}
+                  />
                 </div>
               </div>
               {saveError && <p style={{ fontSize: 12, color: '#DC2626', margin: '0 0 12px' }}>{saveError}</p>}
@@ -364,6 +374,7 @@ export default function MonitorPartnerMappingsPage() {
                     setCreating(false);
                     setSaveError('');
                     setForm({ ...EMPTY });
+                    setChosen(null);
                   }}
                   style={btn('secondary')}
                 >
