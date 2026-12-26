@@ -48,7 +48,7 @@ emailRoute.post('/connect', requireConnectorAdmin, zValidator('json', connectSch
   return c.json({ connectionId: connection.id, connection: publicConnection(connection) }, 201);
 });
 
-emailRoute.get('/connections/:id/dns', async (c) => {
+emailRoute.get('/connections/:id/dns', requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -93,7 +93,7 @@ emailRoute.get('/connections/:id/dns', async (c) => {
   });
 });
 
-emailRoute.post('/connections/:id/verify', async (c) => {
+emailRoute.post('/connections/:id/verify', requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

@@ -330,16 +330,21 @@ const adminApprovalSchema = z.object({
   orgName: z.string().min(1).max(200),
 });
 
-teamsRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async (c) => {
-  const { adminEmail, orgName } = c.req.valid('json');
-  const appUrl = webAppUrl('https://app.channelops.io');
-  const teamsAdminUrl = 'https://admin.teams.microsoft.com/policies/app-permission';
+teamsRoute.post(
+  '/admin-approval',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('json', adminApprovalSchema),
+  async (c) => {
+    const { adminEmail, orgName } = c.req.valid('json');
+    const appUrl = webAppUrl('https://app.channelops.io');
+    const teamsAdminUrl = 'https://admin.teams.microsoft.com/policies/app-permission';
 
-  if (!emailConfigured()) {
-    return c.json({ error: 'Email not configured' }, 501);
-  }
+    if (!emailConfigured()) {
+      return c.json({ error: 'Email not configured' }, 501);
+    }
 
-  const body = `Hi,
+    const body = `Hi,
 
 ${orgName} is trying to connect Microsoft Teams to ChannelOps to send partner announcements.
 
@@ -361,16 +366,17 @@ Questions? Reply to this email or visit ${appUrl}/help.
 
 — The ChannelOps team`;
 
-  try {
-    await sendEmail({
-      to: adminEmail,
-      subject: `⚠ Action needed — Approve ChannelOps in Teams Admin Center (${orgName})`,
-      text: body,
-    });
-  } catch (err) {
-    console.error('[Teams admin approval] email failed:', err);
-    return c.json({ error: 'Failed to send approval request email' }, 502);
-  }
+    try {
+      await sendEmail({
+        to: adminEmail,
+        subject: `⚠ Action needed — Approve ChannelOps in Teams Admin Center (${orgName})`,
+        text: body,
+      });
+    } catch (err) {
+      console.error('[Teams admin approval] email failed:', err);
+      return c.json({ error: 'Failed to send approval request email' }, 502);
+    }
 
-  return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
-});
+    return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
+  },
+);
