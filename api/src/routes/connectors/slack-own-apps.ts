@@ -16,9 +16,10 @@ import {
   ownAppBody,
   ownAppInstallUrl,
   ownAppKeys,
+  ownAppSetup,
   saveOwnSlackApp,
 } from '../../services/slack-own-app.js';
-import { handleOwnAppEvent } from '../../services/slack-own-app-events.js';
+import { handleOwnAppEvent, handleOwnAppInteraction } from '../../services/slack-own-app-events.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const slackAppsRoute = new Hono<HonoEnv>();
@@ -29,6 +30,11 @@ const integrations = (query: string) => `${webAppUrl('http://localhost:3000')}/s
 slackAppsRoute.post('/', orgContext, requireConnectorAdmin, zValidator('json', ownAppBody), async (c) => {
   const saved = await saveOwnSlackApp(getDb(), c.get('orgId'), c.req.valid('json'));
   return c.json(saved, 201);
+});
+
+slackAppsRoute.get('/:id/setup', orgContext, requireConnectorAdmin, zValidator('param', idParam), async (c) => {
+  const setup = await ownAppSetup(getDb(), c.get('orgId'), c.req.valid('param').id);
+  return setup ? c.json(setup) : c.json({ error: 'We could not find that Slack app.' }, 404);
 });
 
 slackAppsRoute.get(
@@ -88,4 +94,15 @@ slackAppsRoute.post('/:id/events', zValidator('param', idParam), async (c) => {
     rawBody: await c.req.text(),
   });
   return c.json(result.body, result.status);
+});
+
+// A tap on a button in a message of that app: signed with its own secret, no sign-in. Slack wants an empty 200.
+slackAppsRoute.post('/:id/interactions', zValidator('param', idParam), async (c) => {
+  const result = await handleOwnAppInteraction(getDb(), {
+    connectionId: c.req.valid('param').id,
+    timestamp: c.req.header('x-slack-request-timestamp') ?? '',
+    signature: c.req.header('x-slack-signature') ?? '',
+    rawBody: await c.req.text(),
+  });
+  return result.status === 200 ? c.body(null, 200) : c.json(result.body, result.status);
 });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
 import ShowMore from './ShowMore';
+import SlackSetupCheck from './SlackSetupCheck';
 import { connectors, type SlackPickerChannel } from '../lib/api';
 import { useDebounced } from '../lib/use-debounced';
 import { usePagedList } from '../lib/use-paged-list';
@@ -255,10 +256,10 @@ export default function SlackChannelPicker({
           borderRadius: 16,
           width: '100%',
           maxWidth: 480,
-          maxHeight: '80vh',
+          maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          overflow: 'hidden',
+          overflowY: 'auto',
         }}
       >
         <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid var(--surface-border)' }}>
@@ -267,9 +268,12 @@ export default function SlackChannelPicker({
             Only the channels you select will be imported.
           </p>
           <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 4 }}>
-            Don&apos;t see a private or shared channel? In Slack, open the channel, go to Agents and apps and add
-            ChannelOps, then choose channels again.
+            Slack only shows a private or shared channel that the app is already in. Don&apos;t see one? In Slack, open
+            the channel, choose Integrations, then Add apps, add this app, and choose channels again.
           </p>
+          <div style={{ marginTop: 10 }}>
+            <SlackSetupCheck connectionId={connectionId} />
+          </div>
           {(usable || search !== '') && (
             <input
               type="search"
@@ -289,7 +293,7 @@ export default function SlackChannelPicker({
             />
           )}
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px' }}>
+        <div style={{ flex: 1, minHeight: 200, overflowY: 'auto', padding: '8px 24px' }}>
           <PickerList
             list={list}
             q={q}

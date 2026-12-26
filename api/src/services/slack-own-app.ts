@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import {
   createPlatformConnection,
@@ -8,20 +7,18 @@ import {
   getPlatformConnection,
   refreshPlatformConnection,
 } from '../repositories/platform-connections.js';
+import {
+  OWN_APP_EVENT_INFO,
+  OWN_APP_SCOPE_INFO,
+  OWN_APP_SCOPE_LIST,
+  eventsUrlOf,
+  interactionsUrlOf,
+  missingScopes,
+  ownAppManifest,
+  redirectUrlOf,
+} from './slack-own-app-setup.js';
 
-export const OWN_APP_SCOPES = [
-  'channels:read',
-  'groups:read',
-  'channels:join',
-  'chat:write',
-  'chat:write.public',
-  'chat:write.customize',
-  'users:read',
-  'files:write',
-  'channels:history',
-  'groups:history',
-  'reactions:read',
-].join(',');
+export const OWN_APP_SCOPES = OWN_APP_SCOPE_LIST.join(',');
 
 export const ownAppBody = z.object({
   name: z.string().trim().min(1).max(64),
@@ -34,10 +31,7 @@ export type OwnAppInput = z.infer<typeof ownAppBody>;
 
 type Meta = Record<string, unknown>;
 
-export const redirectUrlOf = (connectionId: string) =>
-  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/callback`;
-export const eventsUrlOf = (connectionId: string) =>
-  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/events`;
+export { redirectUrlOf, eventsUrlOf };
 
 /** Saves a customer's own Slack app. Its keys are encrypted and never returned; it connects once the app is installed. */
 export async function saveOwnSlackApp(
@@ -61,6 +55,7 @@ export async function saveOwnSlackApp(
     connectionId: connection.id,
     redirectUrl: redirectUrlOf(connection.id),
     eventsUrl: eventsUrlOf(connection.id),
+    interactionsUrl: interactionsUrlOf(connection.id),
   };
 }
 
@@ -135,4 +130,28 @@ export async function finishOwnAppInstall(
     meta: { ...asObject(conn.meta), ...installedMeta(data) },
   });
   return true;
+}
+
+/** What the person needs to set the app up in Slack, and what Slack has granted so far. Null when this is not one of the organisation's own apps. */
+export async function ownAppSetup(db: Db, orgId: string, connectionId: string) {
+  const conn = await getPlatformConnection(db, connectionId, orgId);
+  if (!conn || !ownAppKeys(conn.meta)) return null;
+  const meta = asObject(conn.meta);
+  const installed = conn.status === 'active' && typeof meta['token'] === 'string';
+  const granted = Array.isArray(meta['grantedScopes'])
+    ? meta['grantedScopes'].filter((x): x is string => typeof x === 'string')
+    : [];
+  return {
+    connectionId: conn.id,
+    name: conn.name,
+    installed,
+    teamName: installed ? String(meta['teamName'] ?? '') : '',
+    missingScopes: installed ? missingScopes(granted) : [],
+    scopes: OWN_APP_SCOPE_INFO,
+    events: OWN_APP_EVENT_INFO,
+    redirectUrl: redirectUrlOf(conn.id),
+    eventsUrl: eventsUrlOf(conn.id),
+    interactionsUrl: interactionsUrlOf(conn.id),
+    manifest: ownAppManifest(conn.name, conn.id),
+  };
 }

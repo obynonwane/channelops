@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { channelHealth, channels, channelSpaceAssignments, platformConnections } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 import { roleMatrix } from './helpers/role-matrix.js';
 
 vi.stubGlobal(
@@ -33,6 +34,20 @@ async function newConnection(orgId: string, platform: string): Promise<string> {
   const [row] = await getDb()
     .insert(platformConnections)
     .values({ orgId, platform, name: platform, status: 'active', meta: { token: 'x' } })
+    .returning({ id: platformConnections.id });
+  return row?.id ?? '';
+}
+
+async function newOwnSlackApp(orgId: string): Promise<string> {
+  const [row] = await getDb()
+    .insert(platformConnections)
+    .values({
+      orgId,
+      platform: 'slack',
+      name: 'Own app',
+      status: 'pending',
+      meta: { ownApp: true, clientId: 'c', clientSecret: encryptSecret('s'), signingSecret: encryptSecret('s') },
+    })
     .returning({ id: platformConnections.id });
   return row?.id ?? '';
 }
@@ -93,6 +108,10 @@ roleMatrix({
         path: `${base}/connections/${await newConnection(m.owner.orgId, platform)}`,
       }));
     }
+    m.add('GET slack/apps/:id/setup', 'admin', false, async () => ({
+      method: 'GET',
+      path: `/api/connectors/slack/apps/${await newOwnSlackApp(m.owner.orgId)}/setup`,
+    }));
     m.add('POST google-chat/admin-approval', 'admin', false, async () => ({
       method: 'POST',
       path: '/api/connectors/google-chat/admin-approval',

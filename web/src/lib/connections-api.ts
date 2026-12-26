@@ -28,7 +28,12 @@ export type DeletePreview = {
 export type LookChange = { displayName?: string; description?: string; logoUrl?: string };
 
 export type OwnSlackAppInput = { name: string; clientId: string; clientSecret: string; signingSecret: string };
-export type OwnSlackAppSaved = { connectionId: string; redirectUrl: string; eventsUrl: string };
+export type OwnSlackAppSaved = {
+  connectionId: string;
+  redirectUrl: string;
+  eventsUrl: string;
+  interactionsUrl: string;
+};
 
 async function uploadPicture(path: string, file: File): Promise<string> {
   const form = new FormData();

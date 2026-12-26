@@ -54,7 +54,7 @@ describe('Slack picker with a shared channel', () => {
     render(<IntegrationsPage />);
     await screen.findByText('#partners');
     expect(screen.getByText('Shared with another company')).toBeTruthy();
-    expect(screen.getByText(/Don't see a private or shared channel\?/)).toBeTruthy();
+    expect(screen.getByText(/only shows a private or shared channel that the app is already in/)).toBeTruthy();
     const warning = /People from another company can read what you send to shared channels/;
     expect(screen.queryByText(warning)).toBeNull();
     fireEvent.click(screen.getByText('#partners').closest('label')!.querySelector('input')!);

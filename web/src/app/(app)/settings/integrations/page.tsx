@@ -3,6 +3,7 @@
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
 import ActionRow from '@/components/ActionRow';
 import BringBotFlow from '@/components/BringBotFlow';
+import BringSlackAppFlow from '@/components/BringSlackAppFlow';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
@@ -311,6 +312,7 @@ export default function IntegrationsPage() {
     setSlackPickerFailed(false);
     setArrival((a) => ({ ...a, connected: null }));
     refreshConnections();
+    refreshSlackApps();
   }
 
   useEffect(() => {
@@ -712,6 +714,7 @@ export default function IntegrationsPage() {
               <>
                 <SlackInstallHelp spaceId={activeSpaceId} />
                 <SlackOwnAppForm onSaved={refreshSlackApps} />
+                <BringSlackAppFlow onDone={refreshSlackApps} />
               </>
             ),
           }}
