@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-26
@@ -13,11 +13,11 @@ A guided three-step flow. Step one reads the bot and says where its messages go 
 ## Requirements
 1. `POST /api/connectors/telegram/bring/inspect` takes `{ botToken }` and returns the bot's username and name, whether the organisation already has it, and its webhook: `state` (`none`, `here` or `elsewhere`), `host` only (never the path), pending update count and last error. It changes nothing.
 2. `POST /api/connectors/telegram/bring/check` takes `{ botToken, chats }` (1 to 30 items of `chatId` and optional `name`) and returns one result per distinct chat: `ok`, the name (given, else the chat's title from Telegram), and a plain reason when not ok (bot not in the chat, cannot post, used by another company). A bad chat never fails the request.
-3. `POST /api/connectors/telegram/bring/commit` takes the same chats plus `env` (`live`|`test`), an one `audience` for the whole batch (required when `env` is `live`), optional `spaceId`, optional `sendTest`. It checks every chat first. If none can be added it returns 400 and changes nothing. Otherwise it connects the bot (existing `connectCustomBot`), then adds each good chat (existing `addTelegramChannel`) in the chosen Space with its audience, returns 201 and one result per chat.
+3. `POST /api/connectors/telegram/bring/commit` takes the same chats plus `env` (`live`|`test`), an one `audience` for the whole batch (required when `env` is `live`), optional `spaceId`, optional `testText` (1 to 300 characters). It checks every chat first. If none can be added it returns 400 and changes nothing. Otherwise it connects the bot (existing `connectCustomBot`), then adds each good chat (existing `addTelegramChannel`) in the chosen Space with its audience, returns 201 and one result per chat.
 4. A live batch with no audience is refused with 400 "Choose an audience for these channels." before anything changes; a test batch needs none (ADR 0032). There is no per-channel audience.
-5. When `sendTest` is true, each added channel gets one short test message; a failed test message does not undo the add.
+5. When `testText` is given, each added channel gets that text as one message from the bot; a failed test message does not undo the add and is reported as "added, test message not sent". Without `testText` nothing is sent.
 6. All three routes need Org Owner or Org Admin; Space Admins and members get the usual 403 message. No response, log line or error contains the token.
-7. Web: "Move a bot you already use here" in the Telegram card's "Other ways to add" opens the flow. Step one shows the bot and the webhook state in plain words; when the state is `elsewhere` the person must tick a confirmation before going on. Step two takes the pasted list (one chat ID per line, optional name after a comma) and one audience for the batch, and shows one line of result per chat. Step three shows what will happen and a Confirm button, then the per-channel outcome.
+7. Web: "Move a bot you already use here" in the Telegram card's "Other ways to add" opens the flow. Step one shows the bot and the webhook state in plain words; when the state is `elsewhere` the person must tick a confirmation before going on. Step two takes the pasted list (one chat ID per line, optional name after a comma) and one audience for the batch, and shows one line of result per chat. Step three shows what will happen, an unticked "Send a test message" box that opens a text box prefilled with "Test message, please ignore.", and a Confirm button, then the per-channel outcome.
 8. Existing routes `connect-custom-bot` and `channels` behave as before.
 
 ## Design
@@ -59,7 +59,7 @@ Proven by `connector-access-rules.test.ts` (refused for no role and Space Admin,
 
 ## Open questions resolved
 - One audience or per line? -> one for the whole batch.
-- Test message? -> optional, off by default.
+- Test message? -> optional, off by default, with an editable text prefilled "Test message, please ignore."
 - Batch size? -> 30.
 - Confirmation when delivered elsewhere? -> yes, a tick box.
 

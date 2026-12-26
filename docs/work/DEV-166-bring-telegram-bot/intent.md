@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-26
 branch: feat/dev-166-bring-telegram-bot
@@ -19,7 +19,7 @@ An Org Owner or Org Admin can move a working bot into ChannelOps in one guided f
 1. Paste the token and see the bot's name and where its messages are delivered today, with a plain warning that connecting moves them here.
 2. Paste a list of chat IDs (one per line, with an optional name) and choose one audience for the whole batch.
 3. See, per channel, whether the bot can post there, before anything changes. A bad channel does not block the others.
-4. Confirm. Only then is the bot connected and the good channels added, with an optional test message to each.
+4. Confirm. Only then is the bot connected and the good channels added, with an optional test message to each, in text the person can edit.
 
 ## Affected users and systems
 - Users: Org Owners and Org Admins of a team moving an existing bot. Partners see no change.
@@ -34,7 +34,7 @@ An Org Owner or Org Admin can move a working bot into ChannelOps in one guided f
 
 ## Open questions
 - [x] One audience for the whole batch, a different one per line, or both? Owner: owner. **One for the whole batch.**
-- [x] Is a test message to every added channel wanted? Owner: owner. **Optional, off by default.**
+- [x] Is a test message to every added channel wanted? Owner: owner. **Optional, off by default, and the person can edit the text.**
 - [x] How many channels per batch? Owner: owner. **30 at a time.**
 - [x] What must the person confirm when the bot's messages are delivered elsewhere today? Owner: owner. **A tick box before going on.**
 
