@@ -171,6 +171,11 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
               Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
               things too. Then go straight to step 6.
             </p>
+            <p style={muted}>
+              In your app at api.slack.com/apps, open App Manifest in the left menu. Select everything in the box,
+              delete it and paste the manifest below. Choose Save Changes. If Slack asks about the changes, confirm
+              them. The permissions, events and the three addresses are then set, so skip to step 6.
+            </p>
             <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
           </div>
         </details>
