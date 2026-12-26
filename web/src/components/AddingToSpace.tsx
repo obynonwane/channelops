@@ -1,9 +1,17 @@
 'use client';
 
-import { useId } from 'react';
+import { useEffect, useId, useSyncExternalStore } from 'react';
 import { useSpace } from '../contexts/SpaceContext';
 import { useOrgRole } from '../lib/use-can-run-space';
 import { canRunSpace } from '../lib/space-permissions';
+import { addingSpaceChoice, onAddingSpaceChange, setAddingSpace } from '../lib/recent-spaces';
+
+/** The Space a channel is added to: the one chosen in the form, else the active one. */
+export function useAddingSpaceId(): string | null {
+  const { activeSpaceId } = useSpace();
+  const chosen = useSyncExternalStore(onAddingSpaceChange, addingSpaceChoice, () => undefined);
+  return chosen ?? activeSpaceId;
+}
 
 type Option = { id: string; name: string };
 
@@ -59,19 +67,20 @@ function SpacePicker({ choices, value, onPick }: { choices: Option[]; value: str
 
 /** Says which Space a new channel is added to, and lets the person pick another Space they can add channels to. */
 export default function AddingToSpace() {
-  const { spacesLoaded, activeSpaceId, activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
+  const { spacesLoaded, joinedSpaces, activeSpaceId, activeSpace } = useSpace();
+  const addingTo = useAddingSpaceId();
   const orgRole = useOrgRole();
+  useEffect(() => () => setAddingSpace(undefined), []);
   if (!spacesLoaded) return null;
   const roleKnown = orgRole !== undefined;
   const choices = roleKnown ? joinedSpaces.filter((s) => canRunSpace(orgRole, s.myRole)) : [];
-  const usable = choices.some((s) => s.id === activeSpaceId);
+  const usable = choices.some((s) => s.id === addingTo);
   const showPicker = choices.length > 1 || (choices.length === 1 && !usable);
+  const target = joinedSpaces.find((s) => s.id === addingTo) ?? (addingTo === activeSpaceId ? activeSpace : null);
   return (
     <div className="text-sm text-slate-600 space-y-1">
-      <Notice active={activeSpace} roleKnown={roleKnown} usable={usable} choices={choices} />
-      {showPicker && (
-        <SpacePicker choices={choices} value={usable ? (activeSpaceId ?? '') : ''} onPick={setActiveSpaceId} />
-      )}
+      <Notice active={target} roleKnown={roleKnown} usable={usable} choices={choices} />
+      {showPicker && <SpacePicker choices={choices} value={usable ? (addingTo ?? '') : ''} onPick={setAddingSpace} />}
     </div>
   );
 }

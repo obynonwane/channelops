@@ -65,7 +65,27 @@ export function startingSpace(spaces: { id: string }[], activeId: string | undef
   return (spaces.find((s) => s.id === activeId) ?? spaces[0])?.id ?? '';
 }
 
+let addingTo: string | undefined;
+const addingListeners = new Set<() => void>();
+
+/** The Space chosen inside an open add form; it lasts until the form closes and never changes the active Space. */
+export function setAddingSpace(id: string | undefined): void {
+  addingTo = id;
+  addingListeners.forEach((listener) => listener());
+}
+
+export function addingSpaceChoice(): string | undefined {
+  return addingTo;
+}
+
+export function onAddingSpaceChange(listener: () => void): () => void {
+  addingListeners.add(listener);
+  return () => addingListeners.delete(listener);
+}
+
+/** The Space a request is for: the one it names, else the one chosen in an open add form, else the active one. */
 export function inActiveSpace<T extends object>(body: T): T & { spaceId?: string } {
-  const spaceId = activeSpaceId();
+  const named = (body as { spaceId?: string }).spaceId;
+  const spaceId = named ?? addingTo ?? activeSpaceId();
   return spaceId ? { ...body, spaceId } : body;
 }
