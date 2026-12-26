@@ -29,14 +29,6 @@ export function rememberActiveSpace(id: string) {
   recordRecentSpace(id);
 }
 
-export function forgetActiveSpace() {
-  try {
-    localStorage.removeItem(ACTIVE_SPACE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
 export function recentFirst<T extends { id: string }>(spaces: T[]): T[] {
   const order = read();
   const rank = (id: string) => {
@@ -51,8 +43,16 @@ export function matchesSpace(space: { name: string; description?: string | null 
   return !q || space.name.toLowerCase().includes(q) || (space.description ?? '').toLowerCase().includes(q);
 }
 
+let neverChecked = false;
+
+/** The very first list of Spaces failed, so the remembered Space was never checked against the person's Spaces. */
+export function setActiveSpaceChecked(checked: boolean) {
+  neverChecked = !checked;
+}
+
 /** The Space the person is working in, which an add-channel or audience request is made for. */
 export function activeSpaceId(): string | undefined {
+  if (neverChecked) return undefined;
   try {
     return localStorage.getItem(ACTIVE_SPACE_KEY) ?? undefined;
   } catch {
