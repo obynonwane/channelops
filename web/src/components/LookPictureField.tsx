@@ -31,7 +31,7 @@ export default function LookPictureField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [broken, setBroken] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [addressOpen, setAddressOpen] = useState(Boolean(value) || !upload);
 
   async function chosen(file: File | undefined) {
     if (input.current) input.current.value = '';
@@ -128,7 +128,7 @@ export default function LookPictureField({
           {error}
         </p>
       )}
-      {typing ? (
+      {addressOpen || broken ? (
         <label className="block">
           <span style={muted}>{addressLabel}</span>
           <input
@@ -146,7 +146,7 @@ export default function LookPictureField({
           type="button"
           className="underline underline-offset-2 text-sm"
           style={muted}
-          onClick={() => setTyping(true)}
+          onClick={() => setAddressOpen(true)}
         >
           Or paste a picture address
         </button>

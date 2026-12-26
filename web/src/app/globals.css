@@ -9,6 +9,7 @@
 :root {
   /* Brand */
   --color-brand: #c84000;
+  --focus-ring: 0 0 0 3px rgba(200, 64, 0, 0.1);
   --color-brand-hover: #a33500;
   --color-brand-light: #fef0e6;
   --color-brand-border: #f9c4a0;
@@ -354,7 +355,7 @@ h3 {
 .field:focus-visible {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(200, 64, 0, 0.1);
+  box-shadow: var(--focus-ring);
 }
 select.field {
   appearance: none;
