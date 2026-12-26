@@ -25,7 +25,7 @@ export default function SlackSetupCheck({ connectionId }: { connectionId: string
   const plain = new Map(setup.scopes.map((s) => [s.name, s.plain]));
 
   return (
-    <div className="rounded-lg p-3 text-sm space-y-2" role="status" style={{ border: '1px solid var(--color-border)' }}>
+    <div className="text-xs space-y-1" role="status">
       <p>
         <strong>{setup.name}</strong> is installed in <strong>{setup.teamName}</strong>.
       </p>

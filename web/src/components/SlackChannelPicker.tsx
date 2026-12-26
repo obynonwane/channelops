@@ -266,10 +266,10 @@ export default function SlackChannelPicker({
           borderRadius: 16,
           width: '100%',
           maxWidth: 480,
-          maxHeight: '80vh',
+          maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          overflow: 'hidden',
+          overflowY: 'auto',
         }}
       >
         <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid var(--surface-border)' }}>
@@ -303,7 +303,7 @@ export default function SlackChannelPicker({
             />
           )}
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px' }}>
+        <div style={{ flex: 1, minHeight: 200, overflowY: 'auto', padding: '8px 24px' }}>
           <PickerList
             list={list}
             q={q}
