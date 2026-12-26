@@ -89,10 +89,43 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
   );
 }
 
-function List({ how, items }: { how: string; items: Described[] }) {
+function Path({ steps }: { steps: string[] }) {
   return (
-    <div className="text-sm">
-      <p style={muted}>{how}</p>
+    <ol aria-label="Where to click" className="flex flex-wrap items-center gap-1.5 text-xs">
+      {steps.map((label, i) => (
+        <li key={label} className="flex items-center gap-1.5">
+          {i > 0 && (
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={muted}
+            >
+              <path d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+          )}
+          <span
+            className="rounded-md px-2 py-1 font-medium"
+            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+          >
+            {label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function List({ path, items }: { path: string[]; items: Described[] }) {
+  return (
+    <div className="text-sm space-y-2">
+      <Path steps={path} />
       <ul className="mt-2 flex flex-wrap gap-2">
         {items.map((i) => (
           <li
@@ -108,12 +141,10 @@ function List({ how, items }: { how: string; items: Described[] }) {
   );
 }
 
-function Address({ how, label, value }: { how: string; label: string; value: string }) {
+function Address({ path, label, value }: { path: string[]; label: string; value: string }) {
   return (
-    <div className="space-y-1">
-      <p className="text-sm" style={muted}>
-        {how}
-      </p>
+    <div className="space-y-2">
+      <Path steps={path} />
       <CopyField label={label} value={value} />
     </div>
   );
@@ -171,10 +202,17 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
               Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
               things too.
             </p>
+            <Path
+              steps={[
+                'Your app at api.slack.com/apps',
+                'App Manifest',
+                'Select all and delete',
+                'Paste ours',
+                'Save Changes',
+              ]}
+            />
             <p style={muted}>
-              In your app at api.slack.com/apps, open App Manifest in the left menu. Select everything in the box,
-              delete it and paste the manifest below. Choose Save Changes. If Slack asks about the changes, confirm
-              them. The permissions, events and the three addresses are then set, so skip to step 6.
+              If Slack asks about the changes, confirm them. Everything is then set, so skip to step 6.
             </p>
             <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
           </div>
@@ -182,13 +220,19 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
       </StepCard>
       <StepCard n={3} title="Add the permissions">
         <List
-          how="In your app at api.slack.com/apps, open OAuth & Permissions and scroll to Bot Token Scopes. Choose Add an OAuth Scope and pick each one you do not have."
+          path={['Your app at api.slack.com/apps', 'OAuth & Permissions', 'Bot Token Scopes', 'Add an OAuth Scope']}
           items={setup.scopes}
         />
       </StepCard>
       <StepCard n={4} title="Subscribe to events">
         <List
-          how="Open Event Subscriptions, turn Enable Events on, then open Subscribe to bot events. Choose Add Bot User Event and pick each one you do not have. Save Changes."
+          path={[
+            'Event Subscriptions',
+            'Turn Enable Events on',
+            'Subscribe to bot events',
+            'Add Bot User Event',
+            'Save Changes',
+          ]}
           items={setup.events}
         />
       </StepCard>
@@ -197,17 +241,17 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
           Slack keeps one Events address and one Interactivity address per app, so those two now point here.
         </p>
         <Address
-          how="In OAuth & Permissions, find Redirect URLs, choose Add New Redirect URL, paste this and choose Save URLs."
+          path={['OAuth & Permissions', 'Redirect URLs', 'Add New Redirect URL', 'Paste, then Save URLs']}
           label="Redirect URL"
           value={setup.redirectUrl}
         />
         <Address
-          how="In Event Subscriptions, paste this in the Request URL box. Slack shows Verified when it works."
+          path={['Event Subscriptions', 'Request URL box', 'Paste (Slack shows Verified)']}
           label="Events Request URL"
           value={setup.eventsUrl}
         />
         <Address
-          how="Open Interactivity & Shortcuts, turn Interactivity on, paste this in the Request URL box and choose Save Changes."
+          path={['Interactivity & Shortcuts', 'Turn Interactivity on', 'Request URL box', 'Paste, then Save Changes']}
           label="Interactivity Request URL"
           value={setup.interactionsUrl}
         />

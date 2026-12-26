@@ -85,6 +85,10 @@ describe('BringSlackAppFlow', () => {
       signingSecret: 'ss',
     });
     expect(screen.queryByText('Post your announcements')).toBeNull();
+    const paths = screen.getAllByRole('list', { name: 'Where to click' });
+    expect(paths.length).toBe(6);
+    expect(paths[1]?.textContent).toContain('Event Subscriptions');
+    expect(paths[1]?.textContent).toContain('Add Bot User Event');
     expect(screen.getByText('message.channels')).toBeTruthy();
     expect((screen.getByLabelText('Redirect URL') as HTMLInputElement).value).toBe('https://api.test/cb');
     expect((screen.getByLabelText('Events Request URL') as HTMLInputElement).value).toBe('https://api.test/events');
