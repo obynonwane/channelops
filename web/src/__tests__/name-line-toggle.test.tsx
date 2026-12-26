@@ -47,6 +47,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the name line setting on the look form', () => {
+  it('after the shared bot switch is changed the list is read again, so reopening shows the saved value', async () => {
+    api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot({ shared: true })] : []));
+    api.setNameLine.mockResolvedValue({ ok: true });
+    render(<BotsAndApps />);
+    await openLook();
+    const before = api.listAll.mock.calls.length;
+    fireEvent.click(await screen.findByRole('switch', { name: /Show our name/ }));
+    await waitFor(() => expect(api.setNameLine).toHaveBeenCalled());
+    await waitFor(() => expect(api.listAll.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it("a customer's own Telegram bot has no Look in a Space, because no name reaches its messages", async () => {
+    api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot()] : []));
+    render(<BotsAndApps />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[0]!);
+    await screen.findByRole('menuitem', { name: 'Name and picture' });
+    expect(screen.queryByRole('menuitem', { name: 'Look in a Space' })).toBeNull();
+  });
+
   it('the shared bot has a switch, on by default, that saves when changed', async () => {
     api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot({ shared: true })] : []));
     api.setNameLine.mockResolvedValue({ ok: true });
@@ -64,7 +83,8 @@ describe('the name line setting on the look form', () => {
     api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot()] : []));
     render(<BotsAndApps />);
     await openLook();
-    await screen.findByLabelText(/Name partners see/);
+    await screen.findByLabelText(/Name in your list/);
+    expect(screen.queryByLabelText(/Name partners see/)).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByText(/Telegram shows this bot's own name above every message/)).toBeTruthy();
   });
