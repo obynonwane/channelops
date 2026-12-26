@@ -123,7 +123,7 @@ describe('the look forms', () => {
     render(<BotsAndApps />);
     fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[0]!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Name and picture' }));
-    await screen.findByLabelText(/Name partners see/);
+    await screen.findByLabelText(/Name in your list/);
     expect(screen.queryByRole('button', { name: 'Upload a picture' })).toBeNull();
     expect(screen.queryByLabelText('Picture address (https)')).toBeNull();
   });
