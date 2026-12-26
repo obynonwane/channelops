@@ -15,7 +15,6 @@ const chats = z
     z.object({
       chatId: z.string().trim().min(1).max(40),
       name: z.string().trim().max(100).optional(),
-      audience: z.string().trim().max(60).optional(),
     }),
   )
   .min(1, 'Add at least one chat ID.')
@@ -44,7 +43,7 @@ telegramBringRoute.post(
       env: z.enum(['live', 'test']).default('live'),
       audience: z.string().trim().max(60).optional(),
       spaceId: z.string().uuid().optional(),
-      sendTest: z.boolean().optional(),
+      testText: z.string().trim().min(1).max(300).optional(),
     }),
   ),
   async (c) => {

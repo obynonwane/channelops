@@ -8,8 +8,8 @@ import { resolveAddRequest } from './audiences.js';
 import { checkBotCanPost } from './telegram-chat-check.js';
 import { addTelegramChannel, connectCustomBot, telegramApi } from './telegram-connector.js';
 
-export type BringChat = { chatId: string; name?: string | undefined; audience?: string | undefined };
-export type ChatResult = { chatId: string; ok: boolean; name: string; reason?: string };
+export type BringChat = { chatId: string; name?: string | undefined };
+export type ChatResult = { chatId: string; ok: boolean; name: string; reason?: string; note?: string };
 export type WebhookState = 'none' | 'here' | 'elsewhere';
 
 export type InspectResult =
@@ -24,7 +24,8 @@ export type InspectResult =
 
 const BAD_TOKEN = 'Telegram did not accept that token. Copy it again from BotFather.';
 const TAKEN = 'Another company already uses this chat.';
-const NEEDS_AUDIENCE = 'Choose an audience for this channel.';
+const NEEDS_AUDIENCE = 'Choose an audience for these channels.';
+const TEST_NOT_SENT = 'Added, but the test message was not sent.';
 const ASK_AT_ONCE = 5;
 
 function hostOf(url: string): string | null {
@@ -99,7 +100,7 @@ export type BringInput = {
   chats: BringChat[];
   audience?: string | undefined;
   spaceId?: string | undefined;
-  sendTest?: boolean | undefined;
+  testText?: string | undefined;
 };
 export type BringResult =
   | { ok: true; connectionId: string; botUsername: string; results: ChatResult[] }
@@ -108,12 +109,10 @@ export type BringResult =
 type AddOne = { db: Db; caller: Caller; connectionId: string; input: BringInput; line: BringChat; checked: ChatResult };
 
 const fail = (checked: ChatResult, reason: string): ChatResult => ({ ...checked, ok: false, reason });
-const audiencesOf = (input: BringInput, line: BringChat): string[] =>
-  [line.audience?.trim() || input.audience?.trim()].filter((a): a is string => Boolean(a));
+const audiencesOf = (input: BringInput): string[] => (input.audience?.trim() ? [input.audience.trim()] : []);
 
 async function addOne({ db, caller, connectionId, input, line, checked }: AddOne): Promise<ChatResult> {
-  const audiences = audiencesOf(input, line);
-  if (input.env === 'live' && audiences.length === 0) return fail(checked, NEEDS_AUDIENCE);
+  const audiences = audiencesOf(input);
   try {
     const add = await resolveAddRequest(db, caller, { spaceId: input.spaceId, audiences });
     if (!add.ok) return fail(checked, add.error);
@@ -125,20 +124,23 @@ async function addOne({ db, caller, connectionId, input, line, checked }: AddOne
       connectionId,
       ...placement,
     });
-    if (input.sendTest) await sendTest(input.token, line.chatId);
+    if (input.testText && !(await sendTest(input.token, line.chatId, input.testText))) {
+      return { ...checked, note: TEST_NOT_SENT };
+    }
     return checked;
   } catch (err) {
     return fail(checked, err instanceof Error ? err.message : 'We could not add this channel.');
   }
 }
 
-async function sendTest(token: string, chatId: string): Promise<void> {
-  const text = 'This channel is now connected to ChannelOps. This is a test message.';
-  await telegramApi('sendMessage', { chat_id: chatId, text }, token).catch(() => undefined);
+async function sendTest(token: string, chatId: string, text: string): Promise<boolean> {
+  const sent = await telegramApi('sendMessage', { chat_id: chatId, text }, token).catch(() => null);
+  return Boolean(sent?.['ok']);
 }
 
 /** Checks every chat first. Only when at least one can be added is the bot connected, then each good chat is added. */
 export async function bringBot(db: Db, caller: Caller, input: BringInput): Promise<BringResult> {
+  if (input.env === 'live' && audiencesOf(input).length === 0) return { ok: false, status: 400, error: NEEDS_AUDIENCE };
   const lines = distinct(input.chats);
   const checked = await checkChats(caller.orgId, input.token, lines);
   if (!checked.some((r) => r.ok)) {
