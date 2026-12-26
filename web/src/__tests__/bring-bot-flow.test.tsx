@@ -260,6 +260,7 @@ describe('BringBotFlow step 3: confirm', () => {
     press('Move this bot here');
     await screen.findByText(/test message was not sent/);
     expect(screen.getByText(/Another company already uses this chat/)).toBeTruthy();
+    expect(screen.getByText('Validators chat').parentElement?.textContent).toContain('Validators chat · Added');
     press('Done');
     expect(onDone).toHaveBeenCalled();
   });
