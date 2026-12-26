@@ -514,9 +514,7 @@ export const auditLog = pgTable(
       .notNull()
       .references(() => orgs.id),
     spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }), // null for org-level actions
-    actorId: uuid('actor_id')
-      .notNull()
-      .references(() => users.id),
+    actorId: uuid('actor_id').references(() => users.id), // null when the ChannelOps team acted
     action: text('action').notNull(), // 'announcement.sent' | 'member.invited' | etc.
     targetType: text('target_type'), // 'announcement' | 'member' | 'space' | 'channel' | etc.
     targetId: text('target_id'),

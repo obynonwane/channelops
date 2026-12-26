@@ -11,6 +11,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { getUserContact } from '../repositories/users.js';
 import { appendAdminAudit } from '../repositories/admin/admin-accounts.js';
 import { createPlatformConnection, deletePlatformConnection } from '../repositories/platform-connections.js';
+import { logActivity } from './activity.js';
 import { sendEmail } from './mailer.js';
 import { saveOwnSlackApp } from './slack-own-app.js';
 import { customBotMeta, newWebhookSecret, registerCustomBotWebhook } from './telegram-connector.js';
@@ -156,7 +157,19 @@ export async function rejectRequest(db: Db, request: Request, adminNotes: string
     'Please contact support if you have questions.',
   ]);
   await audit(db, actor, request, 'managed_request.reject', {});
+  await showInCustomerLog(db, request, 'managed_request.rejected', { reason: adminNotes });
   return true;
+}
+
+async function showInCustomerLog(db: Db, request: Request, action: string, extra: Record<string, unknown>) {
+  await logActivity(db, {
+    orgId: request.orgId,
+    actorId: null,
+    action,
+    targetType: 'managed_bot_request',
+    targetId: request.id,
+    metadata: { platform: request.platform, name: request.botDisplayName, ...extra },
+  });
 }
 
 export type StaffActor = { email: string | undefined; role: 'admin' | 'superadmin' };
@@ -191,7 +204,10 @@ export async function fulfilRequest(db: Db, request: Request, input: FulfilInput
           { clientId: input.clientId, clientSecret: input.clientSecret, signingSecret: input.signingSecret },
           input.adminNotes,
         );
-  if (outcome.ok) await audit(db, actor, request, 'managed_request.fulfil', { connectionId: outcome.connectionId });
+  if (outcome.ok) {
+    await audit(db, actor, request, 'managed_request.fulfil', { connectionId: outcome.connectionId });
+    await showInCustomerLog(db, request, 'managed_request.fulfilled', {});
+  }
   return outcome;
 }
 

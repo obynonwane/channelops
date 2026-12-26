@@ -5,7 +5,7 @@ export async function logActivity(
   db: Db,
   params: {
     orgId: string;
-    actorId: string;
+    actorId: string | null;
     action: string;
     spaceId?: string | null | undefined;
     targetType?: string | null | undefined;
