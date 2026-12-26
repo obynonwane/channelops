@@ -1,0 +1,160 @@
+'use client';
+
+import { useState } from 'react';
+import CopyField from './CopyField';
+import { useSpace } from '../contexts/SpaceContext';
+import { connectionsApi, slackAppInstallUrl } from '../lib/connections-api';
+import { bringSlackAppApi, type Described, type SlackAppSetup } from '../lib/bring-slack-app-api';
+
+const muted = { color: 'var(--color-text-secondary)' } as const;
+
+const FIELDS = [
+  { key: 'name', label: 'Name for this app here', type: 'text', max: 64 },
+  { key: 'clientId', label: 'Client ID', type: 'text', max: 100 },
+  { key: 'clientSecret', label: 'Client Secret', type: 'password', max: 200 },
+  { key: 'signingSecret', label: 'Signing Secret', type: 'password', max: 200 },
+] as const;
+
+type Values = Record<(typeof FIELDS)[number]['key'], string>;
+const EMPTY: Values = { name: '', clientId: '', clientSecret: '', signingSecret: '' };
+
+export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }) {
+  const [values, setValues] = useState<Values>(EMPTY);
+  const [understood, setUnderstood] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const complete = FIELDS.every((f) => values[f.key].trim() !== '') && understood;
+
+  async function save() {
+    if (busy || !complete) return;
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await connectionsApi.addSlackApp(values);
+      onSaved(await bringSlackAppApi.slackAppSetup(saved.connectionId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm" style={muted}>
+        Open your app at api.slack.com/apps, go to Basic Information and copy its keys here. Nothing changes in Slack
+        until you finish the next step.
+      </p>
+      {FIELDS.map((f) => (
+        <label key={f.key} className="block text-sm">
+          <span style={muted}>{f.label}</span>
+          <input
+            className="field"
+            type={f.type}
+            value={values[f.key]}
+            maxLength={f.max}
+            autoComplete={f.type === 'password' ? 'new-password' : 'off'}
+            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+          />
+        </label>
+      ))}
+      <div
+        className="rounded-lg p-3 text-sm space-y-2"
+        style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)' }}
+      >
+        <p>
+          In the next step you point your app&apos;s Events and Interactivity addresses at ChannelOps. From then on,
+          replies, removal events and button taps from this app go to ChannelOps only. A system that uses the same app
+          today stops receiving them.
+        </p>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+          <span>I understand, and the old system does not need these.</span>
+        </label>
+      </div>
+      {error && (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={save}
+        disabled={!complete || busy}
+        className="primary-btn px-3 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+      >
+        Save and continue
+      </button>
+    </div>
+  );
+}
+
+function List({ title, items }: { title: string; items: Described[] }) {
+  return (
+    <div className="text-sm">
+      <p className="font-medium">{title}</p>
+      <ul className="mt-1 space-y-1">
+        {items.map((i) => (
+          <li key={i.name} className="flex gap-2">
+            <code className="shrink-0">{i.name}</code>
+            <span style={muted}>{i.plain}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Manifest({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <div className="text-sm space-y-1">
+      <label htmlFor="slack-app-manifest" style={muted}>
+        App manifest
+      </label>
+      <textarea
+        id="slack-app-manifest"
+        className="field font-mono text-xs"
+        rows={6}
+        readOnly
+        value={value}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <button type="button" onClick={copy} className="text-sm underline" style={muted}>
+        {copied ? 'Copied' : 'Copy the manifest'}
+      </button>
+    </div>
+  );
+}
+
+export function StepSetup({ setup }: { setup: SlackAppSetup }) {
+  const { activeSpaceId } = useSpace();
+  return (
+    <div className="space-y-4">
+      <p className="text-sm" style={muted}>
+        Quickest: in Slack, open your app, choose App Manifest, replace what is there with the manifest below and save.
+        Or set each item by hand from the lists.
+      </p>
+      <Manifest value={setup.manifest} />
+      <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
+      <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
+      <CopyField label="Redirect URL" value={setup.redirectUrl} />
+      <CopyField label="Events Request URL" value={setup.eventsUrl} />
+      <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
+      <a
+        className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
+        href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
+      >
+        Install in Slack
+      </a>
+    </div>
+  );
+}

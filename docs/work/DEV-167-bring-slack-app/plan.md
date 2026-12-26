@@ -53,3 +53,5 @@ One pull request. It is not split because the new button address and the flow th
 - Manual, in the browser with the owner's Slack app: the warning and tick, copy buttons, install, a deliberately missing permission is named, a private channel shows "Invite the app first", a button tap from a message reaches ChannelOps, and the confirm step names the app. Whether reinstalling keeps the same bot token is tried once and written in the Deviations log.
 
 ## Deviations log
+
+- Install leaves the page (Slack's install is a full-page redirect), so steps 3 and 4 are not one in-page flow. `BringSlackAppFlow` holds steps 1 to 3 and ends at the Install button. On return the integrations page already opens the channel picker, so step 4 is that picker: it now carries `SlackSetupCheck` (names the app and workspace, lists any missing permission with "Install again") and shows "Invite the app first" for private channels the app is not in. One audience for the batch, Live or Test and the result per channel are the picker's existing behaviour; the separate confirm step that names the app is replaced by the check at the top of the picker.

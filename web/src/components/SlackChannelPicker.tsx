@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
 import ShowMore from './ShowMore';
+import SlackSetupCheck from './SlackSetupCheck';
 import { connectors, type SlackPickerChannel } from '../lib/api';
 import { useDebounced } from '../lib/use-debounced';
 import { usePagedList } from '../lib/use-paged-list';
@@ -30,6 +31,7 @@ function PickerRow({
   on: boolean;
   onToggle: (on: boolean) => void;
 }) {
+  const needsInvite = channel.is_private && !channel.is_member && !channel.added;
   return (
     <label
       style={{
@@ -37,14 +39,23 @@ function PickerRow({
         alignItems: 'center',
         gap: 10,
         padding: '8px 0',
-        cursor: 'pointer',
+        cursor: needsInvite ? 'default' : 'pointer',
+        opacity: needsInvite ? 0.7 : 1,
         borderBottom: '1px solid var(--color-border)',
       }}
     >
-      <input type="checkbox" checked={on} disabled={channel.added} onChange={(e) => onToggle(e.target.checked)} />
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={channel.added || needsInvite}
+        onChange={(e) => onToggle(e.target.checked)}
+      />
       <span style={{ fontSize: 13, flex: 1 }}>#{channel.name}</span>
       {channel.added && <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>Already added</span>}
       {channel.is_private && <span style={{ fontSize: 11, color: '#94A3B8' }}>private</span>}
+      {needsInvite && (
+        <span style={{ fontSize: 11, color: '#B45309' }}>Invite the app first: type /invite in that channel</span>
+      )}
       {channel.is_ext_shared && (
         <span
           style={{
@@ -270,6 +281,9 @@ export default function SlackChannelPicker({
             Don&apos;t see a private or shared channel? In Slack, open the channel, go to Agents and apps and add
             ChannelOps, then choose channels again.
           </p>
+          <div style={{ marginTop: 10 }}>
+            <SlackSetupCheck connectionId={connectionId} />
+          </div>
           {(usable || search !== '') && (
             <input
               type="search"

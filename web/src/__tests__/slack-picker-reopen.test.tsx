@@ -14,6 +14,8 @@ vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: n
 const slackChannels = [
   { id: 'C1', name: 'general', is_member: true, is_private: false, is_ext_shared: false, added: true },
   { id: 'C2', name: 'random', is_member: true, is_private: false, is_ext_shared: false, added: false },
+  { id: 'G1', name: 'board', is_member: false, is_private: true, is_ext_shared: false, added: false },
+  { id: 'G2', name: 'ops', is_member: true, is_private: true, is_ext_shared: false, added: false },
 ];
 
 vi.stubGlobal(
@@ -37,5 +39,16 @@ describe('Slack connect, second time', () => {
     expect(general?.checked).toBe(true);
     expect(random?.checked).toBe(false);
     expect(screen.getByText('Import 0 channels')).toBeTruthy();
+  });
+
+  it('asks for the app to be invited first to a private channel it is not in', async () => {
+    render(<IntegrationsPage />);
+    await waitFor(() => expect(screen.getByText('#board')).toBeTruthy());
+    const row = screen.getByText('#board').closest('label') as HTMLElement;
+    expect((row.querySelector('input') as HTMLInputElement).disabled).toBe(true);
+    expect(row.textContent).toContain('Invite the app first');
+    const ops = screen.getByText('#ops').closest('label') as HTMLElement;
+    expect((ops.querySelector('input') as HTMLInputElement).disabled).toBe(false);
+    expect(ops.textContent).not.toContain('Invite the app first');
   });
 });
