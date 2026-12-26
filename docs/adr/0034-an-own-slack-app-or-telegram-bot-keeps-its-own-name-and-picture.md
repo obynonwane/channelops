@@ -1,0 +1,22 @@
+# 0034. An own Slack app or Telegram bot keeps its own name and picture unless a look is set on purpose
+
+- Status: Accepted
+- Date: 2026-12-26
+- Issue: #684
+
+## Context
+ADR 0033 point 3 gives the look partners see as the first of the Space's row, the connection's default row, and the organisation's branding. For the shared ChannelOps bot and Slack app the organisation's branding is the only identity the sender can carry, so it stays the last fallback. A customer who connects their own Slack app or their own Telegram bot already has a name and a picture where they made it. Falling back to the organisation's branding there overrides them: Slack gets `username` and `icon_url`, and Telegram gets the organisation name as a heading line.
+
+## Decision
+1. For a connection that is the customer's own, the organisation's branding is not a fallback. Own means a Slack connection with `meta.ownApp` true, or a Telegram connection with its own token and `sharedBot` not true.
+2. The look then comes from the Space's row or the connection's default row if either has one; with neither, nothing is sent, so Slack and Telegram show the app's or bot's own name and picture.
+3. The shared bot and shared app keep the full cascade of ADR 0033 point 3.
+4. On a channel shared with another company the organisation name is still sent, so the message says who it is from.
+5. A Slack connection made with a pasted token, not an own app, keeps the organisation's look until the owner decides otherwise.
+
+## Alternatives considered
+- **Make the organisation's look always apply and let customers clear it.** Customers would have to know to do so for every bot, and the default would misrepresent a bot they named themselves.
+- **Copy the app's name and picture into the connection's look when it is connected.** Goes stale when they change it in Slack or BotFather.
+
+## Consequences
+`orgLookFor` and `sharedAwareLook` (`worker/src/lib/own-identity.ts`) decide the fallback for announcements, reminders and the older announcement path. The look form says which identity applies when its fields are empty. Existing own apps and bots with no look set stop carrying the organisation's name on their next send.

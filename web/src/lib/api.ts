@@ -1304,7 +1304,9 @@ export type OutboundWebhook = {
 
 export const outboundWebhooks = {
   list: (spaceId?: string) =>
-    req<{ webhooks: OutboundWebhook[] }>(`/api/webhooks${spaceId ? `?spaceId=${spaceId}` : ''}`),
+    req<{ webhooks: OutboundWebhook[]; nextCursor: string | null }>(
+      `/api/webhooks${spaceId ? `?spaceId=${spaceId}` : ''}`,
+    ),
   create: (body: { spaceId?: string; name: string; url: string; events: string[]; secret?: string }) =>
     req<{ webhook: OutboundWebhook }>('/api/webhooks', {
       method: 'POST',

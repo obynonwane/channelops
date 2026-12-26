@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSpace } from '../../../../contexts/SpaceContext';
 
@@ -51,6 +51,11 @@ export default function WebhooksPage() {
   const [webhooks, setWebhooks] = useState<WebhookSub[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const spaceNow = useRef(activeSpaceId);
+  spaceNow.current = activeSpaceId;
   const [showForm, setShowForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newUrl, setNewUrl] = useState('');
@@ -71,8 +76,14 @@ export default function WebhooksPage() {
     setLoading(true);
     setShowForm(false);
     setLoadError('');
-    apiReq<{ webhooks: WebhookSub[] }>(`/api/webhooks?spaceId=${activeSpaceId}`)
-      .then((r) => !cancelled && setWebhooks(r.webhooks))
+    setNextCursor(null);
+    setMoreError('');
+    apiReq<{ webhooks: WebhookSub[]; nextCursor: string | null }>(`/api/webhooks?spaceId=${activeSpaceId}`)
+      .then((r) => {
+        if (cancelled) return;
+        setWebhooks(r.webhooks);
+        setNextCursor(r.nextCursor);
+      })
       .catch((err: unknown) => {
         if (cancelled) return;
         setWebhooks([]);
@@ -83,6 +94,29 @@ export default function WebhooksPage() {
       cancelled = true;
     };
   }, [activeSpaceId]);
+
+  async function showMore() {
+    if (!nextCursor) return;
+    const asked = activeSpaceId;
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const r = await apiReq<{ webhooks: WebhookSub[]; nextCursor: string | null }>(
+        `/api/webhooks?spaceId=${asked}&cursor=${encodeURIComponent(nextCursor)}`,
+      );
+      if (spaceNow.current !== asked) return;
+      setWebhooks((prev) => {
+        const have = new Set(prev.map((w) => w.id));
+        return [...prev, ...r.webhooks.filter((w) => !have.has(w.id))];
+      });
+      setNextCursor(r.nextCursor);
+    } catch (err) {
+      if (spaceNow.current === asked)
+        setMoreError(err instanceof Error ? err.message : 'Could not load more webhooks.');
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function toggleEvent(ev: WebhookEvent) {
     setNewEvents((prev) => {
@@ -368,6 +402,17 @@ export default function WebhooksPage() {
               {testMsg[wh.id] && <p className="text-xs text-green-700 mt-1">{testMsg[wh.id]}</p>}
             </div>
           ))}
+          {moreError && <p className="text-xs text-red-600">{moreError}</p>}
+          {nextCursor && (
+            <button
+              onClick={showMore}
+              disabled={loadingMore}
+              className="text-sm px-4 py-2 rounded-lg self-start disabled:opacity-50"
+              style={{ border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}
+            >
+              {loadingMore ? 'Loading…' : 'Show more'}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -175,7 +175,7 @@ users                 — org members; org_role = org_owner | org_admin | NULL
 spaces                — isolated operational contexts within an org
 space_members         — user ↔ space with a role (space_admin|operator|drafter|viewer)
 platform_connections  — one row per connected workspace/account per platform; one per Telegram bot or Slack app (ADR 0033)
-channel_connections, connection_brandings, connection_audiences — which bots/apps reach a channel, their look (Space → bot/app → org), audience limits
+channel_connections, connection_brandings, connection_audiences — which bots/apps reach a channel, their look (Space → bot/app → org; an own app or bot has no org fallback, ADR 0034), audience limits
 channels              — one row per connected channel/group (linked to platform_connection)
 audiences, channel_audiences — named labels on channels, one set per Space (at least one per live channel; a test channel needs none, ADR 0032)
 announcement_templates, outbound_webhooks, endpoint_monitors — each has a Space (a template may be shared with every Space, space_id null); webhooks and monitors are managed by Space Admins of that Space
