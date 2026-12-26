@@ -77,10 +77,11 @@ describe('announcement routes and a Space the caller cannot see', () => {
     it(`${method} /:id${suffix} answers it the same as an unknown id`, async () => {
       const call = (id: string) => operator.call(method, `/api/announcements/${id}${suffix}`, body);
       const unknown = await call(UNKNOWN);
+      expect(unknown.status).toBe(404);
       const unknownBody = await unknown.json();
       for (const id of [hiddenDraft, hiddenSent]) {
         const hidden = await call(id);
-        expect(hidden.status).toBe(unknown.status);
+        expect(hidden.status).toBe(404);
         expect(await hidden.json()).toEqual(unknownBody);
       }
     });
