@@ -221,7 +221,7 @@ export default function IntegrationsPage() {
     connectors.slack
       .connections()
       .then((r) => {
-        const conns = r.connections as Connection[];
+        const conns = (r.connections as Connection[]).filter((conn) => conn.status !== 'pending');
         setSlackConns(conns);
         conns.forEach((conn) => {
           fetch(`${API_URL}/api/connectors/slack/connections/${conn.id}/scope-check`, { credentials: 'include' })
