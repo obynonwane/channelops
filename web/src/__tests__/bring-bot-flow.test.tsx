@@ -73,16 +73,54 @@ describe('BringBotFlow step 1: the bot', () => {
   });
 });
 
+const rowId = (n: number, v: string) => type(`Chat ID ${n}`, v);
+const rowName = (n: number, v: string) => type(`Name ${n}`, v);
+const addRow = () => press('Add another channel');
+const paste = (label: string, text: string) =>
+  fireEvent.paste(screen.getByLabelText(label), { clipboardData: { getData: () => text } });
+
 describe('BringBotFlow step 2: the channels', () => {
   async function toChannels() {
     await lookUp('none');
     press('Continue');
-    await screen.findByLabelText('Chat IDs');
+    await screen.findByLabelText('Chat ID 1');
   }
 
-  it('refuses a line that is not a chat ID without asking Telegram', async () => {
+  it('starts with one row, two boxes, and no format to remember', async () => {
     await toChannels();
-    type('Chat IDs', 'hello there');
+    expect(screen.getByLabelText('Name 1')).toBeTruthy();
+    expect(screen.queryByLabelText('Chat ID 2')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/after a comma/);
+  });
+
+  it('adds and removes rows, always keeping one', async () => {
+    await toChannels();
+    addRow();
+    expect(screen.getByLabelText('Chat ID 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove channel 2' }));
+    expect(screen.queryByLabelText('Chat ID 2')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove channel 1' })).toBeNull();
+  });
+
+  it('turns several pasted IDs, one per line, into one row each', async () => {
+    await toChannels();
+    paste('Chat ID 1', '-1001\n-1002\n-1003');
+    expect((screen.getByLabelText('Chat ID 3') as HTMLInputElement).value).toBe('-1003');
+    expect((screen.getByLabelText('Chat ID 1') as HTMLInputElement).value).toBe('-1001');
+  });
+
+  it('keeps only the first 30 of a longer paste and says so', async () => {
+    await toChannels();
+    paste('Chat ID 1', Array.from({ length: 31 }, (_, i) => `-${i + 1}`).join('\n'));
+    expect(screen.getByLabelText('Chat ID 30')).toBeTruthy();
+    expect(screen.queryByLabelText('Chat ID 31')).toBeNull();
+    expect(screen.getByText(/first 30/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Add another channel' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('refuses an entry that is not a chat ID without asking Telegram', async () => {
+    await toChannels();
+    rowId(1, 'hello there');
     type('Audience for these channels', 'Validators');
     press('Check these channels');
     expect((await screen.findByRole('alert')).textContent).toContain('hello there');
@@ -91,26 +129,37 @@ describe('BringBotFlow step 2: the channels', () => {
 
   it('needs an audience for live channels', async () => {
     await toChannels();
-    type('Chat IDs', '-1001');
+    rowId(1, '-1001');
     press('Check these channels');
     expect((await screen.findByRole('alert')).textContent).toContain('audience');
     expect(api.check).not.toHaveBeenCalled();
   });
 
-  it('shows one result per channel, with the reason for a bad one, and goes on only with a good one', async () => {
+  it('needs at least one chat ID', async () => {
+    await toChannels();
+    type('Audience for these channels', 'Validators');
+    press('Check these channels');
+    expect((await screen.findByRole('alert')).textContent).toContain('chat ID');
+    expect(api.check).not.toHaveBeenCalled();
+  });
+
+  it('shows the result on each row, with the reason for a bad one, and goes on only with a good one', async () => {
     api.check.mockResolvedValue({
       results: [
         { chatId: '-1001', ok: true, name: 'Validators chat' },
         {
           chatId: '-1002',
           ok: false,
-          name: '-1002',
+          name: 'Second',
           reason: 'The bot is not in that chat yet. Add it first, then try again.',
         },
       ],
     });
     await toChannels();
-    type('Chat IDs', '-1001\n-1002, Second');
+    rowId(1, '-1001');
+    addRow();
+    rowId(2, '-1002');
+    rowName(2, 'Second');
     type('Audience for these channels', 'Validators');
     press('Check these channels');
     await screen.findByText('Validators chat');
@@ -119,23 +168,26 @@ describe('BringBotFlow step 2: the channels', () => {
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('forgets the results when a row changes, so only a fresh check can be confirmed', async () => {
+    api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators chat' }] });
+    await toChannels();
+    rowId(1, '-1001');
+    type('Audience for these channels', 'Validators');
+    press('Check these channels');
+    await screen.findByText('Validators chat');
+    rowId(1, '-1009');
+    expect(screen.queryByText('Validators chat')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
   it('cannot go on when no channel is ready', async () => {
     api.check.mockResolvedValue({ results: [{ chatId: '-1', ok: false, name: '-1', reason: 'No.' }] });
     await toChannels();
-    type('Chat IDs', '-1');
+    rowId(1, '-1');
     type('Audience for these channels', 'Validators');
     press('Check these channels');
     await screen.findByText('No.');
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('refuses more than 30 channels', async () => {
-    await toChannels();
-    type('Chat IDs', Array.from({ length: 31 }, (_, i) => `-${i + 1}`).join('\n'));
-    type('Audience for these channels', 'Validators');
-    press('Check these channels');
-    expect((await screen.findByRole('alert')).textContent).toContain('30');
-    expect(api.check).not.toHaveBeenCalled();
   });
 });
 
@@ -144,7 +196,7 @@ describe('BringBotFlow step 3: confirm', () => {
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators chat' }] });
     await lookUp('none');
     press('Continue');
-    type('Chat IDs', '-1001');
+    rowId(1, '-1001');
     type('Audience for these channels', 'Validators');
     press('Check these channels');
     await screen.findByText('Validators chat');
@@ -195,7 +247,7 @@ describe('BringBotFlow step 3: confirm', () => {
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators chat' }] });
     await lookUp('none', onDone);
     press('Continue');
-    type('Chat IDs', '-1001');
+    rowId(1, '-1001');
     type('Audience for these channels', 'Validators');
     press('Check these channels');
     await screen.findByText('Validators chat');
