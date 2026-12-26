@@ -140,14 +140,10 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
   return (
     <div className="space-y-4">
       <p className="text-sm" style={muted}>
-        Keep everything your app already has. Add only what is missing from the two lists below, then set the three
-        addresses. Slack keeps one Events address and one Interactivity address per app, so those two now point here.
+        Two ways to set up your app. Either replace its manifest with ours (below), or keep everything it has and add
+        only what is missing from the two lists, then set the three addresses. Slack keeps one Events address and one
+        Interactivity address per app, so those two now point here.
       </p>
-      <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
-      <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
-      <CopyField label="Redirect URL" value={setup.redirectUrl} />
-      <CopyField label="Events Request URL" value={setup.eventsUrl} />
-      <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
       <details className="text-sm">
         <summary className="cursor-pointer" style={muted}>
           Or replace your app's manifest with ours
@@ -160,6 +156,11 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
           <Manifest value={JSON.stringify(setup.manifest, null, 2)} />
         </div>
       </details>
+      <List title="Permissions to add under OAuth & Permissions" items={setup.scopes} />
+      <List title="Events to subscribe to under Event Subscriptions" items={setup.events} />
+      <CopyField label="Redirect URL" value={setup.redirectUrl} />
+      <CopyField label="Events Request URL" value={setup.eventsUrl} />
+      <CopyField label="Interactivity Request URL" value={setup.interactionsUrl} />
       <a
         className="primary-btn inline-block px-3 py-1.5 rounded-lg text-sm font-semibold text-white"
         href={slackAppInstallUrl(setup.connectionId, activeSpaceId)}
