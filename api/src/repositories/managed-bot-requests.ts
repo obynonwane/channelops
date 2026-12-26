@@ -13,7 +13,14 @@ export async function listPendingManagedBotRequests(db: Db, orgId: string) {
 
 export async function createManagedBotRequest(
   db: Db,
-  data: { orgId: string; platform: string; botDisplayName: string; botUsername: string; notes: string },
+  data: {
+    orgId: string;
+    platform: string;
+    botDisplayName: string;
+    botUsername: string;
+    notes: string;
+    requestedBy: string;
+  },
 ) {
   const [request] = await db.insert(managedBotRequests).values(data).returning();
   return request;
