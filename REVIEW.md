@@ -28,6 +28,8 @@ any pull request.
 5. **Safety.** Can this put a secret into code, a log, an image or telemetry? Does it open a port, widen the
    security group, or bind a service to something other than `127.0.0.1`? Does it weaken a Trivy rule or add an
    exception without a reason, an owner and an expiry date? Does it make tenants able to see each other's data?
+   Does a new route that takes the id of a Space's row skip the Space check (ADR 0028), or answer 403 where an id
+   in an unseen Space should answer 404? A route like that is Important.
 6. **Tests.** Does every new route, service or sender have a test that would fail if the behavior broke? Was a
    test, type or validator loosened to make a run pass? Was the bug fixed with a test that fails without the fix?
 7. **Docs currency.** Do `CLAUDE.md`, `CONTRIBUTING.md`, the `deploy/` docs and each app's `.env.example` still

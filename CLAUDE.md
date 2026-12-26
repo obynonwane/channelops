@@ -199,6 +199,12 @@ Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.
 - **Cancellation only applies to `approved` (scheduled) announcements.** Drafts are deleted, not cancelled.
 - **Migrations: never edit an applied migration.** Always add a new one.
 - **Secrets never hardcoded.** All tokens and credentials come from environment variables.
+- **A Space's rows stay in the Space (ADR 0028).** A route that takes the id of something a Space owns (an announcement,
+  a partner, a reminder, a webhook and so on) loads it through the Space-aware helper (`announcementFor`,
+  `getVisiblePartner`, `canSeeSpace`), never through an org-only read such as `getAnnouncement(db, id, orgId)`. A row in
+  a Space the caller cannot see answers 404, the same as an unknown id, never 403 or a 200 with empty data. A new such
+  route is added to the role matrix (`role-route-matrix*.test.ts`) and, for announcements, to the list in
+  `announcement-routes-unseen-space.test.ts`, which fails when the router has a route with an id that the list lacks.
 
 ---
 
