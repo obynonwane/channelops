@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { spaces, type Space } from '../lib/api';
+import LookPictureField from './LookPictureField';
 import { connectionsApi, type LookChange } from '../lib/connections-api';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -87,10 +88,13 @@ export default function SpaceLookForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <label className="block text-sm">
-        <span style={muted}>Picture address in this Space (https)</span>
-        <input className={field} style={fieldStyle} value={logo} onChange={(e) => setLogo(e.target.value)} />
-      </label>
+      <LookPictureField
+        value={logo}
+        onChange={setLogo}
+        upload={spaceId ? (file) => connectionsApi.uploadSpaceLookPicture(connectionId, spaceId, file) : null}
+        whyNot="Choose a Space first."
+        addressLabel="Picture address in this Space (https)"
+      />
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}

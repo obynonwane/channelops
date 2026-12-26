@@ -100,7 +100,7 @@ describe('LookPictureField', () => {
       />,
     );
     expect((screen.getByRole('button', { name: 'Upload a picture' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Choose a Space first.')).toBeTruthy();
+    expect(screen.getByText(/Choose a Space first\./)).toBeTruthy();
   });
 });
 
@@ -118,12 +118,13 @@ const bot = {
 
 describe('the look forms', () => {
   it('a bot or app look saves the uploaded picture', async () => {
+    api.spaceList.mockResolvedValue({ spaces: [] });
     api.listAll.mockImplementation((p: string) => Promise.resolve(p === 'telegram' ? [bot] : []));
     api.uploadLookPicture.mockResolvedValue('https://files.test/logos/o/look-9.png');
     api.saveLook.mockResolvedValue({ ok: true });
     render(<BotsAndApps />);
     fireEvent.click((await screen.findAllByRole('button', { name: /^Manage/ }))[0]!);
-    fireEvent.click(await screen.findByRole('menuitem', { name: /look/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Name and picture' }));
     const file = png();
     pick(file);
     await waitFor(() => expect(api.uploadLookPicture).toHaveBeenCalledWith('acme', file));

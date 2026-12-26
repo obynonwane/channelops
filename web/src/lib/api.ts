@@ -60,7 +60,7 @@ async function errorBody(res: Response): Promise<ErrorBody> {
   return parsed && typeof parsed === 'object' ? (parsed as ErrorBody) : {};
 }
 
-async function failed<T>(res: Response, path: string): Promise<T> {
+export async function failed<T>(res: Response, path: string): Promise<T> {
   // Expired or invalid session — bounce to sign-in, except for auth routes
   // themselves (wrong password returns 401 and must not cause a redirect loop).
   if (res.status === 401 && !path.startsWith('/api/auth/') && typeof window !== 'undefined') {

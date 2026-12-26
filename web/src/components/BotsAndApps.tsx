@@ -9,6 +9,7 @@ import { connectionsApi, slackAppInstallUrl, type BotConnection, type DeletePrev
 import BotIdentity from './BotIdentity';
 import ManageMenu, { type ManageItem } from './ManageMenu';
 import SpaceLookForm from './SpaceLookForm';
+import LookPictureField from './LookPictureField';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -65,10 +66,17 @@ function LookForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <label className="block text-sm">
-        <span style={muted}>Picture address (https)</span>
-        <input className={field} style={fieldStyle} value={logo} onChange={(e) => setLogo(e.target.value)} />
-      </label>
+      <LookPictureField
+        value={logo}
+        onChange={setLogo}
+        upload={(file) => connectionsApi.uploadLookPicture(bot.id, file)}
+        addressLabel="Picture address (https)"
+      />
+      {bot.platform === 'telegram' && (
+        <p className="text-xs" style={muted}>
+          On Telegram, partners see the name. The picture is the one set for the bot in Telegram itself.
+        </p>
+      )}
       <p className="text-xs" style={muted}>
         {bot.shared
           ? `Left empty, this ${noun} uses your organisation's name and picture. A Space can use its own.`

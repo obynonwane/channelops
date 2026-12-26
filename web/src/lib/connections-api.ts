@@ -1,4 +1,4 @@
-import { BASE, listQueryString, req, type PageOptions } from './api';
+import { BASE, failed, listQueryString, req, type PageOptions } from './api';
 import { readAllPages } from './read-all-pages';
 import { activeSpaceId, inActiveSpace } from './recent-spaces';
 
@@ -28,6 +28,14 @@ export type LookChange = { displayName?: string; description?: string; logoUrl?:
 export type OwnSlackAppInput = { name: string; clientId: string; clientSecret: string; signingSecret: string };
 export type OwnSlackAppSaved = { connectionId: string; redirectUrl: string; eventsUrl: string };
 
+async function uploadPicture(path: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${BASE}${path}`, { method: 'POST', credentials: 'include', body: form });
+  if (!res.ok) return failed<string>(res, path);
+  return ((await res.json()) as { logoUrl: string }).logoUrl;
+}
+
 export const connectionsApi = {
   addSlackApp: (input: OwnSlackAppInput) =>
     req<OwnSlackAppSaved>('/api/connectors/slack/apps', { method: 'POST', body: JSON.stringify(input) }),
@@ -44,6 +52,9 @@ export const connectionsApi = {
     ).items,
   saveLook: (id: string, look: LookChange) =>
     req<{ ok: boolean }>(`/api/connections/${id}/branding`, { method: 'PUT', body: JSON.stringify(look) }),
+  uploadLookPicture: (id: string, file: File) => uploadPicture(`/api/connections/${id}/branding/picture`, file),
+  uploadSpaceLookPicture: (id: string, spaceId: string, file: File) =>
+    uploadPicture(`/api/connections/${id}/branding/spaces/${spaceId}/picture`, file),
   saveSpaceLook: (id: string, spaceId: string, look: LookChange) =>
     req<{ ok: boolean }>(`/api/connections/${id}/branding/spaces/${spaceId}`, {
       method: 'PUT',

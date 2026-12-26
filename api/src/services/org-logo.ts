@@ -42,7 +42,9 @@ async function deleteQuietly(key: string): Promise<void> {
   }
 }
 
-export async function uploadOrgLogo(db: Db, orgId: string, file: LogoUpload): Promise<LogoResult> {
+export type CheckedLogo = { ok: true; ext: string } | { ok: false; status: 400 | 503; error: string };
+
+export function checkLogoFile(file: LogoUpload): CheckedLogo {
   const ext = EXTENSIONS[file.type];
   if (!ext || !looksLike(file.type, file.bytes)) return { ok: false, status: 400, error: 'Use a PNG or JPG picture.' };
   if (file.size > LOGO_MAX_BYTES) {
@@ -55,16 +57,29 @@ export async function uploadOrgLogo(db: Db, orgId: string, file: LogoUpload): Pr
       error: 'Picture upload is not set up on this server yet. Ask your administrator.',
     };
   }
+  return { ok: true, ext };
+}
 
-  const previous = logoStorageKey(orgId, (await getOrg(db, orgId))?.logoUrl);
-  const key = `logos/${orgId}/${Date.now()}.${ext}`;
+export async function storePicture(key: string, file: LogoUpload): Promise<LogoResult> {
   try {
     await putObject(key, file.bytes, file.type);
   } catch (err) {
     console.error('Logo upload failed', err);
     return { ok: false, status: 502, error: 'We could not save the picture. Try again.' };
   }
-  const logoUrl = publicUrlFor(key);
+  return { ok: true, logoUrl: publicUrlFor(key) };
+}
+
+export async function uploadOrgLogo(db: Db, orgId: string, file: LogoUpload): Promise<LogoResult> {
+  const checked = checkLogoFile(file);
+  if (!checked.ok) return checked;
+  const { ext } = checked;
+
+  const previous = logoStorageKey(orgId, (await getOrg(db, orgId))?.logoUrl);
+  const key = `logos/${orgId}/${Date.now()}.${ext}`;
+  const stored = await storePicture(key, file);
+  if (!stored.ok) return stored;
+  const logoUrl = stored.logoUrl;
   try {
     await updateOrgBranding(db, orgId, { logoUrl });
   } catch (err) {
