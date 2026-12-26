@@ -89,36 +89,30 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
   );
 }
 
+const label = {
+  color: 'var(--color-text-secondary)',
+  fontSize: 11,
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+} as const;
+
 function Path({ steps }: { steps: string[] }) {
   return (
-    <ol aria-label="Where to click" className="flex flex-wrap items-center gap-1.5 text-xs">
-      {steps.map((label, i) => (
-        <li key={label} className="flex items-center gap-1.5">
-          {i > 0 && (
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              style={muted}
-            >
-              <path d="M4.5 2.5 8 6l-3.5 3.5" />
-            </svg>
-          )}
-          <span
-            className="rounded-md px-2 py-1 font-medium"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
-          >
-            {label}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div>
+      <p style={label}>Go to</p>
+      <ol aria-label="Where to click" className="flex flex-wrap gap-x-2 text-sm font-semibold mt-0.5">
+        {steps.map((step, i) => (
+          <li key={step}>
+            {step}
+            {i < steps.length - 1 && (
+              <span aria-hidden="true" className="ml-2" style={muted}>
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -126,7 +120,8 @@ function List({ path, items }: { path: string[]; items: Described[] }) {
   return (
     <div className="text-sm space-y-2">
       <Path steps={path} />
-      <ul className="mt-2 flex flex-wrap gap-2">
+      <p style={label}>Add these</p>
+      <ul className="flex flex-wrap gap-2">
         {items.map((i) => (
           <li
             key={i.name}
@@ -143,7 +138,7 @@ function List({ path, items }: { path: string[]; items: Described[] }) {
 
 function Address({ path, label, value }: { path: string[]; label: string; value: string }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 pt-3">
       <Path steps={path} />
       <CopyField label={label} value={value} />
     </div>
