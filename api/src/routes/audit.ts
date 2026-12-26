@@ -5,11 +5,12 @@ import { getDb } from '../database.js';
 import { listAuditEntries } from '../repositories/audit.js';
 import { BAD_CURSOR_MESSAGE, MAX_CURSOR_LENGTH, PAGE_SIZE, cursorOf, pageOf, searchQuery } from '../lib/paging.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const auditRoute = new Hono<HonoEnv>();
 
-auditRoute.use(orgContext);
+auditRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can read the audit log.'));
 
 const auditQuery = z.object({
   from: z.string().max(40).optional(),

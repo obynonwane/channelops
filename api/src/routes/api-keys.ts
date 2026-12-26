@@ -7,11 +7,12 @@ import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { createApiKey, deleteApiKey } from '../repositories/api-keys.js';
 import { apiKeysPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const apiKeysRoute = new Hono<HonoEnv>();
 
-apiKeysRoute.use(orgContext);
+apiKeysRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can manage API keys.'));
 
 function hashKey(key: string): string {
   return createHash('sha256').update(key).digest('hex');

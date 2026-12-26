@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { zipSync } from 'fflate';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import { getDb } from '../database.js';
 import { loadOrgExportData } from '../repositories/data-export.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const exportRoute = new Hono<HonoEnv>();
 
-exportRoute.use(orgContext);
+exportRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can export the organisation’s data.'));
 
 function toCsv(headers: string[], rows: (string | number | boolean | null | undefined)[][]): Uint8Array {
   const escape = (v: string | number | boolean | null | undefined): string => {
