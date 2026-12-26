@@ -1,5 +1,5 @@
 /**
- * The role-by-route matrix of the DEV-129 spec for the channel routes: each route is called by a person who is not
+ * The role-by-route matrix for the channel routes: each route is called by a person who is not
  * in the Space, a Viewer, a Drafter, an Operator and the Space Admin. Requires a live DATABASE_URL.
  */
 import { eq, inArray } from 'drizzle-orm';
@@ -9,7 +9,7 @@ import { roleMatrix } from './helpers/role-matrix.js';
 
 let connectionId = '';
 
-async function newChannel(org: { orgId: string; userId: string }, spaceId: string | null): Promise<string> {
+async function newChannel(org: { orgId: string; userId: string }, ...spaceIds: string[]): Promise<string> {
   const db = getDb();
   const name = `c${Math.random().toString(36).slice(2, 10)}`;
   const [row] = await db
@@ -17,7 +17,9 @@ async function newChannel(org: { orgId: string; userId: string }, spaceId: strin
     .values({ orgId: org.orgId, platformConnectionId: connectionId, platform: 'slack', externalId: name, name })
     .returning({ id: channels.id });
   const id = row?.id ?? '';
-  if (spaceId) await db.insert(channelSpaceAssignments).values({ channelId: id, spaceId, assignedBy: org.userId });
+  for (const spaceId of spaceIds) {
+    await db.insert(channelSpaceAssignments).values({ channelId: id, spaceId, assignedBy: org.userId });
+  }
   return id;
 }
 
@@ -41,7 +43,8 @@ roleMatrix({
   },
   fill: (m) => {
     const placed = () => newChannel(m.owner, m.spaceA);
-    const loose = () => newChannel(m.owner, null);
+    const loose = () => newChannel(m.owner);
+    const shared = () => newChannel(m.owner, m.spaceA, m.spaceB);
 
     m.add('PATCH /channels/:id', 'operator', true, async () => ({
       method: 'PATCH',
@@ -51,6 +54,18 @@ roleMatrix({
     m.add('DELETE /channels/:id', 'operator', true, async () => ({
       method: 'DELETE',
       path: `/api/channels/${await placed()}`,
+    }));
+    m.add('DELETE /channels/:id (in two Spaces)', 'admin', true, async () => ({
+      method: 'DELETE',
+      path: `/api/channels/${await shared()}`,
+    }));
+    m.add('DELETE /channels/:id (in no Space)', 'operator', true, async () => ({
+      method: 'DELETE',
+      path: `/api/channels/${await loose()}`,
+    }));
+    m.add('GET /channels/:id/onboarding-kit (in no Space)', 'operator', true, async () => ({
+      method: 'GET',
+      path: `/api/channels/${await loose()}/onboarding-kit`,
     }));
     m.add('POST /channels/:id/reset-circuit', 'operator', true, async () => ({
       method: 'POST',

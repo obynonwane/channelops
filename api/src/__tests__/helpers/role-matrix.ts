@@ -1,5 +1,5 @@
 /**
- * The harness of the DEV-129 role-by-route matrix: one org with a Space Admin (the owner), an Operator, a Drafter, a
+ * The harness of the role-by-route matrix: one org with a Space Admin (the owner), an Operator, a Drafter, a
  * Viewer and a person who is in a different Space only. A probe names a route, the lowest role that may call it and
  * how to build the request; `runMatrix` calls it as every role and checks who was refused.
  */
