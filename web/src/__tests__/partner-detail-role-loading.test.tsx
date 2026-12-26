@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, waitFor } from '@testing-library/react';
 
 const partnersGet = vi.hoisted(() => vi.fn());
+const meCalled = vi.hoisted(() => vi.fn());
+let spacesLoaded = true;
 let resolveMe: (v: { orgRole: string | null }) => void = () => undefined;
 
 vi.mock('next/navigation', () => ({
@@ -31,11 +33,17 @@ vi.mock('../lib/api', async (importOriginal) => ({
   designatedContacts: { list: vi.fn().mockResolvedValue({ contacts: [] }) },
   fieldDefinitions: { list: vi.fn().mockResolvedValue({ fieldDefinitions: [] }) },
   customFields: { list: vi.fn().mockResolvedValue({ customFields: [] }) },
-  auth: { me: () => new Promise((resolve) => (resolveMe = resolve)) },
+  auth: {
+    me: () => {
+      meCalled();
+      return new Promise((resolve) => (resolveMe = resolve));
+    },
+  },
 }));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({
     activeSpaceId: 's1',
+    spacesLoaded,
     activeSpace: { id: 's1', name: 'Main', myRole: null },
     joinedSpaces: [],
   }),
@@ -43,18 +51,34 @@ vi.mock('../contexts/SpaceContext', () => ({
 
 import PartnerPage from '../app/(app)/partners/[id]/page';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  spacesLoaded = true;
+});
 
-describe('partner page while the person’s role is still loading', () => {
-  it('shows no read-only wording to an Org Owner outside the Space, then the editable page', async () => {
+const noReadOnlyWording = () => {
+  expect(screen.queryByText('No channels linked yet.')).toBeNull();
+  expect(screen.queryByText('No tags.')).toBeNull();
+};
+
+describe('partner page while the person’s role or Spaces are still loading', () => {
+  it('shows a spinner, not read-only wording, to an Org Owner outside the Space until the profile loads', async () => {
     render(<PartnerPage />);
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    expect(partnersGet).toHaveBeenCalled();
-    expect(screen.queryByText('No channels linked yet.')).toBeNull();
-    expect(screen.queryByText('No tags.')).toBeNull();
+    await waitFor(() => expect(partnersGet).toHaveBeenCalled());
+    await waitFor(() => expect(meCalled).toHaveBeenCalled());
+    expect(screen.queryByText('Acme')).toBeNull();
+    noReadOnlyWording();
     await act(async () => resolveMe({ orgRole: 'org_owner' }));
     expect(await screen.findByRole('button', { name: 'Link a channel' })).toBeTruthy();
+  });
+
+  it('keeps the spinner for a Space member until their Spaces have loaded', async () => {
+    spacesLoaded = false;
+    resolveMe({ orgRole: null });
+    render(<PartnerPage />);
+    await waitFor(() => expect(partnersGet).toHaveBeenCalled());
+    await act(async () => resolveMe({ orgRole: null }));
+    expect(screen.queryByText('Acme')).toBeNull();
+    noReadOnlyWording();
   });
 });
