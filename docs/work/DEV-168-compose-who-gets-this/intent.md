@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-26
 branch: feat/dev-168-compose-who-gets-this
@@ -36,7 +36,7 @@ messages through" is a bare dropdown with a long grey sentence. The owner called
 - Lint and duplicate ceilings do not rise.
 
 ## Open questions
-- [ ] Should the message box get a shorter default height so "Who gets this" is visible without scrolling? Owner: Obinna. Recommendation: yes.
+- [x] (owner, 2026-12-26: accepted, yes) Should the message box get a shorter default height so "Who gets this" is visible without scrolling? Owner: Obinna. Recommendation: yes.
 
 ## Acceptance
 - The owner walks Compose, Preview and Confirm in a browser and agrees the Compose page now looks as finished as the other two.
