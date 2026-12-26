@@ -158,11 +158,33 @@ function Labelled({ label, children, note }: { label: string; children: React.Re
   );
 }
 
+function WithUnit({ unit, children }: { unit: string; children: React.ReactNode }) {
+  return (
+    <div style={{ position: 'relative' }}>
+      {children}
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          right: 14,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          fontSize: 13,
+          color: 'var(--color-text-muted)',
+          pointerEvents: 'none',
+        }}
+      >
+        {unit}
+      </span>
+    </div>
+  );
+}
+
 function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Labelled label="Remind every" note="Until the deadline, or until everyone has confirmed.">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <WithUnit unit="hours">
           <input
             type="number"
             aria-label="Remind every, in hours"
@@ -170,16 +192,15 @@ function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void 
             max={720}
             value={f.intervalHours}
             onChange={(e) => set({ intervalHours: Number(e.target.value) })}
-            style={input}
+            style={{ ...input, paddingRight: 92 }}
           />
-          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>hours</span>
-        </div>
+        </WithUnit>
       </Labelled>
       <Labelled
         label="Stop reminding a person after"
         note="Default 10, most 100. This stops a person from being reminded for ever."
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <WithUnit unit="reminders">
           <input
             type="number"
             aria-label="Stop reminding a person after this many reminders"
@@ -187,10 +208,9 @@ function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void 
             max={100}
             value={f.maxSends}
             onChange={(e) => set({ maxSends: Number(e.target.value) })}
-            style={input}
+            style={{ ...input, paddingRight: 92 }}
           />
-          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>reminders</span>
-        </div>
+        </WithUnit>
       </Labelled>
     </div>
   );
