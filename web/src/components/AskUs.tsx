@@ -21,8 +21,6 @@ const STATUS = {
 } as const;
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
-const field = 'w-full rounded-lg px-3 py-2 text-sm';
-const fieldStyle = { border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' } as const;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
 
 function Pill({ status }: { status: keyof typeof STATUS }) {
@@ -104,20 +102,13 @@ function RequestForm({ platform, onSent, onClose }: { platform: Platform; onSent
       <p className="text-sm font-semibold">Ask us to make a {words.thing}</p>
       <label className="block text-sm">
         <span style={muted}>Name partners see</span>
-        <input
-          className={field}
-          style={fieldStyle}
-          value={name}
-          maxLength={64}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <input className="field" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
       </label>
       {platform === 'telegram' && (
         <label className="block text-sm">
           <span style={muted}>Username you would like (ends in &quot;bot&quot;)</span>
           <input
-            className={field}
-            style={fieldStyle}
+            className="field"
             value={username}
             maxLength={32}
             placeholder="acme_news_bot"
@@ -127,14 +118,7 @@ function RequestForm({ platform, onSent, onClose }: { platform: Platform; onSent
       )}
       <label className="block text-sm">
         <span style={muted}>Anything else we should know (optional)</span>
-        <textarea
-          className={field}
-          style={fieldStyle}
-          rows={2}
-          value={notes}
-          maxLength={500}
-          onChange={(e) => setNotes(e.target.value)}
-        />
+        <textarea className="field" rows={2} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
       </label>
       {error && (
         <p className="text-sm text-red-600" role="alert">

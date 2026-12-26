@@ -709,17 +709,18 @@ export default function IntegrationsPage() {
               <>
                 <SlackInstallHelp spaceId={activeSpaceId} />
                 <SlackOwnAppForm onSaved={refreshSlackApps} />
-                <AskUs platform="slack" onChanged={refreshSlackApps} />
               </>
             ),
           }}
-        />
+        >
+          <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
+          <AskUs platform="slack" onChanged={refreshSlackApps} />
+        </PlatformCard>
         {slackNotice && (
           <p className="text-xs text-slate-600" role="status">
             {slackNotice}
           </p>
         )}
-        <BotsAndApps platform="slack" refreshKey={slackApps} onChanged={refreshSlackApps} />
 
         {/* Discord */}
         <PlatformCard
@@ -923,6 +924,7 @@ export default function IntegrationsPage() {
               )}
 
               <div hidden={!(tgStep === 'idle' && !tgCustomOpen)}>
+                <AskUs platform="telegram" />
                 <MoreWays label="Other ways to add">
                   <TelegramAddByChatId
                     onAdded={() =>
@@ -942,7 +944,6 @@ export default function IntegrationsPage() {
                   >
                     Use your own named bot →
                   </button>
-                  <AskUs platform="telegram" />
                 </MoreWays>
               </div>
 
@@ -2169,6 +2170,7 @@ type PlatformCardProps = {
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
   more?: { label: string; content: React.ReactNode; forceOpen?: boolean };
+  children?: React.ReactNode;
 };
 
 function DisconnectControl({
@@ -2247,6 +2249,7 @@ function PlatformCard({
   scopeChecks,
   onDisconnect,
   more,
+  children,
 }: PlatformCardProps) {
   return (
     <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
@@ -2354,6 +2357,7 @@ function PlatformCard({
           })}
         </div>
       )}
+      {children}
       {more && (
         <MoreWays label={more.label} forceOpen={more.forceOpen ?? false}>
           {more.content}

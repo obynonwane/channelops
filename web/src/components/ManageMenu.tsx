@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export type ManageItem = { key: string; label: string; danger?: boolean; onSelect: () => void };
 
@@ -47,14 +47,28 @@ export default function ManageMenu({ items, label = 'Manage' }: { items: ManageI
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="text-sm font-medium rounded-lg px-3 py-1.5"
+        className="inline-flex items-center gap-1.5 text-sm font-medium rounded-lg px-3 py-2 leading-5"
         style={{
           border: '1px solid var(--color-border-strong)',
           background: 'var(--color-surface)',
           color: 'var(--color-text)',
         }}
       >
-        {label} ▾
+        {label}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ transition: 'transform 150ms', transform: open ? 'rotate(180deg)' : 'none' }}
+        >
+          <path d="M2.5 4.5 6 8l3.5-3.5" />
+        </svg>
       </button>
       {open && (
         <ul
@@ -72,21 +86,26 @@ export default function ManageMenu({ items, label = 'Manage' }: { items: ManageI
             border: '1px solid var(--color-border)',
           }}
         >
-          {items.map((item) => (
-            <li key={item.key} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  item.onSelect();
-                }}
-                className="w-full text-left text-sm rounded-md px-3 py-2 hover:bg-slate-50"
-                style={{ color: item.danger ? 'var(--color-error)' : 'var(--color-text)' }}
-              >
-                {item.label}
-              </button>
-            </li>
+          {items.map((item, i) => (
+            <Fragment key={item.key}>
+              {item.danger && i > 0 && !items[i - 1]?.danger && (
+                <li role="separator" style={{ height: 1, margin: '4px 6px', background: 'var(--color-border)' }} />
+              )}
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    close();
+                    item.onSelect();
+                  }}
+                  className="menu-item w-full text-left text-sm rounded-md px-3 py-2"
+                  style={{ color: item.danger ? 'var(--color-error)' : 'var(--color-text)' }}
+                >
+                  {item.label}
+                </button>
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}
