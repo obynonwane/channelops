@@ -1,6 +1,7 @@
 'use client';
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
+import ActionRow from '@/components/ActionRow';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
@@ -735,13 +736,9 @@ export default function IntegrationsPage() {
           more={{
             label: 'More ways to connect',
             content: (
-              <button
-                className="text-sm underline underline-offset-2"
-                style={{ color: 'var(--color-text-secondary)' }}
-                onClick={() => setDiscordWebhookModal(true)}
-              >
+              <ActionRow onClick={() => setDiscordWebhookModal(true)}>
                 No Manage Server permission? Connect a send-only webhook instead
-              </button>
+              </ActionRow>
             ),
           }}
         />
@@ -934,16 +931,14 @@ export default function IntegrationsPage() {
                         .catch(() => {})
                     }
                   />
-                  <button
+                  <ActionRow
                     onClick={() => {
                       setTgAddOpen(false);
                       setTgCustomOpen(true);
                     }}
-                    className="block text-sm underline underline-offset-2"
-                    style={{ color: 'var(--color-text-secondary)' }}
                   >
-                    Use your own named bot →
-                  </button>
+                    Use your own named bot
+                  </ActionRow>
                 </MoreWays>
               </div>
 

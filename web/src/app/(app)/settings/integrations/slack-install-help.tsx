@@ -7,11 +7,6 @@ import { req } from '../../../../lib/api';
 type WaitingLink = { id: string; createdAt: string; expiresAt: string };
 
 const BASE_PATH = '/api/connectors/slack';
-const inputStyle = {
-  background: 'var(--color-surface-subtle)',
-  border: '1px solid var(--color-border)',
-  color: 'var(--color-text)',
-};
 
 export function shareMessage(url: string): string {
   return [
@@ -60,16 +55,14 @@ function EmailForm({ spaceId, onSent }: { spaceId: string | null | undefined; on
     <div className="space-y-2">
       <p className="text-sm text-slate-700">Or have us email the link to them.</p>
       <input
-        className="w-full text-sm rounded-lg px-3 py-2"
-        style={inputStyle}
+        className="field"
         placeholder="Admin's email address"
         type="email"
         value={adminEmail}
         onChange={(e) => setAdminEmail(e.target.value)}
       />
       <input
-        className="w-full text-sm rounded-lg px-3 py-2"
-        style={inputStyle}
+        className="field"
         placeholder="Workspace name (optional)"
         value={workspaceName}
         onChange={(e) => setWorkspaceName(e.target.value)}
@@ -178,8 +171,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
                   readOnly
                   rows={8}
                   aria-label="Message to send to your Slack admin"
-                  className="w-full text-sm rounded-lg px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                   value={message}
                 />
                 <p className="text-xs text-slate-500">

@@ -22,7 +22,7 @@ export default function MoreWays({
       <DisclosureButton open={open} onClick={() => setOpen(!open)}>
         {label}
       </DisclosureButton>
-      <div hidden={!open} className="mt-3 space-y-3">
+      <div hidden={!open} className="mt-3 space-y-3 pl-4" style={{ borderLeft: '2px solid var(--color-border)' }}>
         {children}
       </div>
     </div>

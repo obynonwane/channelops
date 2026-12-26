@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import ManageMenu from '../components/ManageMenu';
+import ActionRow from '../components/ActionRow';
 import DisclosureButton from '../components/DisclosureButton';
 import LookPictureField from '../components/LookPictureField';
 
@@ -81,5 +82,16 @@ describe('DisclosureButton', () => {
       </DisclosureButton>,
     );
     expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('ActionRow', () => {
+  it('is a pressable row with an arrow', () => {
+    const run = vi.fn();
+    render(<ActionRow onClick={run}>Do the thing</ActionRow>);
+    const row = screen.getByRole('button', { name: 'Do the thing' });
+    expect(row.querySelector('svg')).toBeTruthy();
+    fireEvent.click(row);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
