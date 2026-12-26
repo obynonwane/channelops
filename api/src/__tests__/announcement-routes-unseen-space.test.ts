@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcements, auditLog, spaces, spaceMembers } from '../db/index.js';
-import { app } from '../app.js';
+import { app, setRateLimits } from '../app.js';
 import { signUpTestOrg, addTestMember, removeTestOrg, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 let owner: TestOrg;
@@ -77,6 +77,7 @@ const idOf = async (res: Response) => {
 };
 
 beforeAll(async () => {
+  setRateLimits(100_000, 100_000);
   owner = await signUpTestOrg('routes-unseen');
   const [b] = await getDb()
     .insert(spaces)

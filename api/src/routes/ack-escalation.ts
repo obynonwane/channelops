@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../database.js';
-import { getAnnouncement } from '../repositories/announcements.js';
+import { announcementFor } from '../lib/announcement-access.js';
 import {
   deleteEscalationConfig,
   getEscalationConfig,
@@ -45,6 +45,8 @@ ackEscalationRoute.get('/:id/ack-escalation', async (c) => {
   const { id } = c.req.param();
   const orgId = c.get('orgId') as string;
   const db = getDb();
+  const seen = await announcementFor(c, id, false);
+  if ('response' in seen) return seen.response;
 
   const config = await getEscalationConfig(db, orgId, id);
 
@@ -59,8 +61,8 @@ ackEscalationRoute.put('/:id/ack-escalation', zValidator('json', configSchema), 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const ann = await getAnnouncement(db, id, orgId);
-  if (!ann) return c.json({ error: 'Announcement not found' }, 404);
+  const access = await announcementFor(c, id, true);
+  if ('response' in access) return access.response;
 
   // Upsert config
   const config = await upsertEscalationConfig(db, orgId, id, {
@@ -83,6 +85,8 @@ ackEscalationRoute.delete('/:id/ack-escalation', async (c) => {
   const { id } = c.req.param();
   const orgId = c.get('orgId') as string;
   const db = getDb();
+  const access = await announcementFor(c, id, true);
+  if ('response' in access) return access.response;
 
   await deleteEscalationConfig(db, orgId, id);
   return c.json({ ok: true });
@@ -94,8 +98,9 @@ ackEscalationRoute.get('/:id/ack-progress', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
-  const ann = await getAnnouncement(db, id, orgId);
-  if (!ann) return c.json({ error: 'Announcement not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if ('response' in seen) return seen.response;
+  const { announcement: ann } = seen;
 
   const acks = await listAcksWithPartner(db, id);
   const total = acks.length;

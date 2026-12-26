@@ -204,7 +204,8 @@ Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.
   `getVisiblePartner`, `canSeeSpace`), never through an org-only read such as `getAnnouncement(db, id, orgId)`. A row in
   a Space the caller cannot see answers 404, the same as an unknown id, never 403 or a 200 with empty data. A new such
   route is added to the role matrix (`role-route-matrix*.test.ts`) and, for announcements, to the list in
-  `announcement-routes-unseen-space.test.ts`, which fails when the router has a route with an id that the list lacks.
+  `announcement-routes-unseen-space.test.ts`, which fails when the assembled app has a route under
+  `/api/announcements/:id` that the list lacks. Only announcements have that completeness check so far.
 
 ---
 
