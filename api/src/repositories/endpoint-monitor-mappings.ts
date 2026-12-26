@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { endpointMonitorPartnerMappings, endpointMonitors } from '../db/index.js';
+import { endpointMonitorPartnerMappings, endpointMonitors, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export type MonitorMappingValues = {
@@ -16,11 +16,13 @@ export async function getEndpointMonitor(db: Db, orgId: string, id: string) {
 }
 
 /** The caller has checked the monitor's organisation; mappings have no organisation column of their own. */
-export async function listMonitorMappings(db: Db, monitorId: string) {
-  return db
-    .select()
+export async function listMonitorMappings(db: Db, orgId: string, monitorId: string) {
+  const rows = await db
+    .select({ mapping: endpointMonitorPartnerMappings, partnerName: partners.name })
     .from(endpointMonitorPartnerMappings)
-    .where(eq(endpointMonitorPartnerMappings.monitorId, monitorId));
+    .innerJoin(partners, eq(partners.id, endpointMonitorPartnerMappings.partnerId))
+    .where(and(eq(endpointMonitorPartnerMappings.monitorId, monitorId), eq(partners.orgId, orgId)));
+  return rows.map((r) => ({ ...r.mapping, partnerName: r.partnerName }));
 }
 
 export async function upsertMonitorMapping(db: Db, monitorId: string, values: MonitorMappingValues) {

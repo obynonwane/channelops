@@ -68,8 +68,8 @@ describe('monitor partner mappings', () => {
 
   it('lists the mappings of a monitor in the organisation', async () => {
     monitorFindFirst.mockResolvedValueOnce({ id: M, spaceId: 'space-1' });
-    select.mockReturnValueOnce(chain([{ id: 'm-1' }]).builder);
-    expect(await (await send('GET', '')).json()).toEqual({ mappings: [{ id: 'm-1' }] });
+    select.mockReturnValueOnce(chain([{ mapping: { id: 'm-1' }, partnerName: 'Alpha Co' }]).builder);
+    expect(await (await send('GET', '')).json()).toEqual({ mappings: [{ id: 'm-1', partnerName: 'Alpha Co' }] });
   });
 
   it('creates or updates a mapping for the monitor', async () => {
