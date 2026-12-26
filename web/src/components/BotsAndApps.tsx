@@ -11,6 +11,7 @@ import ManageMenu, { type ManageItem } from './ManageMenu';
 import SpaceLookForm from './SpaceLookForm';
 import LookPictureField from './LookPictureField';
 import TelegramNameNote from './TelegramNameNote';
+import { SlackAppSetupPanel } from './BringSlackAppSteps';
 
 const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)' } as const;
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -258,7 +259,7 @@ const countOf = (n: number, noun: string) =>
 
 const attentionOf = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'needs' : 'need'} attention` : '');
 
-type Panel = 'look' | 'space' | 'limit' | 'delete' | null;
+type Panel = 'look' | 'space' | 'limit' | 'delete' | 'setup' | null;
 
 function OpenPanel({
   panel,
@@ -288,6 +289,7 @@ function OpenPanel({
     );
   if (panel === 'limit') return <LimitForm bot={bot} noun={noun} onSaved={done} onCancel={close} />;
   if (panel === 'delete') return <DeleteForm bot={bot} noun={noun} onDone={done} onCancel={close} />;
+  if (panel === 'setup') return <SlackAppSetupPanel connectionId={bot.id} onClose={close} />;
   return null;
 }
 
@@ -299,6 +301,9 @@ function BotRow({ bot, noun, onChanged }: { bot: BotConnection; noun: string; on
     onChanged();
   };
   const items: ManageItem[] = [
+    ...(bot.platform === 'slack' && bot.status === 'pending'
+      ? [{ key: 'setup', label: 'Set up in Slack', onSelect: () => setPanel('setup') }]
+      : []),
     { key: 'look', label: 'Name and picture', onSelect: () => setPanel('look') },
     ...(isOwnTelegram(bot) ? [] : [{ key: 'space', label: 'Look in a Space', onSelect: () => setPanel('space') }]),
     { key: 'limit', label: 'Limit to audiences', onSelect: () => setPanel('limit') },

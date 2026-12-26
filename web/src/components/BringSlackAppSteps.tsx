@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CopyField from './CopyField';
 import StepCard from './StepCard';
 import { useSpace } from '../contexts/SpaceContext';
@@ -266,6 +266,42 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
           Install in Slack
         </a>
       </StepCard>
+    </div>
+  );
+}
+
+/** The set-up steps for an app that is saved but not installed yet, loaded again from its id. */
+export function SlackAppSetupPanel({ connectionId, onClose }: { connectionId: string; onClose: () => void }) {
+  const [setup, setSetup] = useState<SlackAppSetup | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    bringSlackAppApi.slackAppSetup(connectionId).then(
+      (s) => live && setSetup(s),
+      (err) => live && setError(err instanceof Error ? err.message : 'Something went wrong. Try again.'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [connectionId]);
+
+  return (
+    <div className="mt-3 space-y-3">
+      {error && (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      {!setup && !error && (
+        <p className="text-sm" style={muted}>
+          Loading the steps…
+        </p>
+      )}
+      {setup && <StepSetup setup={setup} />}
+      <button type="button" className="text-sm underline" style={muted} onClick={onClose}>
+        Close
+      </button>
     </div>
   );
 }

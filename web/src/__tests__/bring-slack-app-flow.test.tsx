@@ -15,6 +15,7 @@ vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: '
 
 import BringSlackAppFlow from '../components/BringSlackAppFlow';
 import SlackSetupCheck from '../components/SlackSetupCheck';
+import { SlackAppSetupPanel } from '../components/BringSlackAppSteps';
 
 const setup = (extra: Record<string, unknown> = {}) => ({
   connectionId: 'c1',
@@ -135,5 +136,21 @@ describe('SlackSetupCheck', () => {
     const { container } = render(<SlackSetupCheck connectionId="c2" />);
     await waitFor(() => expect(api.slackAppSetup).toHaveBeenCalled());
     expect(container.textContent).toBe('');
+  });
+});
+
+describe('SlackAppSetupPanel', () => {
+  it('brings the steps back for a saved app, with the addresses as they are now', async () => {
+    api.slackAppSetup.mockResolvedValue(setup({ redirectUrl: 'https://new.example/cb' }));
+    render(<SlackAppSetupPanel connectionId="c1" onClose={() => {}} />);
+    await screen.findByText('Keys saved. Now set the app up in Slack.');
+    expect(api.slackAppSetup).toHaveBeenCalledWith('c1');
+    expect((screen.getByLabelText('Redirect URL') as HTMLInputElement).value).toBe('https://new.example/cb');
+  });
+
+  it('says so when the app cannot be found', async () => {
+    api.slackAppSetup.mockRejectedValue(new Error('We could not find that Slack app.'));
+    render(<SlackAppSetupPanel connectionId="c9" onClose={() => {}} />);
+    await screen.findByText('We could not find that Slack app.');
   });
 });
