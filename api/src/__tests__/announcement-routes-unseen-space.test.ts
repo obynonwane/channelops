@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcements, auditLog, spaces, spaceMembers } from '../db/index.js';
-import { announcementsRoute } from '../routes/announcements.js';
+import { app } from '../app.js';
 import { signUpTestOrg, addTestMember, removeTestOrg, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 let owner: TestOrg;
@@ -43,9 +43,30 @@ const routes: Array<[string, string, unknown?]> = [
   ['GET', '/:id/acks'],
   ['POST', '/:id/acks/remind'],
   ['POST', '/:id/retry-sms-failed'],
+  ['GET', '/:id/ack-escalation'],
+  ['PUT', '/:id/ack-escalation', { delayHours: 1, createTicket: false, contacts: [] }],
+  ['DELETE', '/:id/ack-escalation'],
+  ['GET', '/:id/ack-progress'],
+  ['GET', '/:id/recipients'],
+  ['GET', '/:id/lang-variants'],
+  ['POST', '/:id/lang-variants', { language: 'fr', source: 'x' }],
+  ['POST', '/:id/lang-variants/translate', { targetLanguage: 'fr' }],
+  ['DELETE', '/:id/lang-variants/:language'],
+  ['POST', '/:id/ack-config', { deadlineAt: '2030-01-01T00:00:00.000Z' }],
+  ['GET', '/:id/ack-config'],
+  ['DELETE', '/:id/ack-config'],
+  ['PATCH', '/:id/ack/:partnerId', { action: 'mark_done' }],
+  ['POST', '/:id/ack-followup'],
+  ['GET', '/:id/ack-export'],
 ];
 
-const SAMPLE: Record<string, string> = { ':channelId': CHANNEL, ':platform': 'slack', ':version': '1' };
+const SAMPLE: Record<string, string> = {
+  ':channelId': CHANNEL,
+  ':partnerId': CHANNEL,
+  ':language': 'fr',
+  ':platform': 'slack',
+  ':version': '1',
+};
 const urlOf = (path: string, id: string) =>
   `/api/announcements${path.replace(':id', id).replace(/:\w+/g, (m) => SAMPLE[m] ?? 'x')}`;
 
@@ -96,11 +117,12 @@ describe('announcement routes and a Space the caller cannot see', () => {
 });
 
 describe('the list of announcement routes in this test', () => {
-  it('has every route of the router that takes an announcement id, so a new route cannot skip the check unnoticed', () => {
+  it('has every route of the app under /api/announcements/:id, so a new route cannot skip the check unnoticed', () => {
+    const prefix = '/api/announcements';
     const declared = new Set(
-      announcementsRoute.routes
-        .filter((r) => r.method !== 'ALL' && r.path.includes(':id'))
-        .map((r) => `${r.method} ${r.path}`),
+      app.routes
+        .filter((r) => r.method !== 'ALL' && r.path.startsWith(`${prefix}/:id`))
+        .map((r) => `${r.method} ${r.path.slice(prefix.length)}`),
     );
     const listed = routes.map(([method, path]) => `${method} ${path}`);
     expect([...declared].sort()).toEqual([...new Set(listed)].sort());
