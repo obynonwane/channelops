@@ -177,10 +177,26 @@ describe('the sender of an email announcement', () => {
     expect(sentFrom()).toEqual({ address: 'conn@connection.example', name: 'Connection Name' });
   });
 
-  it('does not use a domain the lookup did not return, as when it belongs to another organisation', async () => {
+  it('falls back to the email connection when the lookup returns no such domain', async () => {
     arrange({ announcementDomainId: 'dom-other', candidates: [] });
     await run();
     expect(sentFrom()).toEqual({ address: 'conn@connection.example', name: 'Connection Name' });
+  });
+
+  it('prefers the announcement’s domain over the Space’s when both are returned', async () => {
+    arrange({
+      announcementDomainId: 'dom-a',
+      space: { emailDomainId: 'dom-s' },
+      candidates: [domain({ id: 'dom-s', domain: 's.example' }), domain({})],
+    });
+    await run();
+    expect(sentFrom().address).toBe('news@a.example');
+  });
+
+  it('uses the connection’s name when neither the Space nor the domain gives one', async () => {
+    arrange({ announcementDomainId: 'dom-a', space: { emailFromName: '   ' }, candidates: [domain({ fromName: '' })] });
+    await run();
+    expect(sentFrom()).toEqual({ address: 'news@a.example', name: 'Connection Name' });
   });
 
   it('uses "noreply" when neither the Space nor the domain gives an address', async () => {
