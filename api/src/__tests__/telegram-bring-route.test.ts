@@ -80,7 +80,11 @@ describe('POST /commit', () => {
   });
 
   it('says why nothing was changed', async () => {
-    bringBot.mockResolvedValue({ ok: false, status: 400, error: 'None of these channels can be added yet. Nothing was changed.' });
+    bringBot.mockResolvedValue({
+      ok: false,
+      status: 400,
+      error: 'None of these channels can be added yet. Nothing was changed.',
+    });
     const res = await post('/commit', body);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toContain('Nothing was changed');

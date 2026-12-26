@@ -61,15 +61,13 @@ describe('inspectBot', () => {
   });
 
   it('says where the bot delivers today, by host only, never the address path', async () => {
-    telegramApi
-      .mockResolvedValueOnce(me)
-      .mockResolvedValueOnce(
-        hook({
-          url: 'https://old.example.com/hooks/abc123secret',
-          pending_update_count: 4,
-          last_error_message: 'boom',
-        }),
-      );
+    telegramApi.mockResolvedValueOnce(me).mockResolvedValueOnce(
+      hook({
+        url: 'https://old.example.com/hooks/abc123secret',
+        pending_update_count: 4,
+        last_error_message: 'boom',
+      }),
+    );
     const r = await inspectBot(db, 'org-1', TOKEN);
     expect(r).toMatchObject({
       ok: true,

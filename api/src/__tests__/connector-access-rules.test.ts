@@ -31,6 +31,7 @@ const routes = {
   rocketchat: (await import('../routes/connectors/rocketchat.js')).rocketchatRoute,
   teams: (await import('../routes/connectors/teams.js')).teamsRoute,
   viber: (await import('../routes/connectors/viber.js')).viberRoute,
+  'telegram/bring': (await import('../routes/connectors/telegram-bring.js')).telegramBringRoute,
   telegram: (await import('../routes/connectors/telegram.js')).telegramRoute,
   sms: (await import('../routes/connectors/sms.js')).smsRoute,
   whatsapp: (await import('../routes/connectors/whatsapp.js')).whatsappRoute,
