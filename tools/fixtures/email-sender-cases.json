@@ -177,5 +177,73 @@
       }
     ],
     "expected": "alpha@org.example"
+  },
+  {
+    "name": "falls back to the Space's domain when the announcement's domain is not in the list",
+    "announcementDomainId": "gone",
+    "space": {
+      "emailDomainId": "d2",
+      "emailFromAddress": ""
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      },
+      {
+        "id": "d2",
+        "domain": "mail.example",
+        "status": "verified",
+        "isPrimary": false,
+        "fromAddress": ""
+      }
+    ],
+    "expected": "noreply@mail.example"
+  },
+  {
+    "name": "answers null when the announcement's domain is not verified, even if another domain is",
+    "announcementDomainId": "d3",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": ""
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      },
+      {
+        "id": "d3",
+        "domain": "new.example",
+        "status": "pending",
+        "isPrimary": false,
+        "fromAddress": ""
+      }
+    ],
+    "expected": null
+  },
+  {
+    "name": "uses the domain's address when the Space prefix is only spaces",
+    "announcementDomainId": "",
+    "space": {
+      "emailDomainId": null,
+      "emailFromAddress": "   "
+    },
+    "domains": [
+      {
+        "id": "d1",
+        "domain": "org.example",
+        "status": "verified",
+        "isPrimary": true,
+        "fromAddress": "hello"
+      }
+    ],
+    "expected": "hello@org.example"
   }
 ]

@@ -6,7 +6,7 @@
 import { skipsLiveSend } from '../lib/send-guard.js';
 import { channelsToSendTo } from '../lib/announcement-recipients.js';
 import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
-import { chooseSenderAddress, chooseSenderDomain } from '../lib/email-sender.js';
+import { chooseSenderDomain, senderAddressAt } from '../lib/email-sender.js';
 import {
   createDb,
   announcements,
@@ -395,7 +395,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ];
         const pick = { announcementDomainId: announcement.emailDomainId ?? '', space: space ?? undefined, domains };
         const chosen = chooseSenderDomain(pick);
-        const fromEmail = chooseSenderAddress(pick) ?? connFromEmail;
+        const fromEmail = chosen ? senderAddressAt(chosen, pick.space) : connFromEmail;
         const fromName = chosen
           ? space?.emailFromName?.trim() || chosen.fromName?.trim() || connFromName
           : connFromName;

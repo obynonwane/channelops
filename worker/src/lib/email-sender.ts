@@ -22,19 +22,18 @@ export function chooseSenderDomain<D extends SenderDomain>(pick: {
   return domain && domain.status === 'verified' ? domain : null;
 }
 
-/**
- * The address an email announcement is sent from: the announcement's domain, else the Space's, else the organisation's
- * primary; the Space's address, else the domain's, else "noreply". Null when that domain is not verified (the email
- * connection's own address is used). web/src/lib/sender-address.ts holds the same rule for the composer preview; both
- * run tools/fixtures/email-sender-cases.json.
- */
-export function chooseSenderAddress(pick: {
-  announcementDomainId: string;
-  space: SenderSpace | undefined;
-  domains: SenderDomain[];
-}): string | null {
-  const domain = chooseSenderDomain(pick);
-  if (!domain) return null;
-  const local = pick.space?.emailFromAddress?.trim() || domain.fromAddress?.trim() || 'noreply';
+/** The address an email announcement is sent from, for a domain `chooseSenderDomain` returned. */
+export function senderAddressAt(domain: SenderDomain, space: SenderSpace | undefined): string {
+  const local = space?.emailFromAddress?.trim() || domain.fromAddress?.trim() || 'noreply';
   return `${local}@${domain.domain}`;
+}
+
+/**
+ * The address an email announcement is sent from, or null when its domain is not verified (the email connection's own
+ * address is used then). web/src/lib/sender-address.ts holds the same rule for the composer preview; both run
+ * tools/fixtures/email-sender-cases.json.
+ */
+export function chooseSenderAddress(pick: Parameters<typeof chooseSenderDomain>[0]): string | null {
+  const domain = chooseSenderDomain(pick);
+  return domain ? senderAddressAt(domain, pick.space) : null;
 }
