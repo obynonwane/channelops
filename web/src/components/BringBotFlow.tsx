@@ -7,7 +7,7 @@ import type { BringOutcome, ChatCheck } from '../lib/bring-bot-api';
 
 const TITLES = ['The bot', 'The channels', 'Confirm'];
 
-type Moving = { token: string; plan?: Plan; results?: ChatCheck[] };
+type Moving = { token: string; botUsername?: string; plan?: Plan; results?: ChatCheck[] };
 
 /** Moves a Telegram bot that already works elsewhere into ChannelOps: look it up, check its channels, then confirm. */
 export default function BringBotFlow({ onDone }: { onDone: () => void }) {
@@ -40,7 +40,9 @@ export default function BringBotFlow({ onDone }: { onDone: () => void }) {
         <Outcome outcome={outcome} onClose={close} />
       ) : (
         <>
-          {step === 0 && <StepBot onFound={(token) => (setMoving({ token }), setStep(1))} />}
+          {step === 0 && (
+            <StepBot onFound={(token, bot) => (setMoving({ token, botUsername: bot.botUsername }), setStep(1))} />
+          )}
           {step === 1 && (
             <StepChannels
               token={moving.token}
@@ -48,7 +50,13 @@ export default function BringBotFlow({ onDone }: { onDone: () => void }) {
             />
           )}
           {step === 2 && moving.plan && moving.results && (
-            <StepConfirm token={moving.token} plan={moving.plan} results={moving.results} onDone={setOutcome} />
+            <StepConfirm
+              token={moving.token}
+              botUsername={moving.botUsername ?? ''}
+              plan={moving.plan}
+              results={moving.results}
+              onDone={setOutcome}
+            />
           )}
           <button
             type="button"

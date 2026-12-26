@@ -9,7 +9,8 @@ import {
   type BringOutcome,
   type ChatCheck,
 } from '../lib/bring-bot-api';
-import { MAX_CHANNELS, parseChatLines } from '../lib/parse-chat-lines';
+import { chatsOf, emptyRow, type ChannelRow } from '../lib/parse-chat-lines';
+import ChannelRows from './ChannelRows';
 import { activeSpaceId } from '../lib/recent-spaces';
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -124,7 +125,7 @@ export function StepChannels({
   token: string;
   onReady: (plan: Plan, results: ChatCheck[]) => void;
 }) {
-  const [text, setText] = useState('');
+  const [rows, setRows] = useState<ChannelRow[]>([emptyRow(1)]);
   const [env, setEnv] = useState<'live' | 'test'>('live');
   const [audience, setAudience] = useState('');
   const [names, setNames] = useState<string[]>([]);
@@ -139,12 +140,18 @@ export function StepChannels({
       .catch(() => undefined);
   }, []);
 
+  function changed(next: ChannelRow[], note = '') {
+    setRows(next);
+    setResults(null);
+    setPlan(null);
+    setError(note);
+  }
+
   async function check() {
-    const { chats, problems } = parseChatLines(text);
+    const { chats, problems } = chatsOf(rows);
     const wrong =
       problems.slice(0, 3).join(' ') ||
       (chats.length === 0 && 'Add at least one chat ID.') ||
-      (chats.length > MAX_CHANNELS && `Add up to ${MAX_CHANNELS} channels at a time.`) ||
       (env === 'live' && !audience.trim() && 'Choose an audience for these channels.');
     if (wrong) return setError(wrong);
     setBusy(true);
@@ -160,14 +167,11 @@ export function StepChannels({
   }
 
   return (
-    <div className="space-y-3">
-      <label className="block text-sm">
-        <span style={muted}>Chat IDs</span>
-        <textarea className="field" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
+    <div className="space-y-4">
+      <ChannelRows rows={rows} results={results} onChange={changed} />
       <p className="text-xs" style={muted}>
-        One per line, up to {MAX_CHANNELS}. Add a name after a comma if you want one, like -1001234567890, Validators.
-        The bot must already be an administrator in each channel.
+        The bot must already be an administrator in each channel. Paste a list of IDs, one per line, into the first box
+        to fill the rows.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
@@ -193,39 +197,29 @@ export function StepChannels({
         </label>
       </div>
       {error && <Problem text={error} />}
-      <button type="button" className={primary} disabled={busy} onClick={check}>
-        {busy ? 'Checking…' : 'Check these channels'}
-      </button>
-      {results && plan && (
-        <>
-          <ul className="space-y-1.5">
-            {results.map((r) => (
-              <li key={r.chatId} className="text-sm flex gap-2">
-                <span aria-hidden style={{ color: r.ok ? 'var(--color-success, #059669)' : 'var(--color-error)' }}>
-                  {r.ok ? '✓' : '✕'}
-                </span>
-                <span>
-                  <span className="font-medium">{r.name}</span> <span style={muted}>{r.ok ? 'Ready' : r.reason}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+      <div className="flex items-center gap-3">
+        <button type="button" className={primary} disabled={busy} onClick={check}>
+          {busy ? 'Checking…' : 'Check these channels'}
+        </button>
+        {plan && results && (
           <button type="button" className={primary} disabled={plan.ready === 0} onClick={() => onReady(plan, results)}>
             Continue
           </button>
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
 export function StepConfirm({
   token,
+  botUsername,
   plan,
   results,
   onDone,
 }: {
   token: string;
+  botUsername: string;
   plan: Plan;
   results: ChatCheck[];
   onDone: (outcome: BringOutcome) => void;
@@ -260,9 +254,9 @@ export function StepConfirm({
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        {plan.ready} {plan.ready === 1 ? 'channel' : 'channels'} will be added
-        {plan.audience ? ` for ${plan.audience}` : ''}. {skipped > 0 ? `${skipped} will be left out.` : ''} The bot
-        starts delivering its messages to ChannelOps now.
+        Move <span className="font-semibold">@{botUsername}</span> here. {plan.ready}{' '}
+        {plan.ready === 1 ? 'channel' : 'channels'} will be added{plan.audience ? ` for ${plan.audience}` : ''}.{' '}
+        {skipped > 0 ? `${skipped} will be left out. ` : ''}The bot starts delivering its messages to ChannelOps now.
       </p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />
