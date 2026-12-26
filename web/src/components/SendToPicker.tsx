@@ -30,11 +30,68 @@ const MODES: { mode: SendTo['mode']; label: string }[] = [
   { mode: 'channels', label: 'Specific channels' },
 ];
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+const accent = { accentColor: 'var(--color-brand)' } as const;
+
+function AudienceRow({
+  name,
+  count,
+  checked,
+  onChange,
+}: {
+  name: string;
+  count: number;
+  checked: boolean;
+  onChange: () => void;
+}) {
   return (
-    <label className="flex items-center gap-2 text-sm py-1">
-      <input type="checkbox" aria-label={label} checked={checked} onChange={onChange} />
-      <span>{label}</span>
+    <label
+      className="flex items-center gap-3 text-sm"
+      style={{
+        padding: '10px 12px',
+        borderRadius: 10,
+        cursor: 'pointer',
+        border: `1px solid ${checked ? 'var(--color-brand-border)' : 'var(--color-border)'}`,
+        background: checked ? 'var(--color-brand-light)' : 'var(--color-surface)',
+      }}
+    >
+      <input
+        type="checkbox"
+        aria-label={`${name} (${plural(count, 'channel', 'channels')})`}
+        checked={checked}
+        onChange={onChange}
+        style={accent}
+      />
+      <span style={{ fontWeight: 600 }}>{name}</span>
+      <span style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>{plural(count, 'channel', 'channels')}</span>
+    </label>
+  );
+}
+
+function Segment({ label, checked, onSelect }: { label: string; checked: boolean; onSelect: () => void }) {
+  return (
+    <label
+      className="focus-within:ring-2"
+      style={{
+        flex: 1,
+        textAlign: 'center',
+        padding: '8px 14px',
+        borderRadius: 8,
+        cursor: 'pointer',
+        fontSize: 13,
+        fontWeight: 600,
+        background: checked ? 'var(--color-brand)' : 'transparent',
+        color: checked ? '#fff' : 'var(--color-text-secondary)',
+      }}
+    >
+      <input
+        type="radio"
+        name="send-to-mode"
+        aria-label={label}
+        checked={checked}
+        onChange={onSelect}
+        className="sr-only"
+      />
+      {label}
     </label>
   );
 }
@@ -110,27 +167,35 @@ export default function SendToPicker({
 
   return (
     <div className="space-y-3 text-sm">
-      <div className="flex flex-wrap gap-4">
+      <div
+        role="radiogroup"
+        aria-label="Send to"
+        style={{
+          display: 'flex',
+          gap: 4,
+          padding: 4,
+          borderRadius: 10,
+          background: 'var(--color-surface-subtle)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
         {modes.map((m) => (
-          <label key={m.mode} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="send-to-mode"
-              aria-label={m.label}
-              checked={value.mode === m.mode}
-              onChange={() => onChange({ mode: m.mode, audienceIds: [], channelIds: [] })}
-            />
-            <span>{m.label}</span>
-          </label>
+          <Segment
+            key={m.mode}
+            label={m.label}
+            checked={value.mode === m.mode}
+            onSelect={() => onChange({ mode: m.mode, audienceIds: [], channelIds: [] })}
+          />
         ))}
       </div>
 
       {value.mode === 'audiences' && (
-        <div>
+        <div style={{ display: 'grid', gap: 8 }}>
           {source.summary.audiences.map((o) => (
-            <Check
+            <AudienceRow
               key={o.id}
-              label={`${o.name} (${plural(o.channelCount, 'channel', 'channels')})`}
+              name={o.name}
+              count={o.channelCount}
               checked={value.audienceIds.includes(o.id)}
               onChange={() => set({ audienceIds: toggle(value.audienceIds, o.id) })}
             />
@@ -140,23 +205,33 @@ export default function SendToPicker({
 
       {value.mode === 'channels' && (
         <div className="space-y-3">
+          <ChannelSearch source={source} pickedIds={value.channelIds} onToggle={toggleChannel} onSeen={remember}>
+            <RecentRow source={source} pickedIds={value.channelIds} onPick={pickRecent} />
+          </ChannelSearch>
           <PickedRow
             picked={picked}
             onRemove={(id) => set({ channelIds: value.channelIds.filter((x) => x !== id) })}
             onClear={() => set({ channelIds: [] })}
-          />
-          <RecentRow source={source} pickedIds={value.channelIds} onPick={pickRecent} />
-          {source.summary.audiences.length > 0 && (
-            <button
-              type="button"
-              className="text-xs rounded-lg px-3 py-1.5 border border-slate-300 hover:bg-slate-50"
-              onClick={useOneFromEach}
-            >
-              One from each audience
-            </button>
-          )}
+          >
+            {source.summary.audiences.length > 0 && (
+              <button
+                type="button"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  color: 'var(--color-brand)',
+                  fontWeight: 600,
+                }}
+                onClick={useOneFromEach}
+              >
+                One from each audience
+              </button>
+            )}
+          </PickedRow>
           {chooseFailed && <p className="text-xs text-slate-600">Could not choose channels. Try again.</p>}
-          <ChannelSearch source={source} pickedIds={value.channelIds} onToggle={toggleChannel} onSeen={remember} />
         </div>
       )}
     </div>

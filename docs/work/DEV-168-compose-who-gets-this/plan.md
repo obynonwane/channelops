@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -53,4 +53,8 @@ One PR, `feat/dev-168-compose-who-gets-this`, closing #717.
 - Manual: browser walk as in step 6; note honestly anything not checked.
 
 ## Deviations log
-- None yet.
+- 2026-12-26: the helper is `web/src/lib/who-gets-summary.ts` (not `send-summary.ts`, which already exists for another page); two more small components, `SendSummaryLine.tsx` and `SpaceChoice.tsx`, make the summary line and the Space-once rule testable.
+- 2026-12-26: the sender row keeps the wording "Send Slack messages through" (spec said "as") so the existing Telegram and Slack tests and their label queries stay unchanged; only the note under it is shortened.
+- 2026-12-26: the summary names counts, not platforms ("Sending to 3 channels"), because the page does not know the platforms of picked channels.
+- 2026-12-26: the disabled reason is only about the title and message; "Choose who gets this" is already the summary text, so it is not repeated.
+- 2026-12-26: the message box on Compose is 10 rows via the editor's existing `rows` prop; no test for that (the page has no component test), checked in the browser.

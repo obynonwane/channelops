@@ -3888,6 +3888,13 @@ through approval and credit checks again when sent. Neither works once a send ha
 worker refuses to send a draft, cancelled or pending-approval message, or a scheduled one more than
 a minute early, so a queued send that could not be removed still does not go out.
 
+**Who gets this (built; DEV-168):** on the page for writing an announcement, who gets the message is one card titled
+"Who gets this". A segmented control chooses Everyone, Audiences or Specific channels. Audiences are selectable rows with
+their channel counts. Channels are listed under a search box with a platform dot and audience tags, and a footer shows how
+many are picked with "Clear all" and "One from each audience". When there is a choice of Slack app or Telegram bot, a short
+"Send ... messages through" row sits in the card. Beside the main button a line says who gets it ("Sending to 3 channels"),
+and says why the button is off. The Space is shown once. The reminder form uses the same picker.
+
 ### 8.4 Link Unfurl Preview
 
 URL pasted → server fetches Open Graph metadata → platform-specific link cards shown
