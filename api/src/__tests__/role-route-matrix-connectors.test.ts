@@ -27,7 +27,6 @@ const PLATFORMS = [
   'mattermost',
   'rocketchat',
 ];
-const ROUTE_OF: Record<string, string> = { teams: 'teams' };
 const connections: Record<string, string> = {};
 
 async function newConnection(orgId: string, platform: string): Promise<string> {
@@ -38,13 +37,23 @@ async function newConnection(orgId: string, platform: string): Promise<string> {
   return row?.id ?? '';
 }
 
-async function newTelegramChannel(orgId: string): Promise<string> {
+async function newTelegramChannel(org: { orgId: string; userId: string }, ...spaceIds: string[]): Promise<string> {
   const name = `t${Math.random().toString(36).slice(2, 10)}`;
   const [row] = await getDb()
     .insert(channels)
-    .values({ orgId, platformConnectionId: connections['telegram']!, platform: 'telegram', externalId: name, name })
+    .values({
+      orgId: org.orgId,
+      platformConnectionId: connections['telegram']!,
+      platform: 'telegram',
+      externalId: name,
+      name,
+    })
     .returning({ id: channels.id });
-  return row?.id ?? '';
+  const id = row?.id ?? '';
+  for (const spaceId of spaceIds) {
+    await getDb().insert(channelSpaceAssignments).values({ channelId: id, spaceId, assignedBy: org.userId });
+  }
+  return id;
 }
 
 roleMatrix({
@@ -73,7 +82,7 @@ roleMatrix({
   fill: (m) => {
     const audience = () => ({ audiences: ['Matrix'], spaceId: m.spaceA });
     for (const platform of PLATFORMS) {
-      const base = `/api/connectors/${ROUTE_OF[platform] ?? platform}`;
+      const base = `/api/connectors/${platform}`;
       m.add(`POST ${platform}/connect`, 'admin', false, async () => ({
         method: 'POST',
         path: `${base}/connect`,
@@ -101,8 +110,19 @@ roleMatrix({
     }));
     m.add('DELETE telegram/channels/:id', 'operator', true, async () => ({
       method: 'DELETE',
-      path: `/api/connectors/telegram/channels/${await newTelegramChannel(m.owner.orgId)}`,
+      path: `/api/connectors/telegram/channels/${await newTelegramChannel(m.owner)}`,
     }));
+    m.add('DELETE telegram/channels/:id (in two Spaces)', 'admin', false, async () => ({
+      method: 'DELETE',
+      path: `/api/connectors/telegram/channels/${await newTelegramChannel(m.owner, m.spaceA, m.spaceB)}`,
+    }));
+    m.add('DELETE telegram/channels/:id (in another Space)', 'admin', false, async () => ({
+      method: 'DELETE',
+      path: `/api/connectors/telegram/channels/${await newTelegramChannel(m.owner, m.spaceB)}`,
+    }));
+    for (const path of ['google-chat/oauth/start', 'teams/oauth/start', 'teams/admin-consent-url']) {
+      m.add(`GET ${path}`, 'admin', false, async () => ({ method: 'GET', path: `/api/connectors/${path}` }));
+    }
     m.add('POST telegram/invite', 'operator', false, async () => ({
       method: 'POST',
       path: '/api/connectors/telegram/invite',
