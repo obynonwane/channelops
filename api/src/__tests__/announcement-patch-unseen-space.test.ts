@@ -53,12 +53,20 @@ describe('PATCH /api/announcements/:id', () => {
     expect((await operator.call('PATCH', `/api/announcements/${UNKNOWN}`, { title: 'x' })).status).toBe(404);
   });
 
-  it('answers a draft in a Space the caller cannot see the same as an unknown id', async () => {
-    expect((await operator.call('PATCH', `/api/announcements/${draftInB}`, { title: 'x' })).status).toBe(404);
+  it('answers a draft in a Space the caller cannot see the same as an unknown id, and leaves it unchanged', async () => {
+    const unknown = await operator.call('PATCH', `/api/announcements/${UNKNOWN}`, { title: 'x' });
+    const hidden = await operator.call('PATCH', `/api/announcements/${draftInB}`, { title: 'x' });
+    expect(hidden.status).toBe(404);
+    expect(await hidden.json()).toEqual(await unknown.json());
+    const row = await getDb().query.announcements.findFirst({ where: eq(announcements.id, draftInB) });
+    expect(row?.title).toBe('Draft in B');
   });
 
   it('answers a sent announcement in a Space the caller cannot see the same as an unknown id', async () => {
-    expect((await operator.call('PATCH', `/api/announcements/${sentInB}`, { title: 'x' })).status).toBe(404);
+    const unknown = await operator.call('PATCH', `/api/announcements/${UNKNOWN}`, { title: 'x' });
+    const hidden = await operator.call('PATCH', `/api/announcements/${sentInB}`, { title: 'x' });
+    expect(hidden.status).toBe(404);
+    expect(await hidden.json()).toEqual(await unknown.json());
   });
 
   it('still lets an operator edit a draft in their own Space', async () => {
