@@ -43,7 +43,7 @@ describe('Slack connect, second time', () => {
   it('tells people that a private channel shows only once the app has been added to it', async () => {
     render(<IntegrationsPage />);
     await waitFor(() => expect(screen.getByText('#ops')).toBeTruthy());
-    expect(screen.getByText(/only shows a private channel that the app is already in/)).toBeTruthy();
+    expect(screen.getByText(/only shows a private or shared channel that the app is already in/)).toBeTruthy();
     const ops = screen.getByText('#ops').closest('label') as HTMLElement;
     expect((ops.querySelector('input') as HTMLInputElement).disabled).toBe(false);
   });
