@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
+vi.mock('../components/AddingToSpace', () => ({ default: () => null }));
 vi.mock('../lib/api', () => ({
   audiences: { list: vi.fn().mockResolvedValue({ audiences: [] }) },
 }));

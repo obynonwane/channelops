@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 const addChannel = vi.fn();
+vi.mock('../components/AddingToSpace', () => ({ default: () => null }));
 vi.mock('../lib/api', () => ({
   connectors: { telegram: { addChannel: (...a: unknown[]) => addChannel(...a) } },
   audiences: { list: () => Promise.resolve({ audiences: [] }) },
