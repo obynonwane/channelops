@@ -135,6 +135,15 @@ describe('BringBotFlow step 2: the channels', () => {
     expect(api.check).not.toHaveBeenCalled();
   });
 
+  it('shows the existing audiences to pick, and says when a typed name is new', async () => {
+    await toChannels();
+    expect(screen.getByText('Pick an existing audience, or type a new name.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Validators' }));
+    expect((screen.getByLabelText('Audience for these channels') as HTMLInputElement).value).toBe('Validators');
+    type('Audience for these channels', 'Brand new');
+    expect(screen.getByText(/“Brand new” is a new audience/)).toBeTruthy();
+  });
+
   it('needs at least one chat ID', async () => {
     await toChannels();
     type('Audience for these channels', 'Validators');

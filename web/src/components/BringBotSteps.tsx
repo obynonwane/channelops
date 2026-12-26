@@ -183,19 +183,10 @@ export function StepChannels({
         </label>
         <label className="block text-sm">
           <span style={muted}>Audience for these channels</span>
-          <input
-            className="field"
-            list="bring-audiences"
-            value={audience}
-            onChange={(e) => setAudience(e.target.value)}
-          />
-          <datalist id="bring-audiences">
-            {names.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          <input className="field" value={audience} onChange={(e) => setAudience(e.target.value)} />
         </label>
       </div>
+      <AudienceChoices names={names} value={audience} onPick={setAudience} />
       {error && <Problem text={error} />}
       <div className="flex items-center gap-3">
         <button type="button" className={primary} disabled={busy} onClick={check}>
@@ -297,6 +288,38 @@ export function Outcome({ outcome, onClose }: { outcome: BringOutcome; onClose: 
       <button type="button" className={primary} onClick={onClose}>
         Done
       </button>
+    </div>
+  );
+}
+
+function AudienceChoices({ names, value, onPick }: { names: string[]; value: string; onPick: (name: string) => void }) {
+  if (names.length === 0) return null;
+  const typed = value.trim().toLowerCase();
+  const isNew = typed !== '' && !names.some((n) => n.toLowerCase() === typed);
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs" style={muted}>
+        {isNew
+          ? `“${value.trim()}” is a new audience and will be created.`
+          : 'Pick an existing audience, or type a new name.'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {names.map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={n.toLowerCase() === typed}
+            className="rounded-full border px-3 py-1 text-xs"
+            style={{
+              borderColor: n.toLowerCase() === typed ? 'var(--primary)' : 'var(--border)',
+              background: n.toLowerCase() === typed ? 'var(--accent)' : 'transparent',
+            }}
+            onClick={() => onPick(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
