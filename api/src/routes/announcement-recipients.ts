@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getDb } from '../database.js';
-import { getAnnouncement } from '../repositories/announcements.js';
+import { announcementFor } from '../lib/announcement-access.js';
 import { describeRecipients } from '../services/announcement-recipients.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -12,7 +12,7 @@ announcementRecipientsRoute.use(orgContext);
 announcementRecipientsRoute.get('/:id/recipients', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const announcement = await getAnnouncement(db, c.req.param('id'), orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
-  return c.json(await describeRecipients(db, orgId, announcement));
+  const seen = await announcementFor(c, c.req.param('id'), false);
+  if ('response' in seen) return seen.response;
+  return c.json(await describeRecipients(db, orgId, seen.announcement));
 });

@@ -2,7 +2,7 @@ import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { getAnnouncement } from '../repositories/announcements.js';
+import { announcementFor } from '../lib/announcement-access.js';
 import {
   deleteLangVariant,
   listLangVariants,
@@ -20,8 +20,9 @@ const router = new Hono<HonoEnv>();
 router.get('/:id/lang-variants', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const ann = await getAnnouncement(db, c.req.param('id'), orgId);
-  if (!ann) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, c.req.param('id'), false);
+  if ('response' in seen) return seen.response;
+  const ann = seen.announcement;
 
   const variantList = await listLangVariants(db, ann.id);
   return c.json({ variants: variantList });
@@ -40,8 +41,9 @@ router.post(
     const db = getDb();
     const orgId = c.get('orgId');
     const { language, source } = c.req.valid('json');
-    const ann = await getAnnouncement(db, c.req.param('id'), orgId);
-    if (!ann) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, c.req.param('id'), false);
+    if ('response' in seen) return seen.response;
+    const ann = seen.announcement;
 
     const variant = await upsertManualLangVariant(db, ann.id, language, source);
     return c.json({ variant });
@@ -60,8 +62,9 @@ router.post(
     const db = getDb();
     const orgId = c.get('orgId');
     const { targetLanguage } = c.req.valid('json');
-    const ann = await getAnnouncement(db, c.req.param('id'), orgId);
-    if (!ann) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, c.req.param('id'), false);
+    if ('response' in seen) return seen.response;
+    const ann = seen.announcement;
 
     const anthropicKey = process.env['ANTHROPIC_API_KEY'];
     if (!anthropicKey) return c.json({ error: 'Translation not configured' }, 503);
@@ -97,8 +100,9 @@ router.post(
 router.delete('/:id/lang-variants/:language', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const ann = await getAnnouncement(db, c.req.param('id'), orgId);
-  if (!ann) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, c.req.param('id'), false);
+  if ('response' in seen) return seen.response;
+  const ann = seen.announcement;
 
   await deleteLangVariant(db, ann.id, c.req.param('language'));
   return c.json({ ok: true });
