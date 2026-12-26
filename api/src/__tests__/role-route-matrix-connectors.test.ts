@@ -6,7 +6,7 @@
 import { vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channels, channelSpaceAssignments, platformConnections } from '../db/index.js';
+import { channelHealth, channels, channelSpaceAssignments, platformConnections } from '../db/index.js';
 import { roleMatrix } from './helpers/role-matrix.js';
 
 vi.stubGlobal(
@@ -63,7 +63,10 @@ roleMatrix({
     const db = getDb();
     const rows = await db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, org.orgId));
     const ids = rows.map((r) => r.id);
-    if (ids.length > 0) await db.delete(channelSpaceAssignments).where(inArray(channelSpaceAssignments.channelId, ids));
+    if (ids.length > 0) {
+      await db.delete(channelHealth).where(inArray(channelHealth.channelId, ids));
+      await db.delete(channelSpaceAssignments).where(inArray(channelSpaceAssignments.channelId, ids));
+    }
     await db.delete(channels).where(eq(channels.orgId, org.orgId));
     await db.delete(platformConnections).where(eq(platformConnections.orgId, org.orgId));
   },
