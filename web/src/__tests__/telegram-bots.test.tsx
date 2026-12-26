@@ -98,7 +98,7 @@ describe('Your Telegram bots', () => {
     api.saveLook.mockResolvedValue({ ok: true });
     render(<TelegramBots />);
     await choose('Name and picture');
-    fireEvent.change(screen.getByLabelText(/Name partners see/), { target: { value: 'Acme Asia' } });
+    fireEvent.change(screen.getByLabelText(/Name in your list/), { target: { value: 'Acme Asia' } });
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(api.saveLook).toHaveBeenCalledWith('acme', { displayName: 'Acme Asia', description: '', logoUrl: '' }),
@@ -202,10 +202,10 @@ describe('Your Slack apps', () => {
 
 describe('Look in a Space', () => {
   it('saves only the filled fields for the chosen Space', async () => {
-    lists([bot('acme')]);
+    lists([], [bot('acme', { platform: 'slack' })]);
     api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
     api.saveSpaceLook.mockResolvedValue({ ok: true });
-    render(<TelegramBots />);
+    render(<TelegramBots platform="slack" />);
     await choose('Look in a Space');
     const save = (await screen.findByText('Save for this Space')) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -217,10 +217,10 @@ describe('Look in a Space', () => {
   });
 
   it("goes back to the bot's own look", async () => {
-    lists([bot('acme')]);
+    lists([], [bot('acme', { platform: 'slack' })]);
     api.spaceList.mockResolvedValue({ spaces: [{ id: 'sp-1', name: 'Asia' }] });
     api.removeSpaceLook.mockResolvedValue({ ok: true });
-    render(<TelegramBots />);
+    render(<TelegramBots platform="slack" />);
     await choose('Look in a Space');
     fireEvent.change(await screen.findByLabelText('Space'), { target: { value: 'sp-1' } });
     fireEvent.click(screen.getByText(/own look here/));

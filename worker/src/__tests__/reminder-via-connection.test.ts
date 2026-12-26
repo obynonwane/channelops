@@ -94,7 +94,7 @@ describe('reminder through a chosen bot', () => {
     expect(telegram).toHaveBeenCalledTimes(1);
     expect(telegram.mock.calls[0]![0]).toBe('123:second');
     expect(telegram.mock.calls[0]![3]).toEqual({
-      displayName: 'Second Look',
+      displayName: null,
       logoUrl: 'https://cdn.example.com/b.png',
     });
   });
@@ -121,7 +121,7 @@ describe('reminder through a chosen bot', () => {
       { spaceId: 's1', displayName: 'Space Look', logoUrl: null },
     ];
     await processReminder({ reminderId: 'r1' });
-    expect(telegram.mock.calls[0]![3]).toEqual({ displayName: 'Space Look', logoUrl: null });
+    expect(telegram.mock.calls[0]![3]).toEqual({ displayName: null, logoUrl: null });
   });
 
   it('does not send to a group the bot has left', async () => {

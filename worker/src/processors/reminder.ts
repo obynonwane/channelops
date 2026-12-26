@@ -16,7 +16,7 @@ import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
-import { sharedAwareLook } from '../lib/own-identity.js';
+import { sharedAwareLook, withTelegramNameLine } from '../lib/own-identity.js';
 import { connectionIdFor, lookOrOrg, ownsChannelsOf, skipsChosenBot } from '../lib/via-connection.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
@@ -30,9 +30,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { reminderId } = data;
 
-  const reminder = await db.query.reminderConfigs.findFirst({
-    where: eq(reminderConfigs.id, reminderId),
-  });
+  const reminder = await db.query.reminderConfigs.findFirst({ where: eq(reminderConfigs.id, reminderId) });
   if (!reminder) throw new Error(`Reminder ${reminderId} not found`);
   if (reminder.status !== 'active') return; // paused or ended — skip
   if (await orgIsReadOnly(db, reminder.orgId)) return; // a run is skipped, not delayed: the deadline still counts
@@ -79,12 +77,17 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     if (await skipsChosenBot(db, reminder.viaConnections, ch, conn, target)) continue;
     const meta = conn.meta as Record<string, unknown> | null;
     const lookFor = async () =>
-      lookOrOrg(db, {
-        orgId: reminder.orgId,
-        connectionId,
-        spaceId: reminder.spaceId,
-        org: sharedAwareLook(ch.platform, meta, await brandingFor(ch.isShared), ch.isShared),
-      });
+      withTelegramNameLine(
+        ch.platform,
+        await lookOrOrg(db, {
+          orgId: reminder.orgId,
+          connectionId,
+          spaceId: reminder.spaceId,
+          org: sharedAwareLook(ch.platform, meta, await brandingFor(ch.isShared), ch.isShared),
+        }),
+        meta,
+        ch.isShared,
+      );
 
     const encryptedToken = connectionToken(ch.platform, meta);
     const isSharedBot = meta?.['sharedBot'] === true;

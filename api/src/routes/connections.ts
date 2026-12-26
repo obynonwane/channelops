@@ -6,7 +6,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireConnectorAdmin, requireSender, requireSpaceManager } from '../middleware/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
-import { connectionsPage } from '../services/connections.js';
+import { connectionsPage, setNameLine } from '../services/connections.js';
 import { checkPresence } from '../services/bot-presence.js';
 import { deleteConnection, deletePreview, SHARED_CANNOT_BE_DELETED } from '../services/connection-delete.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
@@ -104,6 +104,18 @@ connectionsRoute.post(
     const { connectionId } = c.req.valid('param');
     if (!(await ownedConnection(c.get('orgId'), connectionId))) return c.json({ error: NOT_FOUND }, 404);
     return savePicture(c);
+  },
+);
+
+connectionsRoute.put(
+  '/:connectionId/name-line',
+  requireConnectorAdmin,
+  zValidator('param', connectionParam),
+  zValidator('json', z.object({ show: z.boolean() })),
+  async (c) => {
+    const { connectionId } = c.req.valid('param');
+    const result = await setNameLine(getDb(), c.get('orgId'), connectionId, c.req.valid('json').show);
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, result.status);
   },
 );
 
