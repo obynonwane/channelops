@@ -102,7 +102,7 @@ describe('fulfil a Slack request', () => {
         clientSecret: 'cs',
         signingSecret: 'ss',
       },
-      { reuse: false },
+      { reuse: false, managed: true },
     );
     expect(markFulfilled).toHaveBeenCalledWith({}, 'req-1', expect.objectContaining({ encryptedToken: null }));
     expect(send.mock.calls[0]?.[0].text).toContain('Install in Slack');
