@@ -8,10 +8,25 @@ import ChannelEnvAndAudience, {
   envAndAudiences,
   type ChannelEnv,
 } from '@/components/ChannelEnvAndAudience';
+import { inActiveSpace } from '@/lib/recent-spaces';
 
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 type Space = { name: string; displayName: string };
+
+function connectBody(
+  session: string,
+  space: { name: string; displayName: string },
+  env: ChannelEnv,
+  audienceNames: string[],
+) {
+  return inActiveSpace({
+    session,
+    spaceName: space.name,
+    displayName: space.displayName,
+    ...envAndAudiences(env, audienceNames),
+  });
+}
 
 function canConnect(selected: unknown, connecting: boolean, env: ChannelEnv, audienceNames: string[]): boolean {
   return Boolean(selected) && !connecting && audienceReady(env, audienceNames);
@@ -58,12 +73,7 @@ export default function GoogleChatPickPage() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session,
-          spaceName: selected.name,
-          displayName: selected.displayName,
-          ...envAndAudiences(env, audienceNames),
-        }),
+        body: JSON.stringify(connectBody(session, selected, env, audienceNames)),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || data.error) {
