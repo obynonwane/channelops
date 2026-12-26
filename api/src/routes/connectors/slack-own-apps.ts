@@ -16,6 +16,7 @@ import {
   ownAppBody,
   ownAppInstallUrl,
   ownAppKeys,
+  ownAppSetup,
   saveOwnSlackApp,
 } from '../../services/slack-own-app.js';
 import { handleOwnAppEvent, handleOwnAppInteraction } from '../../services/slack-own-app-events.js';
@@ -29,6 +30,11 @@ const integrations = (query: string) => `${webAppUrl('http://localhost:3000')}/s
 slackAppsRoute.post('/', orgContext, requireConnectorAdmin, zValidator('json', ownAppBody), async (c) => {
   const saved = await saveOwnSlackApp(getDb(), c.get('orgId'), c.req.valid('json'));
   return c.json(saved, 201);
+});
+
+slackAppsRoute.get('/:id/setup', orgContext, requireConnectorAdmin, zValidator('param', idParam), async (c) => {
+  const setup = await ownAppSetup(getDb(), c.get('orgId'), c.req.valid('param').id);
+  return setup ? c.json(setup) : c.json({ error: 'We could not find that Slack app.' }, 404);
 });
 
 slackAppsRoute.get(

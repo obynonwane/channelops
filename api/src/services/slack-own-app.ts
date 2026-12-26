@@ -7,7 +7,16 @@ import {
   getPlatformConnection,
   refreshPlatformConnection,
 } from '../repositories/platform-connections.js';
-import { OWN_APP_SCOPE_LIST, eventsUrlOf, redirectUrlOf } from './slack-own-app-setup.js';
+import {
+  OWN_APP_EVENT_INFO,
+  OWN_APP_SCOPE_INFO,
+  OWN_APP_SCOPE_LIST,
+  eventsUrlOf,
+  interactionsUrlOf,
+  missingScopes,
+  ownAppManifest,
+  redirectUrlOf,
+} from './slack-own-app-setup.js';
 
 export const OWN_APP_SCOPES = OWN_APP_SCOPE_LIST.join(',');
 
@@ -46,6 +55,7 @@ export async function saveOwnSlackApp(
     connectionId: connection.id,
     redirectUrl: redirectUrlOf(connection.id),
     eventsUrl: eventsUrlOf(connection.id),
+    interactionsUrl: interactionsUrlOf(connection.id),
   };
 }
 
@@ -120,4 +130,26 @@ export async function finishOwnAppInstall(
     meta: { ...asObject(conn.meta), ...installedMeta(data) },
   });
   return true;
+}
+
+/** What the person needs to set the app up in Slack, and what Slack has granted so far. Null when this is not one of the organisation's own apps. */
+export async function ownAppSetup(db: Db, orgId: string, connectionId: string) {
+  const conn = await getPlatformConnection(db, connectionId, orgId);
+  if (!conn || !ownAppKeys(conn.meta)) return null;
+  const meta = asObject(conn.meta);
+  const installed = conn.status === 'active' && typeof meta['token'] === 'string';
+  const granted = Array.isArray(meta['grantedScopes']) ? (meta['grantedScopes'] as string[]) : [];
+  return {
+    connectionId: conn.id,
+    name: conn.name,
+    installed,
+    teamName: installed ? String(meta['teamName'] ?? '') : '',
+    missingScopes: installed ? missingScopes(granted) : [],
+    scopes: OWN_APP_SCOPE_INFO,
+    events: OWN_APP_EVENT_INFO,
+    redirectUrl: redirectUrlOf(conn.id),
+    eventsUrl: eventsUrlOf(conn.id),
+    interactionsUrl: interactionsUrlOf(conn.id),
+    manifest: ownAppManifest(conn.name, conn.id),
+  };
 }

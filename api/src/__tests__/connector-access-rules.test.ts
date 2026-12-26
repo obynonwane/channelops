@@ -64,6 +64,7 @@ const guarded: [string, string][] = [
   ['DELETE', 'email/connections/c-1'],
   ['GET', 'slack/install'],
   ['GET', 'slack/connections/c-1/reauth'],
+  ['GET', 'slack/apps/c-1/setup'],
   ['POST', 'slack/install-request'],
   ['POST', 'discord/webhook-connect'],
   ['GET', 'discord/install'],
