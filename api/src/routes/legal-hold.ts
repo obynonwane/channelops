@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import { getDb } from '../database.js';
 import {
   addLegalHoldItem,
@@ -15,7 +16,7 @@ import type { HonoEnv } from '../hono-types.js';
 
 export const legalHoldRoute = new Hono<HonoEnv>();
 
-legalHoldRoute.use(orgContext);
+legalHoldRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can use legal holds.'));
 
 // GET /api/legal-holds
 legalHoldRoute.get('/', async (c) => {

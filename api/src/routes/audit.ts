@@ -5,11 +5,23 @@ import { getDb } from '../database.js';
 import { listAuditEntries } from '../repositories/audit.js';
 import { BAD_CURSOR_MESSAGE, MAX_CURSOR_LENGTH, PAGE_SIZE, cursorOf, pageOf, searchQuery } from '../lib/paging.js';
 import { orgContext } from '../middleware/org-context.js';
+import { canManageSpace, isOrgAdmin } from '../lib/space-access.js';
+import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 
 export const auditRoute = new Hono<HonoEnv>();
 
-auditRoute.use(orgContext);
+/** The whole log is for Org Owners and Org Admins; a Space Admin may read the log of a Space they manage (SAAS_PRD.md section 16.9). */
+const auditAccess: MiddlewareHandler<HonoEnv> = async (c, next) => {
+  const spaceId = c.req.query('spaceId');
+  const allowed =
+    isOrgAdmin(c.get('orgRole')) ||
+    (spaceId !== undefined && (await canManageSpace(getDb(), c.get('userId'), c.get('orgRole'), spaceId)));
+  if (!allowed) return c.json({ error: 'Only Org Owners and Org Admins can read the whole audit log.' }, 403);
+  await next();
+};
+
+auditRoute.use(orgContext, auditAccess);
 
 const auditQuery = z.object({
   from: z.string().max(40).optional(),
