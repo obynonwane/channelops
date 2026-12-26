@@ -3,6 +3,7 @@ import type { BotConnection } from '../lib/connections-api';
 const PILLS = {
   ready: { text: '', bg: 'var(--color-success-light)', fg: 'var(--color-success)' },
   waiting: { text: 'Not installed yet', bg: 'var(--color-warning-light)', fg: 'var(--color-warning)' },
+  managed: { text: 'Set up by ChannelOps', bg: 'var(--color-brand-light)', fg: 'var(--color-brand)' },
   shared: { text: 'Shared ChannelOps bot', bg: 'var(--color-surface-subtle)', fg: 'var(--color-text-secondary)' },
 } as const;
 
@@ -36,6 +37,18 @@ function Avatar({ bot }: { bot: BotConnection }) {
   );
 }
 
+function StatusPills({ bot }: { bot: BotConnection }) {
+  return (
+    <>
+      {bot.shared && <Pill kind="shared" />}
+      {bot.managedByChannelOps && <Pill kind="managed" />}
+      {bot.status === 'pending' && <Pill kind="waiting" />}
+      {bot.status === 'active' && !bot.shared && <Pill kind="ready" text="Ready" />}
+      {bot.status !== 'active' && bot.status !== 'pending' && <Pill kind="waiting" text="Needs attention" />}
+    </>
+  );
+}
+
 /** The picture, name, status and one quiet line about a bot or app. */
 export default function BotIdentity({ bot, count }: { bot: BotConnection; count: string }) {
   const title = bot.look.displayName || bot.name;
@@ -45,10 +58,7 @@ export default function BotIdentity({ bot, count }: { bot: BotConnection; count:
       <div className="min-w-0">
         <p className="font-semibold text-sm flex items-center gap-2 flex-wrap">
           <span className="truncate">{title}</span>
-          {bot.shared && <Pill kind="shared" />}
-          {bot.status === 'pending' && <Pill kind="waiting" />}
-          {bot.status === 'active' && !bot.shared && <Pill kind="ready" text="Ready" />}
-          {bot.status !== 'active' && bot.status !== 'pending' && <Pill kind="waiting" text="Needs attention" />}
+          <StatusPills bot={bot} />
         </p>
         <p className="text-xs truncate" style={{ color: 'var(--color-text-secondary)' }}>
           {[bot.name !== title ? bot.name : '', count].filter(Boolean).join(' · ')}
