@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { useSpace } from '../../../../../../contexts/SpaceContext';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -64,8 +63,7 @@ const btn = (variant: 'primary' | 'secondary' | 'danger' = 'primary'): React.CSS
       : { background: '#fff', color: '#0F0E0C', border: '1px solid #E0DDD7' }),
 });
 
-async function loadAllPartners(spaceId: string | null): Promise<Partner[]> {
-  if (!spaceId) return [];
+async function loadAllPartners(spaceId: string): Promise<Partner[]> {
   const all: Partner[] = [];
   let cursor: string | null = null;
   do {
@@ -81,7 +79,6 @@ const EMPTY = { arrayPath: '', idField: '', fieldValue: '', partnerId: '' };
 
 export default function MonitorPartnerMappingsPage() {
   const { id: monitorId } = useParams<{ id: string }>();
-  const { activeSpaceId } = useSpace();
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,9 +102,12 @@ export default function MonitorPartnerMappingsPage() {
     async function init() {
       setLoading(true);
       try {
-        const mappingData = await apiReq<{ mappings: Mapping[] }>(`/api/monitors/${monitorId}/partner-mappings`);
+        const [mappingData, monitorData] = await Promise.all([
+          apiReq<{ mappings: Mapping[] }>(`/api/monitors/${monitorId}/partner-mappings`),
+          apiReq<{ monitor: { spaceId: string } }>(`/api/endpoint-monitors/${monitorId}`),
+        ]);
         setMappings(mappingData.mappings);
-        setPartners(await loadAllPartners(activeSpaceId));
+        setPartners(await loadAllPartners(monitorData.monitor.spaceId));
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load');
       } finally {
@@ -115,7 +115,7 @@ export default function MonitorPartnerMappingsPage() {
       }
     }
     void init();
-  }, [monitorId, activeSpaceId]);
+  }, [monitorId]);
 
   async function handleCreate() {
     if (!form.arrayPath || !form.idField || !form.fieldValue || !form.partnerId) {
