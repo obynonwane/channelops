@@ -16,8 +16,10 @@ import { AttachmentsField, type Attachment } from './AttachmentsField';
 import { DateTimePicker } from './DateTimePicker';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { MessageEditor } from './MessageEditor';
-import SendToPicker, { type SendTo } from './SendToPicker';
-import SendThrough, { type Via } from './SendThrough';
+import { type SendTo } from './SendToPicker';
+import { type Via } from './SendThrough';
+import WhoGetsThis from './WhoGetsThis';
+import FormSection from './FormSection';
 
 const PLATFORMS = ['slack', 'telegram', 'discord'];
 const EMPTY_TARGET: SendTo = { mode: 'channels', audienceIds: [], channelIds: [] };
@@ -156,11 +158,33 @@ function Labelled({ label, children, note }: { label: string; children: React.Re
   );
 }
 
+function WithUnit({ unit, children }: { unit: string; children: React.ReactNode }) {
+  return (
+    <div style={{ position: 'relative' }}>
+      {children}
+      <span
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          right: 14,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          fontSize: 13,
+          color: 'var(--color-text-muted)',
+          pointerEvents: 'none',
+        }}
+      >
+        {unit}
+      </span>
+    </div>
+  );
+}
+
 function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Labelled label="Remind every" note="Until the deadline, or until everyone has confirmed.">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <WithUnit unit="hours">
           <input
             type="number"
             aria-label="Remind every, in hours"
@@ -168,16 +192,15 @@ function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void 
             max={720}
             value={f.intervalHours}
             onChange={(e) => set({ intervalHours: Number(e.target.value) })}
-            style={input}
+            style={{ ...input, paddingRight: 92 }}
           />
-          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>hours</span>
-        </div>
+        </WithUnit>
       </Labelled>
       <Labelled
         label="Stop reminding a person after"
         note="Default 10, most 100. This stops a person from being reminded for ever."
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <WithUnit unit="reminders">
           <input
             type="number"
             aria-label="Stop reminding a person after this many reminders"
@@ -185,10 +208,9 @@ function Cadence({ f, set }: { f: Fields; set: (patch: Partial<Fields>) => void 
             max={100}
             value={f.maxSends}
             onChange={(e) => set({ maxSends: Number(e.target.value) })}
-            style={input}
+            style={{ ...input, paddingRight: 92 }}
           />
-          <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>reminders</span>
-        </div>
+        </WithUnit>
       </Labelled>
     </div>
   );
@@ -226,27 +248,24 @@ function Recipients({
   const known = existing?.targets.map((t) => ({ id: t.channelId, name: t.channel.name, platform: t.channel.platform }));
   const onChange = (target: SendTo) => set({ target });
   return (
-    <Labelled
-      label="Who gets this reminder"
-      note="Reminders go to Slack, Telegram and Discord channels. Other platforms are not supported for reminders yet."
-    >
-      {announcementId
-        ? channelList && (
-            <SendToPicker channels={channelList} value={f.target} onChange={onChange} allowEveryone={false} />
-          )
-        : f.spaceId && (
-            <SendToPicker
-              spaceId={f.spaceId}
-              value={f.target}
-              onChange={onChange}
-              allowEveryone={false}
-              {...(known && { knownChannels: known })}
-            />
-          )}
-      <div style={{ marginTop: 16 }}>
-        <SendThrough value={f.via} onChange={(via) => set({ via })} />
-      </div>
-    </Labelled>
+    <FormSection title="Who gets this reminder">
+      {(announcementId ? channelList : f.spaceId) && (
+        <WhoGetsThis
+          bare
+          allowEveryone={false}
+          value={f.target}
+          onChange={onChange}
+          via={f.via}
+          onViaChange={(via) => set({ via })}
+          {...(announcementId
+            ? { channels: channelList ?? [] }
+            : { spaceId: f.spaceId, ...(known && { knownChannels: known }) })}
+        />
+      )}
+      <p style={{ ...hint, marginTop: 12 }}>
+        Reminders go to Slack, Telegram and Discord channels. Other platforms are not supported for reminders yet.
+      </p>
+    </FormSection>
   );
 }
 
@@ -430,31 +449,36 @@ export function ReminderForm({ existing }: { existing?: ExistingReminder }) {
     <div style={{ display: 'flex', alignItems: 'flex-start', minHeight: '100%' }}>
       <div style={{ flex: 1, minWidth: 0, maxWidth: 820, padding: '32px 32px 56px', boxSizing: 'border-box' }}>
         <FormHeader existing={existing} />
-        <SpaceSelect f={f} set={set} spaces={chooseSpace} />
+        <FormSection title="The reminder">
+          <SpaceSelect f={f} set={set} spaces={chooseSpace} />
 
-        <Labelled label="Title">
-          <input
-            type="text"
-            value={f.title}
-            onChange={(e) => set({ title: e.target.value })}
-            placeholder="Action required: confirm receipt"
-            style={input}
+          <Labelled label="Title">
+            <input
+              type="text"
+              value={f.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder="Action required: confirm receipt"
+              style={input}
+            />
+          </Labelled>
+
+          <MessageEditor
+            source={f.message}
+            setSource={(message) => set({ message })}
+            platforms={PLATFORMS}
+            label="Reminder message"
+            rows={12}
+            placeholder="Please confirm you have completed the required action."
           />
-        </Labelled>
+          <div style={{ height: 22 }} />
+          <AttachmentsField value={f.attachments} onChange={(attachments) => set({ attachments })} />
+        </FormSection>
 
-        <MessageEditor
-          source={f.message}
-          setSource={(message) => set({ message })}
-          platforms={PLATFORMS}
-          label="Reminder message"
-          rows={12}
-          placeholder="Please confirm you have completed the required action."
-        />
-        <div style={{ height: 22 }} />
-        <AttachmentsField value={f.attachments} onChange={(attachments) => set({ attachments })} />
+        <FormSection title="When">
+          <Cadence f={f} set={set} />
+          <Deadline f={f} set={set} />
+        </FormSection>
 
-        <Cadence f={f} set={set} />
-        <Deadline f={f} set={set} />
         <Recipients f={f} set={set} announcementId={announcementId} channelList={channelList} existing={existing} />
         <SaveBar
           texts={existing ? TEXTS.edit : TEXTS.create}

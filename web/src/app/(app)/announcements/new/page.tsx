@@ -31,12 +31,15 @@ import { ImprovePanel } from '../../../../components/ImprovePanel';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { DateTimePicker } from '../../../../components/DateTimePicker';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
-import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
-import SendThrough, { type Via } from '../../../../components/SendThrough';
+import { type SendTo } from '../../../../components/SendToPicker';
+import WhoGetsThis from '../../../../components/WhoGetsThis';
+import SendSummaryLine from '../../../../components/SendSummaryLine';
+import SpaceChoice from '../../../../components/SpaceChoice';
+import { formatBlockReason, whoGetsSummary } from '../../../../lib/who-gets-summary';
+import { type Via } from '../../../../components/SendThrough';
 import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
-import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
 import { activeSpaceId, startingSpace } from '../../../../lib/recent-spaces';
 import CampaignChoice from '../../../../components/CampaignChoice';
 import { MessageEditor } from '../../../../components/MessageEditor';
@@ -669,9 +672,6 @@ export default function NewAnnouncementPage() {
             >
               New announcement
             </h1>
-            <div style={{ marginBottom: 22 }}>
-              <ActiveSpaceLine label="Sending in" />
-            </div>
 
             {continuing.state === 'failed' && (
               <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
@@ -692,49 +692,17 @@ export default function NewAnnouncementPage() {
               />
             )}
 
-            {/* Space selector */}
-            {spaceList.length > 1 && (
-              <div style={{ marginBottom: 22, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.07em',
-                    textTransform: 'uppercase',
-                    color: 'var(--color-text-secondary)',
-                    marginBottom: 6,
-                  }}
-                >
-                  Space
-                </label>
-                <select
-                  value={spaceId}
-                  disabled={draftId !== null}
-                  onChange={(e) => {
-                    setSpaceId(e.target.value);
-                    setAnnouncementId('');
-                  }}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1.5px solid var(--color-border)',
-                    borderRadius: 8,
-                    fontSize: 13,
-                    background: 'var(--color-surface)',
-                    color: 'var(--color-text)',
-                    outline: 'none',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  {spaceList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div style={{ opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
+              <SpaceChoice
+                spaces={spaceList}
+                value={spaceId}
+                disabled={draftId !== null}
+                onChange={(id) => {
+                  setSpaceId(id);
+                  setAnnouncementId('');
+                }}
+              />
+            </div>
 
             {/* Title */}
             <div style={{ marginBottom: 24, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
@@ -938,6 +906,7 @@ export default function NewAnnouncementPage() {
               })()}
 
             <MessageEditor
+              rows={10}
               source={source}
               setSource={setSource}
               platforms={connectedPlatforms}
@@ -1216,75 +1185,93 @@ export default function NewAnnouncementPage() {
             )}
 
             {liveChannelCount > 0 && (
-              <div style={{ marginBottom: 20 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>Send to</p>
-                <SendToPicker
-                  spaceId={spaceId}
-                  value={sendTo}
-                  onChange={setSendTo}
-                  {...(continuing.draft && { knownChannels: continuing.draft.channels })}
-                />
-              </div>
+              <WhoGetsThis
+                spaceId={spaceId}
+                value={sendTo}
+                onChange={setSendTo}
+                via={via}
+                onViaChange={setVia}
+                {...(continuing.draft && { knownChannels: continuing.draft.channels })}
+              />
             )}
 
-            {liveChannelCount > 0 && <SendThrough value={via} onChange={setVia} />}
-
             {/* Format CTA */}
-            <button
-              onClick={() => void handleFormat()}
-              disabled={!canFormat}
-              title={canFormat ? undefined : noChannel ? 'Connect a channel first' : 'Add a title and a message first'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '13px 28px',
-                background: canFormat ? '#C84000' : 'var(--color-border)',
-                color: canFormat ? '#fff' : 'var(--color-text-disabled)',
-                border: 'none',
-                borderRadius: 10,
-                cursor: canFormat ? 'pointer' : 'not-allowed',
-                fontSize: 14,
-                fontWeight: 700,
-                letterSpacing: '-0.01em',
-                transition: 'all 150ms',
-                boxShadow: canFormat ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
-              }}
-            >
-              {loading ? (
-                <>
-                  <span
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      border: '2px solid rgba(255,255,255,0.3)',
-                      borderTopColor: '#fff',
-                      display: 'inline-block',
-                      flexShrink: 0,
-                      animation: 'spin 0.7s linear infinite',
-                    }}
-                  />
-                  Formatting…
-                </>
-              ) : (
-                <>
-                  Format for all channels
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 8h10M9 4l4 4-4 4" />
-                  </svg>
-                </>
-              )}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => void handleFormat()}
+                disabled={!canFormat}
+                aria-describedby="format-reason"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '13px 28px',
+                  background: canFormat ? '#C84000' : 'var(--color-border)',
+                  color: canFormat ? '#fff' : 'var(--color-text-disabled)',
+                  border: 'none',
+                  borderRadius: 10,
+                  cursor: canFormat ? 'pointer' : 'not-allowed',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  letterSpacing: '-0.01em',
+                  transition: 'all 150ms',
+                  boxShadow: canFormat ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
+                }}
+              >
+                {loading ? (
+                  <>
+                    <span
+                      style={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: '50%',
+                        border: '2px solid rgba(255,255,255,0.3)',
+                        borderTopColor: '#fff',
+                        display: 'inline-block',
+                        flexShrink: 0,
+                        animation: 'spin 0.7s linear infinite',
+                      }}
+                    />
+                    Formatting…
+                  </>
+                ) : (
+                  <>
+                    Format for all channels
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  </>
+                )}
+              </button>
+              <SendSummaryLine
+                summary={
+                  liveChannelCount > 0
+                    ? whoGetsSummary({
+                        mode: sendTo.mode,
+                        audienceCount: sendTo.audienceIds.length,
+                        channelCount: sendTo.channelIds.length,
+                        everyoneCount: liveChannelCount,
+                      })
+                    : null
+                }
+                reason={formatBlockReason({
+                  loading,
+                  noChannel,
+                  canFormat,
+                  hasTitleAndMessage: title.trim().length > 0 && source.trim().length > 0,
+                })}
+                reasonId="format-reason"
+              />
+            </div>
           </div>
 
           <LivePreviewPanel

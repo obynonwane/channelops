@@ -21,14 +21,15 @@ export default function RecentRow({ source, pickedIds, onPick }: Props) {
   const choices = recent.filter((c) => !pickedIds.includes(c.id));
   if (choices.length === 0) return null;
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" style={{ marginBottom: 12 }}>
       <p className="text-xs font-semibold text-slate-600">Recently used</p>
       <div className="flex flex-wrap gap-2">
         {choices.map((c) => (
           <button
             key={c.id}
             type="button"
-            className="rounded-full border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50"
+            className="rounded-full px-3 py-1 text-xs"
+            style={{ border: '1px solid var(--color-border-strong)', background: 'var(--color-surface)' }}
             onClick={() => onPick(c)}
           >
             {c.name}

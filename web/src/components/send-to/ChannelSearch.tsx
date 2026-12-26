@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PickChannel } from '../../lib/api';
 import type { ChannelSource, PickQuery } from './sources';
 import { SMALL_SPACE } from './sources';
-import { PLATFORM_LABELS } from '../../lib/platform';
+import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../lib/platform';
 
 const platformName = (id: string) => PLATFORM_LABELS[id] ?? id;
 
@@ -15,6 +15,7 @@ type Props = {
   pickedIds: string[];
   onToggle: (channel: PickChannel) => void;
   onSeen: (channels: PickChannel[]) => void;
+  children?: ReactNode;
 };
 
 const EMPTY: PickQuery = { q: '', audienceId: '', platform: '' };
@@ -38,7 +39,8 @@ function Filters({ summary, draft, query, onDraft, onQuery, onClear }: FiltersPr
         aria-label="Search channels"
         placeholder="Search channels"
         maxLength={100}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+        className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        style={{ flex: '1 1 220px', background: 'var(--color-surface)' }}
         value={draft}
         onChange={(e) => onDraft(e.target.value)}
       />
@@ -77,7 +79,7 @@ function Filters({ summary, draft, query, onDraft, onQuery, onClear }: FiltersPr
   );
 }
 
-export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: Props) {
+export default function ChannelSearch({ source, pickedIds, onToggle, onSeen, children }: Props) {
   const { summary } = source;
   const small = summary.total <= SMALL_SPACE;
   const [draft, setDraft] = useState('');
@@ -144,23 +146,63 @@ export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: P
         <p className="text-sm text-slate-500">No channels match. Clear the search or the filters.</p>
       )}
 
-      <ul>
-        {rows.map((c) => (
-          <li key={c.id}>
-            <label className="flex items-center gap-2 py-1 text-sm">
-              <input
-                type="checkbox"
-                aria-label={c.name}
-                checked={pickedIds.includes(c.id)}
-                onChange={() => onToggle(c)}
-              />
-              <span>{c.name}</span>
-              <span className="text-xs text-slate-500">
-                {[platformName(c.platform), ...c.audiences.map((a) => a.name)].join(' · ')}
-              </span>
-            </label>
-          </li>
-        ))}
+      {children}
+
+      <ul style={{ display: 'grid', gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
+        {rows.map((c) => {
+          const checked = pickedIds.includes(c.id);
+          return (
+            <li key={c.id}>
+              <label
+                className="flex items-center gap-3 text-sm"
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  border: `1px solid ${checked ? 'var(--color-brand-border)' : 'var(--color-border)'}`,
+                  background: checked ? 'var(--color-brand-light)' : 'var(--color-surface)',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  aria-label={c.name}
+                  checked={checked}
+                  onChange={() => onToggle(c)}
+                  style={{ accentColor: 'var(--color-brand)' }}
+                />
+                <span
+                  data-platform={c.platform}
+                  aria-hidden="true"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    background: PLATFORM_COLORS[c.platform] ?? 'var(--color-text-muted)',
+                  }}
+                />
+                <span style={{ fontWeight: 600 }}>{c.name}</span>
+                <span style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>{platformName(c.platform)}</span>
+                <span style={{ display: 'flex', gap: 4, marginLeft: 'auto', flexWrap: 'wrap' }}>
+                  {c.audiences.map((a) => (
+                    <span
+                      key={a.id}
+                      style={{
+                        fontSize: 11,
+                        padding: '1px 8px',
+                        borderRadius: 999,
+                        background: 'var(--color-surface-subtle)',
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    >
+                      {a.name}
+                    </span>
+                  ))}
+                </span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
 
       {next && (
