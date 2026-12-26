@@ -16,7 +16,7 @@ import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
-import { orgLookFor } from '../lib/own-identity.js';
+import { sharedAwareLook } from '../lib/own-identity.js';
 import { connectionIdFor, lookOrOrg, ownsChannelsOf, skipsChosenBot } from '../lib/via-connection.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
@@ -83,7 +83,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
         orgId: reminder.orgId,
         connectionId,
         spaceId: reminder.spaceId,
-        org: ch.isShared ? await brandingFor(true) : orgLookFor(ch.platform, meta, await brandingFor(false)),
+        org: sharedAwareLook(ch.platform, meta, await brandingFor(ch.isShared), ch.isShared),
       });
 
     const encryptedToken = connectionToken(ch.platform, meta);

@@ -25,3 +25,6 @@ Today a channel row points at exactly one `platform_connections` row (`channels.
 
 ## Consequences
 Channel lists, the send picker, the dispatcher, the reminder processor and the Channels page learn about connections. The shared ChannelOps bot and Slack app remain the default connections, so customers with one see no change. Inbound webhooks (Telegram updates, Slack events) must find the right connection for each app: by the bot's own webhook path for Telegram and by the app id for Slack. PRD 5.5.8 and the Branding paragraphs describing one bot or app per organisation are superseded by this ADR.
+
+## Later changes
+- ADR 0034 (2026-12-26) removes the organisation's branding as the last fallback for a customer's own Slack app or Telegram bot.

@@ -43,6 +43,8 @@ import type { DispatchJob } from './types.js';
 import { sendEmail } from '../services/mailer.js';
 import { deliveryFailureSummaryEmail } from '../services/email-templates.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
+import { orgLookFor } from '../lib/own-identity.js';
+import { lookOrOrg } from '../lib/via-connection.js';
 import { failUnsendable } from '../lib/fail-unsendable.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -263,6 +265,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     }
 
     const meta = conn.meta as Record<string, unknown> | null;
+    const look = ['slack', 'telegram'].includes(channel.platform)
+      ? await lookOrOrg(db, {
+          orgId: announcement.orgId,
+          connectionId: conn.id,
+          spaceId: announcement.spaceId,
+          org: orgLookFor(channel.platform, meta, branding),
+        })
+      : branding;
     // Discord webhook-mode connections store the secret in webhookUrl, not token.
     const isDiscordWebhook = channel.platform === 'discord' && !!meta?.['webhookUrl'] && !meta?.['token'];
     const encryptedToken = isDiscordWebhook
@@ -315,7 +325,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       if (channel.platform !== 'whatsapp') charge = await pay();
 
       if (channel.platform === 'slack') {
-        ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding, {
+        ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, look, {
           ackToken,
         }));
       } else if (channel.platform === 'telegram') {
@@ -323,7 +333,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           encryptedToken,
           channel.externalId,
           payload,
-          branding,
+          look,
           {
             ackToken,
           },

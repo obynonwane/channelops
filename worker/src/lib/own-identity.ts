@@ -10,3 +10,14 @@ export function orgLookFor(platform: string, meta: Record<string, unknown> | nul
       : platform === 'telegram' && meta?.['sharedBot'] !== true && connectionToken(platform, meta) !== undefined;
   return own ? { displayName: null, logoUrl: null } : org;
 }
+
+/** On a channel shared with another company the message still names the organisation, but never carries its logo as an own bot's. */
+export function sharedAwareLook(
+  platform: string,
+  meta: Record<string, unknown> | null | undefined,
+  org: Look,
+  shared: boolean,
+): Look {
+  const look = orgLookFor(platform, meta, org);
+  return shared ? { displayName: org.displayName, logoUrl: look.logoUrl } : look;
+}

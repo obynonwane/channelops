@@ -61,7 +61,7 @@ export async function resolveLook(
   };
 }
 
-/** A failed read of the look sends under the organisation's, as reminders do. */
+/** A failed read of the look sends under the fallback look, as reminders do. */
 export async function lookOrOrg(
   db: Db,
   ids: { orgId: string; connectionId: string; spaceId: string | null; org: Look },
@@ -69,7 +69,7 @@ export async function lookOrOrg(
   try {
     return await resolveLook(db, ids, ids.org);
   } catch (err) {
-    console.error(`[send] could not read the look of ${ids.connectionId}, using the organisation's:`, err);
+    console.error(`[send] could not read the look of ${ids.connectionId}, using the fallback:`, err);
     return ids.org;
   }
 }
