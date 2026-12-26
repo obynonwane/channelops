@@ -6,11 +6,15 @@ import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { createLabel, deleteLabel, getLabel, updateLabel } from '../repositories/labels.js';
 import { labelsPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireDrafter } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const labelsRoute = new Hono<HonoEnv>();
 
-labelsRoute.use(orgContext);
+labelsRoute.use(orgContext, async (c, next) => {
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
+  return requireDrafter('Only people who can write announcements can change labels.')(c, next);
+});
 
 const createSchema = z.object({
   name: z.string().min(1).max(50),

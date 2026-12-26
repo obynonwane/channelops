@@ -117,7 +117,7 @@ export function roleMatrix(opts: {
         ...refused.map((r) => `${r} should have been refused`),
         ...wrongly.map((r) => `${r} should have been allowed`),
       ];
-      expect(problems).toEqual([]);
+      expect(problems.length, problems.join('; ')).toBe(0);
     });
   });
 }

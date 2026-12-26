@@ -45,3 +45,12 @@ describe('GET /api/audit', () => {
     }
   });
 });
+
+describe('settings that only an Org Owner or Org Admin may manage', () => {
+  it('refuses a Space Admin who has no organisation role', async () => {
+    for (const path of ['/api/scheduled-reports', '/api/routing-rules', '/api/agent-triggers', '/api/sla/configs']) {
+      expect((await spaceAdmin.call('GET', path, undefined, fresh())).status, path).toBe(403);
+      expect((await orgAdmin.call('GET', path, undefined, fresh())).status, path).toBe(200);
+    }
+  });
+});

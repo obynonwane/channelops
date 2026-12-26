@@ -15,6 +15,7 @@ import {
   updateAgentTrigger,
 } from '../repositories/agent-trigger-rules.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 import { Queue } from 'bullmq';
 
@@ -50,7 +51,7 @@ agentTriggersRoute.post('/webhook/:id', async (c) => {
   return c.json({ queued: true, jobId: job.id });
 });
 
-agentTriggersRoute.use(orgContext);
+agentTriggersRoute.use(orgContext, requireOrgAdmin('Only Org Owners and Org Admins can manage agent triggers.'));
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
