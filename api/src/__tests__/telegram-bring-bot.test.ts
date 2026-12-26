@@ -132,7 +132,7 @@ describe('checkChats', () => {
 });
 
 describe('bringBot', () => {
-  const base = { token: TOKEN, env: 'live' as const, chats: [{ chatId: '-1', audience: 'Validators' }] };
+  const base = { token: TOKEN, env: 'live' as const, audience: 'Validators', chats: [{ chatId: '-1' }] };
 
   beforeEach(() => telegramApi.mockResolvedValue({ ok: true, result: { title: 'T' } }));
 
@@ -143,52 +143,48 @@ describe('bringBot', () => {
     expect(connectCustomBot).not.toHaveBeenCalled();
   });
 
-  it('connects the bot, then adds each checked channel with its own audience', async () => {
-    const r = await bringBot(db, caller, {
-      ...base,
-      audience: 'Everyone',
-      chats: [{ chatId: '-1', audience: 'Validators' }, { chatId: '-2' }],
-    });
+  it('refuses a live batch with no audience before asking Telegram or changing anything', async () => {
+    const r = await bringBot(db, caller, { ...base, audience: undefined });
+    expect(r).toEqual({ ok: false, status: 400, error: 'Choose an audience for these channels.' });
+    expect(telegramApi).not.toHaveBeenCalled();
+    expect(connectCustomBot).not.toHaveBeenCalled();
+  });
+
+  it('connects the bot, then adds each checked channel with the batch audience', async () => {
+    const r = await bringBot(db, caller, { ...base, chats: [{ chatId: '-1' }, { chatId: '-2' }] });
     expect(connectCustomBot).toHaveBeenCalledWith(db, 'org-1', TOKEN);
-    expect(resolveAddRequest).toHaveBeenNthCalledWith(1, db, caller, { spaceId: undefined, audiences: ['Validators'] });
-    expect(resolveAddRequest).toHaveBeenNthCalledWith(2, db, caller, { spaceId: undefined, audiences: ['Everyone'] });
+    expect(resolveAddRequest).toHaveBeenCalledTimes(2);
+    expect(resolveAddRequest).toHaveBeenCalledWith(db, caller, { spaceId: undefined, audiences: ['Validators'] });
     expect(addTelegramChannel).toHaveBeenCalledTimes(2);
     expect(addTelegramChannel.mock.calls[0]![2]).toMatchObject({ connectionId: 'conn-1', env: 'live', chatId: '-1' });
     expect(r).toMatchObject({ ok: true, connectionId: 'conn-1', botUsername: 'old_bot' });
   });
 
-  it('leaves out a live channel with no audience, and says so', async () => {
-    const r = await bringBot(db, caller, { ...base, chats: [{ chatId: '-1', audience: 'A' }, { chatId: '-2' }] });
-    expect(r.ok && r.results).toEqual([
-      expect.objectContaining({ chatId: '-1', ok: true }),
-      expect.objectContaining({ chatId: '-2', ok: false, reason: expect.stringContaining('audience') }),
-    ]);
-    expect(addTelegramChannel).toHaveBeenCalledTimes(1);
-  });
-
-  it('adds a test channel without an audience', async () => {
+  it('adds a test batch without an audience', async () => {
     const r = await bringBot(db, caller, { token: TOKEN, env: 'test', chats: [{ chatId: '-9' }] });
     expect(r.ok && r.results[0]).toMatchObject({ ok: true });
   });
 
-  it('sends a short test message to each added channel only when asked', async () => {
+  it('sends the given test text to each added channel, and nothing when no text is given', async () => {
     await bringBot(db, caller, base);
     expect(telegramApi.mock.calls.some((c) => c[0] === 'sendMessage')).toBe(false);
-    await bringBot(db, caller, { ...base, sendTest: true });
+    await bringBot(db, caller, { ...base, testText: 'Test message, please ignore.' });
     const sent = telegramApi.mock.calls.filter((c) => c[0] === 'sendMessage');
     expect(sent).toHaveLength(1);
-    expect(sent[0]![1]).toMatchObject({ chat_id: '-1' });
+    expect(sent[0]![1]).toEqual({ chat_id: '-1', text: 'Test message, please ignore.' });
+  });
+
+  it('keeps the channel and says so when the test message did not go out', async () => {
+    telegramApi.mockImplementation(async (m: string) =>
+      m === 'sendMessage' ? { ok: false, description: 'nope' } : { ok: true, result: { title: 'T' } },
+    );
+    const r = await bringBot(db, caller, { ...base, testText: 'hi' });
+    expect(r.ok && r.results[0]).toMatchObject({ ok: true, note: 'Added, but the test message was not sent.' });
   });
 
   it('keeps going when one channel fails to save', async () => {
     addTelegramChannel.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({ id: 'ch-2' });
-    const r = await bringBot(db, caller, {
-      ...base,
-      chats: [
-        { chatId: '-1', audience: 'A' },
-        { chatId: '-2', audience: 'A' },
-      ],
-    });
+    const r = await bringBot(db, caller, { ...base, chats: [{ chatId: '-1' }, { chatId: '-2' }] });
     expect(r.ok && r.results.map((x) => x.ok)).toEqual([false, true]);
   });
 

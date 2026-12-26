@@ -70,12 +70,17 @@ describe('POST /commit', () => {
 
   it('connects the bot and returns the per-channel results with 201', async () => {
     bringBot.mockResolvedValue({ ok: true, connectionId: 'c1', botUsername: 'b', results: [] });
-    const res = await post('/commit', { ...body, sendTest: true });
+    const res = await post('/commit', { ...body, testText: 'Test message, please ignore.' });
     expect(res.status).toBe(201);
     expect(bringBot).toHaveBeenCalledWith(
       {},
       { orgId: 'org-1', userId: 'user-1', orgRole: 'org_owner' },
-      expect.objectContaining({ token: '1:x', env: 'live', audience: 'Validators', sendTest: true }),
+      expect.objectContaining({
+        token: '1:x',
+        env: 'live',
+        audience: 'Validators',
+        testText: 'Test message, please ignore.',
+      }),
     );
   });
 
@@ -88,6 +93,11 @@ describe('POST /commit', () => {
     const res = await post('/commit', body);
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toContain('Nothing was changed');
+  });
+
+  it('refuses test text over 300 characters', async () => {
+    expect((await post('/commit', { ...body, testText: 'x'.repeat(301) })).status).toBe(400);
+    expect(bringBot).not.toHaveBeenCalled();
   });
 
   it('never echoes the token back', async () => {
