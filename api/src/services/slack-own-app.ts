@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import {
   createPlatformConnection,
@@ -8,20 +7,9 @@ import {
   getPlatformConnection,
   refreshPlatformConnection,
 } from '../repositories/platform-connections.js';
+import { OWN_APP_SCOPE_LIST, eventsUrlOf, redirectUrlOf } from './slack-own-app-setup.js';
 
-export const OWN_APP_SCOPES = [
-  'channels:read',
-  'groups:read',
-  'channels:join',
-  'chat:write',
-  'chat:write.public',
-  'chat:write.customize',
-  'users:read',
-  'files:write',
-  'channels:history',
-  'groups:history',
-  'reactions:read',
-].join(',');
+export const OWN_APP_SCOPES = OWN_APP_SCOPE_LIST.join(',');
 
 export const ownAppBody = z.object({
   name: z.string().trim().min(1).max(64),
@@ -34,10 +22,7 @@ export type OwnAppInput = z.infer<typeof ownAppBody>;
 
 type Meta = Record<string, unknown>;
 
-export const redirectUrlOf = (connectionId: string) =>
-  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/callback`;
-export const eventsUrlOf = (connectionId: string) =>
-  `${apiPublicUrl()}/api/connectors/slack/apps/${connectionId}/events`;
+export { redirectUrlOf, eventsUrlOf };
 
 /** Saves a customer's own Slack app. Its keys are encrypted and never returned; it connects once the app is installed. */
 export async function saveOwnSlackApp(
