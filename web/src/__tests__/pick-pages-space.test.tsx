@@ -14,7 +14,7 @@ vi.mock('@/components/ChannelEnvAndAudience', () => ({
 
 import TeamsPickPage from '../app/(app)/channels/teams/pick/page';
 import GoogleChatPickPage from '../app/(app)/channels/google-chat/pick/page';
-import { setAddingSpace, setActiveSpaceChecked } from '../lib/recent-spaces';
+import { ACTIVE_SPACE_KEY, setAddingSpace, setActiveSpaceChecked } from '../lib/recent-spaces';
 
 const fetchMock = vi.fn();
 const connectBody = () => {
@@ -35,11 +35,12 @@ beforeEach(() => {
   }));
   vi.stubGlobal('fetch', fetchMock);
   setActiveSpaceChecked(true);
-  localStorage.setItem('channelops_active_space', 'a');
+  localStorage.setItem(ACTIVE_SPACE_KEY, 'a');
   setAddingSpace('b');
 });
 afterEach(() => {
   setAddingSpace(undefined);
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
