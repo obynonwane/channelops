@@ -27,7 +27,7 @@ describe('TelegramWaitingSteps for a channel', () => {
   it('tells the person to post the /connect line in the channel, because a channel has no start message', () => {
     renderSteps();
     expect(screen.getByText(/Channels, not groups/i)).toBeTruthy();
-    expect(screen.getByText(/post this message in the channel/i)).toBeTruthy();
+    expect(screen.getAllByText(/post this message in the channel/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('/connect abc123').length).toBeGreaterThanOrEqual(1);
   });
 

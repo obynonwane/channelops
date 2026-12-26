@@ -12,13 +12,18 @@ interface Props {
   onRetry: () => void;
 }
 
-function messageForAdmin(botUsername: string, link: string, connectLine: string) {
+function messageForAdmin(botUsername: string, link: string, connectLine: string, channelLink: string | undefined) {
   const bot = botUsername ? `ChannelOps bot (@${botUsername})` : 'ChannelOps bot';
   return [
     `Hi, please connect our ${bot} to our Telegram group, [group name]. It takes a minute in Telegram, on a phone or a computer.`,
     `1. Open this link and pick the group [group name]: ${link}`,
     '2. Make the bot an admin: open the group settings (tap or click the group name, then Edit or Manage), choose Administrators, then Add Admin (Add Administrator on a computer), and pick the bot.',
     `If the bot is already in the group, send this message in the group instead: ${connectLine}`,
+    ...(channelLink
+      ? [
+          `If it is a channel, not a group, open this link instead and pick the channel [channel name]: ${channelLink} Then post this message in the channel: ${connectLine}`,
+        ]
+      : []),
     'The link and code work for 24 hours. Only use them for our group and please do not forward them.',
   ].join('\n');
 }
@@ -36,7 +41,7 @@ export function TelegramWaitingSteps({
 }: Props) {
   const [copied, setCopied] = useState<'line' | 'message' | null>(null);
   const connectLine = `/connect ${inviteCode}`;
-  const adminMessage = messageForAdmin(botUsername, startgroupLink, connectLine);
+  const adminMessage = messageForAdmin(botUsername, startgroupLink, connectLine, startchannelLink);
 
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
