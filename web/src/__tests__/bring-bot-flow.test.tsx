@@ -204,6 +204,11 @@ describe('BringBotFlow step 3: confirm', () => {
     await screen.findByRole('button', { name: 'Move this bot here' });
   }
 
+  it('names the bot it is about to move, so nobody confirms the wrong one', async () => {
+    await toConfirm();
+    expect(screen.getByText(/@old_bot/).textContent).toContain('@old_bot');
+  });
+
   it('sends no test message unless asked, and offers editable text when asked', async () => {
     api.commit.mockResolvedValue({
       connectionId: 'c1',
