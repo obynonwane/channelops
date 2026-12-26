@@ -33,8 +33,13 @@ roleMatrix({
     }));
     m.add('GET /export', 'admin', true, async () => ({ method: 'GET', path: '/api/export' }));
     m.add('POST /export', 'admin', true, async () => ({ method: 'POST', path: '/api/export' }));
+    m.add('GET /v1/audit', 'admin', true, async () => ({ method: 'GET', path: '/v1/audit' }));
+    m.add('GET /v1/export', 'admin', true, async () => ({ method: 'GET', path: '/v1/export' }));
     m.add('GET /audit', 'admin', true, async () => ({ method: 'GET', path: '/api/audit' }));
-    m.add('GET /audit?spaceId', 'admin', true, async () => ({ method: 'GET', path: `/api/audit?spaceId=${m.spaceA}` }));
+    m.add('GET /audit?spaceId (other Space)', 'admin', true, async () => ({
+      method: 'GET',
+      path: `/api/audit?spaceId=${m.spaceB}`,
+    }));
     m.add('GET /legal-holds', 'admin', true, async () => ({ method: 'GET', path: '/api/legal-holds' }));
     m.add('GET /legal-holds/:id/items', 'admin', true, async () => ({
       method: 'GET',

@@ -44,8 +44,8 @@ roleMatrix({
           ),
         )
       ).webhook.id;
-    const monitorRoute = (name: string, method: string, tail: string, needs: 'viewer' | 'admin', body?: unknown) =>
-      m.add(`${method} /endpoint-monitors/:id${tail}`, needs, name === 'checked', async () => ({
+    const monitorRoute = (method: string, tail: string, needs: 'viewer' | 'admin', body?: unknown) =>
+      m.add(`${method} /endpoint-monitors/:id${tail}`, needs, true, async () => ({
         method,
         path: `/api/endpoint-monitors/${await monitor()}${tail}`,
         ...(body !== undefined && { body }),
@@ -55,27 +55,30 @@ roleMatrix({
       method: 'GET',
       path: `/api/endpoint-monitors?spaceId=${m.spaceA}`,
     }));
-    monitorRoute('checked', 'GET', '', 'admin');
-    monitorRoute('checked', 'PATCH', '', 'admin', { name: 'N' });
-    monitorRoute('checked', 'DELETE', '', 'admin');
-    monitorRoute('checked', 'POST', '/pause', 'admin');
-    monitorRoute('checked', 'POST', '/resume', 'admin');
-    monitorRoute('checked', 'GET', '/history', 'admin');
-    monitorRoute('checked', 'GET', '/incidents', 'admin');
-    monitorRoute('checked', 'POST', '/maintenance', 'admin', {
+    monitorRoute('GET', '', 'admin');
+    monitorRoute('PATCH', '', 'admin', { name: 'N' });
+    monitorRoute('DELETE', '', 'admin');
+    monitorRoute('POST', '/pause', 'admin');
+    monitorRoute('POST', '/resume', 'admin');
+    monitorRoute('GET', '/history', 'admin');
+    monitorRoute('GET', '/incidents', 'admin');
+    monitorRoute('POST', '/maintenance', 'admin', {
       startsAt: '2030-01-01T00:00:00.000Z',
       endsAt: '2030-01-01T01:00:00.000Z',
     });
-    monitorRoute('checked', 'POST', '/test', 'admin');
-    m.add('DELETE /endpoint-monitors/:id/maintenance/:windowId', 'admin', false, async () => {
+    monitorRoute('POST', '/test', 'admin');
+    m.add('DELETE /endpoint-monitors/:id/maintenance/:windowId', 'admin', true, async () => {
       const id = await monitor();
-      await m.owner.call(
-        'POST',
-        `/api/endpoint-monitors/${id}/maintenance`,
-        { startsAt: '2030-01-01T00:00:00.000Z', endsAt: '2030-01-01T01:00:00.000Z' },
-        fresh(),
+      const made = await json<{ window?: { id: string }; maintenanceWindow?: { id: string }; id?: string }>(
+        m.owner.call(
+          'POST',
+          `/api/endpoint-monitors/${id}/maintenance`,
+          { startsAt: '2030-01-01T00:00:00.000Z', endsAt: '2030-01-01T01:00:00.000Z' },
+          fresh(),
+        ),
       );
-      return { method: 'DELETE', path: `/api/endpoint-monitors/${id}/maintenance/${crypto.randomUUID()}` };
+      const windowId = made.window?.id ?? made.maintenanceWindow?.id ?? made.id ?? '';
+      return { method: 'DELETE', path: `/api/endpoint-monitors/${id}/maintenance/${windowId}` };
     });
 
     m.add('GET /webhooks?spaceId', 'viewer', true, async () => ({
