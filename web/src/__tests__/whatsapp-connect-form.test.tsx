@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
 const { connect, list } = vi.hoisted(() => ({ connect: vi.fn(), list: vi.fn() }));
+vi.mock('../components/AddingToSpace', () => ({ default: () => null }));
 vi.mock('../lib/api', () => ({ connectors: { whatsapp: { connect } }, audiences: { list } }));
 
 import WhatsAppConnectForm from '../app/(app)/settings/integrations/whatsapp-connect-form';

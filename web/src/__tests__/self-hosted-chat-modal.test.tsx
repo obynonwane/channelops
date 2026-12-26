@@ -5,6 +5,7 @@ const { connectMattermost, connectRocketchat } = vi.hoisted(() => ({
   connectMattermost: vi.fn(),
   connectRocketchat: vi.fn(),
 }));
+vi.mock('../components/AddingToSpace', () => ({ default: () => null }));
 vi.mock('../lib/api', () => ({
   connectors: { mattermost: { connect: connectMattermost }, rocketchat: { connect: connectRocketchat } },
   audiences: { list: () => Promise.resolve({ audiences: [] }) },
