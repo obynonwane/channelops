@@ -4,7 +4,6 @@ import SlackChannelPicker from '../../../../components/SlackChannelPicker';
 import ActionRow from '@/components/ActionRow';
 import BringBotFlow from '@/components/BringBotFlow';
 import BringSlackAppFlow from '@/components/BringSlackAppFlow';
-import SlackSetupCheck from '@/components/SlackSetupCheck';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';

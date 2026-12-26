@@ -295,7 +295,7 @@ function OpenPanel({
 
 function manageItems(bot: BotConnection, setPanel: (panel: Panel) => void): ManageItem[] {
   return [
-    ...(bot.platform === 'slack' && bot.status === 'pending'
+    ...(bot.platform === 'slack'
       ? [{ key: 'setup', label: 'Set up in Slack', onSelect: () => setPanel('setup') }]
       : []),
     { key: 'look', label: 'Name and picture', onSelect: () => setPanel('look') },

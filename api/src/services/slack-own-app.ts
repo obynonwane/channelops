@@ -138,7 +138,9 @@ export async function ownAppSetup(db: Db, orgId: string, connectionId: string) {
   if (!conn || !ownAppKeys(conn.meta)) return null;
   const meta = asObject(conn.meta);
   const installed = conn.status === 'active' && typeof meta['token'] === 'string';
-  const granted = Array.isArray(meta['grantedScopes']) ? (meta['grantedScopes'] as string[]) : [];
+  const granted = Array.isArray(meta['grantedScopes'])
+    ? meta['grantedScopes'].filter((x): x is string => typeof x === 'string')
+    : [];
   return {
     connectionId: conn.id,
     name: conn.name,

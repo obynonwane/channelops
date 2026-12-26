@@ -72,3 +72,9 @@ The interactions route has no role: like `/events` it is called by Slack and tru
 
 ## Out of scope
 - Stopping or changing the old system; moving more than one app at once; importing history; Slack apps made by ChannelOps (the shared app); changing which scopes ChannelOps asks for.
+
+## Amendments
+The plan's Deviations log supersedes this spec where they differ:
+- Requirement 6: Slack lists only the private channels an app is already in, so there is no "Invite the app first" label. The picker's hint says how to add the app to a channel.
+- Interfaces: `GET /api/connectors/slack/apps/:id/setup` returns the full lists, the three addresses and the manifest, as well as the workspace name and missing permissions.
+- Requirements 4 to 7: the install returns to the existing channel picker, which carries the installed-in line and the missing permissions; the separate confirm step is replaced by that line.

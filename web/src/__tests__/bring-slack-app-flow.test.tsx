@@ -100,6 +100,20 @@ describe('BringSlackAppFlow', () => {
     expect(screen.getByRole('link', { name: 'Install in Slack' }).getAttribute('href')).toBe('/install/c1');
   });
 
+  it('does not save the keys twice when only reading the steps failed', async () => {
+    api.slackAppSetup.mockRejectedValueOnce(new Error('Something went wrong. Try again.'));
+    render(<BringSlackAppFlow onDone={() => {}} />);
+    press(/Move a Slack app you already use here/);
+    fill();
+    fireEvent.click(screen.getByLabelText(/I understand/));
+    press('Save and continue');
+    await screen.findByText('Something went wrong. Try again.');
+    press('Save and continue');
+    await screen.findByText('chat:write');
+    expect(conn.addSlackApp).toHaveBeenCalledTimes(1);
+    expect(api.slackAppSetup).toHaveBeenCalledTimes(2);
+  });
+
   it('says in plain words when the keys cannot be saved, and stays on step one', async () => {
     conn.addSlackApp.mockRejectedValue(new Error('That Client ID is already in use.'));
     render(<BringSlackAppFlow onDone={() => {}} />);

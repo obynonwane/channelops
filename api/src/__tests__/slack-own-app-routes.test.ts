@@ -7,6 +7,7 @@ const getUser = vi.fn();
 const finish = vi.fn();
 const getConn = vi.fn();
 const handleEvent = vi.fn();
+const handleInteraction = vi.fn();
 const save = vi.fn();
 const saveHome = vi.fn();
 const refuse = vi.fn();
@@ -35,7 +36,10 @@ vi.mock('../routes/connectors/home-space.js', async (orig) => ({
   saveHomeSpace: saveHome,
   refuseSpaceTheCallerCannotManage: refuse,
 }));
-vi.mock('../services/slack-own-app-events.js', () => ({ handleOwnAppEvent: handleEvent }));
+vi.mock('../services/slack-own-app-events.js', () => ({
+  handleOwnAppEvent: handleEvent,
+  handleOwnAppInteraction: handleInteraction,
+}));
 vi.mock('../services/slack-own-app.js', async (orig) => ({
   ...(await orig<object>()),
   finishOwnAppInstall: finish,
@@ -170,5 +174,40 @@ describe('POST /apps/:id/events', () => {
     handleEvent.mockResolvedValue({ status: 403, body: { error: 'Invalid signature' } });
     const res = await app.request(`/apps/${ID}/events`, { method: 'POST', body: '{}' });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('POST /apps/:id/interactions', () => {
+  it('answers a signed tap with an empty 200 and hands over the address, headers and raw body', async () => {
+    handleInteraction.mockResolvedValue({ status: 200, body: {} });
+    const res = await app.request(`/apps/${ID}/interactions`, {
+      method: 'POST',
+      body: 'payload=%7B%7D',
+      headers: { 'x-slack-request-timestamp': '1', 'x-slack-signature': 'v0=z' },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('');
+    expect(handleInteraction).toHaveBeenCalledWith(expect.anything(), {
+      connectionId: ID,
+      timestamp: '1',
+      signature: 'v0=z',
+      rawBody: 'payload=%7B%7D',
+    });
+  });
+
+  it('refuses a call without the signature headers', async () => {
+    handleInteraction.mockResolvedValue({ status: 403, body: { error: 'Invalid signature' } });
+    const res = await app.request(`/apps/${ID}/interactions`, { method: 'POST', body: 'payload=%7B%7D' });
+    expect(res.status).toBe(403);
+    expect(handleInteraction).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ timestamp: '', signature: '' }),
+    );
+  });
+
+  it('answers 404 for an unknown app', async () => {
+    handleInteraction.mockResolvedValue({ status: 404, body: { error: 'Not found' } });
+    const res = await app.request(`/apps/${ID}/interactions`, { method: 'POST', body: '' });
+    expect(res.status).toBe(404);
   });
 });

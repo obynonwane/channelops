@@ -23,6 +23,7 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
   const [values, setValues] = useState<Values>(EMPTY);
   const [understood, setUnderstood] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const complete = FIELDS.every((f) => values[f.key].trim() !== '') && understood;
 
@@ -31,8 +32,9 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
     setBusy(true);
     setError('');
     try {
-      const saved = await connectionsApi.addSlackApp(values);
-      onSaved(await bringSlackAppApi.slackAppSetup(saved.connectionId));
+      const id = savedId ?? (await connectionsApi.addSlackApp(values)).connectionId;
+      setSavedId(id);
+      onSaved(await bringSlackAppApi.slackAppSetup(id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
       setBusy(false);
@@ -60,7 +62,7 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
       ))}
       <div
         className="rounded-lg p-3 text-sm space-y-2"
-        style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)' }}
+        style={{ background: 'var(--color-warning-light)', border: '1px solid var(--color-warning)' }}
       >
         <p>
           In the next step you point your app&apos;s Events and Interactivity addresses at ChannelOps. From then on,
