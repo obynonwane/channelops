@@ -169,7 +169,7 @@ export function StepSetup({ setup }: { setup: SlackAppSetup }) {
           <div className="mt-2 space-y-2">
             <p style={muted}>
               Best for a new, empty app. It replaces everything the app has now, so do not use it if the app does other
-              things too. Then go straight to step 6.
+              things too.
             </p>
             <p style={muted}>
               In your app at api.slack.com/apps, open App Manifest in the left menu. Select everything in the box,
