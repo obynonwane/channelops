@@ -11,12 +11,13 @@ import {
   deleteOutboundWebhook,
   getOutboundWebhook,
   getWebhookDelivery,
-  listOutboundWebhooks,
+  listOutboundWebhooksPage,
   listWebhookDeliveries,
   markOutboundWebhookTriggered,
 } from '../repositories/outbound-webhooks.js';
 import { orgContext } from '../middleware/org-context.js';
 import { canManageSpace, callerOf, canSeeSpace, resolveAddSpace } from '../lib/space-access.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, readPage } from '../lib/paging.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const webhookDeliveryQueue = new Queue('webhook-delivery', {
@@ -60,15 +61,20 @@ async function webhookAccess(c: Context<HonoEnv>, id: string, manage: boolean) {
   return { webhook };
 }
 
-webhooksRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
+const listQuery = pageQuery.extend({ spaceId: z.string().uuid().optional() });
+
+webhooksRoute.get('/', zValidator('query', listQuery), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const space = await resolveAddSpace(db, callerOf(c), c.req.valid('query').spaceId, anyone);
+  const query = c.req.valid('query');
+  const space = await resolveAddSpace(db, callerOf(c), query.spaceId, anyone);
   if ('error' in space) return c.json({ error: space.error }, space.status);
-  const rows = await listOutboundWebhooks(db, orgId, space.spaceId);
+  const page = await readPage(query, 'time', (p) => listOutboundWebhooksPage(db, orgId, space.spaceId, p));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
 
   return c.json({
-    webhooks: rows.map((w) => ({
+    nextCursor: page.nextCursor,
+    webhooks: page.items.map((w) => ({
       id: w.id,
       spaceId: w.spaceId,
       name: w.name,
