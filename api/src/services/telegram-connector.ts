@@ -543,7 +543,7 @@ export async function addTelegramChannel(
       name: chatName,
       env,
     },
-    { audienceIds, spaceId, assignedBy },
+    { audienceIds, spaceId, assignedBy, revive: true },
   );
 }
 
