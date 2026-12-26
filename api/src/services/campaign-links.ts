@@ -6,7 +6,7 @@ import { clearCampaignAnnouncement, getCampaign, moveCampaignAnnouncement } from
 export const CAMPAIGN_NOT_FOUND = 'Campaign not found';
 export const CAMPAIGN_OTHER_SPACE = 'That campaign belongs to a different Space.';
 
-/** The campaign must be in the same organisation and Space as the announcement. */
+/** The campaign must be in the same organisation and Space as the announcement, and in a Space the caller can see (otherwise it is not found). */
 export async function checkCampaignFor(db: Db, caller: Caller, spaceId: string, campaignId: string) {
   const campaign = await getCampaign(db, caller.orgId, campaignId);
   if (!campaign || !(await canSeeSpace(db, caller, campaign.spaceId)))

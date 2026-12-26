@@ -17,8 +17,11 @@ let campaignB: string;
 let annA: string;
 let annB: string;
 
-const idOf = async (res: Response, key: 'campaign' | 'announcement') =>
-  ((await res.json()) as Record<string, { id: string }>)[key]?.id ?? '';
+const idOf = async (res: Response, key: 'campaign' | 'announcement') => {
+  const id = ((await res.json()) as Record<string, { id: string } | undefined>)[key]?.id;
+  if (!res.ok || !id) throw new Error(`setup failed: ${key} not created (${res.status})`);
+  return id;
+};
 
 beforeAll(async () => {
   owner = await signUpTestOrg('campaign-unseen');
@@ -73,6 +76,15 @@ describe('linking a draft to a campaign', () => {
     const link = (campaignId: string) => operator.call('PATCH', `/api/announcements/${annA}`, { campaignId });
     expect((await link(UNKNOWN)).status).toBe(404);
     expect((await link(campaignB)).status).toBe(404);
+  });
+
+  it('answers a new draft the same way', async () => {
+    const create = (campaignId: string) =>
+      operator.call('POST', '/api/announcements', { spaceId: spaceA, title: 'T', source: 'x', campaignId });
+    const unknown = await create(UNKNOWN);
+    const unseen = await create(campaignB);
+    expect(unseen.status).toBe(404);
+    expect(await unseen.json()).toEqual(await unknown.json());
   });
 
   it('still says "different Space" to someone who can see both Spaces', async () => {
