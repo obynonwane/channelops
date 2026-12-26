@@ -84,7 +84,7 @@ describe('BringSlackAppFlow', () => {
       clientSecret: 'cs',
       signingSecret: 'ss',
     });
-    expect(screen.getByText('Post your announcements')).toBeTruthy();
+    expect(screen.queryByText('Post your announcements')).toBeNull();
     expect(screen.getByText('message.channels')).toBeTruthy();
     expect((screen.getByLabelText('Redirect URL') as HTMLInputElement).value).toBe('https://api.test/cb');
     expect((screen.getByLabelText('Events Request URL') as HTMLInputElement).value).toBe('https://api.test/events');

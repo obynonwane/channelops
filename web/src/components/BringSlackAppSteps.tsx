@@ -93,11 +93,14 @@ function List({ title, how, items }: { title: string; how: string; items: Descri
     <div className="text-sm">
       <p className="font-medium">{title}</p>
       <p style={muted}>{how}</p>
-      <ul className="mt-1 space-y-1">
+      <ul className="mt-2 flex flex-wrap gap-2">
         {items.map((i) => (
-          <li key={i.name} className="flex gap-2">
-            <code className="shrink-0">{i.name}</code>
-            <span style={muted}>{i.plain}</span>
+          <li
+            key={i.name}
+            className="rounded-md px-2 py-1"
+            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+          >
+            <code>{i.name}</code>
           </li>
         ))}
       </ul>
