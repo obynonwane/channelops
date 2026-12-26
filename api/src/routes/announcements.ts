@@ -79,8 +79,9 @@ async function mayApprove(c: Context<HonoEnv>, spaceId: string): Promise<boolean
 }
 
 async function refuseUnlessApprover(c: Context<HonoEnv>, id: string): Promise<Response | null> {
-  const announcement = await getAnnouncement(getDb(), id, c.get('orgId'));
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await mayApprove(c, announcement.spaceId))) return c.json(NOT_SPACE_ADMIN, 403);
   return null;
 }
@@ -241,8 +242,9 @@ announcementsRoute.get('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
+    const { announcement } = seen;
     const canDraft = await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
     const campaign = await getAnnouncementCampaign(db, orgId, id);
     return c.json({
@@ -341,8 +343,9 @@ announcementsRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
     return c.json(NOT_DRAFTER, 403);
   }
@@ -424,8 +427,9 @@ announcementsRoute.post('/:id/test', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
   try {
@@ -460,8 +464,9 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   const db = getDb();
   const body = c.req.valid('json');
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   const space = await getSpace(db, announcement.spaceId, orgId);
   const viaApproval = (space?.approvalMode ?? false) || body.forApproval === true;
   const allowed = space?.approvalMode
@@ -695,8 +700,8 @@ announcementsRoute.get('/:id/votes', async (c) => {
   const db = getDb();
 
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
 
     const votes = await listApprovalVotes(db, orgId, id);
 
@@ -714,8 +719,9 @@ async function changeScheduled(
   const id = c.req.param('id') ?? '';
   const db = getDb();
 
-  const ann = await getAnnouncement(db, id, orgId);
-  if (!ann) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement: ann } = seen;
   if (!(await mayOperate(c, ann.spaceId))) return c.json(NOT_OPERATOR, 403);
 
   try {
@@ -754,8 +760,9 @@ announcementsRoute.get('/:id/delivery', async (c) => {
   const db = getDb();
 
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
+    const { announcement } = seen;
     const rows = await getDeliveryStatus(db, id);
     const mayRetry = await canOperateSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
     return c.json({
@@ -801,13 +808,12 @@ announcementsRoute.post(
 
 // Get formatted variants per platform.
 announcementsRoute.get('/:id/variants', async (c) => {
-  const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
 
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
     const rows = await getVariants(db, id);
     return c.json({ variants: rows });
   } catch {
@@ -822,8 +828,8 @@ announcementsRoute.get('/:id/link-stats', async (c) => {
   const db = getDb();
 
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
     const clicks = await listLinkClicksForAnnouncement(db, orgId, id);
     return c.json({ links: clicks });
   } catch {
@@ -919,8 +925,9 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
   const { correctedSource, correctionType } = c.req.valid('json');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
   if (announcement.status !== 'sent') {
     return c.json({ error: 'Corrections can only be submitted for sent announcements' }, 400);
@@ -1025,6 +1032,8 @@ announcementsRoute.get('/:id/acks', async (c) => {
   const db = getDb();
 
   try {
+    const seen = await announcementFor(c, id, false);
+    if (seen.response) return seen.response;
     const acks = await listAnnouncementAcks(db, orgId, id);
 
     return c.json({ acks });
@@ -1039,8 +1048,9 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
   const blocked = await readOnlyMessage(db, orgId);
@@ -1055,8 +1065,9 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  const seen = await announcementFor(c, id, false);
+  if (seen.response) return seen.response;
+  const { announcement } = seen;
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
   const blocked = await readOnlyMessage(db, orgId);
