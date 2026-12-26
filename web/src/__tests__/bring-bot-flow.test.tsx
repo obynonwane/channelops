@@ -3,7 +3,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 
 const api = vi.hoisted(() => ({ inspect: vi.fn(), check: vi.fn(), commit: vi.fn() }));
 vi.mock('../lib/bring-bot-api', () => ({ bringBotApi: api }));
-vi.mock('../lib/all-audiences', () => ({ allAudiences: vi.fn().mockResolvedValue([{ id: 'a1', name: 'Validators' }]) }));
+const audiences = vi.hoisted(() => ({ allAudiences: vi.fn() }));
+vi.mock('../lib/all-audiences', () => audiences);
 
 import BringBotFlow from '../components/BringBotFlow';
 
@@ -15,16 +16,19 @@ const found = (state: 'none' | 'here' | 'elsewhere', extra: Record<string, unkno
   ...extra,
 });
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  audiences.allAudiences.mockResolvedValue([{ id: 'a1', name: 'Validators' }]);
+});
 afterEach(cleanup);
 
 const open = () => fireEvent.click(screen.getByRole('button', { name: /Move a bot you already use here/ }));
-const type = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
 
-async function lookUp(state: 'none' | 'here' | 'elsewhere' = 'none') {
+async function lookUp(state: 'none' | 'here' | 'elsewhere' = 'none', onDone: () => void = () => {}) {
   api.inspect.mockResolvedValue(found(state));
+  render(<BringBotFlow onDone={onDone} />);
   open();
   type('Bot token', '123:SECRET');
   press('Look up the bot');
@@ -41,6 +45,7 @@ describe('BringBotFlow step 1: the bot', () => {
 
   it('says in plain words when Telegram does not accept the token', async () => {
     api.inspect.mockRejectedValue(new Error('Telegram did not accept that token. Copy it again from BotFather.'));
+    render(<BringBotFlow onDone={() => {}} />);
     open();
     type('Bot token', 'bad');
     press('Look up the bot');
@@ -96,7 +101,12 @@ describe('BringBotFlow step 2: the channels', () => {
     api.check.mockResolvedValue({
       results: [
         { chatId: '-1001', ok: true, name: 'Validators chat' },
-        { chatId: '-1002', ok: false, name: '-1002', reason: 'The bot is not in that chat yet. Add it first, then try again.' },
+        {
+          chatId: '-1002',
+          ok: false,
+          name: '-1002',
+          reason: 'The bot is not in that chat yet. Add it first, then try again.',
+        },
       ],
     });
     await toChannels();
@@ -105,10 +115,7 @@ describe('BringBotFlow step 2: the channels', () => {
     press('Check these channels');
     await screen.findByText('Validators chat');
     expect(screen.getByText(/not in that chat yet/)).toBeTruthy();
-    expect(api.check).toHaveBeenCalledWith('123:SECRET', [
-      { chatId: '-1001' },
-      { chatId: '-1002', name: 'Second' },
-    ]);
+    expect(api.check).toHaveBeenCalledWith('123:SECRET', [{ chatId: '-1001' }, { chatId: '-1002', name: 'Second' }]);
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -185,11 +192,8 @@ describe('BringBotFlow step 3: confirm', () => {
         { chatId: '-1002', ok: false, name: 'Other', reason: 'Another company already uses this chat.' },
       ],
     });
-    render(<BringBotFlow onDone={onDone} />);
-    cleanup();
-    render(<BringBotFlow onDone={onDone} />);
     api.check.mockResolvedValue({ results: [{ chatId: '-1001', ok: true, name: 'Validators chat' }] });
-    await lookUp('none');
+    await lookUp('none', onDone);
     press('Continue');
     type('Chat IDs', '-1001');
     type('Audience for these channels', 'Validators');

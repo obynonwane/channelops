@@ -2,6 +2,7 @@
 
 import SlackChannelPicker from '../../../../components/SlackChannelPicker';
 import ActionRow from '@/components/ActionRow';
+import BringBotFlow from '@/components/BringBotFlow';
 import MoreWays from '@/components/MoreWays';
 import ConnectionChannels from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
@@ -925,6 +926,14 @@ export default function IntegrationsPage() {
                 <MoreWays label="Other ways to add">
                   <TelegramAddByChatId
                     onAdded={() =>
+                      connectors.telegram
+                        .connections()
+                        .then((r) => setTgConns(r.connections))
+                        .catch(() => {})
+                    }
+                  />
+                  <BringBotFlow
+                    onDone={() =>
                       connectors.telegram
                         .connections()
                         .then((r) => setTgConns(r.connections))
