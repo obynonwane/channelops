@@ -1,0 +1,111 @@
+/**
+ * The Telegram card: the invite carries a link for channels, and adding a chat by its ID first checks that the bot is
+ * really there and can post, saying in plain words what to fix when it is not.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Hono } from 'hono';
+
+const { resolveAddRequest, addTelegramChannel, checkBotCanPost, getPlatformConnection } = vi.hoisted(() => ({
+  resolveAddRequest: vi.fn(),
+  addTelegramChannel: vi.fn(),
+  checkBotCanPost: vi.fn(),
+  getPlatformConnection: vi.fn(),
+}));
+
+vi.mock('../database.js', () => ({ getDb: () => ({}) }));
+vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findConnectionForPlatform: vi.fn().mockResolvedValue(undefined),
+  getPlatformConnection,
+}));
+vi.mock('../repositories/users.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getUserContact: vi.fn().mockResolvedValue({ email: 'op@example.com' }),
+}));
+vi.mock('../middleware/org-context.js', () => ({
+  orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+    c.set('orgId', 'org-1');
+    c.set('userId', 'user-1');
+    c.set('orgRole', 'org_owner');
+    await next();
+  },
+}));
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAddRequest,
+}));
+vi.mock('../services/telegram-chat-check.js', () => ({ checkBotCanPost }));
+vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getSharedBotInfo: vi.fn().mockResolvedValue({ id: '1', username: 'SharedBot' }),
+  getSharedBotToken: () => '777:shared',
+  createInviteSession: vi.fn().mockReturnValue('code-1'),
+  addTelegramChannel,
+}));
+
+const { telegramRoute } = await import('../routes/connectors/telegram.js');
+const app = new Hono().route('/t', telegramRoute);
+
+const call = (path: string, body: object) =>
+  app.request(`/t${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audiences: ['Partners'], env: 'live', ...body }),
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resolveAddRequest.mockResolvedValue({
+    ok: true,
+    placement: { spaceId: 's-1', assignedBy: 'user-1', audienceIds: ['aud-1'] },
+  });
+  addTelegramChannel.mockResolvedValue({ id: 'chan-1', name: 'Private' });
+  checkBotCanPost.mockResolvedValue({ ok: true });
+});
+
+describe('POST /invite', () => {
+  it('returns a link for channels that adds the bot as an administrator who can post', async () => {
+    const body = (await (await call('/invite', {})).json()) as { startchannelLink: string; startgroupLink: string };
+    expect(body.startgroupLink).toBe('https://t.me/SharedBot?startgroup=code-1');
+    expect(body.startchannelLink).toBe('https://t.me/SharedBot?startchannel&admin=post_messages');
+  });
+});
+
+describe('POST /channels (add by chat ID)', () => {
+  const add = (extra: object = {}) => call('/channels', { chatId: '-1005982630644', chatName: 'Private', ...extra });
+
+  it('adds the chat when the bot can post there', async () => {
+    expect((await add()).status).toBe(201);
+    expect(checkBotCanPost).toHaveBeenCalledWith('777:shared', '-1005982630644');
+  });
+
+  it('refuses with Telegram’s reason in plain words when the bot cannot post, and adds nothing', async () => {
+    checkBotCanPost.mockResolvedValueOnce({
+      ok: false,
+      reason: 'Make the bot an administrator who can post messages.',
+    });
+    const res = await add();
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      'Make the bot an administrator who can post messages.',
+    );
+    expect(addTelegramChannel).not.toHaveBeenCalled();
+  });
+
+  it('checks with the token of the organisation’s own bot when one is chosen', async () => {
+    const CONN = '22222222-2222-4222-8222-222222222222';
+    getPlatformConnection.mockResolvedValue({
+      id: CONN,
+      platform: 'telegram',
+      status: 'active',
+      meta: { sharedBot: false, botUsername: 'OwnBot', token: 'plain-for-test' },
+    });
+    vi.doMock('../lib/secrets.js', () => ({
+      decryptSecret: (v: string) => `decrypted:${v}`,
+      encryptSecret: (v: string) => v,
+    }));
+    await add({ connectionId: CONN });
+    expect(checkBotCanPost).toHaveBeenCalledTimes(1);
+    expect(checkBotCanPost.mock.calls[0]?.[0]).not.toBe('777:shared');
+  });
+});
