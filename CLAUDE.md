@@ -126,7 +126,9 @@ Migration rules:
 - Never drop a column in the same migration that removes the code using it
 - Additive changes first, removals in a later migration
 - NOT NULL columns always have a DEFAULT or a backfill in the same migration
-- UNIQUE and index additions use CONCURRENTLY in production
+- UNIQUE and index additions on a table that grows use CONCURRENTLY in production: make `-- NO TRANSACTION` the first
+  line of the file. The runner then runs each statement on its own, outside a transaction (every statement ends with `;`
+  at the end of a line). Use `IF NOT EXISTS`, and drop an invalid index left by a failed run before running again.
 
 Tracking table (created in 0001):
 ```sql

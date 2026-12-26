@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 
 const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../migrations');
+const NO_TRANSACTION = /^\s*-- NO TRANSACTION\s*$/m;
 
 async function ensureMigrationsTable(sql: postgres.Sql): Promise<void> {
   await sql`
@@ -20,9 +21,9 @@ export function migrationVersionsOnDisk(): string[] {
   return getMigrationFiles().map((f) => f.replace('.sql', ''));
 }
 
-function getMigrationFiles(): string[] {
+function getMigrationFiles(dir = MIGRATIONS_DIR): string[] {
   return fs
-    .readdirSync(MIGRATIONS_DIR)
+    .readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
     .sort();
 }
@@ -42,16 +43,49 @@ function parseSqlSection(content: string, direction: 'up' | 'down'): string {
   return downSection;
 }
 
+/**
+ * A migration whose first line is `-- NO TRANSACTION` runs each statement on its own, outside a transaction, for
+ * `CREATE INDEX CONCURRENTLY`. Every statement ends with `;` at the end of a line and holds no other `;` line end.
+ * A failed run can leave an invalid index: write `IF NOT EXISTS` and drop the invalid one before running again.
+ */
+function runsOutsideTransaction(content: string): boolean {
+  return NO_TRANSACTION.test(content.split('\n', 1)[0] ?? '');
+}
+
+function statementsOf(upSql: string): string[] {
+  return upSql
+    .split(/;[ \t]*$/m)
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+}
+
+async function applyUp(sql: postgres.Sql, version: string, content: string): Promise<void> {
+  const upSql = parseSqlSection(content, 'up');
+  const record = (q: postgres.Sql) =>
+    q`INSERT INTO schema_migrations (version, applied_by) VALUES (${version}, 'runner') ON CONFLICT (version) DO NOTHING`;
+  if (runsOutsideTransaction(content)) {
+    for (const statement of statementsOf(upSql)) await sql.unsafe(statement);
+    await record(sql);
+    return;
+  }
+  await sql.begin(async (tx) => {
+    await tx.unsafe(upSql);
+    await record(tx as unknown as postgres.Sql);
+  });
+}
+
 export async function runMigrations(
   connectionString: string,
   direction: 'up' | 'down' = 'up',
   steps = 999,
+  options: { dir?: string } = {},
 ): Promise<void> {
   const sql = postgres(connectionString, { max: 1 });
+  const dir = options.dir ?? MIGRATIONS_DIR;
 
   try {
     await ensureMigrationsTable(sql);
-    const files = getMigrationFiles();
+    const files = getMigrationFiles(dir);
 
     if (direction === 'up') {
       const rows = await sql<{ version: string }[]>`
@@ -63,17 +97,8 @@ export async function runMigrations(
         const version = file.replace('.sql', '');
         if (applied.has(version)) continue;
 
-        const content = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8');
-        const upSql = parseSqlSection(content, 'up');
-
-        await sql.begin(async (tx) => {
-          await tx.unsafe(upSql);
-          await tx`
-            INSERT INTO schema_migrations (version, applied_by)
-            VALUES (${version}, 'runner')
-            ON CONFLICT (version) DO NOTHING
-          `;
-        });
+        const content = fs.readFileSync(path.join(dir, file), 'utf-8');
+        await applyUp(sql, version, content);
 
         console.log(`  applied  ${version}`);
       }
@@ -88,7 +113,7 @@ export async function runMigrations(
         const file = files.find((f) => f.startsWith(version));
         if (!file) throw new Error(`Migration file not found for version: ${version}`);
 
-        const content = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8');
+        const content = fs.readFileSync(path.join(dir, file), 'utf-8');
         const downSql = parseSqlSection(content, 'down');
 
         // Run DOWN outside a transaction first so table drops complete cleanly,
