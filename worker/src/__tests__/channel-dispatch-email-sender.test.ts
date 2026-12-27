@@ -146,10 +146,10 @@ describe('the sender of an email sent through channel-dispatch', () => {
   it('uses the announcement’s own verified domain', async () => {
     arrange({
       announcement: { emailDomainId: 'dom-a' },
-      domains: [domain({ id: 'dom-a', domain: 'a.example', fromAddress: 'news' })],
+      domains: [domain({ id: 'dom-a', domain: 'a.example', fromAddress: 'news', fromName: 'A News' })],
     });
     await processChannelDispatch(job);
-    expect(sentFrom().address).toBe('news@a.example');
+    expect(sentFrom()).toEqual({ address: 'news@a.example', name: 'A News' });
   });
 
   it('lets the Space’s address and name win over the domain’s', async () => {

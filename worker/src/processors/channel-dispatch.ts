@@ -169,8 +169,6 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       displayName: true,
       logoUrl: true,
       emailFromName: true,
-      emailDomain: true,
-      emailDomainVerified: true,
       emergencyStopActive: true,
       readOnlyAt: true,
     },

@@ -22,19 +22,17 @@ export async function loadSenderDomains(
   return [...chosen, ...(primary ? [primary] : [])];
 }
 
-/** The sender of one email announcement: its own domain, then its Space's, then the organisation's, then the connection's. */
-export async function senderForAnnouncement(
+type SenderSpace = { emailDomainId: string | null; emailFromAddress: string; emailFromName: string };
+type PrimaryDomain = typeof orgEmailDomains.$inferSelect | undefined;
+
+/** The sender of one email announcement, from the Space and primary domain already loaded: its own domain, then its Space's, then the organisation's, then the connection's. */
+export async function senderFor(
   db: Db,
-  announcement: { orgId: string; spaceId: string; emailDomainId: string | null },
+  announcement: { orgId: string; emailDomainId: string | null },
+  loaded: { space: SenderSpace | undefined | null; primary: PrimaryDomain },
   connection: { fromEmail: string; fromName: string },
 ) {
-  const space = await db.query.spaces.findFirst({
-    where: eq(spaces.id, announcement.spaceId),
-    columns: { emailDomainId: true, emailFromAddress: true, emailFromName: true },
-  });
-  const primary = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.orgId, announcement.orgId), eq(orgEmailDomains.isPrimary, true)),
-  });
+  const { space, primary } = loaded;
   const domains = await loadSenderDomains(
     db,
     announcement.orgId,
@@ -45,4 +43,21 @@ export async function senderForAnnouncement(
     { announcementDomainId: announcement.emailDomainId ?? '', space: space ?? undefined, domains },
     connection,
   );
+}
+
+export async function senderForAnnouncement(
+  db: Db,
+  announcement: { orgId: string; spaceId: string; emailDomainId: string | null },
+  connection: { fromEmail: string; fromName: string },
+) {
+  const [space, primary] = await Promise.all([
+    db.query.spaces.findFirst({
+      where: eq(spaces.id, announcement.spaceId),
+      columns: { emailDomainId: true, emailFromAddress: true, emailFromName: true },
+    }),
+    db.query.orgEmailDomains.findFirst({
+      where: and(eq(orgEmailDomains.orgId, announcement.orgId), eq(orgEmailDomains.isPrimary, true)),
+    }),
+  ]);
+  return senderFor(db, announcement, { space, primary }, connection);
 }

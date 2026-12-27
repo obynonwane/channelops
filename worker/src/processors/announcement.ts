@@ -5,9 +5,8 @@
 
 import { skipsLiveSend } from '../lib/send-guard.js';
 import { channelsToSendTo } from '../lib/announcement-recipients.js';
-import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
-import { emailSender } from '../lib/email-sender.js';
-import { loadSenderDomains } from '../lib/email-sender-lookup.js';
+import { eq, and, isNull, sql } from 'drizzle-orm';
+import { senderFor } from '../lib/email-sender-lookup.js';
 import {
   createDb,
   announcements,
@@ -413,14 +412,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const connFromName = emailMeta?.['fromName'] ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
 
-        const domains = await loadSenderDomains(
+        const { fromEmail, fromName } = await senderFor(
           db,
-          announcement.orgId,
-          [announcement.emailDomainId, space?.emailDomainId],
-          orgPrimaryDomain,
-        );
-        const { fromEmail, fromName } = emailSender(
-          { announcementDomainId: announcement.emailDomainId ?? '', space: space ?? undefined, domains },
+          announcement,
+          { space, primary: orgPrimaryDomain },
           { fromEmail: connFromEmail, fromName: connFromName },
         );
 
