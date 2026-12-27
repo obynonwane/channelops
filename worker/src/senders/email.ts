@@ -51,6 +51,30 @@ function buildHtml(opts: {
   });
 }
 
+type ResendAttachment = { filename: string; content: string; content_type?: string };
+
+async function fetchAttachments(urls: string[]): Promise<{ attachments: ResendAttachment[]; failed: string[] }> {
+  const attachments: ResendAttachment[] = [];
+  const failed: string[] = [];
+  for (const url of urls) {
+    const filename = fileNameOf(url);
+    try {
+      const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
+      if (!fileRes.ok) {
+        failed.push(filename);
+        continue;
+      }
+      const buffer = Buffer.from(await fileRes.arrayBuffer());
+      const contentType = fileRes.headers.get('content-type') ?? 'application/octet-stream';
+      attachments.push({ filename, content: buffer.toString('base64'), content_type: contentType });
+    } catch (err) {
+      console.warn(`[email] attachment ${filename} not fetched:`, err instanceof Error ? err.message : err);
+      failed.push(filename);
+    }
+  }
+  return { attachments, failed };
+}
+
 export async function sendEmailMessage(
   fromEmail: string,
   fromName: string,
@@ -96,27 +120,7 @@ export async function sendEmailMessage(
 
   const byokResendKey = await getOrgCredential(orgId, 'resend').catch(() => null);
 
-  // Build Resend-compatible attachments array
-  type ResendAttachment = { filename: string; content: string; content_type?: string };
-  const attachments: ResendAttachment[] = [];
-  const failed: string[] = [];
-  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
-    for (const url of payload.attachmentUrls) {
-      try {
-        const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
-        if (!fileRes.ok) {
-          failed.push(fileNameOf(url));
-          continue;
-        }
-        const buffer = Buffer.from(await fileRes.arrayBuffer());
-        const filename = url.split('/').pop()?.split('?')[0] ?? 'attachment';
-        const contentType = fileRes.headers.get('content-type') ?? 'application/octet-stream';
-        attachments.push({ filename, content: buffer.toString('base64'), content_type: contentType });
-      } catch {
-        failed.push(fileNameOf(url));
-      }
-    }
-  }
+  const { attachments, failed } = await fetchAttachments(payload.attachmentUrls ?? []);
 
   const messageId = await sendEmail(
     {
