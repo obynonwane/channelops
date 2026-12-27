@@ -538,7 +538,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
       const subject = announcement.emailSubject != null ? fill(announcement.emailSubject, channel) : null;
-      ({ messageId } = await sendEmailMessage(
+      ({ messageId, note } = await sendEmailMessage(
         fromEmail,
         fromName,
         channel.externalId,

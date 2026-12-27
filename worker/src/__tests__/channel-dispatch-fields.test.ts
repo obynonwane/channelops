@@ -175,4 +175,22 @@ describe('channel-dispatch fills receiver fields', () => {
     await processChannelDispatch(job);
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the note the email sender gives on the delivery', async () => {
+    const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+    mockUpdate.mockReturnValue({ set });
+    sendEmail.mockResolvedValue({ messageId: 'm2', note: 'Sent, but 1 of 1 attachment did not arrive: a.pdf.' });
+    arrange(
+      { ...base, emailSubject: null },
+      {
+        channel: { platform: 'email', externalId: 'a@b.example' },
+        variant: { platform: 'email' },
+        connection: { id: 'pc-1', status: 'active', meta: { fromEmail: 'from@x.example', fromName: 'X' } },
+      },
+    );
+    await processChannelDispatch(job);
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'sent', error: 'Sent, but 1 of 1 attachment did not arrive: a.pdf.' }),
+    );
+  });
 });

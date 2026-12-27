@@ -170,6 +170,49 @@ describe('Email sender', () => {
     expect(result.messageId).toBe('resend-msg-id');
   });
 
+  it('says which attachment did not arrive, by file name only', async () => {
+    mockFetch.mockRejectedValue(new Error('timeout'));
+    const result = await sendEmailMessage(
+      'noreply@example.com',
+      'Acme',
+      'partner@external.com',
+      { ...BASE_PAYLOAD, attachmentUrls: ['https://r2.example.com/a/broken.pdf?sig=secret'] },
+      { orgFromName: null, orgId: 'org-1', branding: BASE_BRANDING },
+    );
+    expect(result.note).toBe('Sent, but 1 of 1 attachment did not arrive: broken.pdf.');
+  });
+
+  it('counts a refused download as not arrived and gives no note when every file arrived', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
+      ok: true,
+      arrayBuffer: async () => Buffer.from('x').buffer,
+      headers: { get: () => 'application/pdf' },
+    });
+    const urls = ['https://r2.example.com/gone.pdf', 'https://r2.example.com/ok.pdf'];
+    const partial = await sendEmailMessage(
+      'noreply@example.com',
+      'Acme',
+      'partner@external.com',
+      { ...BASE_PAYLOAD, attachmentUrls: urls },
+      { orgFromName: null, orgId: 'org-1', branding: BASE_BRANDING },
+    );
+    expect(partial.note).toBe('Sent, but 1 of 2 attachments did not arrive: gone.pdf.');
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => Buffer.from('x').buffer,
+      headers: { get: () => 'application/pdf' },
+    });
+    const whole = await sendEmailMessage(
+      'noreply@example.com',
+      'Acme',
+      'partner@external.com',
+      { ...BASE_PAYLOAD, attachmentUrls: urls },
+      { orgFromName: null, orgId: 'org-1', branding: BASE_BRANDING },
+    );
+    expect(whole.note).toBeUndefined();
+  });
+
   it('throws when mailer rejects', async () => {
     mockSendEmail.mockRejectedValue(new Error('Resend API error'));
     await expect(
