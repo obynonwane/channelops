@@ -1,0 +1,69 @@
+---
+stage: plan
+status: approved
+spec: ./spec.md
+intent: ./intent.md
+author: Obinna Johnson
+created: 2026-12-27
+branch: feat/dev-178-inbound-email
+---
+
+# Plan: Inbound email replies
+
+We make email replies land in the right conversation. First the provider interface learns to receive and the database gets its
+tables. Then every email carries a reply address and a worker job turns a received message into a conversation. Then attachments,
+credits and the operator's threaded answer. Last, the settings page, customer reply domains and the staff list of rejected mail.
+It ships as four pull requests, each safe on its own with replies still off until the reply domain is set.
+
+## Execution detail
+
+### Files that change
+- `api/migrations/0127_inbound_email.sql` (new): threads, inbound emails, attachments, rejections, domain receiving columns, credit kind.
+- `api/src/services/email-providers/{provider,fake,resend}.ts` and the worker copy (modified): the `inbound` part.
+- `api/src/services/inbound-email/{parse-reply,attribute,store,threads}.ts` (new): quote stripping, auto-reply detection, token lookup.
+- `api/src/repositories/{email-threads,inbound-emails}.ts` (new): queries, every one carrying `orgId`.
+- `api/src/routes/email-inbound-webhook.ts` (new): signature check and enqueue only.
+- `api/src/services/{mailer,reply-dispatcher}.ts`, `worker/src/lib/email-sender.ts` (modified): Reply-To, threading headers.
+- `worker/src/processors/inbound-email.ts` (new): fetch, attribute, scan, store, charge.
+- `api/src/routes/inbound-email.ts` (new): Settings status and domain verify.
+- `web/src/app/(app)/settings/inbound-email/page.tsx` and the conversation reply view (new, modified).
+- `admin/src/app/inbound-rejections/page.tsx` and the credit price row (new).
+- `api/.env.example`, `worker/.env.example`, `SAAS_PRD.md` §11.3 and §47.10, `deploy/` DNS note, `CLAUDE.md` (modified).
+- Tests: `email-provider-contract`, `inbound-email-attribution`, `inbound-email-webhook`, `inbound-email-parse`, `inbound-email-credits`, `inbound-email-routes` (new).
+
+### Order of work
+1. ADR 0037 accepted, plan approved (this commit). Verify: ADR index lists 0037.
+2. Migration 0127 with DOWN. Verify: apply up, down, up on a throwaway Postgres.
+3. Provider `inbound` part on the interface, fake and Resend adapters, shared contract cases. Verify: contract suite green for every adapter.
+4. Thread rows and Reply-To on every email sent from api and worker, only when a reply domain is set. Verify: sender tests show the header, and none without a domain.
+5. Webhook route, then the worker job: fetch, attribute, store, reject. Verify: two-org forged-token test, duplicate message stores once, bad signature 401.
+6. Reply parsing: quote fold, auto-reply label, different-sender mark. Verify: parse fixtures.
+7. Attachments to R2 with virus scan and the 10 MB cap. Verify: clean, infected and oversize cases.
+8. Credit kind, staff price, charge per accepted reply, balance may go below zero, never charged when rejected. Verify: credits tests.
+9. Operator answer sends `Re:` with `In-Reply-To` and `References`, suppression and send checks apply. Verify: reply tests.
+10. Settings page, customer reply subdomain setup and check, admin rejected list, role-by-route test. Verify: role matrix test; browser walk in light mode with the fake provider.
+11. PRD, deploy DNS note, env examples, `CLAUDE.md`. Plan `done`. Verify: `env-example` check and PRD HTML rebuilt.
+
+### Pull requests
+1. Steps 1 to 3: ADR, migration, provider part, contract tests. No behaviour change.
+2. Steps 4 to 6: reply address, webhook, worker job, parsing. Needs `INBOUND_EMAIL_DOMAIN` before it does anything.
+3. Steps 7 to 9: attachments, credits, threaded answers.
+4. Steps 10 and 11: settings, customer reply domains, admin list, docs.
+
+### Risks and mitigations
+- Forged or guessed token reads another org's conversation -> 128-bit random token, org taken only from the token row, two-org test.
+- Unbilled junk mail costs us -> spam verdict check, per-org and global rate limits, charge only accepted replies.
+- Resend-shaped code leaks past the adapter -> contract test on the fake, and the existing lint that forbids provider names outside the adapters.
+- Reply in a Space the caller cannot see -> Space-aware loader and 404, in the role matrix test.
+- Negative balances surprise customers -> existing low-credit notices; shown in the credit screens.
+- Real mail untested end to end -> needs a verified receiving record and a real provider key (owner step); tests use the fake provider.
+
+### Proof
+- Tests: attribution and isolation (reqs 8, 10), duplicate (6), signature (4), parsing (11, 12), attachments (13), credits (16a), threading (18, 19), role matrix.
+- Manual: send an announcement to a Mailpit address with Reply-To, post a fake inbound event, see the reply in the conversation within a minute.
+
+## Deviations log
+- 2026-12-27: The provider's receiving part also has `downloadAttachment` and carries the provider's SPF/DKIM/DMARC results on the fetched message. Resend's webhook has no spam verdict, so requirement 16 ("provider spam verdict") is met by a DMARC failure reported on the message plus the complaint block list; the policy lives after `fetch`, not in the adapter.
+- 2026-12-27: Resend shows the receiving MX record per domain in its dashboard (it can be a regional host), so the interface's DNS guide for a customer reply subdomain cannot hardcode it. The reply-domain DNS guide moves out of PR 1 and is designed in PR 4.
+- 2026-12-27: Receiving credits will use the existing `email` credit type with a new `inbound` rate category, not a new credit kind. A new kind would change a CHECK constraint on two tables and every screen that lists credit types; the rate table already has a category column. Confirmed against the code in PR 3 before building.
+- 2026-12-27: The worker's schema and provider copies get the receiving part in PR 2, where the worker job first uses it.

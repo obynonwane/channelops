@@ -33,6 +33,41 @@ export type OutgoingEmail = {
   attachments?: { filename: string; content: string; contentType?: string }[];
 };
 
+/** The bare lower-case address in a header value such as `Ada <Ada@Example.com>`. */
+export function bareAddress(value: string): string {
+  const angle = /<([^<>]*)>/.exec(value);
+  return (angle ? angle[1]! : value).trim().toLowerCase();
+}
+
+/** What a provider tells us when mail arrives for one of our reply addresses. The body is fetched separately. */
+export type InboundNotice = {
+  providerMessageId: string;
+  from: string;
+  to: string[];
+  subject: string;
+  messageId: string | null;
+  receivedAt: string;
+};
+
+export type InboundAttachmentInfo = { id: string; filename: string; contentType: string; size: number | null };
+
+export type AuthResult = 'pass' | 'fail' | 'none';
+
+/** A received message in our own shape, whatever company delivered it. */
+export type InboundMessage = {
+  providerMessageId: string;
+  messageId: string | null;
+  inReplyTo: string | null;
+  from: string;
+  to: string[];
+  subject: string;
+  headers: Record<string, string>;
+  text: string | null;
+  html: string | null;
+  authentication: { spf: AuthResult; dkim: AuthResult; dmarc: AuthResult } | null;
+  attachments: InboundAttachmentInfo[];
+};
+
 export type EmailEvent =
   | { type: 'bounced'; eventId: string; address: string; hard: boolean; code?: string }
   | { type: 'complained'; eventId: string; address: string };
@@ -62,6 +97,13 @@ export interface EmailProvider {
     records(domain: string): DnsGuideRecord[];
     check(domain: string): Promise<DnsCheck[]>;
   };
+  /** Receiving (ADR 0037). A provider without this part never receives mail. */
+  readonly inbound?: {
+    /** Checks the signature on the raw body and returns the messages it announces. Throws InvalidSignatureError when it does not match. */
+    parse(input: { rawBody: string; headers: Record<string, string> }): InboundNotice[];
+    fetch(providerMessageId: string): Promise<InboundMessage>;
+    downloadAttachment(providerMessageId: string, attachmentId: string): Promise<Buffer>;
+  };
   readonly events?: {
     /** Checks the signature on the raw body and returns our own events. Throws InvalidSignatureError when it does not match. */
     parse(input: { rawBody: string; headers: Record<string, string> }): EmailEvent[];
@@ -82,3 +124,12 @@ export class InvalidPayloadError extends Error {
 
 /** The provider needs a key or secret that is not set. */
 export class NotConfiguredError extends Error {}
+
+/** The largest received attachment we download (spec: 10 MB). */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+export class AttachmentTooLargeError extends Error {
+  constructor() {
+    super('Attachment is larger than the limit');
+  }
+}
