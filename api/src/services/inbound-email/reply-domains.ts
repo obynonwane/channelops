@@ -1,8 +1,12 @@
-import { getEmailDomain, saveEmailDomainChanges } from '../../repositories/org-email-domains.js';
 import { readLastReplyByDomain } from '../../repositories/inbound-emails.js';
-import { listEmailDomains } from '../../repositories/org-email-domains.js';
+import {
+  claimReplyDomain,
+  getEmailDomain,
+  listEmailDomains,
+  saveEmailDomainChanges,
+} from '../../repositories/org-email-domains.js';
 import { readActiveEmailProvider } from '../active-email-provider.js';
-import { readDomain, registerDomain, verifyDomain } from '../email-domains.js';
+import { readDomain, registerDomain, removeDomain, verifyDomain } from '../email-domains.js';
 import { getEmailProvider, providerNameForNewDomains } from '../email-providers/registry.js';
 import type { DnsRecord } from '../email-providers/provider.js';
 import type { Db } from '../../db/index.js';
@@ -24,17 +28,23 @@ export type ReplyDomainStatus = {
   lastReplyAt: string | null;
 };
 
+export const isVerified = (found: { status: string; records: DnsRecord[] }): boolean =>
+  found.status === 'verified' &&
+  found.records.some((r) => r.type === 'MX') &&
+  found.records.every((r) => r.status === 'verified');
+
 export const sharedReplyDomain = (): string | null => process.env['INBOUND_EMAIL_DOMAIN']?.trim().toLowerCase() || null;
 
 /** For each sending domain: where its replies come to and when the last one arrived. */
 export async function replyStatus(
   db: Db,
   orgId: string,
-): Promise<{ sharedDomain: string | null; domains: ReplyDomainStatus[] }> {
+): Promise<{ sharedDomain: string | null; sharedLastReplyAt: string | null; domains: ReplyDomainStatus[] }> {
   const [domains, last] = await Promise.all([listEmailDomains(db, orgId), readLastReplyByDomain(db, orgId)]);
   const shared = sharedReplyDomain();
   return {
     sharedDomain: shared,
+    sharedLastReplyAt: shared ? (last.get(shared)?.toISOString() ?? null) : null,
     domains: domains.map((d) => {
       const own = d.receivingStatus === 'verified' && d.replySubdomain ? d.replySubdomain : null;
       const replyDomain = own ?? shared;
@@ -45,13 +55,15 @@ export async function replyStatus(
         replyDomain,
         replySubdomain: d.replySubdomain,
         receivingStatus: d.receivingStatus,
-        lastReplyAt: replyDomain ? (last.get(replyDomain)?.toISOString() ?? null) : null,
+        lastReplyAt: own ? (last.get(own)?.toISOString() ?? null) : null,
       };
     }),
   };
 }
 
-type Outcome = { ok: true; status: string; records: DnsRecord[] } | { ok: false; error: string; code: 404 | 409 | 502 };
+type Outcome =
+  | { ok: true; status: string; records: DnsRecord[]; created?: boolean }
+  | { ok: false; error: string; code: 404 | 409 | 502 };
 
 /** Registers `replies.<domain>` at the provider with receiving on, and keeps what it answers. Safe to call again. */
 export async function setUpReplyDomain(db: Db, orgId: string, domainId: string): Promise<Outcome> {
@@ -63,13 +75,20 @@ export async function setUpReplyDomain(db: Db, orgId: string, domainId: string):
   const name = `${REPLY_LABEL}.${row.domain}`;
   try {
     const { held, domain } = await registerDomain(name, provider, { receiving: true });
-    await saveEmailDomainChanges(db, orgId, domainId, {
+    const mine = await claimReplyDomain(db, orgId, domainId, {
       replySubdomain: name,
       replyProviderDomainId: held.providerDomainId,
       receivingProvider: held.provider,
       receivingStatus: 'pending',
+    }).catch(async (err: unknown) => {
+      await removeDomain(held);
+      throw err;
     });
-    return { ok: true, status: 'pending', records: domain.records };
+    if (!mine) {
+      await removeDomain(held);
+      return checkReplyDomain(db, orgId, domainId);
+    }
+    return { ok: true, status: 'pending', records: domain.records, created: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Failed to set up replies', code: 502 };
   }
@@ -85,7 +104,7 @@ export async function checkReplyDomain(db: Db, orgId: string, domainId: string):
   const held = { provider: row.receivingProvider, providerDomainId: row.replyProviderDomainId };
   try {
     const found = await verifyDomain(held);
-    const status = found.status === 'verified' ? 'verified' : 'pending';
+    const status = isVerified(found) ? 'verified' : 'pending';
     if (status !== row.receivingStatus) await saveEmailDomainChanges(db, orgId, domainId, { receivingStatus: status });
     return { ok: true, status, records: found.records };
   } catch (err) {

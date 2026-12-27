@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, isNull, asc, eq } from 'drizzle-orm';
 import { orgEmailDomains } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -83,4 +83,24 @@ export async function promoteOldestEmailDomain(db: Db, orgId: string) {
   if (oldest) {
     await saveEmailDomainChanges(db, orgId, oldest.id, { isPrimary: true, updatedAt: new Date() });
   }
+}
+
+/** Keeps a reply subdomain on a domain that has none yet. False when another request got there first. */
+export async function claimReplyDomain(
+  db: Db,
+  orgId: string,
+  id: string,
+  changes: Pick<
+    EmailDomainChanges,
+    'replySubdomain' | 'replyProviderDomainId' | 'receivingProvider' | 'receivingStatus'
+  >,
+): Promise<boolean> {
+  const claimed = await db
+    .update(orgEmailDomains)
+    .set(changes)
+    .where(
+      and(eq(orgEmailDomains.id, id), eq(orgEmailDomains.orgId, orgId), isNull(orgEmailDomains.replyProviderDomainId)),
+    )
+    .returning({ id: orgEmailDomains.id });
+  return claimed.length > 0;
 }

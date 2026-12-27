@@ -55,3 +55,20 @@ created: 2026-12-27
 | 8 | The 0130 DOWN left wallets with negative top-ups and deleted a staff-changed rate | Nit | Fixed: debt is set to zero before the check returns, the rate is deleted only while it is still 1, and the ledger check stays NOT VALID (stated in the file) |
 | 9 | `chargeCreditsAllowingDebt` copied the body of `spendCredits` | Nit | Fixed: both use one `takeFromWallet` helper |
 | 10 | No ClamAV service in the deploy files | Nit | Later: #745 (the runbook has an uncommitted owner edit, so it is not touched here) |
+
+## PR 747 (PR 4 of 5: reply subdomains, reply view data, attachment download, refused replies)
+
+`/code-review high 747`
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A database error picking the reply domain failed the email send | Important | Fixed: the lookup is inside the guarded block, the email goes without a reply address; test added |
+| 2 | A Space Admin of one Space could change organisation-wide domain settings, which `/api/email-domains` keeps for Org Owners and Org Admins | Important | Fixed: the three `/domains/*` routes are for Org Owners and Org Admins; a Space Admin may still read the status. This narrows the spec's role matrix; recorded in the plan; test added with a real Space Admin |
+| 3 | The reply subdomain was registered before its id was saved, so a failed save or two clicks left it stuck | Important | Fixed: a conditional save, the provider domain removed again when the save fails or loses; tests added |
+| 4 | Replies switched on when the provider's overall status was verified, without the receiving record | Important | Fixed: on only when every returned record, a receiving MX included, is verified. If Resend does not return that record the domain stays on our address (safe), see Not verified |
+| 5 | Deleting the sending domain left the reply subdomain registered at the provider | Important | Fixed: the delete route removes it too; test added |
+| 6 | The download and the reply view had no error handling | Nit | Fixed: a plain 502 message for a file that cannot be loaded; a failing reply view degrades to no email part |
+| 7 | The same last-reply time was shown for every sending domain on the shared domain | Nit | Fixed: shown per own domain, and once for the shared domain |
+| 8 | The "off" test could not reach `off`; the 409 and 502 paths had no test | Nit | Fixed |
+| 9 | A repeat set-up call answered 201 | Nit | Fixed: 201 only when something was registered |
+| 10 | A duplicate import | Nit | Fixed |

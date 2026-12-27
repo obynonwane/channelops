@@ -118,6 +118,15 @@ describe('the address a partner replies to', () => {
       expect(await address(own, 'nobody')).toMatch(/@inbound\.acme\.test$/);
     });
 
+    it('lets the email go without a reply address when the domain lookup fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { db } = fakeDb();
+      (
+        db as { query: { orgEmailDomains: { findFirst: ReturnType<typeof vi.fn> } } }
+      ).query.orgEmailDomains.findFirst.mockRejectedValueOnce(new Error('database down'));
+      expect(await replyAddressFor(db, input)).toBeNull();
+    });
+
     it("is the customer's own domain even when ours is not set", async () => {
       vi.stubEnv('INBOUND_EMAIL_DOMAIN', '');
       expect(await address(own)).toMatch(/@replies\.acme\.test$/);

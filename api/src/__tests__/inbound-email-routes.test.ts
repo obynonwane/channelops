@@ -13,7 +13,9 @@ import {
   platformConnections,
 } from '../db/index.js';
 import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
+import { getEmailProvider } from '../services/email-providers/registry.js';
+import { isVerified } from '../services/inbound-email/reply-domains.js';
 
 const getObjectBytes = vi.fn();
 vi.mock('../lib/object-storage.js', async (original) => ({
@@ -30,11 +32,13 @@ let conversationId = '';
 let cleanId = '';
 let virusId = '';
 let keylessId = '';
+let spaceAdmin: TestMember;
 
 beforeAll(async () => {
   vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   vi.stubEnv('INBOUND_EMAIL_DOMAIN', 'replies.shared.test');
   org = await signUpTestOrg('in-routes');
+  spaceAdmin = await addTestMember(org, 'in-routes-sa', 'space_admin');
   other = await signUpTestOrg('in-routes-other');
   const [domain] = await db
     .insert(orgEmailDomains)
@@ -114,6 +118,7 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.unstubAllEnvs();
   await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, org.orgId));
+  await spaceAdmin.remove();
   await removeTestOrg(org);
   await removeTestOrg(other);
 });
@@ -121,17 +126,18 @@ afterAll(async () => {
 const json = async <T>(r: Response | Promise<Response>): Promise<T> => (await r).json() as Promise<T>;
 
 describe('where replies come to', () => {
-  type Status = { sharedDomain: string | null; domains: Record<string, unknown>[] };
+  type Status = { sharedDomain: string | null; sharedLastReplyAt: string | null; domains: Record<string, unknown>[] };
 
   it('says replies come to our address until the customer has their own', async () => {
     const status = await json<Status>(org.call('GET', '/api/inbound-email/status'));
     expect(status.sharedDomain).toBe('replies.shared.test');
+    expect(status.sharedLastReplyAt).toEqual(expect.any(String));
     expect(status.domains).toEqual([
       expect.objectContaining({
         id: domainId,
         mode: 'shared',
         replyDomain: 'replies.shared.test',
-        lastReplyAt: expect.any(String),
+        lastReplyAt: null,
       }),
     ]);
   });
@@ -158,6 +164,7 @@ describe('where replies come to', () => {
 
   it('does nothing new when set up twice', async () => {
     const again = await org.call('POST', `/api/inbound-email/domains/${domainId}/reply-domain`);
+    expect(again.status).toBe(200);
     expect((await again.json()) as { status: string }).toMatchObject({ status: 'verified' });
   });
 
@@ -172,10 +179,79 @@ describe('where replies come to', () => {
   });
 
   it('says replies are off when no shared domain is set and no own domain is verified', async () => {
+    await db.insert(orgEmailDomains).values({ orgId: other.orgId, domain: `off-${run}.test` });
     vi.stubEnv('INBOUND_EMAIL_DOMAIN', '');
     const status = await json<Status>(other.call('GET', '/api/inbound-email/status'));
-    expect(status).toEqual({ sharedDomain: null, domains: [] });
+    expect(status.sharedDomain).toBeNull();
+    expect(status.domains).toEqual([expect.objectContaining({ mode: 'off', replyDomain: null, lastReplyAt: null })]);
     vi.stubEnv('INBOUND_EMAIL_DOMAIN', 'replies.shared.test');
+  });
+
+  it('shows the last reply once for the shared domain, not for every sending domain on it', async () => {
+    const status = await json<Status>(other.call('GET', '/api/inbound-email/status'));
+    expect(status.sharedLastReplyAt).toBeNull();
+    expect(status.domains.every((d) => d['lastReplyAt'] === null)).toBe(true);
+  });
+
+  it('leaves changing the domain to Org Owners and Org Admins, while a Space Admin may look', async () => {
+    expect((await spaceAdmin.call('GET', '/api/inbound-email/status')).status).toBe(200);
+    expect((await spaceAdmin.call('POST', `/api/inbound-email/domains/${domainId}/reply-domain`)).status).toBe(403);
+    expect((await spaceAdmin.call('POST', `/api/inbound-email/domains/${domainId}/verify`)).status).toBe(403);
+  });
+
+  it('answers in plain words when the provider cannot receive, or fails', async () => {
+    const [noInbound] = await db
+      .insert(orgEmailDomains)
+      .values({ orgId: org.orgId, domain: `smtp-${run}.test`, provider: 'smtp' })
+      .returning();
+    const refused = await org.call('POST', `/api/inbound-email/domains/${noInbound!.id}/reply-domain`);
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/cannot receive replies on your own domain/);
+
+    const [fails] = await db
+      .insert(orgEmailDomains)
+      .values({ orgId: org.orgId, domain: `down-${run}.test`, provider: 'fake' })
+      .returning();
+    const fake = getEmailProvider('fake').domains!;
+    const spy = vi.spyOn(fake, 'register').mockRejectedValueOnce(new Error('The provider is down'));
+    const down = await org.call('POST', `/api/inbound-email/domains/${fails!.id}/reply-domain`);
+    spy.mockRestore();
+    expect(down.status).toBe(502);
+    expect(((await down.json()) as { error: string }).error).toBe('The provider is down');
+    const row = await db.query.orgEmailDomains.findFirst({ where: eq(orgEmailDomains.id, fails!.id) });
+    expect(row?.replyProviderDomainId).toBeNull();
+  });
+
+  it('removes the provider domain again when it could not be saved, so a retry is not stuck', async () => {
+    const [row] = await db
+      .insert(orgEmailDomains)
+      .values({ orgId: org.orgId, domain: `race-${run}.test`, provider: 'fake' })
+      .returning();
+    const fake = getEmailProvider('fake').domains!;
+    const removed = vi.spyOn(fake, 'remove');
+    const verify = await Promise.all([
+      org.call('POST', `/api/inbound-email/domains/${row!.id}/reply-domain`),
+      org.call('POST', `/api/inbound-email/domains/${row!.id}/reply-domain`),
+    ]);
+    expect(verify.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(removed).toHaveBeenCalledTimes(1);
+    removed.mockRestore();
+  });
+
+  it('removes the reply subdomain at the provider when the sending domain is deleted', async () => {
+    const fake = getEmailProvider('fake').domains!;
+    const removed = vi.spyOn(fake, 'remove');
+    expect((await org.call('DELETE', `/api/email-domains/${domainId}`)).status).toBe(200);
+    expect(removed).toHaveBeenCalledWith(expect.stringMatching(/^fake-dom-/));
+    removed.mockRestore();
+  });
+
+  it('counts replies as on only when the provider reports every record, the receiving one included', () => {
+    const rec = (type: string, status: string) => ({ record: 'x', name: 'n', type, value: 'v', ttl: 'Auto', status });
+    expect(isVerified({ status: 'verified', records: [rec('TXT', 'verified'), rec('MX', 'verified')] })).toBe(true);
+    expect(isVerified({ status: 'verified', records: [rec('TXT', 'verified'), rec('MX', 'pending')] })).toBe(false);
+    expect(isVerified({ status: 'verified', records: [rec('TXT', 'verified')] })).toBe(false);
+    expect(isVerified({ status: 'pending', records: [rec('MX', 'verified')] })).toBe(false);
   });
 });
 

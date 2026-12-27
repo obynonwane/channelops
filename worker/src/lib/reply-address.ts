@@ -50,10 +50,10 @@ export async function replyAddressFor(
   },
 ): Promise<string | null> {
   if (!input.monitor) return null;
-  const domain = await replyDomainFor(db, input.orgId, input.fromEmail);
-  if (!domain) return null;
   const recipient = input.recipient.trim().toLowerCase();
   try {
+    const domain = await replyDomainFor(db, input.orgId, input.fromEmail);
+    if (!domain) return null;
     const found = await findThread(db, input, recipient);
     if (found) return addressOf(found);
     await db
