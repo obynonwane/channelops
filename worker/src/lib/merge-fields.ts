@@ -1,6 +1,6 @@
 export type FieldSource = {
   source: 'receiver_field' | 'receiver_name' | 'message_value' | 'as_written';
-  value?: string;
+  value?: string | undefined;
 };
 export type FieldSources = Record<string, FieldSource>;
 
@@ -14,7 +14,7 @@ export interface FillContext {
 
 const MAX_VALUE_LENGTH = 1000;
 const FIELD = /\{\{\s*([A-Za-z][A-Za-z0-9_]{0,49})\s*(?:\|([^}\n]{0,200}))?\}\}/g;
-const LEGACY_NAMES = new Set(['partner_name', 'org_name', 'sender_name', 'space_name', 'deadline']);
+export const LEGACY_NAMES = new Set(['partner_name', 'org_name', 'sender_name', 'space_name', 'deadline']);
 const ESCAPED_PLATFORMS = new Set(['slack', 'telegram']);
 
 /** The names a message uses, in order of first use, lower case, each with the fallback of its first use. */

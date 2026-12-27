@@ -27,7 +27,7 @@ const inet = customType<{ data: string }>({
 /** Where each `{{field}}` in an announcement gets its value; see docs/work/DEV-170-merge-fields. */
 export type MergeFieldSources = Record<
   string,
-  { source: 'receiver_field' | 'receiver_name' | 'message_value' | 'as_written'; value?: string }
+  { source: 'receiver_field' | 'receiver_name' | 'message_value' | 'as_written'; value?: string | undefined }
 >;
 
 export const orgs = pgTable('orgs', {

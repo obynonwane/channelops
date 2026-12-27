@@ -26,6 +26,14 @@ vi.mock('../services/audiences.js', async (importOriginal) => ({
   resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
     names.map((name) => ({ id: 'aud-1', name })),
 }));
+let definitions: { id: string; slug: string }[] = [];
+const saved: { partnerId: string; fieldDefId: string; value: string | null }[] = [];
+vi.mock('../repositories/merge-fields.js', () => ({ readFieldDefinitions: async () => definitions }));
+vi.mock('../repositories/personalization.js', () => ({
+  upsertPartnerCustomField: async (_db: unknown, partnerId: string, fieldDefId: string, value: string | null) => {
+    saved.push({ partnerId, fieldDefId, value });
+  },
+}));
 vi.mock('../repositories/channels.js', () => ({
   insertChannelIfNew: async (_db: unknown, data: Record<string, unknown>, audienceIds: string[]) => {
     const { channels } = await import('../db/index.js');
@@ -64,6 +72,8 @@ const noConnection = () => select.mockReturnValueOnce(chain([]).builder);
 beforeEach(() => {
   vi.resetAllMocks();
   inserts.length = 0;
+  saved.length = 0;
+  definitions = [];
   partnerResult = [{ id: 'p-1' }];
   failOn = null;
   spaceFindFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
@@ -128,7 +138,7 @@ describe('email and SMS channel CSV', () => {
       '/email-channels',
       'name,email,partner_name\nJo,jo@acme.com,Acme\nNo,not-an-email,\nSam,sam@beta.io,',
     );
-    expect(await res.json()).toEqual({ imported: 2, skipped: 1, errors: [] });
+    expect(await res.json()).toEqual({ imported: 2, skipped: 1, errors: [], unusedColumns: [] });
     expect(inserts.map((i) => i.table)).toEqual([partners, channels, partners, channels]);
     expect(inserts[0]?.values).toEqual({ orgId: 'org-1', spaceId: 's-1', name: 'Acme' });
     expect(inserts[1]?.values).toEqual({
@@ -145,6 +155,25 @@ describe('email and SMS channel CSV', () => {
     expect(inserts[2]?.values).toMatchObject({ name: 'Sam' }); // partner name defaults to the channel name
   });
 
+  it('saves columns that match a saved field of the Space and reports the ones that match nothing', async () => {
+    connection('email');
+    definitions = [{ id: 'def-1', slug: 'Renewal_Date' }];
+    const res = await upload(
+      '/email-channels',
+      'name,email,RENEWAL_DATE,Region\nJo,jo@acme.com,2027-01-05,EMEA\nSam,sam@beta.io,,APAC',
+    );
+    expect(await res.json()).toMatchObject({ imported: 2, unusedColumns: ['region'] });
+    expect(saved).toEqual([{ partnerId: 'p-1', fieldDefId: 'def-1', value: '2027-01-05' }]);
+  });
+
+  it('saves matched columns of an SMS import too', async () => {
+    connection('sms');
+    definitions = [{ id: 'def-2', slug: 'plan' }];
+    const res = await upload('/sms-channels', 'name,phone_number,plan\nJo,4155550100,gold');
+    expect(await res.json()).toMatchObject({ imported: 1, unusedColumns: [] });
+    expect(saved).toEqual([{ partnerId: 'p-1', fieldDefId: 'def-2', value: 'gold' }]);
+  });
+
   it('creates the channel without a partner when the partner already exists', async () => {
     connection('email');
     partnerResult = [];
@@ -155,7 +184,12 @@ describe('email and SMS channel CSV', () => {
   it('normalises phone numbers to E.164 and reports invalid ones', async () => {
     connection('sms');
     const res = await upload('/sms-channels', 'name,phone_number\nA,(415) 555-0100\nB,12\nC,14155550101');
-    expect(await res.json()).toEqual({ imported: 2, skipped: 1, errors: ['Row 3: invalid phone "12"'] });
+    expect(await res.json()).toEqual({
+      imported: 2,
+      skipped: 1,
+      errors: ['Row 3: invalid phone "12"'],
+      unusedColumns: [],
+    });
     expect(inserts.filter((i) => i.table === channels).map((i) => i.values['externalId'])).toEqual([
       '+14155550100',
       '+14155550101',
