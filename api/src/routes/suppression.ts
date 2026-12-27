@@ -14,7 +14,7 @@ suppressionRoute.use(orgContext);
 
 const listQuery = pageQuery.extend({
   q: searchQuery,
-  reason: z.enum(['unsubscribe', 'bounce', 'manual', 'stop']).optional(),
+  reason: z.enum(['unsubscribe', 'bounce', 'complaint', 'manual', 'stop']).optional(),
 });
 
 suppressionRoute.get('/', zValidator('query', listQuery), async (c) => {
@@ -27,7 +27,7 @@ suppressionRoute.get('/', zValidator('query', listQuery), async (c) => {
 const addSchema = z.object({
   identifier: z.string().min(1),
   platform: z.string().optional(),
-  reason: z.enum(['unsubscribe', 'bounce', 'manual', 'stop']).optional(),
+  reason: z.enum(['unsubscribe', 'bounce', 'complaint', 'manual', 'stop']).optional(),
 });
 
 suppressionRoute.post('/', zValidator('json', addSchema), async (c) => {

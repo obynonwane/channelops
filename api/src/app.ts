@@ -57,6 +57,7 @@ import { emailDomainsRoute } from './routes/email-domains.js';
 import { emergencyStopRoute } from './routes/emergency-stop.js';
 import { announcementTemplatesRoute } from './routes/announcement-templates.js';
 import { linkTrackingRoute } from './routes/link-tracking.js';
+import { emailWebhookRoute } from './routes/email-webhook.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
 import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { managedBotsRoute } from './routes/managed-bots.js';
@@ -655,6 +656,7 @@ app.post('/webhooks/rocketchat', async (c) => {
 app.route('/c', linkTrackingRoute);
 app.route('/ack', ackRoute);
 app.route('/api/unsubscribe', unsubscribeRoute);
+app.route('/webhooks', emailWebhookRoute);
 app.route('/webhooks', resendWebhookRoute);
 app.get('/admin/auth/status', handleAdminAuthStatus);
 app.get('/admin/auth/setup', handleAdminAuthSetupGet);

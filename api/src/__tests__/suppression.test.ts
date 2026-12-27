@@ -98,6 +98,17 @@ describe('POST /api/suppression', () => {
     createdItemId = body.item.id;
   });
 
+  it('accepts a spam complaint as a reason and lists it when filtering on it', async () => {
+    const res = await apiPost('/api/suppression', {
+      identifier: 'complained@example.com',
+      platform: 'email',
+      reason: 'complaint',
+    });
+    expect(res.status).toBe(201);
+    const list = await apiGet('/api/suppression?reason=complaint');
+    expect(list.status).toBe(200);
+  });
+
   it('returns 409 for a duplicate identifier+platform', async () => {
     const res = await apiPost('/api/suppression', {
       identifier: 'blocked@example.com',

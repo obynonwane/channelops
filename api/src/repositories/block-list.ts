@@ -16,7 +16,7 @@ export async function addUnsubscribeBlock(db: Db, orgId: string, email: string) 
 
 export type BlockListFilter = {
   q?: string | undefined;
-  reason?: 'unsubscribe' | 'bounce' | 'manual' | 'stop' | undefined;
+  reason?: 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop' | undefined;
 };
 
 const createdText = sql<string>`${blockList.createdAt}::text`;
@@ -52,7 +52,7 @@ export async function listBlockedPage(
 export async function addBlockedIdentifier(
   db: Db,
   orgId: string,
-  data: { identifier: string; platform?: string; reason?: 'unsubscribe' | 'bounce' | 'manual' | 'stop' },
+  data: { identifier: string; platform?: string; reason?: 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop' },
 ) {
   const [created] = await db
     .insert(blockList)

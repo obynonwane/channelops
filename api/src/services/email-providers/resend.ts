@@ -92,12 +92,21 @@ function toDomain(row: ResendDomain): ProviderDomain {
   return { providerDomainId: row.id, status: row.status, records: row.records ?? [] };
 }
 
+const TOLERANCE_SECONDS = 5 * 60;
+
+/** A secret shown as `whsec_<base64>` signs with the decoded bytes; any other value is used as it is. */
+function signingKey(secret: string): string | Buffer {
+  return secret.startsWith('whsec_') ? Buffer.from(secret.slice('whsec_'.length), 'base64') : secret;
+}
+
 function validSignature(headers: Record<string, string>, rawBody: string, secret: string): boolean {
   const id = headers['svix-id'] ?? '';
   const timestamp = headers['svix-timestamp'] ?? '';
   const signature = headers['svix-signature'] ?? '';
   if (!id || !timestamp || !signature) return false;
-  const expected = `v1,${createHmac('sha256', secret).update(`${id}.${timestamp}.${rawBody}`).digest('base64')}`;
+  const sent = Number(timestamp);
+  if (!Number.isFinite(sent) || Math.abs(Date.now() / 1000 - sent) > TOLERANCE_SECONDS) return false;
+  const expected = `v1,${createHmac('sha256', signingKey(secret)).update(`${id}.${timestamp}.${rawBody}`).digest('base64')}`;
   return signature.split(' ').some((sig) => {
     try {
       return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
@@ -112,7 +121,9 @@ function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent
   const data = (payload['data'] ?? {}) as Record<string, unknown>;
   const to = data['to'];
   const addresses = (Array.isArray(to) ? to : [to]).filter((a): a is string => typeof a === 'string' && a !== '');
-  if (type === 'email.complained') return addresses.map((address) => ({ type: 'complained', eventId, address }));
+  // A complaint names every recipient of the message, not who complained, so it counts only when there was one.
+  if (type === 'email.complained')
+    return addresses.length !== 1 ? [] : addresses.map((address) => ({ type: 'complained', eventId, address }));
   if (type !== 'email.bounced') return [];
   const bounce = data['bounce'] as Record<string, unknown> | undefined;
   const code = bounce?.['code'] as string | undefined;
@@ -141,6 +152,14 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
     name: 'resend',
     configured: () => Boolean(process.env['RESEND_API_KEY']),
     dnsGuide,
+
+    async checkKey(apiKey) {
+      try {
+        return (await call('/domains', { method: 'GET' }, apiKey)).ok;
+      } catch {
+        return false;
+      }
+    },
 
     async send(message, options) {
       const to = Array.isArray(message.to) ? message.to : [message.to];

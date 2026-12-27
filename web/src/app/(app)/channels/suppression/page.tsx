@@ -5,13 +5,14 @@ import { suppression, type BlockItem } from '../../../../lib/api';
 import ShowMore from '../../../../components/ShowMore';
 import { usePagedList } from '../../../../lib/use-paged-list';
 
-type Reason = 'unsubscribe' | 'bounce' | 'manual' | 'stop';
+type Reason = 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop';
 
 type SuppressionItem = BlockItem & { reason: Reason | null };
 
 const REASON_LABELS: Record<Reason, string> = {
   unsubscribe: 'Unsubscribed',
   bounce: 'Hard bounce',
+  complaint: 'Marked as spam',
   manual: 'Manual',
   stop: 'STOP reply',
 };
@@ -19,6 +20,7 @@ const REASON_LABELS: Record<Reason, string> = {
 const REASON_COLORS: Record<Reason, string> = {
   unsubscribe: 'var(--color-text-secondary)',
   bounce: 'var(--color-error)',
+  complaint: 'var(--color-error)',
   manual: 'var(--color-text-secondary)',
   stop: 'var(--color-warning)',
 };
