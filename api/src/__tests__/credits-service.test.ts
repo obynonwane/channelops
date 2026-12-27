@@ -175,12 +175,12 @@ describe('the ledger', () => {
     });
   });
 
-  it('is refused by the database when a balance would go below zero', async () => {
+  it('is refused by the database when the allowance would go below zero', async () => {
     await fund(org, 'line', 0, 1);
     await expect(
       db
         .update(creditWallets)
-        .set({ topupBalance: -1 })
+        .set({ allowanceBalance: -1 })
         .where(and(eq(creditWallets.orgId, org.orgId), eq(creditWallets.creditType, 'line'))),
     ).rejects.toThrow();
   });
