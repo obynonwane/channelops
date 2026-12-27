@@ -45,3 +45,15 @@ created: 2026-12-27
 | 5 | Env examples still described the old path and secret | Fixed in `api/.env.example` and `deploy/backend.env.example` |
 | 6 | Comment in `resend-webhook.ts` narrated history | Fixed |
 | 7 | A signed message can be replayed inside the five-minute window (existing) | Later: #738 |
+
+## PR 4 (#739): worker, staff setting, docs
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `emailConfigured` ignored the staff choice, so mail could be skipped silently after a switch | Fixed in api and worker: in production it is true when any provider that can send there has its key; tests for both |
+| 2 | The api sent from an org's own domain without naming the provider that holds it | Fixed: `sendEmail` takes `{ provider }`; invites from the org's own domain pass it (`orgFromProvider`). Replies use the connection address, which follows the platform rule |
+| 3 | The worker sent through Resend with a customer key even when another provider holds the domain | Fixed: the key counts only when the domain is held by the first provider or there is no domain; test added; the older worker test was changed to match |
+| 4 | The comment on `providerNameForNewDomains` was out of date | Fixed |
+| 5 | Nothing kept the api and worker provider lists in step | Fixed: `tools/fixtures/email-provider-names.json`, checked by both apps' tests |
+| 6 | No api tests for the staff-setting paths | Fixed: `email-provider-active.test.ts` (setting read, domain provider wins, forced skips the read, new domain follows the setting) |
+| 7 | A database error would fail platform mail in the api | Fixed: falls back to the first provider, as the worker does |

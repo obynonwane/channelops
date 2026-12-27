@@ -14,7 +14,7 @@ import { getUserById, transferOrgOwnership } from '../repositories/users.js';
 import { cancelRemoval, previewRemoval, RemovalError, requestRemoval } from '../services/seat-removal.js';
 import { resetTwoFactor, TwoFactorResetError } from '../services/two-factor.js';
 import { sendInviteEmail } from '../services/invite-email.js';
-import { orgFromEmail } from '../lib/org-url.js';
+import { orgFromEmail, orgFromProvider } from '../lib/org-url.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const teamRoute = new Hono<HonoEnv>();
@@ -101,6 +101,7 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
       spaces: spaceDetails,
       token,
       fromEmail: orgFromEmail(org),
+      fromProvider: orgFromProvider(org),
       ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch (err) {
@@ -171,6 +172,7 @@ teamRoute.post('/invites/:id/resend', async (c) => {
       spaces: spaceDetails.map((s) => ({ name: s.name, role: s.role })),
       token: invite.token,
       fromEmail: orgFromEmail(org),
+      fromProvider: orgFromProvider(org),
       ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch {

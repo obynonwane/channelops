@@ -23,6 +23,11 @@ export function getEmailProvider(name: string): EmailProvider {
   return found;
 }
 
+/** The providers that can send in production. The worker keeps its own list; both are checked against tools/fixtures/email-provider-names.json. */
+export function productionProviderNames(): string[] {
+  return emailProviderNames().filter((name) => name !== 'fake' && providers.get(name)?.domains);
+}
+
 export function emailProviderNames(): string[] {
   return [...providers.keys(), ...(fakeAllowed() ? ['fake'] : [])].sort();
 }
@@ -43,7 +48,7 @@ export function providerNameFor(env: NodeJS.ProcessEnv, activeProvider = 'resend
 
 /**
  * The provider a new sending domain is registered with. EMAIL_PROVIDER forces one that manages domains (the in-memory one, in
- * development); otherwise the first provider, until the platform setting for the active provider is read here.
+ * development); otherwise the active provider, which comes from the staff setting and is passed in.
  */
 export function providerNameForNewDomains(env: NodeJS.ProcessEnv, activeProvider = 'resend'): string {
   const explicit = env['EMAIL_PROVIDER'];

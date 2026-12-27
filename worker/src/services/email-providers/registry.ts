@@ -17,6 +17,10 @@ const fake = new FakeEmailProvider();
 /** The in-memory provider is for tests and for walking the screens in development; no other environment accepts it. */
 const fakeAllowed = (): boolean => process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development';
 
+/** The providers that can send in production. The api keeps its own list; both are checked against tools/fixtures/email-provider-names.json. */
+const PRODUCTION_PROVIDERS = ['resend'];
+export const productionProviderNames = (): string[] => PRODUCTION_PROVIDERS.filter((name) => providers.has(name));
+
 export function getEmailProvider(name: string): EmailProvider {
   const found = name === 'fake' && fakeAllowed() ? fake : providers.get(name);
   if (!found) throw new UnknownEmailProviderError(name);

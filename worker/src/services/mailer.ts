@@ -7,7 +7,7 @@
  */
 
 import { withBrandedLayout } from './email-layout.js';
-import { getEmailProvider, providerNameFor } from './email-providers/registry.js';
+import { getEmailProvider, productionProviderNames, providerNameFor } from './email-providers/registry.js';
 
 export interface EmailAttachment {
   filename: string;
@@ -43,14 +43,25 @@ async function activeProvider(): Promise<string> {
   return (await getSystemSetting('active_email_provider')) || OWN_KEY_PROVIDER;
 }
 
+/** A customer's key opens only the first provider, so it counts when the sending domain is held there or there is no domain. */
+const usesOwnKey = (options: SendOptions): boolean =>
+  Boolean(options.apiKey) && (!options.provider || options.provider === OWN_KEY_PROVIDER);
+
 async function chooseProvider(options: SendOptions) {
-  const active = options.apiKey ? OWN_KEY_PROVIDER : (options.provider ?? (await activeProvider()));
+  const active = usesOwnKey(options) ? OWN_KEY_PROVIDER : (options.provider ?? (await activeProvider()));
   return getEmailProvider(providerNameFor(process.env, active));
 }
 
-/** False only when the provider that would send platform mail needs a key that is not set. */
+/**
+ * False only when nothing that would send platform mail has its key set. In production the provider is chosen by staff, so
+ * mail counts as set up when any provider that can send there is.
+ */
 export function emailConfigured(): boolean {
-  return getEmailProvider(providerNameFor(process.env)).configured?.() ?? true;
+  const providers =
+    process.env['NODE_ENV'] === 'production' && !process.env['EMAIL_PROVIDER']
+      ? productionProviderNames()
+      : [providerNameFor(process.env)];
+  return providers.some((name) => getEmailProvider(name).configured?.() ?? true);
 }
 
 export async function sendEmail(unbranded: EmailPayload, options: SendOptions = {}): Promise<string> {
@@ -75,7 +86,7 @@ export async function sendEmail(unbranded: EmailPayload, options: SendOptions = 
         })),
       }),
     },
-    options.apiKey ? { apiKey: options.apiKey } : undefined,
+    usesOwnKey(options) && options.apiKey ? { apiKey: options.apiKey } : undefined,
   );
   return messageId;
 }

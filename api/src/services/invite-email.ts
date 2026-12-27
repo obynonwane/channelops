@@ -11,6 +11,7 @@ export async function sendInviteEmail(opts: {
   token: string;
   fromEmail?: string;
   fromName?: string;
+  fromProvider?: string | undefined;
 }) {
   const inviteUrl = `${webAppUrl('http://localhost:3000')}/invite/${opts.token}`;
   const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
@@ -24,12 +25,15 @@ export async function sendInviteEmail(opts: {
     ...(logo && { logoUrl: logo }),
   });
 
-  await sendEmail({
-    to: opts.to,
-    subject: `You've been invited to join ${opts.orgName} on ${an}`,
-    html,
-    text: `${opts.inviterName} invited you to join ${opts.orgName}.\n\nAccept your invite: ${inviteUrl}\n\nThis link expires in 7 days.`,
-    ...(opts.fromEmail && { from: opts.fromEmail }),
-    ...(opts.fromName && { fromName: opts.fromName }),
-  });
+  await sendEmail(
+    {
+      to: opts.to,
+      subject: `You've been invited to join ${opts.orgName} on ${an}`,
+      html,
+      text: `${opts.inviterName} invited you to join ${opts.orgName}.\n\nAccept your invite: ${inviteUrl}\n\nThis link expires in 7 days.`,
+      ...(opts.fromEmail && { from: opts.fromEmail }),
+      ...(opts.fromName && { fromName: opts.fromName }),
+    },
+    { provider: opts.fromProvider },
+  );
 }

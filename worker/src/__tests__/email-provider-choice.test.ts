@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getEmailProvider, providerNameFor } from '../services/email-providers/registry.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { getEmailProvider, productionProviderNames, providerNameFor } from '../services/email-providers/registry.js';
 import { FakeEmailProvider } from '../services/email-providers/fake.js';
 
 const mockSetting = vi.fn();
 vi.mock('../db/lib/system-settings.js', () => ({ getSystemSetting: (...a: unknown[]) => mockSetting(...a) }));
 
-const { sendEmail } = await import('../services/mailer.js');
+const { emailConfigured, sendEmail } = await import('../services/mailer.js');
 
 const fake = () => getEmailProvider('fake') as FakeEmailProvider;
 const message = { to: 'a@example.com', subject: 's', text: 't', plain: true };
@@ -54,11 +56,11 @@ describe('which provider sends from the worker', () => {
     expect(fake().sent).toHaveLength(1);
   });
 
-  it('sends with a customer key through resend whatever provider was named', async () => {
+  it('sends with a customer key through resend, when the domain is held there or there is no domain', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 'm1' }) });
     vi.stubGlobal('fetch', fetchMock);
-    await sendEmail(message, { provider: 'mailtrap', apiKey: 're_customer' });
+    await sendEmail(message, { apiKey: 're_customer' });
     expect(fetchMock.mock.calls[0]![0]).toBe('https://api.resend.com/emails');
     expect((fetchMock.mock.calls[0]![1] as { headers: Record<string, string> }).headers['Authorization']).toBe(
       'Bearer re_customer',
@@ -84,5 +86,34 @@ describe('which provider sends from the worker', () => {
   it('does not read the setting outside production', async () => {
     await sendEmail(message);
     expect(mockSetting).not.toHaveBeenCalled();
+  });
+});
+
+describe('a customer key and a domain held by another provider', () => {
+  it('is not sent to the first provider, whose account does not hold that domain', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const logged = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await sendEmail(message, { provider: 'mailtrap', apiKey: 're_customer' });
+    logged.mockRestore();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('providers that can send in production', () => {
+  it('are the ones in the shared list, which the api checks too', () => {
+    const names = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../tools/fixtures/email-provider-names.json'), 'utf8'),
+    );
+    expect(productionProviderNames()).toEqual(names.production);
+  });
+
+  it('count as set up when any has its key', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('RESEND_API_KEY', 're_platform');
+    expect(emailConfigured()).toBe(true);
+    vi.stubEnv('RESEND_API_KEY', '');
+    expect(emailConfigured()).toBe(false);
   });
 });
