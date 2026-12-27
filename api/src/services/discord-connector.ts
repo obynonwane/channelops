@@ -202,7 +202,11 @@ export async function exchangeDiscordCode(db: Db, code: string, orgId: string): 
   return { connectionId: connection.id };
 }
 
-/** Fetch text channels from a Discord guild and upsert into our DB. */
+const GUILD_TEXT = 0;
+const GUILD_ANNOUNCEMENT = 5;
+const POSTABLE_CHANNEL_TYPES: ReadonlySet<unknown> = new Set([GUILD_TEXT, GUILD_ANNOUNCEMENT]);
+
+/** Fetch text and announcement channels from a Discord guild and upsert into our DB. */
 export async function syncDiscordChannels(
   db: Db,
   connectionId: string,
@@ -213,8 +217,7 @@ export async function syncDiscordChannels(
     headers: { Authorization: `Bot ${botToken}` },
   })) as Array<Record<string, unknown>>;
 
-  // Type 0 = GUILD_TEXT
-  const textChannels = chList.filter((ch) => ch['type'] === 0);
+  const textChannels = chList.filter((ch) => POSTABLE_CHANNEL_TYPES.has(ch['type']));
   let imported = 0;
   const importedIds: string[] = [];
 

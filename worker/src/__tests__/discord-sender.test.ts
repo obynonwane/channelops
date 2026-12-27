@@ -35,6 +35,14 @@ describe('Discord sender — bot mode', () => {
     expect(result.messageId).toBe('msg-1');
   });
 
+  it('posts to the channel id it is given and makes no publish call', async () => {
+    await sendDiscordMessage('enc:BOTTOKEN', 'NEWS1', { title: 'News', text: 'Body' });
+    expect(mockFetch).toHaveBeenCalledOnce();
+    const [url] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://discord.com/api/v10/channels/NEWS1/messages');
+    expect(url).not.toContain('crosspost');
+  });
+
   it('sets embed title when title is provided', async () => {
     await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: 'Q4 Update', text: 'Details' });
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
