@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: approved
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson

@@ -1,6 +1,6 @@
 # 0037. Email receiving is an optional provider part, and a reply address names its conversation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Issue: #740
 
