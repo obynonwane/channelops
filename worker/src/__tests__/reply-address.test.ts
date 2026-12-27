@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../db/index.js', () => ({ emailThreads: {} }));
+vi.mock('../db/index.js', () => ({ emailThreads: {}, orgEmailDomains: {} }));
 vi.mock('drizzle-orm', () => ({ and: (...a: unknown[]) => a, eq: (...a: unknown[]) => a }));
 
 const { replyAddressFor, newReplyToken, replyDomain } = await import('../lib/reply-address.js');
@@ -12,13 +12,18 @@ const input = {
   channelId: 'ch-1',
   recipient: 'Ada@Example.com',
   monitor: true,
+  fromEmail: 'news@acme.test',
 };
 
-function fakeDb(existing?: { token: string; replyDomain: string }) {
+function fakeDb(existing?: { token: string; replyDomain: string }, ownDomain?: Record<string, string>) {
   const onConflictDoNothing = vi.fn().mockResolvedValue(undefined);
   const values = vi.fn().mockReturnValue({ onConflictDoNothing });
   const findFirst = vi.fn().mockResolvedValue(existing);
-  const db = { query: { emailThreads: { findFirst } }, insert: vi.fn().mockReturnValue({ values }) };
+  const domainRow = vi.fn().mockResolvedValue(ownDomain);
+  const db = {
+    query: { emailThreads: { findFirst }, orgEmailDomains: { findFirst: domainRow } },
+    insert: vi.fn().mockReturnValue({ values }),
+  };
   return { db: db as never, values, insert: db.insert, findFirst, onConflictDoNothing };
 }
 
@@ -87,5 +92,35 @@ describe('the address a partner replies to', () => {
     const { db, values } = fakeDb();
     values.mockRejectedValueOnce(new Error('database down'));
     expect(await replyAddressFor(db, input)).toBeNull();
+  });
+
+  describe('which domain replies come to', () => {
+    const own = { receivingStatus: 'verified', replySubdomain: 'replies.acme.test' };
+    const address = (ownDomain?: Record<string, string>, fromEmail = 'news@acme.test') => {
+      const { db, values, findFirst } = fakeDb(undefined, ownDomain);
+      findFirst.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => ({
+        token: (values.mock.calls[0]![0] as { token: string }).token,
+        replyDomain: (values.mock.calls[0]![0] as { replyDomain: string }).replyDomain,
+      }));
+      return replyAddressFor(db, { ...input, fromEmail });
+    };
+
+    it("is the customer's own reply subdomain when the sending domain has one verified", async () => {
+      expect(await address(own)).toMatch(/@replies\.acme\.test$/);
+    });
+
+    it('is our shared domain while the own reply subdomain is not verified yet', async () => {
+      expect(await address({ ...own, receivingStatus: 'pending' })).toMatch(/@inbound\.acme\.test$/);
+    });
+
+    it('is our shared domain for a sending domain the org has not set up, or a sender with no domain', async () => {
+      expect(await address(undefined)).toMatch(/@inbound\.acme\.test$/);
+      expect(await address(own, 'nobody')).toMatch(/@inbound\.acme\.test$/);
+    });
+
+    it("is the customer's own domain even when ours is not set", async () => {
+      vi.stubEnv('INBOUND_EMAIL_DOMAIN', '');
+      expect(await address(own)).toMatch(/@replies\.acme\.test$/);
+    });
   });
 });

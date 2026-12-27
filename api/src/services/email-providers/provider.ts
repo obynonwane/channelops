@@ -87,7 +87,8 @@ export interface EmailProvider {
   configured?(): boolean;
   send(message: OutgoingEmail, options?: { apiKey?: string }): Promise<{ messageId: string }>;
   readonly domains?: {
-    register(name: string): Promise<ProviderDomain>;
+    /** `receiving` also asks for the receiving record, for a reply subdomain (ADR 0037). */
+    register(name: string, options?: { receiving?: boolean }): Promise<ProviderDomain>;
     read(providerDomainId: string): Promise<ProviderDomain>;
     verify(providerDomainId: string): Promise<void>;
     remove(providerDomainId: string): Promise<void>;

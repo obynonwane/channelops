@@ -29,6 +29,29 @@ const refusal = (status: number, message: string) => ({
   text: async () => JSON.stringify({ message }),
 });
 
+describe('Resend adapter domains', () => {
+  const answer = { ok: true, status: 200, json: async () => ({ id: 'dom_1', status: 'not_started', records: [] }) };
+  const bodyOf = (fetchMock: ReturnType<typeof vi.fn>) =>
+    JSON.parse((fetchMock.mock.calls[0]![1] as { body: string }).body) as Record<string, unknown>;
+
+  it('asks for receiving as well as sending for a reply subdomain', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(answer);
+    await createResendProvider({ fetch: fetchMock as unknown as typeof fetch }).domains!.register('replies.a.example', {
+      receiving: true,
+    });
+    expect(bodyOf(fetchMock)).toEqual({
+      name: 'replies.a.example',
+      capabilities: { sending: 'enabled', receiving: 'enabled' },
+    });
+  });
+
+  it('asks for nothing extra for an ordinary sending domain', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(answer);
+    await createResendProvider({ fetch: fetchMock as unknown as typeof fetch }).domains!.register('a.example');
+    expect(bodyOf(fetchMock)).toEqual({ name: 'a.example' });
+  });
+});
+
 describe('Resend adapter errors', () => {
   it('says the key is wrong only for a 401', async () => {
     const fetchMock = vi.fn().mockResolvedValue(refusal(401, 'bad key'));

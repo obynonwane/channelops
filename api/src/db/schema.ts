@@ -2479,6 +2479,7 @@ export const orgEmailDomains = pgTable(
     receivingStatus: text('receiving_status').notNull().default('off'),
     receivingProvider: text('receiving_provider'),
     replySubdomain: text('reply_subdomain'),
+    replyProviderDomainId: text('reply_provider_domain_id'),
     status: text('status').notNull().default('pending'),
     fromName: text('from_name').notNull().default(''),
     fromAddress: text('from_address').notNull().default(''),

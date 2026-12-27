@@ -1,16 +1,30 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { createDb } from '../db/index.js';
-import { emailThreads } from '../db/index.js';
+import { emailThreads, orgEmailDomains } from '../db/index.js';
 
 type Db = ReturnType<typeof createDb>;
 
 export const REPLY_LOCAL_PREFIX = 'r+';
 
-/** The domain replies come to, or null while replies are switched off. */
+/** Our shared domain replies come to, or null while replies are switched off. */
 export function replyDomain(): string | null {
   const domain = process.env['INBOUND_EMAIL_DOMAIN']?.trim().toLowerCase();
   return domain || null;
+}
+
+/**
+ * The domain a reply to an email from `fromEmail` comes to: the customer's own verified reply subdomain when the sending
+ * domain has one, else our shared domain (ADR 0037).
+ */
+export async function replyDomainFor(db: Db, orgId: string, fromEmail: string): Promise<string | null> {
+  const shared = replyDomain();
+  const sender = fromEmail.split('@')[1]?.trim().toLowerCase();
+  if (!sender) return shared;
+  const own = await db.query.orgEmailDomains.findFirst({
+    where: and(eq(orgEmailDomains.orgId, orgId), eq(orgEmailDomains.domain, sender)),
+  });
+  return own?.receivingStatus === 'verified' && own.replySubdomain ? own.replySubdomain : shared;
 }
 
 export function newReplyToken(): string {
@@ -32,10 +46,12 @@ export async function replyAddressFor(
     channelId: string;
     recipient: string;
     monitor: boolean;
+    fromEmail: string;
   },
 ): Promise<string | null> {
-  const domain = replyDomain();
-  if (!domain || !input.monitor) return null;
+  if (!input.monitor) return null;
+  const domain = await replyDomainFor(db, input.orgId, input.fromEmail);
+  if (!domain) return null;
   const recipient = input.recipient.trim().toLowerCase();
   try {
     const found = await findThread(db, input, recipient);

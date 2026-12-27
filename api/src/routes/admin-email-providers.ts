@@ -7,6 +7,8 @@ import {
   getEmailProviderOverview,
   setActiveEmailProvider,
 } from '../services/email-provider-setting.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { rejectionsPage } from '../services/inbound-rejections.js';
 import type { StaffActor } from '../services/staff-settings.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
@@ -51,3 +53,8 @@ emailProvidersRoute.put(
     }
   },
 );
+
+emailProvidersRoute.get('/inbound-rejections', zValidator('query', pageQuery), async (c) => {
+  const page = await rejectionsPage(getDb(), c.req.valid('query'));
+  return page === 'bad_cursor' ? c.json({ error: BAD_CURSOR_MESSAGE }, 400) : c.json(page);
+});

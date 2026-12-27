@@ -303,7 +303,11 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
     },
 
     domains: {
-      register: (name) => readDomain('/domains', { method: 'POST', body: { name } }),
+      register: (name, options) =>
+        readDomain('/domains', {
+          method: 'POST',
+          body: options?.receiving ? { name, capabilities: { sending: 'enabled', receiving: 'enabled' } } : { name },
+        }),
       read: (id) => readDomain(`/domains/${id}`, { method: 'GET' }),
       async verify(id) {
         // A refused or failed request is not an error here: the status read that follows reports the outcome.

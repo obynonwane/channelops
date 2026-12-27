@@ -10,6 +10,7 @@ import {
   announcements,
   endpointMonitors,
   labels,
+  orgEmailDomains,
   outboundWebhookDeliveries,
   outboundWebhooks,
   routingRules,
@@ -34,6 +35,7 @@ roleMatrix({
     await db.delete(labels).where(eq(labels.orgId, org.orgId));
     await db.delete(endpointMonitors).where(eq(endpointMonitors.orgId, org.orgId));
     await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
+    await db.delete(orgEmailDomains).where(eq(orgEmailDomains.orgId, org.orgId));
   },
   fill: (m) => {
     const need = (id: string | undefined, what: string): string => {
@@ -250,6 +252,37 @@ roleMatrix({
       path: `/api/labels/${await label()}`,
     }));
     m.add('GET /labels', 'outsider', true, async () => ({ method: 'GET', path: '/api/labels' }));
+
+    const replyDomain = async () => {
+      const [row] = await getDb()
+        .insert(orgEmailDomains)
+        .values({
+          orgId: m.owner.orgId,
+          domain: `rm-${Math.random().toString(36).slice(2, 8)}.test`,
+          provider: 'fake',
+          replySubdomain: 'replies.rm.test',
+          replyProviderDomainId: 'fake-dom-1',
+          receivingProvider: 'fake',
+        })
+        .returning({ id: orgEmailDomains.id });
+      return need(row?.id, 'email domain');
+    };
+    m.add('GET /inbound-email/status', 'admin', true, async () => ({
+      method: 'GET',
+      path: '/api/inbound-email/status',
+    }));
+    m.add('GET /inbound-email/domains/:id/reply-domain', 'admin', false, async () => ({
+      method: 'GET',
+      path: `/api/inbound-email/domains/${await replyDomain()}/reply-domain`,
+    }));
+    m.add('POST /inbound-email/domains/:id/reply-domain', 'admin', false, async () => ({
+      method: 'POST',
+      path: `/api/inbound-email/domains/${await replyDomain()}/reply-domain`,
+    }));
+    m.add('POST /inbound-email/domains/:id/verify', 'admin', false, async () => ({
+      method: 'POST',
+      path: `/api/inbound-email/domains/${await replyDomain()}/verify`,
+    }));
 
     m.add('POST /webhooks/deliveries/:id/resend', 'admin', true, async () => {
       const hook = await create<{ webhook: { id: string } }>('/api/webhooks', {
