@@ -7,7 +7,10 @@ import {
   NotConfiguredError,
   type DnsRecord,
   type EmailEvent,
+  type AuthResult,
   type EmailProvider,
+  type InboundMessage,
+  type InboundNotice,
   type OutgoingEmail,
   type ProviderDomain,
 } from './provider.js';
@@ -116,6 +119,70 @@ function validSignature(headers: Record<string, string>, rawBody: string, secret
   });
 }
 
+function readSignedPayload(headers: Record<string, string>, rawBody: string): Record<string, unknown> {
+  const secret = process.env['RESEND_WEBHOOK_SECRET'];
+  if (!secret) throw new NotConfiguredError('Resend webhook is not configured');
+  if (!validSignature(headers, rawBody, secret)) throw new InvalidSignatureError();
+  try {
+    return JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    throw new InvalidPayloadError();
+  }
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const addresses = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((a): a is string => typeof a === 'string' && a !== '');
+
+function toNotices(payload: Record<string, unknown>): InboundNotice[] {
+  if (payload['type'] !== 'email.received') return [];
+  const data = (payload['data'] ?? {}) as Record<string, unknown>;
+  const providerMessageId = text(data['email_id']);
+  if (!providerMessageId) return [];
+  return [
+    {
+      providerMessageId,
+      from: text(data['from']),
+      to: addresses(data['to']),
+      subject: text(data['subject']),
+      messageId: text(data['message_id']) || null,
+      receivedAt: text(data['created_at']) || new Date().toISOString(),
+    },
+  ];
+}
+
+function authResult(value: unknown): AuthResult {
+  return value === 'pass' || value === 'fail' ? value : 'none';
+}
+
+function toInboundMessage(providerMessageId: string, data: Record<string, unknown>): InboundMessage {
+  const headers = Object.fromEntries(
+    Object.entries((data['headers'] ?? {}) as Record<string, unknown>).map(([k, v]) => [k.toLowerCase(), text(v)]),
+  );
+  const auth = data['authentication'] as Record<string, unknown> | null | undefined;
+  const files = Array.isArray(data['attachments']) ? (data['attachments'] as Record<string, unknown>[]) : [];
+  return {
+    providerMessageId,
+    messageId: text(data['message_id']) || null,
+    inReplyTo: headers['in-reply-to'] || null,
+    from: text(data['from']),
+    to: addresses(data['to']),
+    subject: text(data['subject']),
+    headers,
+    text: typeof data['text'] === 'string' ? data['text'] : null,
+    html: typeof data['html'] === 'string' ? data['html'] : null,
+    authentication: auth
+      ? { spf: authResult(auth['spf']), dkim: authResult(auth['dkim']), dmarc: authResult(auth['dmarc']) }
+      : null,
+    attachments: files.map((f) => ({
+      id: text(f['id']),
+      filename: text(f['filename']) || 'attachment',
+      contentType: text(f['content_type']) || 'application/octet-stream',
+      size: typeof f['size'] === 'number' ? f['size'] : null,
+    })),
+  };
+}
+
 function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent[] {
   const type = payload['type'];
   const data = (payload['data'] ?? {}) as Record<string, unknown>;
@@ -129,6 +196,33 @@ function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent
   const code = bounce?.['code'] as string | undefined;
   const hard = (bounce?.['type'] as string | undefined)?.toLowerCase() === 'permanent';
   return addresses.map((address) => ({ type: 'bounced', eventId, address, hard, ...(code && { code }) }));
+}
+
+type Call = (path: string, init: { method: string; body?: unknown }, apiKey?: string) => Promise<Response>;
+
+function inboundPart(call: Call, fetchImpl: typeof fetch | undefined): NonNullable<EmailProvider['inbound']> {
+  return {
+    parse({ rawBody, headers }) {
+      return toNotices(readSignedPayload(headers, rawBody));
+    },
+    async fetch(providerMessageId) {
+      const res = await call(`/emails/receiving/${encodeURIComponent(providerMessageId)}`, { method: 'GET' });
+      if (!res.ok) throw await failure(res);
+      return toInboundMessage(providerMessageId, (await res.json()) as Record<string, unknown>);
+    },
+    async downloadAttachment(providerMessageId, attachmentId) {
+      const meta = await call(
+        `/emails/receiving/${encodeURIComponent(providerMessageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+        { method: 'GET' },
+      );
+      if (!meta.ok) throw await failure(meta);
+      const url = ((await meta.json()) as Record<string, unknown>)['download_url'];
+      if (typeof url !== 'string' || !url) throw new Error('Attachment has no download address');
+      const file = await (fetchImpl ?? fetch)(url);
+      if (!file.ok) throw new Error(`Attachment download failed with ${file.status}`);
+      return Buffer.from(await file.arrayBuffer());
+    },
+  };
 }
 
 export function createResendProvider(deps: { fetch?: typeof fetch } = {}): EmailProvider {
@@ -204,17 +298,10 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
 
     events: {
       parse({ rawBody, headers }) {
-        const secret = process.env['RESEND_WEBHOOK_SECRET'];
-        if (!secret) throw new NotConfiguredError('Resend webhook is not configured');
-        if (!validSignature(headers, rawBody, secret)) throw new InvalidSignatureError();
-        let payload: Record<string, unknown>;
-        try {
-          payload = JSON.parse(rawBody) as Record<string, unknown>;
-        } catch {
-          throw new InvalidPayloadError();
-        }
-        return toEvents(headers['svix-id'] ?? '', payload);
+        return toEvents(headers['svix-id'] ?? '', readSignedPayload(headers, rawBody));
       },
     },
+
+    inbound: inboundPart(call, deps.fetch),
   };
 }

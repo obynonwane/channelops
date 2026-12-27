@@ -2476,6 +2476,9 @@ export const orgEmailDomains = pgTable(
     resendDomainId: text('resend_domain_id'),
     provider: text('provider').notNull().default('resend'),
     providerDomainId: text('provider_domain_id'),
+    receivingStatus: text('receiving_status').notNull().default('off'),
+    receivingProvider: text('receiving_provider'),
+    replySubdomain: text('reply_subdomain'),
     status: text('status').notNull().default('pending'),
     fromName: text('from_name').notNull().default(''),
     fromAddress: text('from_address').notNull().default(''),
@@ -2487,5 +2490,89 @@ export const orgEmailDomains = pgTable(
   (t) => [
     unique('org_email_domains_org_domain_uniq').on(t.orgId, t.domain),
     index('org_email_domains_org_idx').on(t.orgId, t.createdAt),
+  ],
+);
+
+export const emailThreads = pgTable(
+  'email_threads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    token: text('token').notNull().unique(),
+    recipientAddress: text('recipient_address').notNull(),
+    replyDomain: text('reply_domain').notNull(),
+    announcementId: uuid('announcement_id').references(() => announcements.id, { onDelete: 'set null' }),
+    reminderId: uuid('reminder_id').references(() => reminderConfigs.id, { onDelete: 'set null' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('email_threads_org_recipient_idx').on(t.orgId, t.recipientAddress)],
+);
+
+export const inboundEmails = pgTable(
+  'inbound_emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => emailThreads.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerMessageId: text('provider_message_id').notNull(),
+    messageId: text('message_id'),
+    fromAddress: text('from_address').notNull(),
+    fromMatchesRecipient: boolean('from_matches_recipient').notNull().default(true),
+    automatic: boolean('automatic').notNull().default(false),
+    subject: text('subject').notNull().default(''),
+    bodyText: text('body_text').notNull().default(''),
+    quotedText: text('quoted_text').notNull().default(''),
+    status: text('status').notNull().default('received'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('inbound_emails_provider_message_uniq').on(t.provider, t.providerMessageId),
+    index('inbound_emails_thread_idx').on(t.threadId, t.receivedAt),
+    index('inbound_emails_org_idx').on(t.orgId, t.receivedAt.desc()),
+  ],
+);
+
+export const inboundEmailAttachments = pgTable(
+  'inbound_email_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    inboundEmailId: uuid('inbound_email_id')
+      .notNull()
+      .references(() => inboundEmails.id, { onDelete: 'cascade' }),
+    filename: text('filename').notNull(),
+    contentType: text('content_type').notNull().default('application/octet-stream'),
+    size: integer('size').notNull().default(0),
+    r2Key: text('r2_key'),
+    scan: text('scan').notNull().default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('inbound_email_attachments_email_idx').on(t.inboundEmailId)],
+);
+
+export const inboundEmailRejections = pgTable(
+  'inbound_email_rejections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    provider: text('provider').notNull(),
+    providerMessageId: text('provider_message_id').notNull(),
+    reason: text('reason').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('inbound_email_rejections_message_uniq').on(t.provider, t.providerMessageId),
+    index('inbound_email_rejections_received_idx').on(t.receivedAt.desc()),
   ],
 );

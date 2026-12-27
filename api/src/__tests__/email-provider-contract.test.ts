@@ -3,7 +3,7 @@ import { beforeEach, afterEach, vi } from 'vitest';
 import { runEmailProviderContract, type EmailProviderHarness } from './helpers/email-provider-contract.js';
 import { FakeEmailProvider } from '../services/email-providers/fake.js';
 import { createResendProvider } from '../services/email-providers/resend.js';
-import type { EmailEvent } from '../services/email-providers/provider.js';
+import type { EmailEvent, InboundMessage } from '../services/email-providers/provider.js';
 
 runEmailProviderContract('fake', (): EmailProviderHarness => {
   const provider = new FakeEmailProvider();
@@ -11,6 +11,8 @@ runEmailProviderContract('fake', (): EmailProviderHarness => {
     provider,
     signed: (events) => provider.signed(events),
     unsigned: (events) => ({ ...provider.signed(events), headers: { 'x-fake-signature': 'wrong' } }),
+    receive: (message, files) => provider.receive(message, files),
+    receiveUnsigned: (message) => ({ ...provider.receive(message), headers: { 'x-fake-signature': 'wrong' } }),
   };
 });
 
@@ -35,10 +37,80 @@ function svixHeaders(rawBody: string, id: string, secret: string): Record<string
   return { 'svix-id': id, 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` };
 }
 
+function resendReceivedBody(message: InboundMessage): string {
+  return JSON.stringify({
+    type: 'email.received',
+    created_at: '2026-12-27T10:00:00.000Z',
+    data: {
+      email_id: message.providerMessageId,
+      created_at: '2026-12-27T10:00:00.000Z',
+      from: message.from,
+      to: message.to,
+      message_id: message.messageId,
+      subject: message.subject,
+      attachments: message.attachments.map((a) => ({ id: a.id, filename: a.filename, content_type: a.contentType })),
+    },
+  });
+}
+
+/** What the Resend API answers when asked for a received message and its attachments. */
+const receivedAtResend = new Map<string, { message: InboundMessage; files: Record<string, Buffer> }>();
+
+function resendReceivingAnswer(path: string): { status: number; body?: unknown; bytes?: Buffer } | null {
+  const file = /^\/emails\/receiving\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
+  if (file) {
+    return { status: 200, body: { id: file[2], download_url: `https://cdn.resend.app/${file[1]}/${file[2]}` } };
+  }
+  const mail = /^\/emails\/receiving\/([^/]+)$/.exec(path);
+  if (!mail) return null;
+  const held = receivedAtResend.get(mail[1]!);
+  if (!held) return { status: 404, body: { message: 'not found' } };
+  const m = held.message;
+  return {
+    status: 200,
+    body: {
+      id: m.providerMessageId,
+      to: m.to,
+      from: m.from,
+      subject: m.subject,
+      text: m.text,
+      html: m.html,
+      message_id: m.messageId,
+      headers: { 'In-Reply-To': m.inReplyTo },
+      authentication: m.authentication,
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        filename: a.filename,
+        content_type: a.contentType,
+        size: a.size,
+      })),
+    },
+  };
+}
+
+function resendOutsideAnswer(url: string) {
+  if (url.startsWith('https://cdn.resend.app/')) {
+    const [, , , mailId, attId] = url.split('/');
+    const bytes = receivedAtResend.get(mailId!)?.files[attId!] ?? Buffer.alloc(0);
+    const arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return { ok: true, status: 200, arrayBuffer };
+  }
+  const received = resendReceivingAnswer(url.replace('https://api.resend.com', ''));
+  if (!received) return null;
+  return {
+    ok: received.status < 400,
+    status: received.status,
+    json: async () => received.body,
+    text: async () => JSON.stringify(received.body),
+  };
+}
+
 /** A stand-in for the Resend API: remembers domains and answers like it. */
 function fakeResendFetch() {
   const domains = new Map<string, { id: string; name: string; status: string; records: unknown[] }>();
   return vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    const outside = resendOutsideAnswer(url);
+    if (outside) return outside;
     const path = url.replace('https://api.resend.com', '');
     const json = (body: unknown) => ({
       ok: true,
@@ -85,6 +157,15 @@ runEmailProviderContract('resend', (): EmailProviderHarness => {
     unsigned: (events) => {
       const rawBody = resendBody(events);
       return { rawBody, headers: svixHeaders(rawBody, events[0]!.eventId, 'another-secret') };
+    },
+    receive: (message, files = {}) => {
+      receivedAtResend.set(message.providerMessageId, { message, files });
+      const rawBody = resendReceivedBody(message);
+      return { rawBody, headers: svixHeaders(rawBody, `msg_${message.providerMessageId}`, SECRET) };
+    },
+    receiveUnsigned: (message) => {
+      const rawBody = resendReceivedBody(message);
+      return { rawBody, headers: svixHeaders(rawBody, `msg_${message.providerMessageId}`, 'another-secret') };
     },
   };
 });

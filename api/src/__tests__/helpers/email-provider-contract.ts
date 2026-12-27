@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { EmailProvider, EmailEvent } from '../../services/email-providers/provider.js';
+import type { EmailProvider, EmailEvent, InboundMessage } from '../../services/email-providers/provider.js';
 import { InvalidSignatureError } from '../../services/email-providers/provider.js';
 
 export interface EmailProviderHarness {
@@ -8,7 +8,28 @@ export interface EmailProviderHarness {
   signed(events: EmailEvent[]): { rawBody: string; headers: Record<string, string> };
   /** The same body with headers that do not match. */
   unsigned(events: EmailEvent[]): { rawBody: string; headers: Record<string, string> };
+  /** For an adapter that receives: makes the message exist at the provider and returns the signed webhook announcing it. */
+  receive?(
+    message: InboundMessage,
+    files?: Record<string, Buffer>,
+  ): { rawBody: string; headers: Record<string, string> };
+  /** The same announcement with headers that do not match. */
+  receiveUnsigned?(message: InboundMessage): { rawBody: string; headers: Record<string, string> };
 }
+
+export const inboundCase: InboundMessage = {
+  providerMessageId: 'in-1',
+  messageId: '<reply-1@partner.example>',
+  inReplyTo: '<sent-1@acme.example>',
+  from: 'ada@example.com',
+  to: ['r+tok123@inbound.acme.example'],
+  subject: 'Re: Hello',
+  headers: { 'in-reply-to': '<sent-1@acme.example>' },
+  text: 'Thanks, done.',
+  html: null,
+  authentication: { spf: 'pass', dkim: 'pass', dmarc: 'pass' },
+  attachments: [{ id: 'att-1', filename: 'proof.pdf', contentType: 'application/pdf', size: 5 }],
+};
 
 const message = { to: 'ada@example.com', from: 'news@acme.example', subject: 'Hello', text: 'Hi' };
 
@@ -70,6 +91,52 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       const call = () =>
         provider.events!.parse(unsigned([{ type: 'bounced', eventId: 'e4', address: 'ada@example.com', hard: true }]));
       expect(call).toThrow(InvalidSignatureError);
+    });
+
+    it('turns a signed received-mail webhook into our own notice, without the body', () => {
+      const { provider, receive } = make();
+      if (!provider.inbound || !receive) return;
+      const notices = provider.inbound.parse(receive(inboundCase, { 'att-1': Buffer.from('%PDF-') }));
+      expect(notices).toEqual([
+        expect.objectContaining({
+          providerMessageId: 'in-1',
+          from: 'ada@example.com',
+          to: ['r+tok123@inbound.acme.example'],
+          subject: 'Re: Hello',
+          messageId: '<reply-1@partner.example>',
+        }),
+      ]);
+      expect(JSON.stringify(notices)).not.toContain('Thanks, done.');
+    });
+
+    it('fetches the full received message in our own shape', async () => {
+      const { provider, receive } = make();
+      if (!provider.inbound || !receive) return;
+      receive(inboundCase, { 'att-1': Buffer.from('%PDF-') });
+      const full = await provider.inbound.fetch('in-1');
+      expect(full).toMatchObject({
+        providerMessageId: 'in-1',
+        from: 'ada@example.com',
+        to: ['r+tok123@inbound.acme.example'],
+        text: 'Thanks, done.',
+        inReplyTo: '<sent-1@acme.example>',
+        authentication: { dmarc: 'pass' },
+      });
+      expect(full.attachments).toEqual([expect.objectContaining({ id: 'att-1', filename: 'proof.pdf' })]);
+    });
+
+    it('downloads a received attachment', async () => {
+      const { provider, receive } = make();
+      if (!provider.inbound || !receive) return;
+      receive(inboundCase, { 'att-1': Buffer.from('%PDF-') });
+      const file = await provider.inbound.downloadAttachment('in-1', 'att-1');
+      expect(file.toString()).toBe('%PDF-');
+    });
+
+    it('refuses a received-mail webhook whose signature does not match', () => {
+      const { provider, receiveUnsigned } = make();
+      if (!provider.inbound || !receiveUnsigned) return;
+      expect(() => provider.inbound!.parse(receiveUnsigned(inboundCase))).toThrow(InvalidSignatureError);
     });
   });
 }

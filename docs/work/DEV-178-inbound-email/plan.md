@@ -63,3 +63,7 @@ It ships as four pull requests, each safe on its own with replies still off unti
 - Manual: send an announcement to a Mailpit address with Reply-To, post a fake inbound event, see the reply in the conversation within a minute.
 
 ## Deviations log
+- 2026-12-27: The provider's receiving part also has `downloadAttachment` and carries the provider's SPF/DKIM/DMARC results on the fetched message. Resend's webhook has no spam verdict, so requirement 16 ("provider spam verdict") is met by a DMARC failure reported on the message plus the complaint block list; the policy lives after `fetch`, not in the adapter.
+- 2026-12-27: Resend shows the receiving MX record per domain in its dashboard (it can be a regional host), so the interface's DNS guide for a customer reply subdomain cannot hardcode it. The reply-domain DNS guide moves out of PR 1 and is designed in PR 4.
+- 2026-12-27: Receiving credits will use the existing `email` credit type with a new `inbound` rate category, not a new credit kind. A new kind would change a CHECK constraint on two tables and every screen that lists credit types; the rate table already has a category column. Confirmed against the code in PR 3 before building.
+- 2026-12-27: The worker's schema and provider copies get the receiving part in PR 2, where the worker job first uses it.
