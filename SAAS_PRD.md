@@ -10206,155 +10206,80 @@ Campaigns keep a join table, `campaign_announcements`, and not `announcements.ca
 
 ---
 
-## 28. Message Personalization — Dynamic Variables
+## 28. Message Personalization — Message Fields
 
-Every partner is different. A generic "Dear Partner" announcement that every
-partner receives identically is less compelling — and sometimes factually wrong
-for some partners — than a message that uses the partner's name, their specific
-deadline, or their account tier.
+Every receiver is different. A message that says "Dear partner" to everyone is
+weaker, and sometimes wrong, compared with one that uses the receiver's name, their
+renewal date or their plan. The author decides what changes from receiver to receiver.
+Nothing is fixed by the product: any name can be written anywhere in the title, the
+body or the email subject.
 
-### 28.1 Variable Syntax
+### 28.1 Writing a field
 
-Variables are wrapped in double curly braces: `{{variable_name}}`. The composer
-renders them as highlighted placeholders in the editing view and substitutes them
-per-partner at send time.
-
-```
-Composer:
-──────────────────────────────────────────────────────────────────
-Dear {{partner.name}},
-
-Please complete the SDK v4 upgrade before {{ack.deadline}}.
-Your account tier is {{partner.tier}}, which means you have access to
-priority upgrade support at: docs.example.com/{{partner.id}}/upgrade
-
-Steps required:
-• Pull the latest SDK release
-• Update your configuration file
-• Restart the service
-──────────────────────────────────────────────────────────────────
-```
-
-Variables are highlighted in yellow in the editor. Hovering shows the current
-value for the first partner in the target list.
-
-### 28.2 Available Variables
-
-**Partner entity fields:**
-
-| Variable               | Source                            | Example               |
-| ---------------------- | --------------------------------- | --------------------- |
-| `{{partner.name}}`     | Partner entity name               | "TechPartners Ltd"    |
-| `{{partner.id}}`       | Partner entity ID (URL-safe slug) | "techpartners-ltd"    |
-| `{{partner.timezone}}` | Partner timezone setting          | "Europe/London"       |
-| `{{partner.tags}}`     | Partner tag list, comma-separated | "enterprise, eu-west" |
-| `{{partner.notes}}`    | Partner notes field               | freeform text         |
-
-**Custom partner fields:**
-
-Operators can define custom fields on partner entities (tier, account manager,
-contract end date, etc.) and reference them as `{{partner.custom.field_name}}`.
+A field is written `{{name}}`, or `{{name|fallback}}` to say what to use when a
+receiver has no value. A name starts with a letter and holds letters, digits and
+underscores (up to 50). Case is ignored and spaces inside the braces are allowed. A
+fallback is up to 200 characters and cannot contain `}`.
 
 ```
-Partners → TechPartners Ltd → Custom fields
-
-  Account tier:        [Enterprise]
-  Account manager:     [Sarah Chen]
-  Contract end date:   [31 Dec 2025]
-  Region:              [EMEA]
+Hi {{first_name|there}},
+Your plan renews on {{renewal_date|soon}}. {{offer}}
 ```
 
-These map to `{{partner.custom.tier}}`, `{{partner.custom.account_manager}}`, etc.
+### 28.2 Where a field gets its value
 
-**Announcement and schedule fields:**
+The author chooses a source for each name used in a message. The choice is stored
+with the announcement (`announcements.merge_fields`, one entry per name):
 
-| Variable                 | Source                              | Example                    |
-| ------------------------ | ----------------------------------- | -------------------------- |
-| `{{announcement.title}}` | Announcement title                  | "SDK v4 Upgrade Notice"    |
-| `{{ack.deadline}}`       | Acknowledgment deadline             | "Friday 14 Nov at 5pm GMT" |
-| `{{ack.deadline_days}}`  | Days until deadline from send       | "3 days"                   |
-| `{{org.name}}`           | Sending org display name            | "Acme Corp"                |
-| `{{org.contact}}`        | Org contact email (from settings)   | "ops@acmecorp.com"         |
-| `{{send.date}}`          | Date this partner's message is sent | "12 Nov 2024"              |
+| Source             | The value is                                                      |
+| ------------------ | ----------------------------------------------------------------- |
+| Receiver's field   | what is saved for that receiver under a Space field of that name  |
+| Receiver's name    | the receiver's name                                               |
+| Written on message | one value (up to 1,000 characters) typed on this message, for all |
+| Leave as written   | not filled: the text `{{name}}` stays as it is                    |
 
-### 28.3 Per-Partner Preview
+A name with no stored source is resolved as follows: the old built-in names
+(`partner_name`, `org_name`, `sender_name`, `space_name`, `deadline`), then a saved
+field of that name in the announcement's Space, otherwise it is left as written.
 
-The live preview panel (§8.2) gains a partner selector when variables are
-used — the operator can flip through partners and see the personalised version
-each will receive:
+Saved fields are the Space's custom fields (Settings → Custom fields), filled on a
+partner page or by CSV import: the email and phone number imports fill any column
+whose heading matches a saved field (case ignored) and report the columns that match
+nothing.
 
-```
-Preview:  [Slack]  [Telegram]  [Email]   Viewing as: [TechPartners Ltd ▾]
+### 28.3 Checking before sending
 
-  ↑ ↓ to cycle through partners. Red highlight = missing variable.
+The composer lists the fields a message uses, where each gets its value, how many of
+the receivers have no value (and the first few by name), and what a few receivers
+would see. The same rule runs for the check and for the send, so they cannot disagree.
+A receiver with no value and no fallback gets an empty text, and the author is warned
+before sending. A message is never blocked for a missing value.
 
-  Slack preview:
-  Dear TechPartners Ltd,
-  Please complete the SDK v4 upgrade before Friday 14 Nov at 5pm GMT.
-  Your account tier is Enterprise, which means you have access to...
-```
+### 28.4 When a field is filled
 
-### 28.4 Fallback Values
+Fields are filled for each receiver after the message is rendered for its platform, on
+both send paths (immediate and scheduled, and a retry), in the title, the body and the
+email subject. Rendering happens once per platform, never per receiver. Values are
+read once per send. Reminders and templates are not filled yet.
 
-If a variable has no value for a given partner, the message is not blocked — a
-fallback is used. Operators set fallbacks per-variable:
+A value is one line of plain text up to 1,000 characters: new lines become spaces and
+nothing is read as formatting. Slack and Telegram get `&`, `<` and `>` escaped, as the
+platform needs. A fallback is treated the same way.
 
-```
-Insert variable → {{partner.custom.tier}}
+The AI formatter is told to keep each `{{field}}` as written.
 
-  Default if no value:  [valued partner          ]
-  ← used when the partner has no "tier" custom field set
-```
-
-The composer shows a warning before sending if any target partner has a variable
-with no value and no fallback:
-
-```
-⚠ 2 partners are missing values for {{partner.custom.tier}}:
-   PartnerX  ·  GlobalCo
-   These partners will receive: "Your tier: [missing]"
-
-   [Set fallback value →]   [Edit partner fields →]   [Send anyway]
-```
-
-### 28.5 Platform Rendering
-
-Variables are substituted in the **source Markdown** before platform variants are
-rendered. This means the per-partner substitution happens first, then Claude
-renders the personalised content into Slack Block Kit, Telegram HTML, etc.
-
-Variable values are plain text — they do not support nested Markdown. A variable
-value of `**bold**` is rendered literally, not as bold. This prevents injection of
-platform-specific formatting through partner field values.
-
-### 28.6 DB and Dispatch
+### 28.5 Data
 
 ```sql
--- Variables resolved at send time per partner; not stored separately
--- The announcement source text contains {{variable}} markers
--- dispatcher resolves per partner before building platform payload
-
--- Custom partner fields
-CREATE TABLE partner_custom_fields (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_id     UUID NOT NULL REFERENCES orgs(id),
-  partner_id UUID NOT NULL REFERENCES partners(id),
-  field_key  TEXT NOT NULL,
-  field_value TEXT NOT NULL,
-  UNIQUE (partner_id, field_key)
-);
-
--- Field definitions (org-level schema for custom fields)
-CREATE TABLE partner_field_definitions (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_id      UUID NOT NULL REFERENCES orgs(id),
-  field_key   TEXT NOT NULL,
-  label       TEXT NOT NULL,  -- "Account tier", "Region", etc.
-  field_type  TEXT NOT NULL DEFAULT 'text',  -- 'text' | 'date' | 'select'
-  options     TEXT[],  -- for 'select' type
-  UNIQUE (org_id, field_key)
-);
+-- announcements.merge_fields (migration 0124)
+ALTER TABLE announcements ADD COLUMN merge_fields jsonb NOT NULL DEFAULT '{}'::jsonb;
+--   { "renewal_date": { "source": "receiver_field" },
+--     "offer":        { "source": "message_value", "value": "10% off" } }
 ```
+
+Saved fields and their values are `partner_field_definitions` (one set per Space) and
+`partner_custom_fields`. The api reads them for the check (`GET
+/api/announcements/:id/fields`); the worker reads them at send time.
 
 ---
 

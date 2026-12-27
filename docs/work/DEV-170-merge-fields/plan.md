@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -78,3 +78,10 @@ PR 2
 - Not verified: delivery through Resend or any real inbox; Discord, Teams and other Markdown platforms with special characters in a value.
 
 ## Deviations log
+
+- The worker's copy of the `partners` table gained a nullable `spaceId` so the filler can restrict reads to the Space. `crm-sync.ts` inserts partners without it (the database column is NOT NULL); not changed here, tracked in a follow-up issue.
+- The worker's `channel-dispatch` path now uses the operator's email subject, which it ignored before; without that the subject could not be filled.
+- Ten existing worker processor tests stub the new filler (`fill-context`) because their database mocks lack its tables.
+- Only the email and phone number channel imports fill saved fields (the plan's wording "imports" meant these two, spec 20). A partner that already exists is left alone: its values are not overwritten.
+- `LEGACY_NAMES` is exported from both copies of the rule so the check can say "built in".
+- The AI formatter's instructions gained one line to keep `{{fields}}` as written (plan step 5), with a test that captures the prompt.
