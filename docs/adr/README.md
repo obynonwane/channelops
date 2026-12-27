@@ -82,3 +82,4 @@ where the original did not name one.
 - [0033. An organisation can have several bots and apps per platform, a channel can be reached by more than one, and a bot or app is checked before it sends](0033-a-channel-can-be-reached-by-several-bots-and-apps.md): Accepted
 - [0034. An own Slack app or Telegram bot keeps its own name and picture unless a look is set on purpose](0034-an-own-slack-app-or-telegram-bot-keeps-its-own-name-and-picture.md): Accepted
 - [0035. A migration can opt out of the transaction, for index work only](0035-a-migration-can-opt-out-of-the-transaction.md): Accepted
+- [0036. Email goes through a provider interface, and a domain records which provider holds it](0036-email-goes-through-a-provider-interface.md): Accepted

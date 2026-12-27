@@ -2474,6 +2474,8 @@ export const orgEmailDomains = pgTable(
       .references(() => orgs.id, { onDelete: 'cascade' }),
     domain: text('domain').notNull(),
     resendDomainId: text('resend_domain_id'),
+    provider: text('provider').notNull().default('resend'),
+    providerDomainId: text('provider_domain_id'),
     status: text('status').notNull().default('pending'),
     fromName: text('from_name').notNull().default(''),
     fromAddress: text('from_address').notNull().default(''),

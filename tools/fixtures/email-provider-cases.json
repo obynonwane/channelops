@@ -1,0 +1,47 @@
+{
+  "send": [
+    {
+      "name": "a plain message with a sender name",
+      "message": {
+        "to": "ada@example.com",
+        "from": "news@acme.example",
+        "fromName": "Acme News",
+        "subject": "Hello",
+        "text": "Hi Ada"
+      },
+      "resend": {
+        "url": "https://api.resend.com/emails",
+        "method": "POST",
+        "body": {
+          "from": "Acme News <news@acme.example>",
+          "to": ["ada@example.com"],
+          "subject": "Hello",
+          "text": "Hi Ada"
+        }
+      }
+    },
+    {
+      "name": "several recipients, html, headers and an attachment",
+      "message": {
+        "to": ["a@example.com", "b@example.com"],
+        "from": "news@acme.example",
+        "subject": "Report",
+        "html": "<p>Hi</p>",
+        "headers": { "List-Unsubscribe": "<https://app.example/u/1>" },
+        "attachments": [{ "filename": "r.pdf", "content": "QUJD", "contentType": "application/pdf" }]
+      },
+      "resend": {
+        "url": "https://api.resend.com/emails",
+        "method": "POST",
+        "body": {
+          "from": "news@acme.example",
+          "to": ["a@example.com", "b@example.com"],
+          "subject": "Report",
+          "html": "<p>Hi</p>",
+          "headers": { "List-Unsubscribe": "<https://app.example/u/1>" },
+          "attachments": [{ "filename": "r.pdf", "content": "QUJD", "content_type": "application/pdf" }]
+        }
+      }
+    }
+  ]
+}

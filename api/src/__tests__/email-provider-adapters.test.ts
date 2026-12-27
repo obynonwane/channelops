@@ -1,0 +1,119 @@
+import { createHmac } from 'node:crypto';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const { createTransport, sendMail } = vi.hoisted(() => ({
+  createTransport: vi.fn(),
+  sendMail: vi.fn().mockResolvedValue({ messageId: 'id-1' }),
+}));
+vi.mock('nodemailer', () => ({ default: { createTransport }, createTransport }));
+
+import { createResendProvider } from '../services/email-providers/resend.js';
+import { smtpProvider } from '../services/email-providers/smtp.js';
+import { mailtrapProvider } from '../services/email-providers/mailtrap.js';
+import { getEmailProvider, UnknownEmailProviderError } from '../services/email-providers/registry.js';
+import { NotConfiguredError } from '../services/email-providers/provider.js';
+
+beforeEach(() => {
+  vi.stubEnv('RESEND_API_KEY', 're_test');
+  vi.stubEnv('RESEND_WEBHOOK_SECRET', 'secret');
+  createTransport.mockReset().mockReturnValue({ sendMail });
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+const refusal = (status: number, message: string) => ({
+  ok: false,
+  status,
+  text: async () => JSON.stringify({ message }),
+});
+
+describe('Resend adapter errors', () => {
+  it('says the key is wrong only for a 401', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refusal(401, 'bad key'));
+    const resend = createResendProvider({ fetch: fetchMock as unknown as typeof fetch });
+    await expect(resend.domains!.register('a.example')).rejects.toThrow(/key is not configured or is invalid/);
+  });
+
+  it('passes a 403 through with the provider’s own words, such as a domain limit', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refusal(403, 'You have reached your domain limit'));
+    const resend = createResendProvider({ fetch: fetchMock as unknown as typeof fetch });
+    await expect(resend.domains!.register('a.example')).rejects.toThrow('You have reached your domain limit');
+  });
+});
+
+describe('Resend adapter verify', () => {
+  it('does not report a refused or failed request, because the status is read afterwards', async () => {
+    const resend = createResendProvider({
+      fetch: vi.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch,
+    });
+    await expect(resend.domains!.verify('dom_1')).resolves.toBeUndefined();
+  });
+
+  it('does report that no key is set', async () => {
+    vi.stubEnv('RESEND_API_KEY', '');
+    const resend = createResendProvider({ fetch: vi.fn() as unknown as typeof fetch });
+    await expect(resend.domains!.verify('dom_1')).rejects.toBeInstanceOf(NotConfiguredError);
+  });
+});
+
+describe('Resend adapter events', () => {
+  it('returns one event for every address a bounce names', () => {
+    const rawBody = JSON.stringify({
+      type: 'email.bounced',
+      data: { to: ['a@x.example', 'b@x.example'], bounce: { type: 'Permanent' } },
+    });
+    const signature = createHmac('sha256', 'secret').update(`id1.1700000000.${rawBody}`).digest('base64');
+    const events = createResendProvider().events!.parse({
+      rawBody,
+      headers: { 'svix-id': 'id1', 'svix-timestamp': '1700000000', 'svix-signature': `v1,${signature}` },
+    });
+    expect(events.map((e) => e.type === 'bounced' && e.address)).toEqual(['a@x.example', 'b@x.example']);
+  });
+});
+
+describe('the local senders keep the headers and attachments they are given', () => {
+  const message = {
+    to: 'ada@example.com',
+    from: 'news@acme.example',
+    subject: 'Report',
+    text: 'Hi',
+    headers: { 'List-Unsubscribe': '<https://app.example/u/1>' },
+    attachments: [{ filename: 'r.pdf', content: 'QUJD', contentType: 'application/pdf' }],
+  };
+
+  it('smtp', async () => {
+    vi.stubEnv('EMAIL_PROVIDER', 'smtp');
+    vi.stubEnv('DEV_SMTP_HOST', 'localhost');
+    await smtpProvider.send(message);
+    expect(sendMail.mock.calls[0]![0]).toMatchObject({
+      headers: message.headers,
+      attachments: [{ filename: 'r.pdf', content: 'QUJD', encoding: 'base64', contentType: 'application/pdf' }],
+    });
+  });
+
+  it('mailtrap', async () => {
+    vi.stubEnv('MAILTRAP_API_TOKEN', 't');
+    vi.stubEnv('MAILTRAP_INBOX_ID', '1');
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ message_ids: ['m1'] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await mailtrapProvider.send(message);
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as { body: string }).body) as Record<string, unknown>;
+    expect(body['headers']).toEqual(message.headers);
+    expect(body['attachments']).toEqual([{ filename: 'r.pdf', content: 'QUJD', type: 'application/pdf' }]);
+  });
+});
+
+describe('the fake provider', () => {
+  it('is available in tests and development, and nowhere else', () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    expect(getEmailProvider('fake').name).toBe('fake');
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(getEmailProvider('fake').name).toBe('fake');
+    for (const env of ['production', 'staging', '']) {
+      vi.stubEnv('NODE_ENV', env);
+      expect(() => getEmailProvider('fake')).toThrow(UnknownEmailProviderError);
+    }
+  });
+});
