@@ -14,6 +14,22 @@ export async function addUnsubscribeBlock(db: Db, orgId: string, email: string) 
     .onConflictDoNothing();
 }
 
+/** True when the organisation's block list holds this email address, for any reason. */
+export async function isEmailBlocked(db: Db, orgId: string, address: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: blockList.id })
+    .from(blockList)
+    .where(
+      and(
+        eq(blockList.orgId, orgId),
+        eq(blockList.platform, 'email'),
+        sql`lower(${blockList.identifier}) = ${address.toLowerCase()}`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 export type BlockListFilter = {
   q?: string | undefined;
   reason?: 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop' | undefined;

@@ -40,3 +40,6 @@ the same unit.
   accountability, so the reserve and transfers are added to cover the waste.
 - **No credits, fair-use caps:** simplest. Rejected: SMS, WhatsApp and AI have a real cost per use that seats do not cover.
 - **Regional pricing:** rejected for launch as extra work and easy to abuse; the price is stored so a regional override can be added.
+
+## Later changes
+- 2026-12-27 (ADR 0037, issue #740): a person's top-up balance may go below zero, but only for a received email reply, which is stored whether or not credits are left. The next purchase or gift settles it. Spends, holds and transfers still refuse a wallet that cannot cover them, and the allowance balance still cannot go below zero.

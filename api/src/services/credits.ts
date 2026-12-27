@@ -113,6 +113,24 @@ export async function spendCredits(db: Db | Tx, options: SpendOptions): Promise<
   });
 }
 
+/**
+ * Takes credits for something that has already happened and must not be refused (a received reply). The allowance is used
+ * first; the rest comes off the top-up balance, which may go below zero until the next purchase or gift settles it.
+ * A second call for the same reference takes nothing.
+ */
+export async function chargeCreditsAllowingDebt(db: Db | Tx, options: SpendOptions): Promise<void> {
+  assertWholeAmount(options.amount);
+  await db.transaction(async (tx) => {
+    const wallet = await lockOrCreateWallet(tx, options);
+    if (await alreadyPaid(tx, wallet, options.reference)) return;
+    const fromAllowance = Math.min(wallet.allowanceBalance, options.amount);
+    const fromTopup = options.amount - fromAllowance;
+    const after = { allowance: wallet.allowanceBalance - fromAllowance, topup: wallet.topupBalance - fromTopup };
+    await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
+    await appendLedgerRows(tx, spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference, 'spend'));
+  });
+}
+
 async function alreadyPaid(tx: Tx, wallet: CreditWallet, reference: string): Promise<boolean> {
   const groups = await outstandingSpendGroups(tx, { orgId: wallet.orgId, walletId: wallet.id, reference });
   return groups.length > 0;

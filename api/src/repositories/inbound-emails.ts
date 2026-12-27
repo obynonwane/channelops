@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { inboundEmailRejections, inboundEmails } from '../db/index.js';
+import { emailThreads, inboundEmailRejections, inboundEmails } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export type NewInboundEmail = typeof inboundEmails.$inferInsert;
@@ -40,4 +40,20 @@ export async function findInboundEmail(db: Db, orgId: string, provider: string, 
       ),
     })) ?? null
   );
+}
+
+/** What an answer to a conversation needs to land on the partner's email thread, when the conversation is an email reply. */
+export async function findReplyContext(db: Db, orgId: string, monitoredMessageId: string) {
+  const [row] = await db
+    .select({
+      messageId: inboundEmails.messageId,
+      subject: inboundEmails.subject,
+      token: emailThreads.token,
+      replyDomain: emailThreads.replyDomain,
+    })
+    .from(inboundEmails)
+    .innerJoin(emailThreads, and(eq(emailThreads.id, inboundEmails.threadId), eq(emailThreads.orgId, orgId)))
+    .where(and(eq(inboundEmails.orgId, orgId), eq(inboundEmails.monitoredMessageId, monitoredMessageId)))
+    .limit(1);
+  return row ?? null;
 }
