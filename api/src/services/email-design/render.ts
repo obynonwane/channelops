@@ -1,4 +1,3 @@
-import mjml2html from 'mjml';
 import { esc, textToHtml } from '../email-layout.js';
 import { MARKERS } from './markers.js';
 import { SANS, SERIF, bandSection, contrastOn, lines } from './mjml.js';
@@ -66,6 +65,7 @@ export function plainTextOf(i: RenderInput): string {
 
 /** Turns a design and a message into the email HTML (with a marker where each recipient's links go) and its plain-text copy. */
 export async function renderEmail(i: RenderInput): Promise<RenderedEmail> {
+  const { default: mjml2html } = await import('mjml');
   const { html, errors } = await mjml2html(mjmlOf(i), { validationLevel: 'soft' });
   if (errors.length > 0) throw new Error(`The email could not be built: ${errors[0]?.message ?? 'unknown problem'}`);
   const bytes = Buffer.byteLength(html);
