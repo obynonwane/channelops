@@ -5166,7 +5166,7 @@ signature first, then fetches and stores the message.
 - **Cost.** A reply written by a person and shown as a conversation costs one email credit (the `inbound` rate,
   set by staff). Automatic answers (out of office, bounces) cost nothing. The payer is the payer of the announcement,
   or the organisation reserve when that person has left. A charge may take a balance below zero.
-- **Refused.** An unknown address, a failed sender check (DMARC), an oversize message or a repeat is turned away. Staff see
+- **Refused.** An email to an address we never made, or one that fails the sender check (DMARC), is turned away. A repeat delivery is ignored and a bad webhook signature is answered with an error; neither is listed. Staff see
   the message id, time and reason only (Rejected replies in the admin app); no sender, subject or text is kept.
 - **Files.** Each attachment is scanned by ClamAV (`CLAMAV_HOST`, `CLAMAV_PORT`). Only clean files are kept: at most ten,
   10 MB together, and only when storage is set up. A file with a virus, one that is too large or unsafe, or one that

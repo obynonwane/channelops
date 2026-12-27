@@ -346,6 +346,17 @@ describe('the staff list of refused replies', () => {
     expect(next.items[0]!['providerMessageId']).toBe(`rej-${run}-0`);
   });
 
+  it('lists sending domains in a stable order, by creation time and then by name', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    await db.insert(orgEmailDomains).values([
+      { orgId: other.orgId, domain: `zz-${run}.test`, createdAt },
+      { orgId: other.orgId, domain: `aa-${run}.test`, createdAt },
+    ]);
+    const status = await json<Status>(other.call('GET', '/api/inbound-email/status'));
+    const names = status.domains.map((d) => String(d['domain']));
+    expect(names.slice(0, 2)).toEqual([`aa-${run}.test`, `zz-${run}.test`]);
+  });
+
   it('refuses a cursor it cannot read and a caller who is not staff', async () => {
     expect((await staff('/admin/inbound-rejections?cursor=nonsense')).status).toBe(400);
     expect((await app.fetch(new Request('http://localhost/admin/inbound-rejections'))).status).toBe(401);

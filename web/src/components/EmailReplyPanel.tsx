@@ -24,6 +24,8 @@ function FileRow({ conversationId, file }: { conversationId: string; file: Email
       {file.state === 'ready' ? (
         <a
           href={replyFileUrl(conversationId, file.id)}
+          target="_blank"
+          rel="noopener noreferrer"
           style={{ color: 'var(--color-brand)', fontWeight: 600, wordBreak: 'break-all' }}
         >
           {file.filename}

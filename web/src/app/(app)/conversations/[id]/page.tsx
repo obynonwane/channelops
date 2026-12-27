@@ -148,6 +148,7 @@ export default function ConversationDetailPage() {
 
   useEffect(() => {
     if (!id) return;
+    setEmailReply(null);
     api
       .get(id)
       .then((r) => {

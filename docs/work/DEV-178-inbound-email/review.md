@@ -72,3 +72,17 @@ created: 2026-12-27
 | 8 | The "off" test could not reach `off`; the 409 and 502 paths had no test | Nit | Fixed |
 | 9 | A repeat set-up call answered 201 | Nit | Fixed: 201 only when something was registered |
 | 10 | A duplicate import | Nit | Fixed |
+
+## PR 748 (PR 5 of 5: screens and docs)
+
+`/code-review high 748`
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The admin page and the PRD named refusals the api never records (oversize, repeat, bad signature) | Important | Fixed: the page lists only the two reasons that exist, the PRD says what is and is not listed |
+| 2 | A file link navigated the tab to raw JSON when the api answered an error | Nit | Fixed: the link opens in a new tab |
+| 3 | The deploy README did not say where an Ansible deployment sets `INBOUND_EMAIL_DOMAIN` and `CLAMAV_HOST` | Nit | Fixed: it names `channelops_api_env` and `channelops_worker_env` |
+| 4 | A failed records load showed instructions with no table and no message | Nit | Fixed: a plain message |
+| 5 | The button style and records table repeat the sending domains page | Nit | Accepted: `npm run duplicates` in web still passes; a shared component is a refactor of a page this PR does not change |
+| 6 | The stable-order change to the domain list had no test | Nit | Fixed: test added |
+| 7 | The conversation page kept the earlier conversation's email panel when the next load failed, and has no test of the panel | Nit | Fixed: cleared when the id changes. The panel has its own tests; a page-level render test is not added (the page has no existing test harness) |

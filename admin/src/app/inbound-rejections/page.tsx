@@ -9,9 +9,6 @@ type Page = { items: Rejection[]; nextCursor: string | null };
 
 const REASONS: Record<string, string> = {
   unknown_address: 'Sent to an address we never made',
-  deleted_thread: 'Sent to a conversation that was deleted',
-  too_large: 'Too large',
-  signature: 'Signature did not match',
   spam: 'Marked as spam by the sender check',
 };
 

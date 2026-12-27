@@ -92,7 +92,7 @@ function OwnAddress({ domain, onChanged }: { domain: ReplyDomain; onChanged: () 
     if (waiting)
       void inboundEmail.records(domain.id).then(
         (r) => setRecords(r.records),
-        () => undefined,
+        () => setMessage('The records could not be loaded. Press Check again to try once more.'),
       );
   }, [waiting, domain.id]);
 
