@@ -40,6 +40,32 @@ function ProviderRow({
   );
 }
 
+function ProviderTable(props: {
+  providers: Provider[];
+  reason: string;
+  canChange: boolean;
+  onDone: () => Promise<void>;
+}) {
+  const { providers, reason, canChange, onDone } = props;
+  return (
+    <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+      <thead>
+        <tr style={{ textAlign: 'left', color: '#6B7280' }}>
+          <th style={{ padding: '4px' }}>Provider</th>
+          <th style={{ padding: '4px' }}>New domains</th>
+          <th style={{ padding: '4px' }}>Status</th>
+          <th style={{ padding: '4px' }}></th>
+        </tr>
+      </thead>
+      <tbody>
+        {providers.map((p) => (
+          <ProviderRow key={p.name} provider={p} reason={reason} canChange={canChange} onDone={onDone} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export default function EmailProvidersPage() {
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [superAdmin, setSuperAdmin] = useState(false);
@@ -79,21 +105,7 @@ export default function EmailProvidersPage() {
             Reason (kept in the audit log)
             <input style={{ ...input, width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
-          <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ textAlign: 'left', color: '#6B7280' }}>
-                <th style={{ padding: '4px' }}>Provider</th>
-                <th style={{ padding: '4px' }}>New domains</th>
-                <th style={{ padding: '4px' }}>Status</th>
-                <th style={{ padding: '4px' }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {providers.map((p) => (
-                <ProviderRow key={p.name} provider={p} reason={reason} canChange={superAdmin} onDone={load} />
-              ))}
-            </tbody>
-          </table>
+          <ProviderTable providers={providers} reason={reason} canChange={superAdmin} onDone={load} />
         </Section>
       )}
     </div>
