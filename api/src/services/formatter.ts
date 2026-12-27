@@ -106,6 +106,7 @@ export async function formatForPlatform(source: string, platform: Platform, titl
         system: `You are a professional B2B messaging formatter.
 Your task is to reformat a message for a specific messaging platform.
 ${rules}
+- Keep every {{field}} and {{field|fallback}} placeholder exactly as written: do not fill, translate, reword or remove it
 
 Output ONLY the reformatted message text — no explanations, no code fences, no preamble.`,
         messages: [

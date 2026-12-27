@@ -1,6 +1,8 @@
 /** A message to a shared channel always names the sending company; other channels send as before. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const { mockFindFirst, mockUpdate, mockInsert, linkFind, sendSlack } = vi.hoisted(() => ({
   mockFindFirst: vi.fn(),
   mockUpdate: vi.fn(),

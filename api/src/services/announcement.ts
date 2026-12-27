@@ -7,6 +7,7 @@ import { parseDesignated } from '../lib/space-access.js';
 import { eq, and, gte, count } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import type { Db } from '../db/index.js';
+import type { MergeFieldSources } from '../db/schema.js';
 import type { Platform } from '../types/index.js';
 import {
   createAnnouncement,
@@ -102,6 +103,7 @@ export async function createDraft(
     emailDomainId?: string;
     attachmentUrls?: string[];
     viaConnections?: Record<string, string> | undefined;
+    mergeFields?: MergeFieldSources;
   },
 ) {
   return createAnnouncement(db, { ...data, payerUserId: data.createdBy });

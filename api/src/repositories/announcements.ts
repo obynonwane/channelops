@@ -1,6 +1,7 @@
 import { eq, and, desc, gte, ilike, inArray, count, ne, sql } from 'drizzle-orm';
 import { announcements, variants, deliveryLog, announcementAcks } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { MergeFieldSources } from '../db/schema.js';
 import type { Tx } from './credit-wallets.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
@@ -18,6 +19,7 @@ export type NewAnnouncement = {
   emailDomainId?: string;
   attachmentUrls?: string[];
   viaConnections?: Record<string, string> | undefined;
+  mergeFields?: MergeFieldSources;
 };
 
 export async function createAnnouncement(db: Db, data: NewAnnouncement) {
@@ -131,6 +133,7 @@ export async function updateAnnouncement(
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;
     viaConnections?: Record<string, string>;
+    mergeFields?: MergeFieldSources;
     updatedAt?: Date;
   },
 ) {

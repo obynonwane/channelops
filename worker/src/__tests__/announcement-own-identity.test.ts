@@ -1,6 +1,8 @@
 /** The first send of an announcement leaves a customer's own Slack app under its own name and picture. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const h = vi.hoisted(() => ({
   findFirst: vi.fn(),
   findMany: vi.fn(),

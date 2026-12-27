@@ -2,6 +2,7 @@ import { AiCreditsError } from '../services/ai-credits.js';
 import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import { mergeFieldsSchema } from '../lib/merge-fields-schema.js';
 import { announcementFor } from '../lib/announcement-access.js';
 import { getDb } from '../database.js';
 import { correctionQueue } from '../queues.js';
@@ -121,6 +122,7 @@ const createSchema = z.object({
   attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   campaignId: z.string().uuid().optional(),
   viaConnections: viaSchema.optional(),
+  mergeFields: mergeFieldsSchema.optional(),
 });
 
 async function callerRefusal(
@@ -163,8 +165,18 @@ async function draftRefusal(
 announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls, campaignId, viaConnections } =
-    c.req.valid('json');
+  const {
+    spaceId,
+    title,
+    source,
+    sendAt,
+    emailSubject,
+    emailDomainId,
+    attachmentUrls,
+    campaignId,
+    viaConnections,
+    mergeFields,
+  } = c.req.valid('json');
   const db = getDb();
 
   const refused = await draftRefusal(db, orgId, {
@@ -188,6 +200,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
       viaConnections,
+      ...(mergeFields && { mergeFields }),
     });
     if (campaignId) await setAnnouncementCampaign(db, orgId, announcement.id, campaignId);
     await logActivity(db, {
@@ -271,6 +284,7 @@ const updateSchema = z.object({
   channelIds: z.array(z.string().uuid()).max(5000).optional(),
   campaignId: z.string().uuid().nullable().optional(),
   viaConnections: viaSchema.optional(),
+  mergeFields: mergeFieldsSchema.optional(),
 });
 
 type DraftUpdate = z.infer<typeof updateSchema>;
@@ -287,6 +301,7 @@ function draftChanges(body: DraftUpdate) {
     ...(body.attachmentUrls !== undefined && { attachmentUrls: body.attachmentUrls }),
     ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
     ...(body.viaConnections !== undefined && { viaConnections: body.viaConnections }),
+    ...(body.mergeFields !== undefined && { mergeFields: body.mergeFields }),
     ...(body.ackDeadlineAt !== undefined && {
       ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null,
     }),

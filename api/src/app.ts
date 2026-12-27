@@ -116,6 +116,7 @@ import { handleTeamsInvoke, TEAMS_ACK_MESSAGES } from './services/teams-ack.js';
 import { monitorRulesRoute } from './routes/monitor-rules.js';
 import { ackEscalationRoute } from './routes/ack-escalation.js';
 import { announcementRecipientsRoute } from './routes/announcement-recipients.js';
+import { announcementFieldsRoute } from './routes/announcement-fields.js';
 import { ackConfigRoute } from './routes/ack-config.js';
 import { monitorPartnerMappingsRoute } from './routes/monitor-partner-mappings.js';
 import { meRoute } from './routes/me.js';
@@ -604,6 +605,7 @@ app.route('/api/monitors', monitorRulesRoute);
 app.route('/api/monitors', monitorPartnerMappingsRoute);
 app.route('/api/announcements', ackEscalationRoute);
 app.route('/api/announcements', announcementRecipientsRoute);
+app.route('/api/announcements', announcementFieldsRoute);
 app.route('/api/announcements', ackConfigRoute);
 
 // Public status endpoint (no auth required)

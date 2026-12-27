@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 // ─── Hoisted mocks ────────────────────────────────────────────────────────────
 
 const { mockFindFirst, mockUpdate, mockInsert, mockTx } = vi.hoisted(() => {

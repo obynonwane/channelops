@@ -13,11 +13,7 @@ import {
   channelHealth,
   platformConnections,
   orgs,
-  spaces,
-  users,
   partners,
-  partnerFieldDefinitions,
-  partnerCustomFields,
   whatsappSessions,
   whatsappTemplates,
   frequencyLog,
@@ -42,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
 import { sendViberMessage } from '../senders/viber.js';
 import { sendGoogleChatMessage } from '../senders/google-chat.js';
@@ -309,55 +306,16 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     if (langVariant) variantText = langVariant.source;
   }
   const rawPayload = { title: basePayload.title, text: variantText };
-  const space = announcement.spaceId
-    ? await db.query.spaces.findFirst({ where: eq(spaces.id, announcement.spaceId) })
-    : null;
-  const sender = announcement.createdBy
-    ? await db.query.users.findFirst({
-        where: eq(users.id, announcement.createdBy),
-        columns: { name: true, email: true },
-      })
-    : null;
-
-  const announcementSendAt = announcement.sendAt;
-  async function resolveVariables(text: string): Promise<string> {
-    let resolved = text
-      .replace(/\{\{partner_name\}\}/g, partner?.name ?? '')
-      .replace(/\{\{org_name\}\}/g, orgName)
-      .replace(/\{\{sender_name\}\}/g, sender?.name ?? sender?.email ?? '')
-      .replace(/\{\{space_name\}\}/g, space?.name ?? '')
-      .replace(
-        /\{\{deadline\}\}/g,
-        announcementSendAt
-          ? new Date(announcementSendAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-          : '',
-      );
-
-    // Custom partner fields
-    const remaining = [...resolved.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map((m) => m[1]);
-    if (remaining.length > 0 && partner) {
-      const slugList = remaining as [string, ...string[]];
-      const defs = await db.query.partnerFieldDefinitions.findMany({
-        where: inArray(partnerFieldDefinitions.slug, slugList),
-      });
-      if (defs.length > 0) {
-        const fieldValues = await db.query.partnerCustomFields.findMany({
-          where: and(
-            eq(partnerCustomFields.partnerId, partner.id),
-            inArray(
-              partnerCustomFields.fieldDefId,
-              defs.map((d) => d.id),
-            ),
-          ),
-        });
-        for (const def of defs) {
-          const fv = fieldValues.find((fv) => fv.fieldDefId === def.id);
-          resolved = resolved.replace(new RegExp(`\\{\\{${def.slug}\\}\\}`, 'g'), fv?.value ?? '');
-        }
-      }
-    }
-    return resolved;
-  }
+  const fill = await loadFiller(db, {
+    announcement: {
+      spaceId: announcement.spaceId,
+      createdBy: announcement.createdBy,
+      sendAt: announcement.sendAt,
+      mergeFields: announcement.mergeFields,
+    },
+    orgName,
+    channels: [channel],
+  });
 
   const attachmentUrls: string[] = Array.isArray(announcement.attachmentUrls) ? announcement.attachmentUrls : [];
 
@@ -366,8 +324,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     : (rawPayload.text ?? '');
   const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId, channel.id);
   const payload = {
-    title: await resolveVariables(rawPayload.title ?? ''),
-    text: withConfirmLine(channel.platform, await resolveVariables(trackedText), ackToken),
+    title: fill(rawPayload.title ?? '', channel),
+    text: withConfirmLine(channel.platform, fill(trackedText, channel), ackToken),
     attachmentUrls,
   };
 
@@ -576,13 +534,20 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
-      ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, {
-        orgFromName: branding.emailFromName,
-        orgId: announcement.orgId,
-        branding,
-        brandedReach: orgBrandedReach,
-        ackToken,
-      }));
+      const subject = announcement.emailSubject != null ? fill(announcement.emailSubject, channel) : null;
+      ({ messageId } = await sendEmailMessage(
+        fromEmail,
+        fromName,
+        channel.externalId,
+        subject ? { ...payload, subject } : payload,
+        {
+          orgFromName: branding.emailFromName,
+          orgId: announcement.orgId,
+          branding,
+          brandedReach: orgBrandedReach,
+          ackToken,
+        },
+      ));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {

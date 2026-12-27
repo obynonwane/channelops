@@ -1,6 +1,8 @@
 /** A live send to a channel with no saved connection or token fails its delivery row instead of leaving it pending. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const h = vi.hoisted(() => ({
   findFirst: vi.fn(),
   findMany: vi.fn(),

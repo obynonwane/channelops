@@ -1,6 +1,8 @@
 /** The first send of an announcement pays from the payer's wallet for each message, and refunds a failed one. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const h = vi.hoisted(() => ({
   findFirst: vi.fn(),
   findMany: vi.fn(),

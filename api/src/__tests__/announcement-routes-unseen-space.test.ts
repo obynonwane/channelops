@@ -48,6 +48,7 @@ const routes: Array<[string, string, unknown?]> = [
   ['DELETE', '/:id/ack-escalation'],
   ['GET', '/:id/ack-progress'],
   ['GET', '/:id/recipients'],
+  ['GET', '/:id/fields'],
   ['GET', '/:id/lang-variants'],
   ['POST', '/:id/lang-variants', { language: 'fr', source: 'x' }],
   ['POST', '/:id/lang-variants/translate', { targetLanguage: 'fr' }],

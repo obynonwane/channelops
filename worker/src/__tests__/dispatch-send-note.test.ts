@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const { mockFindFirst, mockUpdate, mockInsert, sendTelegram, emit, notify } = vi.hoisted(() => ({
   emit: vi.fn().mockResolvedValue(undefined),
   notify: vi.fn().mockResolvedValue(undefined),

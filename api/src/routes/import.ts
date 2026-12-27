@@ -11,6 +11,7 @@ import { importPartner, insertPartnerIfNew } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
 import { PICK_AUDIENCE } from '../repositories/audiences.js';
 import { audiencesField, resolveAudiences } from '../services/audiences.js';
+import { matchImportColumns, saveRowFields } from '../services/import-fields.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const importRoute = new Hono<HonoEnv>();
@@ -153,6 +154,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
   const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), picked.data);
+  const fields = await matchImportColumns(db, { orgId, spaceId }, headers, ['name', 'email', 'partner_name']);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -169,6 +171,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
     try {
       // Upsert partner
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
+      await saveRowFields(db, partnerId, row, fields);
 
       await insertChannelIfNew(
         db,
@@ -191,7 +194,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
     }
   }
 
-  return c.json({ imported, skipped, errors });
+  return c.json({ imported, skipped, errors, unusedColumns: fields.unusedColumns });
 });
 
 // ── POST /api/import/:spaceId/sms-channels ───────────────────────────────────
@@ -218,6 +221,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
 
   const audienceIds = await batchAudienceIds({ orgId, spaceId }, c.get('userId'), picked.data);
+  const fields = await matchImportColumns(db, { orgId, spaceId }, headers, ['name', 'phone_number', 'partner_name']);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -236,6 +240,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
 
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
+      await saveRowFields(db, partnerId, row, fields);
 
       await insertChannelIfNew(
         db,
@@ -258,7 +263,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
     }
   }
 
-  return c.json({ imported, skipped, errors });
+  return c.json({ imported, skipped, errors, unusedColumns: fields.unusedColumns });
 });
 
 // ── POST /api/import/:spaceId/email-contacts ─────────────────────────────────
