@@ -73,3 +73,5 @@ release with api, worker, web and admin together.
 - Manual: with the fake provider selected, add a domain, see its records, verify it, send an announcement from it, remove it; open the admin page and change the setting; nothing visible changes in the app. Real Resend and real inbox delivery are not verified.
 
 ## Deviations log
+- 2026-12-27: `ProviderDomain.status` is the provider's own word (a string), not three fixed words, and `DnsRecord` keeps the fields the screens show today (`record`, `ttl` besides `type`, `name`, `value`, `status`, `priority`; `purpose` optional). Reason: requirement 15 says domain status words and records stay as they are; only `verified` has meaning in the code. `OutgoingEmail.to` may be a list, as the mailer's payload already allows.
+- 2026-12-27: the DOWN-and-UP backfill in 0125 copies `resend_domain_id` for every row (nulls included) because the migration checker reads `WHERE ... IS NOT NULL` after an `ADD COLUMN` as a NOT NULL column without a default.
