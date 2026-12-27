@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-27
 branch: fix/dev-132-database-pool-hang
@@ -46,10 +46,10 @@ for 2 minutes. What is still open from the issue:
 - The release rule: api and worker deploy together; no web change.
 
 ## Open questions
-- [ ] What default for the query time limit? Owner: Obinna. Recommendation: 30 seconds for requests, with a longer limit
+- [x] (owner, 2026-12-27: accepted) What default for the query time limit? Owner: Obinna. Recommendation: 30 seconds for requests, with a longer limit
   (10 minutes) for the worker and for migrations, each changeable by variable.
-- [ ] What default for the connection maximum age? Owner: Obinna. Recommendation: 30 minutes.
-- [ ] Should the connection total be checked in code (warn at startup when it passes a set limit) or only written down?
+- [x] (owner, 2026-12-27: accepted) What default for the connection maximum age? Owner: Obinna. Recommendation: 30 minutes.
+- [x] (owner, 2026-12-27: accepted, written down only) Should the connection total be checked in code (warn at startup when it passes a set limit) or only written down?
   Owner: Obinna. Recommendation: only written down in `deploy/REFERENCE.md`; there is no way to read the pooler limit from code.
 
 ## Acceptance
