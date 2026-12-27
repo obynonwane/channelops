@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { crmFind, spaceFind, update, insert, values } = vi.hoisted(() => ({
+const { crmFind, spaceFind, update, insert, values, selectKnown } = vi.hoisted(() => ({
+  selectKnown: vi.fn(),
   crmFind: vi.fn(),
   spaceFind: vi.fn(),
   update: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock('../db/index.js', async (importOriginal) => ({
     query: { crmConnections: { findFirst: crmFind }, spaces: { findFirst: spaceFind } },
     update,
     insert,
+    select: () => ({ from: () => ({ where: selectKnown }) }),
   }),
 }));
 
@@ -34,6 +36,7 @@ beforeEach(() => {
   update.mockReturnValue({ set: () => ({ where: () => Promise.resolve() }) });
   values.mockReturnValue({ onConflictDoNothing: () => Promise.resolve() });
   insert.mockReturnValue({ values });
+  selectKnown.mockResolvedValue([]);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -53,5 +56,26 @@ describe('CRM sync places partners in a Space', () => {
     spaceFind.mockResolvedValue(undefined);
     await processCrmSync(job);
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('does not add a contact that an earlier sync already added', async () => {
+    spaceFind.mockResolvedValue({ id: 'space-oldest' });
+    selectKnown.mockResolvedValue([{ crmId: '7' }]);
+    await processCrmSync(job);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('flags the connection when the organisation has no active Space', async () => {
+    const set = vi.fn(() => ({ where: () => Promise.resolve() }));
+    update.mockReturnValue({ set });
+    spaceFind.mockResolvedValue(undefined);
+    await processCrmSync(job);
+    expect(set).toHaveBeenCalledWith({ status: 'error' });
+  });
+
+  it('does not look for a Space when the CRM had no contacts', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: [] }) });
+    await processCrmSync(job);
+    expect(spaceFind).not.toHaveBeenCalled();
   });
 });
