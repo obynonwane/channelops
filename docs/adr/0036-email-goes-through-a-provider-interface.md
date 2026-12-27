@@ -1,6 +1,6 @@
 # 0036. Email goes through a provider interface, and a domain records which provider holds it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 - Issue: #734
 

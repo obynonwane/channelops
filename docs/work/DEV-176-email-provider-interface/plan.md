@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -46,7 +46,7 @@ release with api, worker, web and admin together.
 8. (PR 3) `routes/email-webhook.ts` and the alias; the bounce and complaint events; complaints block the address; byok through the adapter. Verify: `resend-webhook.test.ts` unchanged and passing; new tests for complaint, bad signature (401), unconfigured provider (503); matrix test for the new route.
 9. (PR 4) Worker send part and registry; shared cases run in the worker; the sender picks the provider of the chosen domain. Verify: `cd worker && npm test`; the shared cases pass in both apps.
 10. (PR 4) Staff setting (service, route, admin page) with audit and a refusal for an unconfigured provider. Verify: route tests; browser walk of the admin page.
-11. (PR 4) Allowlist empty; docs: `CLAUDE.md` stack row, PRD domain section and HTML, deploy notes, `.env.example`; ADR 0036 to Accepted and indexed; spec "As built"; `review.md`; plan `done`. Verify: `python3 build_prd_html.py`; boundary test with an empty allowlist; all suites, lint (ceilings unchanged), format, duplicates, gitleaks.
+11. (PR 4) Allowlist empty; docs: `CLAUDE.md` stack row, PRD domain section and HTML, deploy notes, `.env.example`; ADR 0036 (accepted with this plan); spec "As built"; `review.md`; plan `done`. Verify: `python3 build_prd_html.py`; boundary test with an empty allowlist; all suites, lint (ceilings unchanged), format, duplicates, gitleaks.
 
 ### Pull requests
 1. **Interface and adapters** (steps 1 to 5): api only; nothing calls the new code yet except `mailer.ts`. Gate: contract suite, migration round trip locally, api tests.
