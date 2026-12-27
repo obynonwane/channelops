@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
+  attachmentsFor,
   InvalidPayloadError,
   InvalidSignatureError,
   NotConfiguredError,
@@ -96,14 +97,11 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
             ...(message.html && { html: message.html }),
             ...(message.text && { text: message.text }),
             ...(message.headers && { headers: message.headers }),
-            ...(message.attachments &&
-              message.attachments.length > 0 && {
-                attachments: message.attachments.map((a) => ({
-                  filename: a.filename,
-                  content: a.content,
-                  ...(a.contentType && { content_type: a.contentType }),
-                })),
-              }),
+            ...attachmentsFor(message, (a) => ({
+              filename: a.filename,
+              content: a.content,
+              ...(a.contentType && { content_type: a.contentType }),
+            })),
           },
         },
         options?.apiKey,

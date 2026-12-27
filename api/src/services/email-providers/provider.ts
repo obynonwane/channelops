@@ -33,6 +33,14 @@ export type EmailEvent =
   | { type: 'bounced'; eventId: string; address: string; hard: boolean; code?: string }
   | { type: 'complained'; eventId: string; address: string };
 
+/** `{ attachments }` in the shape one provider wants, or nothing when the message has none, to spread into a request. */
+export function attachmentsFor<T>(
+  message: OutgoingEmail,
+  shape: (a: NonNullable<OutgoingEmail['attachments']>[number]) => T,
+): { attachments?: T[] } {
+  return message.attachments && message.attachments.length > 0 ? { attachments: message.attachments.map(shape) } : {};
+}
+
 export interface EmailProvider {
   readonly name: string;
   /** False when the provider needs a key or setting that is not there. */
