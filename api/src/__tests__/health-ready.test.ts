@@ -105,3 +105,45 @@ describe('GET /health/ready with TENANT_RLS=on', () => {
     expect(body['checks']).not.toHaveProperty('tenantIsolation');
   });
 });
+
+describe('GET /health/ready when a check fails', () => {
+  it('logs what the database sees of our connections, and keeps it out of the response', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, body } = await get(
+      deps({
+        checkDatabase: async () => {
+          throw new Error('database timed out');
+        },
+        describeSessions: async () => 'sessions: 3 idle, 1 active; longest running 41s; pool max 10',
+      }),
+    );
+    expect(status).toBe(503);
+    expect(log.mock.calls.flat().join(' ')).toContain('sessions: 3 idle, 1 active; longest running 41s; pool max 10');
+    expect(JSON.stringify(body)).not.toContain('sessions');
+  });
+
+  it('says so when the sessions cannot be read, and still answers 503', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { status } = await get(
+      deps({
+        checkDatabase: async () => {
+          throw new Error('database timed out');
+        },
+        describeSessions: async () => {
+          throw new Error('connect ETIMEDOUT postgres://user:hunter2@host/db');
+        },
+      }),
+    );
+    expect(status).toBe(503);
+    const logged = log.mock.calls.flat().join(' ');
+    expect(logged).toContain('could not read database sessions');
+    expect(logged).not.toContain('hunter2');
+  });
+
+  it('does not read sessions when everything is ready', async () => {
+    const describeSessions = vi.fn(async () => 'x');
+    const { status } = await get(deps({ describeSessions }));
+    expect(status).toBe(200);
+    expect(describeSessions).not.toHaveBeenCalled();
+  });
+});
