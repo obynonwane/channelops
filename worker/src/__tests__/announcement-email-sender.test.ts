@@ -102,21 +102,33 @@ const domain = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+/** What POST /api/connectors/email/connect stores: there is no token. */
+const connectedConnection = {
+  id: 'pc-1',
+  meta: {
+    domain: 'connection.example',
+    fromEmail: 'conn@connection.example',
+    fromName: 'Connection Name',
+    dnsVerified: true,
+  },
+};
+
 type Setup = {
+  withoutToken?: boolean;
   announcementDomainId?: string;
   space?: Record<string, unknown>;
   primary?: Record<string, unknown> | null;
   candidates?: Array<Record<string, unknown>>;
 };
 
-function arrange({ announcementDomainId, space, primary = null, candidates = [] }: Setup) {
+function arrange({ announcementDomainId, space, primary = null, candidates = [], withoutToken = false }: Setup) {
   const rows = [
     { ...announcement, emailDomainId: announcementDomainId ?? null },
     { name: 'T', emergencyStopActive: false },
     { emailDomainId: null, emailFromAddress: '', emailFromName: '', ...space },
     primary,
     { id: 'v1', announcementId: 'ann-1', platform: 'email', payload: { title: 'Hi', text: 'There' } },
-    connection,
+    withoutToken ? connectedConnection : connection,
   ];
   let i = 0;
   h.findFirst.mockImplementation(async () => rows[i++] ?? null);
@@ -140,6 +152,16 @@ beforeEach(() => {
   });
   h.failed.mockResolvedValue(false);
   h.sendEmail.mockResolvedValue({ messageId: 'm1' });
+});
+
+describe('an email connection made by the app', () => {
+  it('sends to each channel although the connection stores no token', async () => {
+    arrange({ withoutToken: true });
+    await run();
+    expect(h.sendEmail).toHaveBeenCalledTimes(1);
+    expect(sentFrom()).toEqual({ address: 'conn@connection.example', name: 'Connection Name' });
+    expect(h.sendEmail.mock.calls[0]?.[2]).toBe('partner@partner.example');
+  });
 });
 
 describe('the sender of an email announcement', () => {
