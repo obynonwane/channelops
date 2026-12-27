@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -78,3 +78,4 @@ release with api, worker, web and admin together.
 
 - PR 2: the DNS records keep today's shape, so the web screens needed no change. The email connection screen's guide now comes from the provider (`dnsGuide`), and `providerNameForNewDomains` decides where a new domain is registered.
 - 2026-12-27 (PR 3): `resend-webhook.test.ts` was not unchanged: it signs with a fixed 2023 timestamp, which the five-minute window now refuses, so it pins the clock instead (own commit). The two adapter tests that sign events changed the same way. Complaints are stored with a new block-list reason `complaint` (a text column, no migration). The own-key check moved into the Resend adapter as `checkKey`. The api lint ceiling goes from 94 to 92, as the change removes two warnings.
+- 2026-12-27 (PR 4): the worker's mailer reads the staff setting only in production with no `EMAIL_PROVIDER`, and loads the settings code on demand so the mailer does not pull the database schema into every test that imports it. A provider chosen by the domain applies in production only; development and tests keep their local sender. Migration 0126 seeds `active_email_provider` (the staff write is an update, as for the payment setting). The release notes go in the PR body, not `deploy/RUNBOOK.md`, which has an owner edit in progress.

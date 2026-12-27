@@ -107,6 +107,7 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
             items: [
               { href: '/credit-settings', label: 'Price and credits', icon: '💳' },
               { href: '/payment-providers', label: 'Payment providers', icon: '🏦' },
+              { href: '/email-providers', label: 'Email providers', icon: '✉️' },
               { href: '/system-settings', label: 'Settings', icon: '⚙️' },
             ],
           },
