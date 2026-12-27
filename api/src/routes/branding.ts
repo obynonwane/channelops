@@ -25,6 +25,13 @@ import {
 } from '../services/org-logo.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
+import {
+  heldBySingleDomain,
+  readDomain,
+  registerDomain,
+  removeDomain,
+  verifyDomain,
+} from '../services/email-domains.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const brandingRoute = new Hono<HonoEnv>();
@@ -142,48 +149,10 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
 });
 
 // ── Email domain management ───────────────────────────────────────────────────
-// POST /api/branding/email-domain  — register a sending domain with Resend
+// POST /api/branding/email-domain  — register a sending domain with the email provider
 // GET  /api/branding/email-domain/dns — fetch current DNS record status
 // POST /api/branding/email-domain/verify — re-trigger verification check
-// DELETE /api/branding/email-domain — remove domain from Resend + clear DB
-
-type ResendDnsRecord = {
-  record: string;
-  name: string;
-  type: string;
-  value: string;
-  ttl: string;
-  status: string;
-  priority?: number;
-};
-
-type ResendDomainResponse = {
-  id: string;
-  name: string;
-  status: string;
-  records: ResendDnsRecord[];
-};
-
-async function resendDomainRequest(method: string, path: string, body?: unknown): Promise<ResendDomainResponse> {
-  const apiKey = process.env['RESEND_API_KEY'];
-  if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
-
-  const res = await fetch(`https://api.resend.com${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Resend API error ${res.status}: ${text}`);
-  }
-
-  return res.json() as Promise<ResendDomainResponse>;
-}
+// DELETE /api/branding/email-domain — remove the domain from the provider + clear DB
 
 const emailDomainSchema = z.object({
   domain: z.string().min(3).max(253),
@@ -200,29 +169,30 @@ brandingRoute.post(
 
     const org = await getOrg(db, orgId);
 
-    // Remove existing Resend domain if one was already registered
-    const resendKey = process.env['RESEND_API_KEY'];
-    if (resendKey && org?.emailDomainResendId) {
-      try {
-        await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${resendKey}` },
-        });
-      } catch {
-        // Non-fatal — Resend domain may already be gone
-      }
-    }
+    // Remove the domain already registered, if any
+    const previous = heldBySingleDomain(org?.emailDomainResendId);
+    if (previous) await removeDomain(previous);
 
-    let resendDomain: ResendDomainResponse;
+    let registered: Awaited<ReturnType<typeof registerDomain>>;
     try {
-      resendDomain = await resendDomainRequest('POST', '/domains', { name: domain });
+      registered = await registerDomain(domain);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
     }
 
-    await registerOrgEmailDomain(db, orgId, domain, resendDomain.id);
+    await registerOrgEmailDomain(db, orgId, domain, registered.held.providerDomainId);
 
-    return c.json({ domain: resendDomain }, 201);
+    return c.json(
+      {
+        domain: {
+          id: registered.held.providerDomainId,
+          name: domain,
+          status: registered.domain.status,
+          records: registered.domain.records,
+        },
+      },
+      201,
+    );
   },
 );
 
@@ -235,28 +205,29 @@ brandingRoute.get(
 
     const org = await getOrg(db, orgId);
 
-    if (!org?.emailDomainResendId) {
+    const held = heldBySingleDomain(org?.emailDomainResendId);
+    if (!org || !held) {
       return c.json({ error: 'No email domain registered' }, 404);
     }
 
-    let resendDomain: ResendDomainResponse;
+    let found: Awaited<ReturnType<typeof readDomain>>;
     try {
-      resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+      found = await readDomain(held);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to fetch DNS status' }, 502);
     }
 
     // Sync verified state to DB
-    const isVerified = resendDomain.status === 'verified';
+    const isVerified = found.status === 'verified';
     if (isVerified !== org.emailDomainVerified) {
       await setOrgEmailDomainVerified(db, orgId, isVerified);
     }
 
     return c.json({
       domain: org.emailDomain,
-      status: resendDomain.status,
+      status: found.status,
       verified: isVerified,
-      records: resendDomain.records,
+      records: found.records,
     });
   },
 );
@@ -270,25 +241,21 @@ brandingRoute.post(
 
     const org = await getOrg(db, orgId);
 
-    if (!org?.emailDomainResendId) {
+    const held = heldBySingleDomain(org?.emailDomainResendId);
+    if (!org || !held) {
       return c.json({ error: 'No email domain registered' }, 404);
     }
 
-    let resendDomain: ResendDomainResponse;
+    let found: Awaited<ReturnType<typeof verifyDomain>>;
     try {
-      // Trigger re-verification, then fetch updated status
-      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}/verify`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
-      });
-      resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+      found = await verifyDomain(held);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
     }
 
-    const isVerified = resendDomain.status === 'verified';
+    const isVerified = found.status === 'verified';
     await setOrgEmailDomainVerified(db, orgId, isVerified);
-    return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
+    return c.json({ domain: org.emailDomain, status: found.status, verified: isVerified });
   },
 );
 
@@ -301,17 +268,8 @@ brandingRoute.delete(
 
     const org = await getOrg(db, orgId);
 
-    const deleteKey = process.env['RESEND_API_KEY'];
-    if (deleteKey && org?.emailDomainResendId) {
-      try {
-        await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${deleteKey}` },
-        });
-      } catch {
-        // Non-fatal
-      }
-    }
+    const held = heldBySingleDomain(org?.emailDomainResendId);
+    if (held) await removeDomain(held);
 
     await clearOrgEmailDomain(db, orgId);
 

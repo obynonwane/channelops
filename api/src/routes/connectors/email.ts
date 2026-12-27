@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import dns from 'node:dns/promises';
+import { dnsGuide } from '../../services/email-domains.js';
+import type { DnsCheck } from '../../services/email-providers/provider.js';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
@@ -60,36 +61,9 @@ emailRoute.get('/connections/:id/dns', requireConnectorAdmin, async (c) => {
   const domain = meta?.['domain'] ?? 'yourdomain.com';
 
   return c.json({
-    records: [
-      {
-        type: 'TXT',
-        name: `@`,
-        value: `v=spf1 include:_spf.resend.com ~all`,
-        purpose: 'SPF — authorises Resend to send on your behalf',
-        verified: false,
-      },
-      {
-        type: 'TXT',
-        name: `resend._domainkey`,
-        value: `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQ...`,
-        purpose: 'DKIM — cryptographic signature for deliverability',
-        verified: false,
-      },
-      {
-        type: 'TXT',
-        name: `_dmarc`,
-        value: `v=DMARC1; p=none; rua=mailto:dmarc@${domain}`,
-        purpose: 'DMARC — policy for failed SPF/DKIM',
-        verified: false,
-      },
-      {
-        type: 'MX',
-        name: `@`,
-        value: `feedback-smtp.resend.com`,
-        purpose: 'MX — bounce and complaint feedback loop',
-        verified: false,
-      },
-    ],
+    records: dnsGuide()
+      .records(domain)
+      .map((record) => ({ ...record, verified: false })),
   });
 });
 
@@ -104,52 +78,11 @@ emailRoute.post('/connections/:id/verify', requireConnectorAdmin, async (c) => {
   const meta = connection.meta as Record<string, string | boolean> | null;
   const domain = String(meta?.['domain'] ?? '');
 
-  // Attempt real DNS checks for each required record
-  type DnsRecord = { type: string; name: string; verified: boolean };
-  const records: DnsRecord[] = [];
+  let records: DnsCheck[] = [];
   let allVerified = false;
 
   if (domain) {
-    // SPF — TXT record at @
-    let spfVerified = false;
-    try {
-      const txtRecords = await dns.resolveTxt(domain);
-      spfVerified = txtRecords.some((r) => r.join('').includes('include:_spf.resend.com'));
-    } catch {
-      /* DNS lookup failed — record not found */
-    }
-    records.push({ type: 'TXT', name: '@', verified: spfVerified });
-
-    // DKIM — TXT record at resend._domainkey
-    let dkimVerified = false;
-    try {
-      await dns.resolveTxt(`resend._domainkey.${domain}`);
-      dkimVerified = true;
-    } catch {
-      /* not found */
-    }
-    records.push({ type: 'TXT', name: 'resend._domainkey', verified: dkimVerified });
-
-    // DMARC — TXT record at _dmarc
-    let dmarcVerified = false;
-    try {
-      const dmarcRecords = await dns.resolveTxt(`_dmarc.${domain}`);
-      dmarcVerified = dmarcRecords.some((r) => r.join('').includes('v=DMARC1'));
-    } catch {
-      /* not found */
-    }
-    records.push({ type: 'TXT', name: '_dmarc', verified: dmarcVerified });
-
-    // MX — feedback-smtp.resend.com
-    let mxVerified = false;
-    try {
-      const mxRecords = await dns.resolveMx(domain);
-      mxVerified = mxRecords.some((r) => r.exchange.includes('resend.com'));
-    } catch {
-      /* not found */
-    }
-    records.push({ type: 'MX', name: '@', verified: mxVerified });
-
+    records = await dnsGuide().check(domain);
     allVerified = records.every((r) => r.verified);
 
     if (allVerified && !meta?.['dnsVerified']) {
@@ -158,12 +91,9 @@ emailRoute.post('/connections/:id/verify', requireConnectorAdmin, async (c) => {
       await updatePlatformConnectionMeta(db, id, orgId, updatedMeta);
     }
   } else {
-    records.push(
-      { type: 'TXT', name: '@', verified: false },
-      { type: 'TXT', name: 'resend._domainkey', verified: false },
-      { type: 'TXT', name: '_dmarc', verified: false },
-      { type: 'MX', name: '@', verified: false },
-    );
+    records = dnsGuide()
+      .records('')
+      .map(({ type, name }) => ({ type, name, verified: false }));
   }
 
   return c.json({

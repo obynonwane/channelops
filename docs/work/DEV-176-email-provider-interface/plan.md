@@ -75,3 +75,5 @@ release with api, worker, web and admin together.
 ## Deviations log
 - 2026-12-27: `ProviderDomain.status` is the provider's own word (a string), not three fixed words, and `DnsRecord` keeps the fields the screens show today (`record`, `ttl` besides `type`, `name`, `value`, `status`, `priority`; `purpose` optional). Reason: requirement 15 says domain status words and records stay as they are; only `verified` has meaning in the code. `OutgoingEmail.to` may be a list, as the mailer's payload already allows.
 - 2026-12-27: the DOWN-and-UP backfill in 0125 copies `resend_domain_id` for every row (nulls included) because the migration checker reads `WHERE ... IS NOT NULL` after an `ADD COLUMN` as a NOT NULL column without a default.
+
+- PR 2: the DNS records keep today's shape, so the web screens needed no change. The email connection screen's guide now comes from the provider (`dnsGuide`), and `providerNameForNewDomains` decides where a new domain is registered.
