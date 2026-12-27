@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-27
 branch: feat/dev-169-discord-announcement-channels
@@ -34,10 +34,10 @@ news. It was found by reading the sync code (`syncDiscordChannels`), not yet tri
 - Lint and duplicate ceilings do not rise.
 
 ## Open questions
-- [ ] Should a post to an announcement channel also be "published" so servers following it receive it? Discord needs a
+- [x] (owner, 2026-12-27: accepted, post only) Should a post to an announcement channel also be "published" so servers following it receive it? Discord needs a
   second call for this, and it can only be done a limited number of times per hour. Owner: Obinna. Recommendation: not in
   this unit; post only, and open a separate issue if wanted.
-- [ ] Should the picker mark announcement channels (for example a small "Announcement" tag), or show them like any other
+- [x] (owner, 2026-12-27: accepted, show like any channel) Should the picker mark announcement channels (for example a small "Announcement" tag), or show them like any other
   channel? Owner: Obinna. Recommendation: show them like any other channel.
 
 ## Acceptance
