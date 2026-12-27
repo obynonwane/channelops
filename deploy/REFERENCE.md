@@ -98,7 +98,16 @@ Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server fro
 - **Two database addresses.** `vault_database_url` is the Supabase transaction pooler (port 6543), used by the running services.
   `vault_migration_database_url` is the session pooler (port 5432), used only by the migrate step.
   The app disables prepared statements (`prepare: false`) because the transaction pooler stalls under concurrent queries without that.
-  The pools close idle connections after 20 seconds and give up opening a new one after 10 (`DB_IDLE_TIMEOUT_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS`), so a connection the pooler dropped is not kept. If `/health/ready` shows `database timed out`, save `docker logs` before restarting the api.
+  The pools close idle connections after 20 seconds and give up opening a new one after 10 (`DB_IDLE_TIMEOUT_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS`), so a connection the pooler dropped is not kept. postgres.js retires each connection after 30 to 60 minutes, chosen at random; `DB_MAX_LIFETIME_SECONDS` sets a fixed age instead. If `/health/ready` shows `database timed out`, save `docker logs` before restarting the api.
+  **Connection budget.** The api main pool opens up to 10 connections, the api tenant pool up to `TENANT_POOL_MAX` (10 if unset),
+  the worker pool up to 10, and each migration run 1: at most 30 server connections plus the migrate step. Compare that with the
+  pooler's client-connection limit in the Supabase dashboard (the app cannot read it).
+  **Query time limit.** The app sets none: the transaction pooler ignores a limit sent at connection start (checked on the test
+  database, where the role's own limit is 2 minutes). To use another limit, run `ALTER ROLE <app role> SET statement_timeout = '30s';` in the
+  Supabase SQL editor; use a role other than the migrate step's, or the migrations will be cut too.
+  **When `/health/ready` fails** the api logs one line, `[ready] database sessions: ... ; longest running Ns; pool max N`, or
+  `[ready] could not read database sessions`. It counts this database's sessions by state (at most one look every 30 seconds, and the answer does not wait for it); a long `longest running` points
+  to a stuck query or a transaction left open, and many `idle in transaction` to a request that never finished; Supabase may show only this role's sessions.
 
 ## Addresses baked into the images
 

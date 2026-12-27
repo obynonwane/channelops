@@ -20,6 +20,13 @@ describe('poolOptions', () => {
     });
   });
 
+  it('leaves the connection maximum age to the library unless set, and then retires at that age', () => {
+    expect(poolOptions({})).not.toHaveProperty('max_lifetime');
+    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: '600' })).toMatchObject({ max_lifetime: 600 });
+    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: 'never' })).not.toHaveProperty('max_lifetime');
+    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: '-5' })).not.toHaveProperty('max_lifetime');
+  });
+
   it('caps the pool size when asked', () => {
     expect(poolOptions({}, 4)).toMatchObject({ max: 4 });
   });

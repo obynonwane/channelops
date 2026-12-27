@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createReadinessRoute, type ReadinessDeps } from '../routes/health.js';
+import { createReadinessRoute, defaultReadinessDeps, type ReadinessDeps } from '../routes/health.js';
 
 function deps(over: Partial<ReadinessDeps> = {}): ReadinessDeps {
   return {
@@ -103,5 +103,72 @@ describe('GET /health/ready with TENANT_RLS=on', () => {
     expect(status).toBe(200);
     expect(check).not.toHaveBeenCalled();
     expect(body['checks']).not.toHaveProperty('tenantIsolation');
+  });
+});
+
+describe('GET /health/ready when a check fails', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const failingDb = () => {
+    throw new Error('database timed out');
+  };
+
+  it('logs what the database sees of our connections, and keeps it out of the response', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, body } = await get(
+      deps({
+        checkDatabase: failingDb,
+        describeSessions: async () => 'sessions: 3 idle, 1 active; longest running 41s; pool max 10',
+      }),
+    );
+    expect(status).toBe(503);
+    await vi.waitFor(() =>
+      expect(log.mock.calls.flat().join(' ')).toContain('sessions: 3 idle, 1 active; longest running 41s; pool max 10'),
+    );
+    expect(JSON.stringify(body)).not.toContain('sessions');
+  });
+
+  it('answers without waiting for the session look', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const never = new Promise<string>(() => {});
+    const { status } = await get(deps({ checkDatabase: failingDb, describeSessions: () => never }));
+    expect(status).toBe(503);
+  });
+
+  it('says so when the sessions cannot be read, and still answers 503', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { status } = await get(
+      deps({
+        checkDatabase: failingDb,
+        describeSessions: async () => {
+          throw new Error('connect ETIMEDOUT postgres://user:hunter2@host/db');
+        },
+      }),
+    );
+    expect(status).toBe(503);
+    await vi.waitFor(() => expect(log.mock.calls.flat().join(' ')).toContain('could not read database sessions'));
+    expect(log.mock.calls.flat().join(' ')).not.toContain('hunter2');
+  });
+
+  it('does not read sessions when everything is ready', async () => {
+    const describeSessions = vi.fn(async () => 'x');
+    const { status } = await get(deps({ describeSessions }));
+    expect(status).toBe(200);
+    expect(describeSessions).not.toHaveBeenCalled();
+  });
+
+  it('looks at the sessions once for a burst of failing probes', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const describeSessions = vi.fn(async () => 'x');
+    const route = createReadinessRoute(deps({ checkDatabase: failingDb, describeSessions }));
+    await route.fetch(new Request('http://localhost/'));
+    await route.fetch(new Request('http://localhost/'));
+    await route.fetch(new Request('http://localhost/'));
+    expect(describeSessions).toHaveBeenCalledTimes(1);
+  });
+
+  it('the default look reads this database and closes its connection', async () => {
+    const line = await defaultReadinessDeps.describeSessions!();
+    expect(line).toMatch(/^database sessions: .*pool max \d+$/);
   });
 });

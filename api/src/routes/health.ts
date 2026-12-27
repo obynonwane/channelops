@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
-import { getDb, getOwnerDb } from '../database.js';
+import { createDiagnosticDb, getDb, getOwnerDb } from '../database.js';
 import {
   migrationVersionsOnDisk,
   pingDatabase,
   listAppliedMigrationVersions,
   tenantRoleReady,
+  readDatabaseSessions,
 } from '../repositories/health.js';
+import { summarizeSessions } from '../lib/db-session-summary.js';
+import { createSessionLogger } from '../lib/db-session-log.js';
 import { tenantRlsEnabled } from '../lib/tenant-db.js';
 import { announcementQueue } from '../queues.js';
 
@@ -32,9 +35,12 @@ export interface ReadinessDeps {
   checkRedis(): Promise<void>;
   /** Resolves true when the role that enforces tenant isolation is usable. Only asked while TENANT_RLS=on. */
   tenantRoleReady?(): Promise<boolean>;
+  /** One line about the database sessions, logged when a check fails. */
+  describeSessions?(): Promise<string>;
 }
 
 const CHECK_TIMEOUT_MS = 3000;
+const DIAGNOSTIC_TIMEOUT_MS = 3000;
 
 function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -61,6 +67,17 @@ export const defaultReadinessDeps: ReadinessDeps = {
   async tenantRoleReady() {
     return tenantRoleReady(getOwnerDb());
   },
+  async describeSessions() {
+    const poolMax = getOwnerDb().$client.options.max;
+    const db = createDiagnosticDb();
+    const stuck = setTimeout(() => void db.$client.end({ timeout: 0 }), DIAGNOSTIC_TIMEOUT_MS);
+    try {
+      return summarizeSessions(await readDatabaseSessions(db), poolMax);
+    } finally {
+      clearTimeout(stuck);
+      await db.$client.end({ timeout: 2 });
+    }
+  },
 };
 
 type CheckResult = 'ok' | 'fail';
@@ -83,6 +100,7 @@ async function checkTenantIsolation(deps: ReadinessDeps): Promise<CheckResult> {
 
 export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps): Hono {
   const route = new Hono();
+  const logSessions = createSessionLogger(deps.describeSessions);
 
   route.get('/', async (c) => {
     const checks: Record<'database' | 'migrations' | 'redis' | 'tenantIsolation', CheckResult> = {
@@ -114,6 +132,7 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
     if (tenantRlsEnabled()) checks.tenantIsolation = await checkTenantIsolation(deps);
 
     const ready = Object.values(checks).every((v) => v === 'ok');
+    void logSessions(ready);
     return c.json(
       {
         status: ready ? 'ready' : 'not_ready',
