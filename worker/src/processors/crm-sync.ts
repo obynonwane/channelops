@@ -5,8 +5,8 @@
  * Triggered by POST /api/crm/sync (manual) or on a daily schedule.
  */
 
-import { eq, and } from 'drizzle-orm';
-import { createDb, crmConnections, decryptSecret, partners } from '../db/index.js';
+import { eq, and, asc, sql } from 'drizzle-orm';
+import { createDb, crmConnections, decryptSecret, partners, spaces } from '../db/index.js';
 import type { Db } from '../db/client.js';
 
 export type CrmSyncJob = {
@@ -193,22 +193,45 @@ async function fetchNotion(meta: Record<string, unknown>): Promise<PartnerRecord
 
 // ── Upsert partners ───────────────────────────────────────────────────────────
 
-async function syncPartners(db: Db, orgId: string, provider: string, records: PartnerRecord[]): Promise<number> {
+async function spaceForSyncedPartners(db: Db, orgId: string): Promise<string | null> {
+  const space = await db.query.spaces.findFirst({
+    columns: { id: true },
+    where: and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
+    orderBy: [asc(spaces.createdAt), asc(spaces.id)],
+  });
+  return space?.id ?? null;
+}
+
+async function knownCrmIds(db: Db, orgId: string, provider: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ crmId: sql<string | null>`${partners.meta}->>'crm_id'` })
+    .from(partners)
+    .where(and(eq(partners.orgId, orgId), sql`${partners.meta}->>'crm_source' = ${provider}`));
+  return new Set(rows.flatMap((r) => (r.crmId ? [r.crmId] : [])));
+}
+
+/** Adds the contacts not added before; null when the organisation has no active Space to put them in. */
+async function syncPartners(db: Db, orgId: string, provider: string, records: PartnerRecord[]): Promise<number | null> {
+  if (records.length === 0) return 0;
+  // A connection belongs to the organisation, not to a Space: synced partners go to the oldest active Space.
+  const spaceId = await spaceForSyncedPartners(db, orgId);
+  if (!spaceId) return null;
+  const known = await knownCrmIds(db, orgId, provider);
   let count = 0;
   for (const rec of records) {
-    await db
-      .insert(partners)
-      .values({
-        orgId,
-        name: rec.name,
-        meta: {
-          crm_id: rec.crmId,
-          crm_source: provider,
-          ...(rec.email !== null && { email: rec.email }),
-          ...(rec.company !== null && { company: rec.company }),
-        },
-      })
-      .onConflictDoNothing();
+    if (known.has(rec.crmId)) continue;
+    known.add(rec.crmId);
+    await db.insert(partners).values({
+      orgId,
+      spaceId,
+      name: rec.name,
+      meta: {
+        crm_id: rec.crmId,
+        crm_source: provider,
+        ...(rec.email !== null && { email: rec.email }),
+        ...(rec.company !== null && { company: rec.company }),
+      },
+    });
     count++;
   }
   return count;
@@ -254,6 +277,11 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
   }
 
   const synced = await syncPartners(db, orgId, provider, records);
+  if (synced === null) {
+    console.warn(`[crm-sync] org ${orgId} has no active Space; nothing synced`);
+    await db.update(crmConnections).set({ status: 'error' }).where(eq(crmConnections.id, connectionId));
+    return;
+  }
 
   await db.update(crmConnections).set({ lastSyncedAt: new Date() }).where(eq(crmConnections.id, connectionId));
 
