@@ -222,20 +222,28 @@ describe('where replies come to', () => {
     expect(row?.replyProviderDomainId).toBeNull();
   });
 
-  it('removes the provider domain again when it could not be saved, so a retry is not stuck', async () => {
+  it('removes the provider domain again when another request set the domain up first', async () => {
     const [row] = await db
       .insert(orgEmailDomains)
       .values({ orgId: org.orgId, domain: `race-${run}.test`, provider: 'fake' })
       .returning();
     const fake = getEmailProvider('fake').domains!;
+    const register = fake.register.bind(fake);
+    const registered = vi.spyOn(fake, 'register').mockImplementationOnce(async (name, options) => {
+      await db
+        .update(orgEmailDomains)
+        .set({ replySubdomain: name, replyProviderDomainId: 'fake-won', receivingProvider: 'fake' })
+        .where(eq(orgEmailDomains.id, row!.id));
+      return register(name, options);
+    });
     const removed = vi.spyOn(fake, 'remove');
-    const verify = await Promise.all([
-      org.call('POST', `/api/inbound-email/domains/${row!.id}/reply-domain`),
-      org.call('POST', `/api/inbound-email/domains/${row!.id}/reply-domain`),
-    ]);
-    expect(verify.map((r) => r.status).sort()).toEqual([200, 201]);
+    const answer = await org.call('POST', `/api/inbound-email/domains/${row!.id}/reply-domain`);
+    registered.mockRestore();
     expect(removed).toHaveBeenCalledTimes(1);
     removed.mockRestore();
+    const kept = await db.query.orgEmailDomains.findFirst({ where: eq(orgEmailDomains.id, row!.id) });
+    expect(kept?.replyProviderDomainId).toBe('fake-won');
+    expect(answer.status).not.toBe(201);
   });
 
   it('removes the reply subdomain at the provider when the sending domain is deleted', async () => {
