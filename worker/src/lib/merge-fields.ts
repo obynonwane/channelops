@@ -40,17 +40,24 @@ function clean(value: string, platform: string): string {
   return ESCAPED_PLATFORMS.has(platform) ? entities(oneLine) : oneLine;
 }
 
+function chosenValue(chosen: FieldSource, name: string, receiver: FillContext['receiver']): string | null | undefined {
+  switch (chosen.source) {
+    case 'as_written':
+      return undefined;
+    case 'receiver_name':
+      return receiver.name;
+    case 'message_value':
+      return chosen.value ?? '';
+    default:
+      return receiver.fields[name] ?? null;
+  }
+}
+
 function valueFor(name: string, ctx: FillContext): string | null | undefined {
   const chosen = ctx.sources[name];
-  if (chosen) {
-    if (chosen.source === 'as_written') return undefined;
-    if (chosen.source === 'receiver_name') return ctx.receiver.name;
-    if (chosen.source === 'message_value') return chosen.value ?? '';
-    return ctx.receiver.fields[name] ?? null;
-  }
+  if (chosen) return chosenValue(chosen, name, ctx.receiver);
   if (LEGACY_NAMES.has(name)) return ctx.legacy[name] ?? '';
-  if (ctx.spaceFields.has(name)) return ctx.receiver.fields[name] ?? null;
-  return undefined;
+  return ctx.spaceFields.has(name) ? (ctx.receiver.fields[name] ?? null) : undefined;
 }
 
 /**

@@ -1,6 +1,8 @@
 /** A send through channel-dispatch (retries, local-time sends, SMS credits) pays from the payer's wallet. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const h = vi.hoisted(() => ({
   findFirst: vi.fn(),
   update: vi.fn(),

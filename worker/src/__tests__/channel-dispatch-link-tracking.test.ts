@@ -1,6 +1,8 @@
 /** A retried send (channel-dispatch) rewrites links like the first send does when the announcement tracks links. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('../lib/fill-context.js', () => ({ loadFiller: async () => (text: string) => text }));
+
 const { mockFindFirst, mockUpdate, mockInsert, linkFind, sendMattermost } = vi.hoisted(() => ({
   mockFindFirst: vi.fn(),
   mockUpdate: vi.fn(),

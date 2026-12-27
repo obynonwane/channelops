@@ -55,6 +55,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
 import { sendViberMessage } from '../senders/viber.js';
 import { sendGoogleChatMessage } from '../senders/google-chat.js';
@@ -239,6 +240,17 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     return;
   }
 
+  const fill = await loadFiller(db, {
+    announcement: {
+      spaceId: announcement.spaceId,
+      createdBy: announcement.createdBy,
+      sendAt: announcement.sendAt,
+      mergeFields: announcement.mergeFields,
+    },
+    orgName,
+    channels: filteredChannels,
+  });
+
   // Process each channel.
   for (const channel of filteredChannels) {
     // Find variant for this channel's platform.
@@ -304,7 +316,12 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       : rawPayload.text;
 
     const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId, channel.id);
-    const payload = { ...rawPayload, text: withConfirmLine(channel.platform, trackedText, ackToken) };
+    const payload = {
+      ...rawPayload,
+      title: fill(rawPayload.title, channel),
+      text: withConfirmLine(channel.platform, fill(trackedText, channel), ackToken),
+      ...(rawPayload.subject != null && { subject: fill(rawPayload.subject, channel) }),
+    };
 
     let charge: Charge | null = null;
     const pay = () =>
@@ -414,7 +431,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           fromEmail,
           fromName,
           channel.externalId,
-          { ...payload, ...(announcement.emailSubject != null && { subject: announcement.emailSubject }) },
+          {
+            ...payload,
+            ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
+          },
           { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken },
         ));
       } else if (channel.platform === 'line') {
