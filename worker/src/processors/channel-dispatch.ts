@@ -282,7 +282,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const encryptedToken = connectionToken(channel.platform, meta);
   // OAuth and shared-bot connections have no stored token — both are valid.
   // SMS credits-path connections also have no token (they use platform-level Twilio env creds).
-  if (!encryptedToken && !isOAuth && !isSharedBot && channel.platform !== 'sms')
+  // An email connection made by the app stores a sender address and no token.
+  const sendsWithoutToken =
+    channel.platform === 'sms' || (channel.platform === 'email' && Boolean(meta?.['fromEmail']));
+  if (!encryptedToken && !isOAuth && !isSharedBot && !sendsWithoutToken)
     return failUnsendable(db, announcementId, channelId, 'no-credentials');
 
   // ── Variable substitution ────────────────────────────────────────────────

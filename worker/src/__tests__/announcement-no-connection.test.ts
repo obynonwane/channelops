@@ -135,10 +135,12 @@ describe('a send to a channel that cannot be reached', () => {
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
   });
 
-  it('leaves an email channel, which has no token, to its own handling', async () => {
+  it('sends to an email channel, which stores no token', async () => {
+    h.sendEmail.mockResolvedValue({ messageId: 'm1' });
     arrange({ id: 'pc-1', meta: { fromEmail: 'f@example.com' } }, 'email');
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(h.sendEmail).toHaveBeenCalledTimes(1);
   });
 
   it('sends to a Telegram channel on the shared bot, which stores no token', async () => {
