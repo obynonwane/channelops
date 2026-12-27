@@ -547,6 +547,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         channelId: channel.id,
         recipient: channel.externalId,
         monitor: channel.monitor,
+        fromEmail,
       });
       ({ messageId, note } = await sendEmailMessage(
         fromEmail,

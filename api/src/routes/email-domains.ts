@@ -214,6 +214,9 @@ emailDomainsRoute.delete('/:id', async (c) => {
 
   const held = heldBy(row);
   if (held) await removeDomain(held);
+  if (row.replyProviderDomainId && row.receivingProvider) {
+    await removeDomain({ provider: row.receivingProvider, providerDomainId: row.replyProviderDomainId });
+  }
 
   await deleteEmailDomain(db, orgId, id);
 

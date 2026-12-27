@@ -41,9 +41,10 @@ export function columnsFor(held: HeldDomain) {
 export async function registerDomain(
   name: string,
   provider?: string,
+  options?: { receiving?: boolean },
 ): Promise<{ held: HeldDomain; domain: ProviderDomain }> {
   const chosen = provider ?? providerNameForNewDomains(process.env, await readActiveEmailProvider(getDb()));
-  const domain = await domainsOf(chosen).register(name);
+  const domain = await domainsOf(chosen).register(name, options);
   return { held: { provider: chosen, providerDomainId: domain.providerDomainId }, domain };
 }
 

@@ -60,6 +60,8 @@ export const orgEmailDomains = pgTable(
     resendDomainId: text('resend_domain_id'),
     provider: text('provider').notNull().default('resend'),
     providerDomainId: text('provider_domain_id'),
+    receivingStatus: text('receiving_status').notNull().default('off'),
+    replySubdomain: text('reply_subdomain'),
     status: text('status').notNull().default('pending'),
     fromName: text('from_name').notNull().default(''),
     fromAddress: text('from_address').notNull().default(''),

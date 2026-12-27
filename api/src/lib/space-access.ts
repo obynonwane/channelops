@@ -94,6 +94,13 @@ export async function canDraftInAnySpace(db: Db, userId: string, orgRole: string
   return memberships.some((m) => DRAFT_ROLES.has(m.role));
 }
 
+/** Who may manage at least one Space: Org Owners, Org Admins and anyone holding the Space Admin role somewhere. */
+export async function canManageAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
+  if (isOrgAdmin(orgRole)) return true;
+  const memberships = await listUserSpaceIds(db, userId);
+  return memberships.some((m) => m.role === 'space_admin');
+}
+
 /** Who may change audiences: anyone who may send in at least one Space, and Org Owners and Org Admins. */
 export async function canSendInAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
   if (isOrgAdmin(orgRole)) return true;

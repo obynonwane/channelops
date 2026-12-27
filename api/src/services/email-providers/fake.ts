@@ -24,7 +24,7 @@ export class FakeEmailProvider implements EmailProvider {
   }
 
   readonly domains = {
-    register: async (name: string): Promise<ProviderDomain> => {
+    register: async (name: string, options?: { receiving?: boolean }): Promise<ProviderDomain> => {
       const providerDomainId = `fake-dom-${++this.counter}`;
       const row: ProviderDomain = {
         providerDomainId,
@@ -38,6 +38,19 @@ export class FakeEmailProvider implements EmailProvider {
             ttl: 'Auto',
             status: 'pending',
           },
+          ...(options?.receiving
+            ? [
+                {
+                  record: 'Receiving',
+                  name,
+                  type: 'MX',
+                  value: 'receive.fake.example',
+                  priority: 1,
+                  ttl: 'Auto',
+                  status: 'pending',
+                },
+              ]
+            : []),
         ],
       };
       this.held.set(providerDomainId, row);

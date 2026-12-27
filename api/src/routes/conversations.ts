@@ -13,6 +13,7 @@ import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { conversationsPage } from '../services/conversation-list.js';
 import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { conversationFor } from '../services/conversation-access.js';
+import { downloadReplyAttachment, emailReplyOf } from '../services/inbound-email/reply-view.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -70,10 +71,35 @@ conversationsRoute.get('/:id', async (c) => {
   try {
     const access = await conversationFor(db, callerOf(c), id, false);
     if (!access.ok) return c.json({ error: access.error }, access.status);
-    return c.json({ conversation: access.conversation });
+    return c.json({
+      conversation: access.conversation,
+      emailReply: await emailReplyOf(db, orgId, id).catch(() => null),
+    });
   } catch {
     return c.json({ error: 'Failed to load conversation' }, 500);
   }
+});
+
+conversationsRoute.get('/:id/attachments/:attachmentId', async (c) => {
+  const access = await conversationFor(getDb(), callerOf(c), c.req.param('id'), false);
+  if (!access.ok) return c.json({ error: access.error }, access.status);
+  const file = await downloadReplyAttachment(
+    getDb(),
+    c.get('orgId'),
+    c.req.param('id'),
+    c.req.param('attachmentId'),
+  ).catch(() => 'unreachable' as const);
+  if (file === 'unreachable')
+    return c.json({ error: 'The file could not be loaded right now. Try again in a moment.' }, 502);
+  if (!file) return c.json({ error: 'Attachment not found' }, 404);
+  return new Response(new Uint8Array(file.bytes), {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${file.filename}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    },
+  });
 });
 
 conversationsRoute.patch('/:id', zValidator('json', patchSchema), async (c) => {
