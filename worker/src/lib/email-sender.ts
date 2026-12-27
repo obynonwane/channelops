@@ -5,6 +5,7 @@ type SenderDomain = {
   isPrimary: boolean;
   fromAddress: string | null;
   fromName?: string | null;
+  provider?: string | null;
 };
 type SenderSpace = { emailDomainId?: string | null; emailFromAddress?: string | null; emailFromName?: string | null };
 
@@ -43,10 +44,11 @@ export function chooseSenderAddress(pick: Parameters<typeof chooseSenderDomain>[
 export function emailSender(
   pick: Parameters<typeof chooseSenderDomain>[0],
   connection: { fromEmail: string; fromName: string },
-): { fromEmail: string; fromName: string } {
+): { fromEmail: string; fromName: string; provider?: string } {
   const domain = chooseSenderDomain(pick);
   if (!domain) return connection;
   return {
+    ...(domain.provider && { provider: domain.provider }),
     fromEmail: senderAddressAt(domain, pick.space),
     fromName: pick.space?.emailFromName?.trim() || domain.fromName?.trim() || connection.fromName,
   };

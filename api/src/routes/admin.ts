@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { adminManagedBotsRoute } from './admin-managed-bots.js';
 import { creditSettingsRoute } from './admin-credit-settings.js';
+import { emailProvidersRoute } from './admin-email-providers.js';
 import { paymentProvidersRoute } from './admin-payment-providers.js';
+import { ACTIVE_EMAIL_PROVIDER_KEY } from '../services/email-provider-setting.js';
 import { PROVIDER_SETTING_KEYS } from '../services/payment-providers.js';
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
@@ -523,6 +525,7 @@ adminRoute.use('*', async (c, next) => {
 
 adminRoute.route('/', creditSettingsRoute);
 adminRoute.route('/', paymentProvidersRoute);
+adminRoute.route('/', emailProvidersRoute);
 adminRoute.route('/', adminManagedBotsRoute);
 
 // ── Helper: write audit log entry ───────────────────────────────────────────
@@ -1590,6 +1593,12 @@ adminRoute.patch('/system-settings/:key', async (c) => {
 
   const existing = await getSystemSettingRow(db, key);
   if (!existing) return c.json({ error: 'Unknown setting key' }, 404);
+  if (key === ACTIVE_EMAIL_PROVIDER_KEY) {
+    return c.json(
+      { error: 'Change the email provider on the Email providers page, which checks the change first.' },
+      400,
+    );
+  }
   if (PROVIDER_SETTING_KEYS.includes(key)) {
     return c.json(
       { error: 'Change payment providers on the Payment providers page, which checks the change first.' },

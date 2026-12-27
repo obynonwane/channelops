@@ -7262,7 +7262,7 @@ without the constraints of the Next.js runtime.
 | ORM              | Drizzle ORM              | TypeScript-first, SQL-close, fast. No magic — queries are readable      |
 | Job queue        | BullMQ + Redis           | Scheduled announcements, reminder fire-and-retry, ack polling, AI jobs. Dead-letter queues and per-platform rate limiting built in |
 | Payments         | `PaymentProvider` interface (Flutterwave first) | ChannelOps owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
-| Email            | Resend                   | Invite emails, approval notifications, scheduled PDF reports            |
+| Email            | `EmailProvider` interface (Resend first) | Invite emails, approval notifications, scheduled PDF reports; a provider only sends, holds domains and reports bounces (ADR 0036) |
 | Object storage   | Cloudflare R2            | Announcement attachments, exported reports. No egress fees              |
 | Platform SDK     | `@slack/web-api`         | Slack — existing, keep                                                  |
 | Platform SDK     | native `fetch`           | Telegram, Discord, WhatsApp — no heavy SDK needed                       |
@@ -15053,32 +15053,50 @@ GET  /api/approval-availability/org-members
 
 ---
 
-### 47.10 Email Bounce Processing (Resend Webhook)
+### 47.10 Email Bounce and Complaint Processing
 
 > New feature — not previously documented.
 
-ChannelOps listens for email bounce and complaint events from Resend and
+ChannelOps listens for bounce and complaint events from the email provider and
 automatically adds affected email addresses to the org's suppression list,
-preventing future sends to those addresses.
+preventing future sends to those addresses. Each provider is an adapter behind
+one `EmailProvider` interface (ADR 0036): it verifies the signature and turns the
+provider's event into one of ours (`bounced` or `complained`).
 
 **Inbound webhook:**
 
 ```
-POST /webhooks/resend
+POST /webhooks/email/:provider      (POST /webhooks/resend is an alias for resend)
      Content-Type: application/json
-     (Svix signature verification via RESEND_WEBHOOK_SECRET env var)
+     Signature checked by the provider's adapter. For Resend: Svix headers,
+     RESEND_WEBHOOK_SECRET pasted as Resend shows it (whsec_...), and a
+     message older than five minutes is refused. 401 for a wrong signature,
+     503 while the secret is not set, 404 for an unknown provider.
 
      Handled events:
-       email.bounced       → adds to blockList with reason 'bounce'
-       email.complained    → adds to blockList with reason 'bounce'
+       bounced (hard)   → records the bounce and adds to blockList with reason 'bounce'
+       bounced (soft)   → records the bounce only
+       complained       → adds to blockList with reason 'complaint' (only when the
+                          message had one recipient, since the event does not say who complained)
        (all other events)  → 200 OK, no action
 ```
 
-**Registration:** configure this URL in the Resend dashboard under
-"Webhooks". Set `RESEND_WEBHOOK_SECRET` to the signing secret Resend provides.
+An event counts only when exactly one organisation has an email channel for the
+address.
+
+**Registration:** configure this URL in the provider's dashboard under
+"Webhooks". For Resend, set `RESEND_WEBHOOK_SECRET` to the signing secret Resend provides.
+
+**Choosing the provider:** staff choose the provider that new sending domains are
+registered with, and that sends platform email in production, on the Email
+providers page of the admin app (setting `active_email_provider`, audited, default
+`resend`). A domain stays with the provider that holds it; a send from a verified
+domain goes through that provider. A customer's own key (BYOK) is a credential for
+the first provider and is used only there.
 
 **DB table:** `blockList` — columns: `id`, `orgId`, `identifier` (email),
-`platform` (`'email'`), `reason` (`'bounce'`), `createdAt`.
+`platform` (`'email'`), `reason` (`'bounce'` | `'complaint'`), `createdAt`.
+`org_email_domains` records `provider` and `provider_domain_id` for each domain.
 
 ---
 

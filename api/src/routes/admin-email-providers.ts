@@ -1,0 +1,53 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { getDb } from '../database.js';
+import {
+  EmailProviderChangeError,
+  getEmailProviderOverview,
+  setActiveEmailProvider,
+} from '../services/email-provider-setting.js';
+import type { StaffActor } from '../services/staff-settings.js';
+
+type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
+
+export const emailProvidersRoute = new Hono<{ Variables: AdminVars }>();
+
+emailProvidersRoute.use('/email-providers/*', async (c, next) => {
+  if (c.req.method !== 'GET' && c.get('adminRole') !== 'superadmin') {
+    return c.json({ error: 'Super admin access required to change the email provider' }, 403);
+  }
+  await next();
+  return undefined;
+});
+
+emailProvidersRoute.get('/email-providers', async (c) =>
+  c.json({ providers: await getEmailProviderOverview(getDb()) }),
+);
+
+emailProvidersRoute.put(
+  '/email-providers/active',
+  zValidator(
+    'json',
+    z.object({
+      provider: z
+        .string()
+        .trim()
+        .regex(/^[a-z0-9_-]{1,40}$/i, 'Use letters, numbers, - and _ only'),
+      reason: z.string().trim().min(1).max(500),
+    }),
+  ),
+  async (c) => {
+    const actor: StaffActor = {
+      email: c.get('adminEmail') ?? c.req.header('X-Admin-Email') ?? undefined,
+      role: c.get('adminRole'),
+    };
+    try {
+      await setActiveEmailProvider(getDb(), actor, c.req.valid('json'));
+      return c.json({ ok: true });
+    } catch (err) {
+      if (err instanceof EmailProviderChangeError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
+  },
+);

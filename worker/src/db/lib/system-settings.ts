@@ -17,6 +17,7 @@ const DEFAULTS: Record<string, string> = {
     return String(aiMaxTokens('classify'));
   },
   credits_enforced: 'false',
+  active_email_provider: 'resend',
   local_time_send_hour: '9',
   freq_cap_window_days: '7',
   link_preview_timeout_ms: '5000',

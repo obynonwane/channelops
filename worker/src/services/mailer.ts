@@ -1,25 +1,13 @@
 /**
- * Unified email sender (worker copy — mirrors api/src/services/mailer.ts).
- *
- * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
- *   resend    → Resend REST API (production)
- *   mailpit   → Mailpit on localhost:1025 whatever DEV_SMTP_* says (MAILPIT_SMTP_HOST / MAILPIT_SMTP_PORT override)
- *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
- *   mailtrap  → MailTrap sandbox REST API (legacy dev)
- *
- * Auto-detection (EMAIL_PROVIDER unset):
- *   production              → resend
- *   dev                     → smtp: DEV_SMTP_HOST, or Mailpit on localhost:1025 when unset
- *   test, or dev with only MAILTRAP_API_TOKEN set → mailtrap (stdout if no token), unless DEV_SMTP_HOST is set
- *
- * Required env vars:
- *   Resend:  RESEND_API_KEY, EMAIL_FROM
- *   SMTP:    DEV_SMTP_HOST, DEV_SMTP_PORT, DEV_SMTP_USERNAME, DEV_SMTP_PASSWORD, EMAIL_FROM
- *   Mailtrap REST: MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID, EMAIL_FROM
+ * Unified email sender (worker copy of api/src/services/mailer.ts). The provider that sends comes from
+ * services/email-providers/registry.ts: EMAIL_PROVIDER forces one; otherwise production uses the provider that holds the
+ * sending domain, or the staff setting `active_email_provider`; development uses SMTP (DEV_SMTP_*) or Mailpit on
+ * localhost:1025, and tests use Mailtrap (stdout when it has no token). Each provider's own variables are documented in
+ * .env.example.
  */
 
-import nodemailer from 'nodemailer';
 import { withBrandedLayout } from './email-layout.js';
+import { getEmailProvider, productionProviderNames, providerNameFor } from './email-providers/registry.js';
 
 export interface EmailAttachment {
   filename: string;
@@ -40,187 +28,65 @@ export interface EmailPayload {
   attachments?: EmailAttachment[];
 }
 
-const forcedMailpit = (): boolean => process.env['EMAIL_PROVIDER'] === 'mailpit';
-
-const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() || undefined;
-
-function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
-  const explicit = process.env['EMAIL_PROVIDER'];
-  if (explicit === 'mailpit') return 'smtp';
-  if (explicit === 'resend' || explicit === 'smtp' || explicit === 'mailtrap') return explicit;
-  if (process.env['NODE_ENV'] === 'production') return 'resend';
-  if (!smtpHost() && (process.env['NODE_ENV'] === 'test' || process.env['MAILTRAP_API_TOKEN'])) return 'mailtrap';
-  return 'smtp';
+export interface SendOptions {
+  /** The provider that holds the sending domain. */
+  provider?: string | null | undefined;
+  /** A customer's own key; it belongs to the first provider, so a send with one goes there. */
+  apiKey?: string | undefined;
 }
 
-interface SmtpTarget {
-  host: string;
-  port: number;
-  auth?: { user: string; pass: string };
+const OWN_KEY_PROVIDER = 'resend';
+
+async function activeProvider(): Promise<string> {
+  if (process.env['NODE_ENV'] !== 'production' || process.env['EMAIL_PROVIDER']) return OWN_KEY_PROVIDER;
+  const { getSystemSetting } = await import('../db/lib/system-settings.js');
+  return (await getSystemSetting('active_email_provider')) || OWN_KEY_PROVIDER;
 }
 
-function smtpTarget(): SmtpTarget {
-  if (forcedMailpit()) {
-    const host = process.env['MAILPIT_SMTP_HOST']?.trim() || 'localhost';
-    return { host, port: parsePort(process.env['MAILPIT_SMTP_PORT'], 1025) };
-  }
-  const user = process.env['DEV_SMTP_USERNAME'];
-  const pass = process.env['DEV_SMTP_PASSWORD'];
-  if (Boolean(user) !== Boolean(pass)) {
-    throw new Error('DEV_SMTP_USERNAME and DEV_SMTP_PASSWORD must be set together, or both left empty (Mailpit)');
-  }
-  return {
-    host: smtpHost() ?? 'localhost',
-    port: parsePort(process.env['DEV_SMTP_PORT'], smtpHost() ? 587 : 1025),
-    ...(user && pass && { auth: { user, pass } }),
-  };
+/** A customer's key opens only the first provider, so it counts when the sending domain is held there or there is no domain. */
+const usesOwnKey = (options: SendOptions): boolean =>
+  Boolean(options.apiKey) && (!options.provider || options.provider === OWN_KEY_PROVIDER);
+
+async function chooseProvider(options: SendOptions) {
+  const active = usesOwnKey(options) ? OWN_KEY_PROVIDER : (options.provider ?? (await activeProvider()));
+  return getEmailProvider(providerNameFor(process.env, active));
 }
 
-function parsePort(value: string | undefined, fallback: number): number {
-  const text = value?.trim();
-  const port = text ? Number(text) : fallback;
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new Error(`The SMTP port "${text}" is not a valid port number`);
-  return port;
+/**
+ * False only when nothing that would send platform mail has its key set. In production the provider is chosen by staff, so
+ * mail counts as set up when any provider that can send there is.
+ */
+export function emailConfigured(): boolean {
+  const providers =
+    process.env['NODE_ENV'] === 'production' && !process.env['EMAIL_PROVIDER']
+      ? productionProviderNames()
+      : [providerNameFor(process.env)];
+  return providers.some((name) => getEmailProvider(name).configured?.() ?? true);
 }
 
-async function sendViaSmtp(payload: EmailPayload): Promise<string> {
-  const { host, port, auth } = smtpTarget();
-
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    ...(auth && { auth }),
-  });
-
-  const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-  const from = payload.fromName
-    ? `"${payload.fromName}" <${payload.from ?? defaultFrom}>`
-    : (payload.from ?? defaultFrom);
-
-  const info = await transporter.sendMail({
-    from,
-    to: Array.isArray(payload.to) ? payload.to.join(', ') : payload.to,
-    subject: payload.subject,
-    ...(payload.html && { html: payload.html }),
-    ...(payload.text && { text: payload.text }),
-    ...(payload.headers && { headers: payload.headers }),
-    ...(payload.attachments &&
-      payload.attachments.length > 0 && {
-        attachments: payload.attachments.map((a) => ({
-          filename: a.filename,
-          content: Buffer.from(a.content, 'base64'),
-          contentType: a.content_type,
-        })),
-      }),
-  });
-
-  return String(info.messageId ?? '');
-}
-
-async function sendViaResend(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
-  const apiKey = apiKeyOverride ?? process.env['RESEND_API_KEY'];
-  if (!apiKey) throw new Error('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
-
-  const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-  const from = payload.fromName
-    ? `${payload.fromName} <${payload.from ?? defaultFrom}>`
-    : (payload.from ?? defaultFrom);
-
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from,
-      to: Array.isArray(payload.to) ? payload.to : [payload.to],
+export async function sendEmail(unbranded: EmailPayload, options: SendOptions = {}): Promise<string> {
+  const html = unbranded.plain ? undefined : withBrandedLayout(unbranded);
+  const payload: EmailPayload = html ? { ...unbranded, html } : unbranded;
+  const { messageId } = await (
+    await chooseProvider(options)
+  ).send(
+    {
+      to: payload.to,
+      from: payload.from ?? process.env['EMAIL_FROM'] ?? 'noreply@channelops.io',
+      ...(payload.fromName && { fromName: payload.fromName }),
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),
       ...(payload.headers && { headers: payload.headers }),
-      ...(payload.attachments && payload.attachments.length > 0 && { attachments: payload.attachments }),
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Resend error ${res.status}: ${body}`);
-  }
-
-  const data = (await res.json()) as Record<string, unknown>;
-  return String(data['id'] ?? '');
-}
-
-async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
-  const apiToken = process.env['MAILTRAP_API_TOKEN'];
-  const inboxId = process.env['MAILTRAP_INBOX_ID'];
-
-  if (!apiToken || !inboxId) {
-    const recipients = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
-    console.log(`[mailer:dev] To: ${recipients} | Subject: ${payload.subject}`);
-    if (payload.text) console.log(`[mailer:dev] Body:\n${payload.text}`);
-    return 'dev-stdout';
-  }
-
-  const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-  const fromEmail = payload.from ?? defaultFrom;
-
-  const res = await fetch(`https://sandbox.api.mailtrap.io/api/send/${inboxId}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json',
+      ...(payload.attachments && {
+        attachments: payload.attachments.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+          ...(a.content_type && { contentType: a.content_type }),
+        })),
+      }),
     },
-    body: JSON.stringify({
-      from: { email: fromEmail, name: payload.fromName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
-      to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map((email) => ({ email })),
-      subject: payload.subject,
-      ...(payload.html && { html: payload.html }),
-      ...(payload.text && { text: payload.text }),
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`MailTrap error ${res.status}: ${body}`);
-  }
-
-  const data = (await res.json()) as Record<string, unknown>;
-  const ids = data['message_ids'];
-  return String((Array.isArray(ids) ? ids[0] : undefined) ?? data['id'] ?? '');
-}
-
-function logToConsole(payload: EmailPayload): string {
-  const recipients = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
-  console.log(
-    `[mailer:dev] Nothing is listening on the default Mailpit address localhost:1025 (docker compose up mailpit). To: ${recipients} | Subject: ${payload.subject}`,
+    usesOwnKey(options) && options.apiKey ? { apiKey: options.apiKey } : undefined,
   );
-  return 'dev-stdout';
-}
-
-/** A refused connection to the default local Mailpit address (no host or port set for it) must not break the request. */
-async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
-  const chosen = process.env['EMAIL_PROVIDER'];
-  const customMailpit = Boolean(process.env['MAILPIT_SMTP_HOST']?.trim() || process.env['MAILPIT_SMTP_PORT']?.trim());
-  const usingDefaultMailpit = forcedMailpit() ? !customMailpit : !smtpHost() && !chosen;
-  try {
-    return await sendViaSmtp(payload);
-  } catch (err) {
-    if (usingDefaultMailpit && (err as { code?: string }).code === 'ECONNREFUSED') return logToConsole(payload);
-    throw err;
-  }
-}
-
-/** False only when the mailer would use Resend and no Resend key is set. */
-export function emailConfigured(): boolean {
-  return resolveProvider() !== 'resend' || Boolean(process.env['RESEND_API_KEY']);
-}
-
-export async function sendEmail(unbranded: EmailPayload, apiKeyOverride?: string): Promise<string> {
-  const html = unbranded.plain ? undefined : withBrandedLayout(unbranded);
-  const payload: EmailPayload = html ? { ...unbranded, html } : unbranded;
-  const provider = resolveProvider();
-  if (provider === 'smtp') return sendViaSmtpOrConsole(payload);
-  if (provider === 'mailtrap') return sendViaMailtrap(payload);
-  return sendViaResend(payload, apiKeyOverride);
+  return messageId;
 }

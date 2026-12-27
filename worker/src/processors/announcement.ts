@@ -412,7 +412,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const connFromName = emailMeta?.['fromName'] ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
 
-        const { fromEmail, fromName } = await senderFor(
+        const { fromEmail, fromName, provider } = await senderFor(
           db,
           announcement,
           { space, primary: orgPrimaryDomain },
@@ -427,7 +427,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             ...payload,
             ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
           },
-          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken },
+          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider },
         ));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));

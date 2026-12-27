@@ -145,3 +145,10 @@ signature-checked like `/webhooks/resend`. Existing role-matrix tests keep passi
 - Automatic failover between providers.
 - Removing `resend_domain_id` and `orgs.email_domain_resend_id` (a later migration).
 - Inbound email and reply handling.
+
+## As built
+- Requirements 1 to 15 are met across #735 (interface, adapters, migration 0125), #736 (domain routes and DNS guide), #737 (webhook route, complaints, own key) and this PR (worker send part, staff setting, docs).
+- Departures from the text above, all recorded in the plan's Deviations log: provider status is the provider's own word; DNS records keep today's fields, so web needed no change; a complaint counts only when the message had one recipient; the `whsec_` secret is decoded and a five-minute window is enforced (the old route did neither); the staff setting is seeded by migration 0126.
+- In production a send from a verified domain goes through the provider that holds the domain, then the staff setting. `EMAIL_PROVIDER` still forces a provider, and outside production the local sender is used as before, so development mail still goes to Mailpit.
+- The worker holds a send-only copy of the adapters; the shared cases in `tools/fixtures/email-provider-cases.json` run in both apps.
+- Follow-up: #738 (apply each webhook event once).

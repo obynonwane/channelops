@@ -534,7 +534,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
-      const { fromEmail, fromName } = await senderForAnnouncement(db, announcement, {
+      const { fromEmail, fromName, provider } = await senderForAnnouncement(db, announcement, {
         fromEmail: connFromEmail,
         fromName: String(meta?.['fromName'] ?? ''),
       });
@@ -550,6 +550,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           branding,
           brandedReach: orgBrandedReach,
           ackToken,
+          provider,
         },
       ));
     } else if (channel.platform === 'line') {
