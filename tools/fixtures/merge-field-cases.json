@@ -1,0 +1,522 @@
+[
+  {
+    "name": "a message with no field is unchanged",
+    "text": "Hello team, nothing to fill. { single } and {{ }} stay.",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hello team, nothing to fill. { single } and {{ }} stay."
+  },
+  {
+    "name": "a saved field of each receiver",
+    "text": "Renews on {{renewal_date}}.",
+    "platform": "email",
+    "sources": {
+      "renewal_date": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Renews on 12 March 2027."
+  },
+  {
+    "name": "the receiver's own name",
+    "text": "Hi {{first_name}},",
+    "platform": "email",
+    "sources": {
+      "first_name": {
+        "source": "receiver_name"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi Ada Lovelace,"
+  },
+  {
+    "name": "one value for this message",
+    "text": "Join us on {{event_date}}",
+    "platform": "email",
+    "sources": {
+      "event_date": {
+        "source": "message_value",
+        "value": "5 May"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Join us on 5 May"
+  },
+  {
+    "name": "not a field, send as written",
+    "text": "Use {{handlebars}} in your template",
+    "platform": "email",
+    "sources": {
+      "handlebars": {
+        "source": "as_written"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Use {{handlebars}} in your template"
+  },
+  {
+    "name": "names match without regard to case and allow spaces inside the braces",
+    "text": "{{ Tier }} and {{TIER}}",
+    "platform": "email",
+    "sources": {
+      "tier": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Gold and Gold"
+  },
+  {
+    "name": "a missing value becomes the fallback",
+    "text": "Plan: {{plan|standard}}",
+    "platform": "email",
+    "sources": {
+      "plan": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Plan: standard"
+  },
+  {
+    "name": "a missing value with no fallback is blank",
+    "text": "Plan: {{plan}}.",
+    "platform": "email",
+    "sources": {
+      "plan": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Plan: ."
+  },
+  {
+    "name": "an empty value uses the fallback",
+    "text": "Hi {{empty_one|there}}",
+    "platform": "email",
+    "sources": {
+      "empty_one": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi there"
+  },
+  {
+    "name": "a fallback may hold a bar",
+    "text": "{{plan|a|b}}",
+    "platform": "email",
+    "sources": {
+      "plan": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "a|b"
+  },
+  {
+    "name": "a name with no source uses a legacy built-in name",
+    "text": "Dear {{partner_name}} from {{org_name}}",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {
+      "partner_name": "Acme Ltd",
+      "org_name": "Gatrevo"
+    },
+    "spaceFields": [],
+    "expected": "Dear Acme Ltd from Gatrevo"
+  },
+  {
+    "name": "a legacy name with no value is blank",
+    "text": "Hi {{sender_name}}!",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi !"
+  },
+  {
+    "name": "a name with no source uses a saved field of that name in the Space",
+    "text": "Tier {{tier}}",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [
+      "tier"
+    ],
+    "expected": "Tier Gold"
+  },
+  {
+    "name": "a name with no source and no saved field stays as written",
+    "text": "Hello {{mystery}}",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hello {{mystery}}"
+  },
+  {
+    "name": "a chosen source beats a legacy name",
+    "text": "{{partner_name}}",
+    "platform": "email",
+    "sources": {
+      "partner_name": {
+        "source": "receiver_name"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {
+      "partner_name": "Acme Ltd"
+    },
+    "spaceFields": [],
+    "expected": "Ada Lovelace"
+  },
+  {
+    "name": "a value that holds a field is not filled again",
+    "text": "{{note}}",
+    "platform": "email",
+    "sources": {
+      "note": {
+        "source": "message_value",
+        "value": "{{tier}}"
+      },
+      "tier": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "{{tier}}"
+  },
+  {
+    "name": "names that are not valid are left alone",
+    "text": "{{1abc}} {{a b}} {{-x}}",
+    "platform": "email",
+    "sources": {},
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "{{1abc}} {{a b}} {{-x}}"
+  },
+  {
+    "name": "several fields and a repeated field",
+    "text": "{{tier}} / {{tier}} / {{renewal_date}}",
+    "platform": "email",
+    "sources": {
+      "tier": {
+        "source": "receiver_field"
+      },
+      "renewal_date": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Gold / Gold / 12 March 2027"
+  },
+  {
+    "name": "a line break in a value becomes a space",
+    "text": "{{n}}",
+    "platform": "email",
+    "sources": {
+      "n": {
+        "source": "message_value",
+        "value": "Ada\n  Lovelace"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Ada Lovelace"
+  },
+  {
+    "name": "Slack escapes the characters it reads as markup",
+    "text": "Hi {{n}}",
+    "platform": "slack",
+    "sources": {
+      "n": {
+        "source": "message_value",
+        "value": "A & B <b>"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi A &amp; B &lt;b&gt;"
+  },
+  {
+    "name": "Telegram escapes the characters it reads as markup",
+    "text": "Hi {{n}}",
+    "platform": "telegram",
+    "sources": {
+      "n": {
+        "source": "message_value",
+        "value": "A & B <b>"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi A &amp; B &lt;b&gt;"
+  },
+  {
+    "name": "email leaves escaping to the email layout",
+    "text": "Hi {{n}}",
+    "platform": "email",
+    "sources": {
+      "n": {
+        "source": "message_value",
+        "value": "A & B <b>"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi A & B <b>"
+  },
+  {
+    "name": "a Markdown platform inserts the value as typed",
+    "text": "Hi {{n}}",
+    "platform": "discord",
+    "sources": {
+      "n": {
+        "source": "message_value",
+        "value": "A & B <b>"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Hi A & B <b>"
+  },
+  {
+    "name": "the fallback is escaped like a value",
+    "text": "{{plan|a & b}}",
+    "platform": "slack",
+    "sources": {
+      "plan": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "renewal_date": "12 March 2027",
+        "tier": "Gold",
+        "empty_one": ""
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "a &amp; b"
+  },
+  {
+    "name": "a receiver with no saved values gets blanks, never braces",
+    "text": "Tier {{tier}} date {{renewal_date|soon}}",
+    "platform": "email",
+    "sources": {
+      "tier": {
+        "source": "receiver_field"
+      },
+      "renewal_date": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Bo",
+      "fields": {}
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Tier  date soon"
+  }
+]
