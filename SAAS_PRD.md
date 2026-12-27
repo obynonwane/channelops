@@ -5145,60 +5145,47 @@ base has no relevant content), the field is left blank with a note:
 `"No confident suggestion — write your own reply."` No draft is better than a
 wrong draft.
 
-**Email reply threading — full spec:**
+**Email replies — as built (ADR 0037):**
 
-Email is the only channel where reply threading requires explicit header management.
-When a partner emails the monitored address (or replies to an announcement sent via
-email), the inbound message arrives at ChannelOps via the configured inbound email
-address (e.g. `replies@channelops.yourorg.com`).
+A reply to an announcement email reaches ChannelOps through the email provider, not through a mailbox we run. The
+provider holds the receiving record and posts each message to `POST /webhooks/email/:provider`. The api checks the
+signature first, then fetches and stores the message.
 
-Threading behaviour:
+| Header        | Value set by ChannelOps                                    | Purpose                                  |
+| ------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| `Reply-To`    | `r+<token>@<reply domain>` (22-character random token)     | Routes the reply to its thread           |
+| `Message-ID`  | Generated per send                                         | Canonical ID for threading               |
+| `In-Reply-To` | Original `Message-ID`                                      | Tells email clients this is a reply      |
+| `References`  | Accumulated `Message-ID` chain                             | Full thread history for email clients    |
 
-| Header        | Value set by ChannelOps                            | Purpose                                |
-| ------------- | -------------------------------------------------- | -------------------------------------- |
-| `Reply-To`    | `replies+{conversation_id}@channelops.yourorg.com` | Routes reply to the right conversation |
-| `Message-ID`  | Generated per send                                 | Canonical ID for threading             |
-| `In-Reply-To` | Original `Message-ID`                              | Tells email clients this is a reply    |
-| `References`  | Accumulated `Message-ID` chain                     | Full thread history for email clients  |
+- **Reply domain.** A customer whose sending domain is verified can switch on replies on their own address
+  (`replies.<their domain>`, two DNS records); otherwise replies arrive on the shared address set in
+  `INBOUND_EMAIL_DOMAIN`. Only an Org Owner or Org Admin sets this up.
+- **Shown as a conversation** only when the channel is set to see partner replies and is connected. Any other reply is
+  kept as an inbound email and costs nothing.
+- **Cost.** A reply written by a person and shown as a conversation costs one email credit (the `inbound` rate,
+  set by staff). Automatic answers (out of office, bounces) cost nothing. The payer is the payer of the announcement,
+  or the organisation reserve when that person has left. A charge may take a balance below zero.
+- **Refused.** An unknown address, a failed sender check (DMARC), an oversize message or a repeat is turned away. Staff see
+  the message id, time and reason only (Rejected replies in the admin app); no sender, subject or text is kept.
+- **Files.** Each attachment is scanned by ClamAV (`CLAMAV_HOST`, `CLAMAV_PORT`). Only clean files are kept: at most ten,
+  10 MB together, and only when storage is set up. A file with a virus, one that is too large or unsafe, or one that
+  could not be checked is listed with a plain note and never offered for download.
+- **Reply view.** The conversation shows the subject, a tag for an automatic reply or a different sending address, the
+  files, and the earlier messages in a fold that is closed at first (shown as plain text, never as HTML).
+- **Quoted history.** Only the new text above the first quote marker is the message; the rest is kept under
+  "Earlier messages".
 
-When ChannelOps sends a reply back to the partner:
-
-1. The reply email uses the **partner's original `Message-ID`** in `In-Reply-To` and `References`.
-2. This causes virtually all email clients (Gmail, Outlook, Apple Mail) to group the
-   messages into one thread conversation view.
-3. The `From` address is the org's configured sending domain
-   (e.g. `comms@yourorg.com` or the white-label equivalent).
-4. The `Subject` line carries the original subject unchanged (no additional `Re:` prefix —
-   most clients add this automatically when threading; ChannelOps does not add it to
-   avoid `Re: Re:` accumulation).
-
-**Inbound email body parsing:**
-
-When a partner replies to an email announcement, the full quoted thread history is
-stripped before classifying and displaying the message body. Only the new text above
-the first quote delimiter (`--- Original Message ---`, `>`, or `On [date] ... wrote:`)
-is recorded as the message content. This keeps conversation cards readable.
-
-If ChannelOps cannot reliably identify the reply body (malformed quoting), the
-full email body is shown with a banner:
-```
-⚠ Could not strip quoted content — showing full email body. Review before replying.
-```
-
-**Email-as-monitoring-target setup:**
+**Settings → Email replies** (Org Owner and Org Admin):
 
 ```
-Settings → Inbound Email
-
-  Your inbound address:  replies@channelops.yourorg.com
-
-  SPF/DKIM verification: ✓ Verified (acme-corp._domainkey.yourorg.com)
-
-  Routing: any email to this address is matched to a conversation by
-  the +{conversation_id} tag. Unmatched emails create a new conversation
-  under the "unassigned" partner.
-
-  [Verify configuration →]   [Copy address →]
+Our address            r+…@replies.channelops.example   (replies arrive here by default)
+acme.com               On our address       [Use your own address]
+                       Add the records in the table, then check again.
+                       Type  Name                 Value
+                       MX    replies.acme.com     …
+                       TXT   replies.acme.com     …        [Check again]
+acme.com               On your own address  Last reply 27 Dec 2026
 ```
 
 ---

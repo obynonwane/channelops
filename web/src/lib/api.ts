@@ -750,15 +750,34 @@ export type ConversationListOptions = {
   limit?: number | undefined;
 };
 
+export type EmailReplyFile = {
+  id: string;
+  filename: string;
+  size: number;
+  contentType: string;
+  state: 'ready' | 'virus' | 'not_kept';
+};
+
+export type EmailReply = {
+  subject: string;
+  earlierMessages: string;
+  automatic: boolean;
+  fromOtherAddress: boolean;
+  attachments: EmailReplyFile[];
+};
+
 export const conversations = {
   list: (params: ConversationListOptions = {}) =>
     req<{ conversations: Record<string, unknown>[]; nextCursor: string | null; total?: number }>(
       `/api/conversations${listQueryString(params)}`,
     ).then((r) => ({ ...r, conversations: r.conversations.map((row) => toConversation(row)) })),
   get: (id: string) =>
-    req<{ conversation: Record<string, unknown> }>(`/api/conversations/${id}`).then((r) => ({
-      conversation: { ...toConversation(r.conversation), messages: threadOf(r.conversation) },
-    })),
+    req<{ conversation: Record<string, unknown>; emailReply?: EmailReply | null }>(`/api/conversations/${id}`).then(
+      (r) => ({
+        conversation: { ...toConversation(r.conversation), messages: threadOf(r.conversation) },
+        emailReply: r.emailReply ?? null,
+      }),
+    ),
   update: (
     id: string,
     body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] },
@@ -2329,6 +2348,36 @@ export const emailDomains = {
     }),
   remove: (id: string) => req<{ ok: boolean }>(`/api/email-domains/${id}`, { method: 'DELETE' }),
 };
+
+// ─── Email replies ───────────────────────────────────────────────────────────
+
+export type ReplyDomain = {
+  id: string;
+  domain: string;
+  mode: 'own' | 'shared' | 'off';
+  replyDomain: string | null;
+  replySubdomain: string | null;
+  receivingStatus: string;
+  lastReplyAt: string | null;
+};
+
+export type ReplyStatus = {
+  sharedDomain: string | null;
+  sharedLastReplyAt: string | null;
+  domains: ReplyDomain[];
+};
+
+export type ReplyRecords = { status: string; records: DnsRecord[] };
+
+export const inboundEmail = {
+  status: () => req<ReplyStatus>('/api/inbound-email/status'),
+  setUp: (id: string) => req<ReplyRecords>(`/api/inbound-email/domains/${id}/reply-domain`, { method: 'POST' }),
+  records: (id: string) => req<ReplyRecords>(`/api/inbound-email/domains/${id}/reply-domain`),
+  check: (id: string) => req<ReplyRecords>(`/api/inbound-email/domains/${id}/verify`, { method: 'POST' }),
+};
+
+export const replyFileUrl = (conversationId: string, fileId: string): string =>
+  `${BASE}/api/conversations/${conversationId}/attachments/${fileId}`;
 
 // ─── Push notifications ────────────────────────────────────────────────────────
 

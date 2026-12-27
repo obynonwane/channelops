@@ -9,7 +9,7 @@ export async function listEmailDomains(db: Db, orgId: string) {
     .select()
     .from(orgEmailDomains)
     .where(eq(orgEmailDomains.orgId, orgId))
-    .orderBy(asc(orgEmailDomains.createdAt));
+    .orderBy(asc(orgEmailDomains.createdAt), asc(orgEmailDomains.domain));
 }
 
 export async function findEmailDomainByName(db: Db, orgId: string, domain: string) {

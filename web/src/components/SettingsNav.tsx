@@ -72,6 +72,11 @@ const NAV: { section: string; items: NavItem[] }[] = [
         icon: ICON('M1 4h14v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4zm0 0l7 5 7-5'),
       },
       {
+        href: '/settings/inbound-email',
+        label: 'Email replies',
+        icon: ICON('M6 3L2 7l4 4M2 7h8a4 4 0 0 1 4 4v2'),
+      },
+      {
         href: '/settings/branded-reach',
         label: 'Branded Reach',
         icon: ICON('M8 1l1.5 4.5H15l-4.5 3 1.5 4.5L8 11l-4 2.5 1.5-4.5L1 6h5.5L8 1z'),

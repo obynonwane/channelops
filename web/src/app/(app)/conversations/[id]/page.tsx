@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { conversations as api, conversationAi, type Conversation } from '../../../../lib/api';
+import { conversations as api, conversationAi, type Conversation, type EmailReply } from '../../../../lib/api';
+import { EmailReplyPanel } from '../../../../components/EmailReplyPanel';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 
 const TYPE_META: Record<string, { label: string; color: string; bg: string }> = {
@@ -143,6 +144,7 @@ export default function ConversationDetailPage() {
   const [suggestError, setSuggestError] = useState('');
   const [statusLoading, setStatusLoading] = useState(false);
   const [error, setError] = useState('');
+  const [emailReply, setEmailReply] = useState<EmailReply | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -150,6 +152,7 @@ export default function ConversationDetailPage() {
       .get(id)
       .then((r) => {
         setConv(r.conversation);
+        setEmailReply(r.emailReply);
         const raw = r.conversation.messages as Record<string, unknown>[];
         setMessages(
           Array.isArray(raw)
@@ -424,6 +427,8 @@ export default function ConversationDetailPage() {
           </div>
         </div>
       )}
+
+      {emailReply && <EmailReplyPanel conversationId={id} reply={emailReply} />}
 
       {/* Thread */}
       <div className="card p-4 md:p-6" style={{ marginBottom: 0, flex: 1, minHeight: 300 }}>
