@@ -135,6 +135,7 @@ export const auth = {
 
 export type Announcement = {
   id: string;
+  mergeFields?: MergeFieldSources;
   viaConnections?: Record<string, string>;
   /** Whether the caller may send, cancel and correct in the announcement's space. Absent from older api builds. */
   canOperate?: boolean;
@@ -193,6 +194,23 @@ export function listQueryString(opts: Record<string, string | number | undefined
 
 export type PageOptions = { limit?: number; cursor?: string | undefined };
 
+export type MergeFieldSources = Record<
+  string,
+  { source: 'receiver_field' | 'receiver_name' | 'message_value' | 'as_written'; value?: string }
+>;
+
+export type FieldsReportData = {
+  total: number;
+  fields: {
+    name: string;
+    source: MergeFieldSources[string]['source'] | 'built_in' | null;
+    fallback: string | null;
+    missing: number;
+    missingNames: string[];
+  }[];
+  samples: { label: string; values: Record<string, string | null> }[];
+};
+
 export const announcements = {
   list: (opts: AnnouncementListOptions = {}) =>
     req<{ announcements: Announcement[]; nextCursor: string | null; total?: number }>(
@@ -216,6 +234,7 @@ export const announcements = {
     emailDomainId?: string;
     attachmentUrls?: string[];
     viaConnections?: Record<string, string>;
+    mergeFields?: MergeFieldSources;
   }) =>
     req<{ announcement: Announcement }>('/api/announcements', {
       method: 'POST',
@@ -238,6 +257,7 @@ export const announcements = {
       audienceIds?: string[];
       channelIds?: string[];
       viaConnections?: Record<string, string>;
+      mergeFields?: MergeFieldSources;
     },
   ) =>
     req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
@@ -274,6 +294,7 @@ export const announcements = {
       `/api/ai/announcements/${id}/smart-schedule`,
     ),
 
+  fields: (id: string) => req<FieldsReportData>(`/api/announcements/${id}/fields`),
   recipients: (id: string) => req<AnnouncementRecipients>(`/api/announcements/${id}/recipients`),
 
   test: (id: string) =>
@@ -2119,7 +2140,7 @@ export const smsNumber = {
 
 // ─── CSV Import ─────────────────────────────────────────────────────────────
 
-export type ImportResult = { imported: number; skipped: number; errors: string[] };
+export type ImportResult = { imported: number; skipped: number; errors: string[]; unusedColumns?: string[] };
 
 export const csvImport = {
   partners: (spaceId: string, file: File) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { announcements, type Announcement } from './api';
+import { announcements, type Announcement, type MergeFieldSources } from './api';
 import type { SendTo } from '../components/SendToPicker';
 
 export type LoadedDraft = {
@@ -12,6 +12,7 @@ export type LoadedDraft = {
   attachmentUrls: string[];
   sendTo: SendTo;
   via: Record<string, string>;
+  mergeFields: MergeFieldSources;
   campaignId: string;
   sendAt: string;
   channels: { id: string; name: string; platform: string }[];
@@ -32,6 +33,7 @@ function loadedDraft(a: Announcement, r: Recipients): LoadedDraft {
     attachmentUrls: a.attachmentUrls ?? [],
     sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
     via: a.viaConnections ?? {},
+    mergeFields: a.mergeFields ?? {},
     campaignId: a.campaign?.id ?? '',
     sendAt: a.sendAt ?? '',
     channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),

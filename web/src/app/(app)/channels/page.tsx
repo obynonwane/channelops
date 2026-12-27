@@ -57,6 +57,12 @@ function ResultSummary({ result, noun, onClose }: { result: ImportResult; noun: 
             {result.skipped} skipped
           </p>
         )}
+        {result.unusedColumns && result.unusedColumns.length > 0 && (
+          <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            Not used: {result.unusedColumns.join(', ')}. Add a custom field with the same name in Settings to fill it
+            next time.
+          </p>
+        )}
         {result.errors.length > 0 && (
           <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
             {result.errors.slice(0, 5).map((e, i) => (

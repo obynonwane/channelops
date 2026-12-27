@@ -17,6 +17,8 @@ import {
   team,
   aiCompose,
   emailDomains as emailDomainsApi,
+  fieldDefinitions,
+  type MergeFieldSources,
   type Space,
   type Variant,
   type EmailDomain,
@@ -27,6 +29,8 @@ import {
 } from '../../../../lib/api';
 import { SendConfirmation } from '../../../../components/SendConfirmation';
 import { CheckMessagePanel } from '../../../../components/CheckMessagePanel';
+import { FieldsCard } from '../../../../components/FieldsCard';
+import { FieldsReport } from '../../../../components/FieldsReport';
 import { ImprovePanel } from '../../../../components/ImprovePanel';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { DateTimePicker } from '../../../../components/DateTimePicker';
@@ -100,6 +104,15 @@ export default function NewAnnouncementPage() {
   const [liveChannelCount, setLiveChannelCount] = useState(0);
   const [sendTo, setSendTo] = useState<SendTo>({ mode: 'all', audienceIds: [], channelIds: [] });
   const [via, setVia] = useState<Via>({});
+  const [mergeFields, setMergeFields] = useState<MergeFieldSources>({});
+  const [savedFields, setSavedFields] = useState<string[]>([]);
+  useEffect(() => {
+    if (!spaceId) return;
+    fieldDefinitions
+      .list(spaceId)
+      .then((r) => setSavedFields(r.fieldDefinitions.map((d) => d.slug.toLowerCase())))
+      .catch(() => setSavedFields([]));
+  }, [spaceId]);
   const draftId = searchParams.get('draftId');
   const continuing = useDraftToContinue(draftId);
   const keepRecipientsFor = useRef('');
@@ -188,6 +201,7 @@ export default function NewAnnouncementPage() {
     setSpaceId(d.spaceId);
     setSendTo(d.sendTo);
     setVia(d.via);
+    setMergeFields(d.mergeFields);
     setCampaignId(d.campaignId);
     campaignWas.current = d.campaignId;
     setAnnouncementId(d.id);
@@ -303,6 +317,7 @@ export default function NewAnnouncementPage() {
         attachmentUrls: attachments.map((a) => a.url),
         sendTo,
         via,
+        mergeFields,
         campaignId,
         campaignWas: campaignWas.current,
       });
@@ -1168,6 +1183,18 @@ export default function NewAnnouncementPage() {
 
             <AttachmentsField value={attachments} onChange={setAttachments} />
 
+            <FieldsCard
+              title={title}
+              source={source}
+              emailSubject={emailSubject}
+              sources={mergeFields}
+              saved={savedFields}
+              onChange={setMergeFields}
+              onAdd={(name) =>
+                setSource((s) => `${s}${s && !s.endsWith(' ') && !s.endsWith('\n') ? ' ' : ''}{{${name}}}`)
+              }
+            />
+
             {error && (
               <div
                 style={{
@@ -1292,6 +1319,7 @@ export default function NewAnnouncementPage() {
           style={{ maxWidth: 860, margin: '0 auto', padding: '36px 32px 56px', width: '100%', boxSizing: 'border-box' }}
         >
           {announcementId && <CheckMessagePanel announcementId={announcementId} />}
+          {announcementId && <FieldsReport announcementId={announcementId} />}
 
           {/* Title + actions row */}
           <div
@@ -1541,6 +1569,8 @@ export default function NewAnnouncementPage() {
             </svg>
             Back to preview
           </button>
+
+          {announcementId && <FieldsReport announcementId={announcementId} />}
 
           {/* Summary */}
           <div

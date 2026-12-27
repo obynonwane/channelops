@@ -1,4 +1,4 @@
-import { announcements } from './api';
+import { announcements, type MergeFieldSources } from './api';
 import type { SendTo } from '../components/SendToPicker';
 
 export type DraftFields = {
@@ -10,6 +10,7 @@ export type DraftFields = {
   attachmentUrls: string[];
   sendTo: SendTo;
   via?: Record<string, string>;
+  mergeFields?: MergeFieldSources;
   /** The campaign chosen ('' for none), and the one the draft was last saved with: a draft's campaign is only sent when it changed. */
   campaignId?: string;
   campaignWas?: string;
@@ -31,6 +32,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
       attachmentUrls: f.attachmentUrls,
       ...(f.campaignId !== undefined && f.campaignId !== (f.campaignWas ?? '') && { campaignId: f.campaignId || null }),
       ...(f.via !== undefined && { viaConnections: f.via }),
+      ...(f.mergeFields !== undefined && { mergeFields: f.mergeFields }),
       ...recipients,
     });
     return existingId;
@@ -44,6 +46,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
     ...(f.attachmentUrls.length > 0 && { attachmentUrls: f.attachmentUrls }),
     ...(f.campaignId && { campaignId: f.campaignId }),
     ...(f.via && Object.keys(f.via).length > 0 && { viaConnections: f.via }),
+    ...(f.mergeFields && Object.keys(f.mergeFields).length > 0 && { mergeFields: f.mergeFields }),
   });
   if (f.sendTo.mode !== 'all') await announcements.update(announcement.id, recipients);
   return announcement.id;

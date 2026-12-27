@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -85,3 +85,8 @@ PR 2
 - Only the email and phone number channel imports fill saved fields (the plan's wording "imports" meant these two, spec 20). A partner that already exists is left alone: its values are not overwritten.
 - `LEGACY_NAMES` is exported from both copies of the rule so the check can say "built in".
 - The AI formatter's instructions gained one line to keep `{{fields}}` as written (plan step 5), with a test that captures the prompt.
+- Part 2: no separate `InsertFieldMenu`; the saved fields are chips inside `FieldsCard` that add `{{name}}` to the end of the message (no cursor handling).
+- Part 2: the content moderation prompt (`api/src/lib/moderation-prompt.ts`) now says merge fields are normal. Found in the browser walk: without it the moderation refused a message with `{{fields}}` as a broken template or phishing. Same PR, with a test.
+- Part 2: the fields report loads from the api each time Preview or Confirm opens, so it shows after the call returns (about 5 seconds against the hosted development database).
+- Found, not fixed here: a real email connection has no token, so the announcement processor never sends email (#727). The browser walk used a connection with a placeholder token to see the fill working.
+- Not browser-checked: the channels page "Not used" note, the Slack and Telegram previews, and Settings, Custom fields.

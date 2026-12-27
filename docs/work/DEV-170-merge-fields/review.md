@@ -14,3 +14,7 @@
 | 8 | Comment said a web copy exists | Fixed: says api and worker |
 | 9 | Worker `partners.spaceId` is nullable while the api's is not | Accepted: making it required breaks `crm-sync.ts`, which inserts partners without a Space; tracked in #724 |
 | 10 | Two names that differ only by case collapse silently | Fixed: such a body is refused; test added |
+
+## PR 2 (web)
+
+Recorded below after `/code-review`.
