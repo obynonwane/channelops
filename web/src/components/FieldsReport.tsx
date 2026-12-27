@@ -16,18 +16,30 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** What each field in a draft will say, and who has nothing to put there. Shows nothing when the message has no fields. */
 export function FieldsReport({ announcementId }: { announcementId: string }) {
   const [report, setReport] = useState<FieldsReportData | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let stale = false;
+    setReport(null);
+    setFailed(false);
     announcements
       .fields(announcementId)
       .then((r) => !stale && setReport(r))
-      .catch(() => !stale && setReport(null));
+      .catch(() => !stale && setFailed(true));
     return () => {
       stale = true;
     };
   }, [announcementId]);
 
+  if (failed) {
+    return (
+      <div style={box} data-testid="fields-report">
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--color-warning)' }}>
+          ⚠ We could not check the message fields. Look at the preview before you send.
+        </p>
+      </div>
+    );
+  }
   if (!report || report.fields.length === 0) return null;
   const lacking = report.fields.filter((f) => f.missing > 0);
 

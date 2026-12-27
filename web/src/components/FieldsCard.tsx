@@ -43,11 +43,16 @@ function distance(a: string, b: string): number {
   return row[b.length] ?? 0;
 }
 
-/** A saved field whose name is a letter or two away from this one, when this one is not saved. */
+/** The saved field closest to this name, when this one is not saved and the two differ by a letter or two (one for short names). */
 export function closeSavedName(name: string, saved: string[]): string | null {
   if (saved.includes(name)) return null;
-  const near = saved.find((s) => distance(name, s) <= 2 && Math.abs(name.length - s.length) <= 2);
-  return near ?? null;
+  const allowed = name.length < 6 ? 1 : 2;
+  let best: { name: string; d: number } | null = null;
+  for (const s of saved) {
+    const d = distance(name, s);
+    if (d <= allowed && (!best || d < best.d)) best = { name: s, d };
+  }
+  return best?.name ?? null;
 }
 
 type Row = { name: string; choice: Source | 'automatic'; value: string; hint: string };

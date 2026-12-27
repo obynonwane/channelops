@@ -107,11 +107,16 @@ export default function NewAnnouncementPage() {
   const [mergeFields, setMergeFields] = useState<MergeFieldSources>({});
   const [savedFields, setSavedFields] = useState<string[]>([]);
   useEffect(() => {
+    setSavedFields([]);
     if (!spaceId) return;
+    let stale = false;
     fieldDefinitions
       .list(spaceId)
-      .then((r) => setSavedFields(r.fieldDefinitions.map((d) => d.slug.toLowerCase())))
-      .catch(() => setSavedFields([]));
+      .then((r) => !stale && setSavedFields(r.fieldDefinitions.map((d) => d.slug.toLowerCase())))
+      .catch(() => !stale && setSavedFields([]));
+    return () => {
+      stale = true;
+    };
   }, [spaceId]);
   const draftId = searchParams.get('draftId');
   const continuing = useDraftToContinue(draftId);

@@ -90,3 +90,4 @@ PR 2
 - Part 2: the fields report loads from the api each time Preview or Confirm opens, so it shows after the call returns (about 5 seconds against the hosted development database).
 - Found, not fixed here: a real email connection has no token, so the announcement processor never sends email (#727). The browser walk used a connection with a placeholder token to see the fill working.
 - Not browser-checked: the channels page "Not used" note, the Slack and Telegram previews, and Settings, Custom fields.
+- Part 2: web keeps only `findFields` and the built-in names, not the whole fill rule (the web never fills), so the shared cases run in the api and worker only.

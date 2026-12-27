@@ -28,6 +28,12 @@ describe('FieldsReport', () => {
     expect(screen.getByText(/renewal_date → 12 March 2027/)).toBeTruthy();
   });
 
+  it('says so when the check could not be made', async () => {
+    fields.mockRejectedValue(new Error('down'));
+    render(<FieldsReport announcementId="a1" />);
+    expect(await screen.findByText(/We could not check the message fields/)).toBeTruthy();
+  });
+
   it('says everyone has a value when nobody lacks one', async () => {
     fields.mockResolvedValue({
       total: 1,

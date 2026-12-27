@@ -551,7 +551,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
         messages: [
           {
             role: 'user',
-            content: moderationPrompt(announcement.source),
+            content: moderationPrompt(announcement.source, announcement.mergeFields),
           },
         ],
       });

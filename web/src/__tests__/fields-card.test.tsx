@@ -16,6 +16,10 @@ describe('closeSavedName', () => {
   it('suggests a saved field a letter or two away', () => {
     expect(closeSavedName('renewl_date', ['renewal_date'])).toBe('renewal_date');
   });
+  it('picks the closest and is stricter with short names', () => {
+    expect(closeSavedName('renewl_date', ['renewal_data', 'renewal_date'])).toBe('renewal_date');
+    expect(closeSavedName('vp', ['id'])).toBeNull();
+  });
   it('suggests nothing for a saved name or a far one', () => {
     expect(closeSavedName('renewal_date', ['renewal_date'])).toBeNull();
     expect(closeSavedName('offer', ['renewal_date'])).toBeNull();
