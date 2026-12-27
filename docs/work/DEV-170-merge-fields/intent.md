@@ -27,12 +27,18 @@ values. The names are the operator's: any field they define, not a fixed list. F
   The code uses `{{name}}`-style names. The two disagree.
 
 ## Proposed outcome
-- The operator defines whatever fields they want, fills their values for many receivers at once (a CSV with extra columns, or by
-  hand), and uses them in any message with the same `{{field}}` writing. The built-in fields are only a starting set.
+- An operator writes any `{{name}}` they can think of in a message, and it works. The composer notices each name the message
+  uses and asks, in plain words, where its value comes from:
+  - **a saved field of the receiver** (the fields they defined in Settings, filled by hand or by CSV): different for each receiver;
+  - **one value for this message** (typed there and then): the same for everyone, and different next time;
+  - **a built-in** (the receiver's name, the organisation, the sender, the Space, the date).
+  A name with no source is shown as needing one, so nothing goes out half filled.
+- The operator can define receiver fields whenever they like, and fill their values for many receivers at once (a CSV with
+  extra columns, or by hand).
 - Every message that goes out, on every send path and for every platform, has its fields filled in for that receiver. This
   includes the title, the body and the email subject.
-- In the composer an operator inserts a field from a short list (their own fields first) in plain words, and sees what it looks
-  like for a real receiver before sending.
+- The operator inserts or checks a field from a short list in plain words, and sees what the message looks like for a real
+  receiver before sending.
 - A field with no value for some receiver never goes out as a raw `{{...}}`. The operator is told before sending which
   receivers lack a value and what they will get instead.
 - There is one agreed set of built-in names, written down.
@@ -60,11 +66,13 @@ values. The names are the operator's: any field they define, not a fixed list. F
   operator defines `first_name` like any other field, and the CSV import can fill it. We may offer to create it for them.
 - [ ] When a value is missing, what does the receiver get? Owner: Obinna. Recommendation: an optional fallback written in the
   field, such as `{{first_name|there}}`; with no fallback it is blank, and the composer warns before sending.
-- [ ] Should an operator also be able to set a value for one message only (for example `{{event_date}}` for this announcement,
-  the same for everyone)? Owner: Obinna. Recommendation: not in this unit; the per-receiver fields come first.
+- [x] (owner, 2026-12-27: yes, an operator can define any name, including values for one message) Should an operator also be able to
+  set a value for one message only?
+- [ ] For one message, may the values differ per receiver (an upload with one row per receiver for this send only)? Owner: Obinna.
+  Recommendation: not in this unit. Saved receiver fields cover per-receiver values; a per-send upload comes after.
 - [ ] Do reminders get the same filling? Owner: Obinna. Recommendation: yes if it is the same code path, otherwise a follow-up.
 
 ## Acceptance
-- An operator defines a field, fills it for two email receivers from one CSV, and a test announcement arrives with each one's own value in the subject and body.
+- An operator defines a field, fills it for two email receivers from one CSV, types a second name that is used only for this message, and a test announcement arrives with each receiver's own value and the shared value in the subject and body.
 - The composer inserts a field, shows a real receiver's values in the preview, and warns about a receiver with no value.
 - An unknown or empty field never reaches a receiver as `{{...}}`.
