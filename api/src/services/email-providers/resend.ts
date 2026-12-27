@@ -286,6 +286,7 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
             subject: message.subject,
             ...(message.html && { html: message.html }),
             ...(message.text && { text: message.text }),
+            ...(message.replyTo && { reply_to: message.replyTo }),
             ...(message.headers && { headers: message.headers }),
             ...attachmentsFor(message, (a) => ({
               filename: a.filename,

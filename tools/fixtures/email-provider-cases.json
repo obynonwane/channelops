@@ -42,6 +42,29 @@
           "attachments": [{ "filename": "r.pdf", "content": "QUJD", "content_type": "application/pdf" }]
         }
       }
+    },
+    {
+      "name": "a reply address and a message id",
+      "message": {
+        "to": "ada@example.com",
+        "from": "news@acme.example",
+        "subject": "Hello",
+        "text": "Hi",
+        "replyTo": "r+tok@inbound.acme.example",
+        "headers": { "In-Reply-To": "<m1@acme.example>" }
+      },
+      "resend": {
+        "url": "https://api.resend.com/emails",
+        "method": "POST",
+        "body": {
+          "from": "news@acme.example",
+          "to": ["ada@example.com"],
+          "subject": "Hello",
+          "text": "Hi",
+          "reply_to": "r+tok@inbound.acme.example",
+          "headers": { "In-Reply-To": "<m1@acme.example>" }
+        }
+      }
     }
   ]
 }

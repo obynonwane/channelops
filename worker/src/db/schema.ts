@@ -1356,3 +1356,27 @@ export const channelConnections = pgTable(
   },
   (t) => [primaryKey({ columns: [t.channelId, t.connectionId] })],
 );
+
+export const emailThreads = pgTable(
+  'email_threads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    token: text('token').notNull().unique(),
+    recipientAddress: text('recipient_address').notNull(),
+    replyDomain: text('reply_domain').notNull(),
+    announcementId: uuid('announcement_id').references(() => announcements.id, { onDelete: 'set null' }),
+    reminderId: uuid('reminder_id').references(() => reminderConfigs.id, { onDelete: 'set null' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('email_threads_org_recipient_idx').on(t.orgId, t.recipientAddress),
+    uniqueIndex('email_threads_send_uniq')
+      .on(t.orgId, t.announcementId, t.channelId, t.recipientAddress)
+      .where(sql`${t.announcementId} is not null and ${t.channelId} is not null`),
+  ],
+);

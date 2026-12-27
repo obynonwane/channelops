@@ -24,6 +24,7 @@ export interface EmailPayload {
   plain?: boolean;
   from?: string;
   fromName?: string;
+  replyTo?: string;
   headers?: Record<string, string>;
   attachments?: EmailAttachment[];
 }
@@ -77,6 +78,7 @@ export async function sendEmail(unbranded: EmailPayload, options: SendOptions = 
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),
+      ...(payload.replyTo && { replyTo: payload.replyTo }),
       ...(payload.headers && { headers: payload.headers }),
       ...(payload.attachments && {
         attachments: payload.attachments.map((a) => ({

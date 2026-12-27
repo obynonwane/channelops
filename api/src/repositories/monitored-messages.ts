@@ -28,3 +28,20 @@ export async function finishMonitoredMessage(
 export async function dropMonitoredMessage(db: Db, orgId: string, id: string) {
   await db.delete(monitoredMessages).where(and(eq(monitoredMessages.orgId, orgId), eq(monitoredMessages.id, id)));
 }
+
+export async function findMonitoredMessageByExternalId(
+  db: Db,
+  orgId: string,
+  channelId: string,
+  externalMsgId: string,
+) {
+  return (
+    (await db.query.monitoredMessages.findFirst({
+      where: and(
+        eq(monitoredMessages.orgId, orgId),
+        eq(monitoredMessages.channelId, channelId),
+        eq(monitoredMessages.externalMsgId, externalMsgId),
+      ),
+    })) ?? null
+  );
+}

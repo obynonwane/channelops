@@ -38,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { replyAddressFor } from '../lib/reply-address.js';
 import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
 import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
@@ -539,6 +540,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         fromName: String(meta?.['fromName'] ?? ''),
       });
       const subject = announcement.emailSubject != null ? fill(announcement.emailSubject, channel) : null;
+      const replyTo = await replyAddressFor(db, {
+        orgId: announcement.orgId,
+        spaceId: announcement.spaceId,
+        announcementId: announcement.id,
+        channelId: channel.id,
+        recipient: channel.externalId,
+        monitor: channel.monitor,
+      });
       ({ messageId, note } = await sendEmailMessage(
         fromEmail,
         fromName,
@@ -551,6 +560,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           brandedReach: orgBrandedReach,
           ackToken,
           provider,
+          replyTo,
         },
       ));
     } else if (channel.platform === 'line') {

@@ -87,9 +87,10 @@ export async function sendEmailMessage(
     ackToken?: string | null;
     brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null;
     provider?: string | undefined;
+    replyTo?: string | null | undefined;
   },
 ): Promise<SendResult> {
-  const { orgFromName, orgId, branding, ackToken, brandedReach, provider } = ctx;
+  const { orgFromName, orgId, branding, ackToken, brandedReach, provider, replyTo } = ctx;
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
   const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
@@ -131,6 +132,7 @@ export async function sendEmailMessage(
       html,
       from: fromEmail,
       ...(effectiveFromName && { fromName: effectiveFromName }),
+      ...(replyTo && { replyTo }),
       headers: {
         'List-Unsubscribe': `<${unsubUrl}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
