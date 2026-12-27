@@ -16,6 +16,9 @@ export function contrastOn(background: string): string {
   return luminance > 0.4 ? '#1A1A1A' : '#FFFFFF';
 }
 
+/** Behind a picture with no colour chosen: dark, so the light text is readable while the picture loads or when it is blocked. */
+const IMAGE_FALLBACK = '#1F1F1F';
+
 export const lines = (text: string) => esc(text.trim()).replace(/\n/g, '<br>');
 
 type Band = DesignContent['header'];
@@ -39,7 +42,7 @@ const bandNote = (note: string, color: string) =>
 /** The header or the footer: a colour or an image behind an optional logo and text. */
 export function bandSection(band: Band, page: string, logo: { url: string; name: string } | null, note = ''): string {
   if (!band.text.trim() && !band.imageUrl && !logo && !note) return '';
-  const background = band.background ?? page;
+  const background = band.background ?? (band.imageUrl ? IMAGE_FALLBACK : page);
   const color = band.textColor ?? contrastOn(background);
   const content = logoTag(logo) + bandText(band.text, color) + bandNote(note, color);
   return `<mj-section background-color="${background}"${backgroundImage(band.imageUrl)} padding="20px 24px"><mj-column>${content}</mj-column></mj-section>`;

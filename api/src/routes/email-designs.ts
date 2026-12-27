@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
@@ -79,7 +80,12 @@ emailDesignsRoute.post('/preview', zValidator('json', previewSchema), async (c) 
   });
 });
 
-emailDesignsRoute.post('/images', async (c) => {
+const imageBodyLimit = bodyLimit({
+  maxSize: MAX_IMAGE_BYTES + 64 * 1024,
+  onError: (c) => c.json({ error: IMAGE_TOO_BIG_MESSAGE }, 400),
+});
+
+emailDesignsRoute.post('/images', imageBodyLimit, async (c) => {
   const db = getDb();
   const caller = callerOf(c);
   const spaceId = c.req.query('spaceId');

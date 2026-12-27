@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../database.js';
 import { emailDesigns } from '../db/index.js';
 import { defaultDesign } from '../services/email-design/schema.js';
@@ -45,6 +45,10 @@ beforeAll(async () => {
   drafter2 = await addTestMember(org, 'designs-drafter2', 'space_drafter');
   viewer = await addTestMember(org, 'designs-viewer', 'space_viewer');
 }, 120_000);
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 afterAll(async () => {
   await db.delete(emailDesigns).where(eq(emailDesigns.orgId, org.orgId));
@@ -147,7 +151,6 @@ describe('pictures in a design', () => {
     expect(created.status).toBe(201);
     const id = ((await created.json()) as { design: { id: string } }).design.id;
     expect((await org.call('PATCH', `/api/email-designs/${id}`, { content: foreign })).status).toBe(400);
-    vi.unstubAllEnvs();
   });
 
   describe('upload', () => {
@@ -155,7 +158,6 @@ describe('pictures in a design', () => {
       for (const key of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'])
         vi.stubEnv(key, '');
       expect((await upload(org, png)).status).toBe(503);
-      vi.unstubAllEnvs();
     });
 
     it('stores a real picture in the organisation’s own folder and refuses anything else', async () => {
@@ -177,12 +179,31 @@ describe('pictures in a design', () => {
       expect((await upload(org, Buffer.concat([png, Buffer.alloc(MAX_IMAGE_BYTES)]))).status).toBe(400);
       const none = await org.callForm('POST', `/api/email-designs/images?spaceId=${org.spaceId}`, new FormData());
       expect(none.status).toBe(400);
+      const tooBig = new FormData();
+      tooBig.append('file', new File([new Uint8Array(MAX_IMAGE_BYTES + 200_000)], 'big.png'));
+      const calls = putObject.mock.calls.length;
+      expect((await org.callForm('POST', `/api/email-designs/images?spaceId=${org.spaceId}`, tooBig)).status).toBe(400);
+      expect(putObject.mock.calls.length).toBe(calls);
       scanner.mockReturnValue(true);
       scan.mockResolvedValueOnce('infected' as never);
       expect((await upload(org, png)).status).toBe(400);
       scanner.mockReturnValue(false);
-      vi.unstubAllEnvs();
     });
+  });
+});
+
+describe('copying a design with a long name', () => {
+  it('keeps the number in the name so every copy gets its own', async () => {
+    const long = 'L'.repeat(78);
+    const first = await make(org, long);
+    const names: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const res = await org.call('POST', `/api/email-designs/${first.id}/copy`);
+      expect(res.status).toBe(201);
+      names.push(((await res.json()) as { design: { name: string } }).design.name);
+    }
+    expect(new Set(names).size).toBe(3);
+    expect(names.every((n) => n.length <= 80)).toBe(true);
   });
 });
 

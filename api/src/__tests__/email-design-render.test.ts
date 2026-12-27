@@ -46,6 +46,14 @@ describe('renderEmail', () => {
     expect(html).toContain('v:rect');
   });
 
+  it('puts light text on a dark colour behind a header picture when no colour was chosen', async () => {
+    const design = defaultDesign();
+    design.header = { text: 'Acme', background: null, imageUrl: 'https://files.example.com/bg.png', textColor: null };
+    const { html } = await renderEmail(base({ design }));
+    expect(html.toLowerCase()).toContain('#1f1f1f');
+    expect(html).toMatch(/color:#FFFFFF[^>]*>Acme/i);
+  });
+
   it('chooses readable header text on a dark and on a light background', () => {
     expect(contrastOn('#0F3D6B')).toBe('#FFFFFF');
     expect(contrastOn('#FAFAFA')).toBe('#1A1A1A');

@@ -9,7 +9,6 @@ CREATE TABLE email_designs (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX email_designs_space_idx ON email_designs (space_id, name);
 CREATE UNIQUE INDEX email_designs_space_name_idx ON email_designs (space_id, lower(name));
 
 ALTER TABLE email_designs ENABLE ROW LEVEL SECURITY;

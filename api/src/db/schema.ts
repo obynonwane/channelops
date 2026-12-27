@@ -782,10 +782,7 @@ export const emailDesigns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [
-    index('email_designs_space_idx').on(t.spaceId, t.name),
-    uniqueIndex('email_designs_space_name_idx').on(t.spaceId, sql`lower(${t.name})`),
-  ],
+  (t) => [uniqueIndex('email_designs_space_name_idx').on(t.spaceId, sql`lower(${t.name})`)],
 );
 
 // ─── ANNOUNCEMENT VERSIONS (§8.11) ──────────────────────────────────────────

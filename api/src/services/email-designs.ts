@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { canDraftInSpace, canManageSpace, canSeeSpace, resolveAddSpace, type Caller } from '../lib/space-access.js';
+import {
+  canDraftInSpace,
+  canManageSpace,
+  canSeeSpace,
+  NO_ACCESS_TO_ADD,
+  resolveAddSpace,
+  type Caller,
+} from '../lib/space-access.js';
 import { isOrgStorageUrl } from '../lib/object-storage.js';
 import {
   createEmailDesign,
@@ -63,11 +70,7 @@ export async function createDesign(
   input: { spaceId?: string | undefined; name: string; content: DesignContent },
 ): Promise<Outcome<Design>> {
   const space = await resolveAddSpace(db, caller, input.spaceId, canDraftInSpace);
-  if ('error' in space)
-    return fail(
-      space.error === 'You do not have access to add channels to that Space.' ? NO_ACCESS_TO_SAVE : space.error,
-      space.status,
-    );
+  if ('error' in space) return fail(space.error === NO_ACCESS_TO_ADD ? NO_ACCESS_TO_SAVE : space.error, space.status);
   if (hasForeignImage(caller.orgId, input.content)) return fail(FOREIGN_IMAGE, 400);
   return insertDesign(db, caller, { spaceId: space.spaceId, name: input.name, content: input.content });
 }
@@ -75,7 +78,8 @@ export async function createDesign(
 export async function copyDesign(db: Db, caller: Caller, design: Design): Promise<Outcome<Design>> {
   const content = designContentSchema.parse(design.content);
   for (let n = 1; n <= 20; n += 1) {
-    const name = `Copy of ${design.name}${n > 1 ? ` (${n})` : ''}`.slice(0, 80);
+    const suffix = n > 1 ? ` (${n})` : '';
+    const name = `Copy of ${design.name.slice(0, 80 - 'Copy of '.length - suffix.length)}${suffix}`;
     if (!(await findEmailDesignByName(db, caller.orgId, design.spaceId, name))) {
       return insertDesign(db, caller, { spaceId: design.spaceId, name, content });
     }
