@@ -40,6 +40,7 @@ describe('Discord sender — bot mode', () => {
     expect(mockFetch).toHaveBeenCalledOnce();
     const [url] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://discord.com/api/v10/channels/NEWS1/messages');
+    expect(url).not.toContain('crosspost');
   });
 
   it('sets embed title when title is provided', async () => {
