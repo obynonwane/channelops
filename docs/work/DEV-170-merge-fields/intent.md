@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-27
 branch: feat/dev-170-merge-fields
@@ -59,16 +59,16 @@ values. The names are the operator's: any field they define, not a fixed list. F
 ## Open questions
 - [x] (owner, 2026-12-27: yes) Can an operator set a value for one message only?
 - [x] (owner, 2026-12-27: no hardcoded fields, the operator names every field, anywhere in the body or none) Fixed list of fields?
-- [ ] Every receiver already has a name on their record. Should "the receiver's own name" be a third source for a field, so the
+- [x] (owner, 2026-12-27: accepted, yes as one source) Every receiver already has a name on their record. Should "the receiver's own name" be a third source for a field, so the
   operator can write `{{first_name}}` or `{{name}}` without typing every name into a CSV? The field name stays the operator's own.
   Owner: Obinna. Recommendation: yes, as one choice among the sources, not as a fixed field name.
-- [ ] When a value is missing, what does the receiver get? Owner: Obinna. Recommendation: an optional fallback written in the
+- [x] (owner, 2026-12-27: accepted, optional fallback) When a value is missing, what does the receiver get? Owner: Obinna. Recommendation: an optional fallback written in the
   field, such as `{{first_name|there}}`; with no fallback it is blank, and the composer warns before sending.
-- [ ] Messages saved with the old names (`{{partner_name}}` and the rest): keep them working or stop? Owner: Obinna.
+- [x] (owner, 2026-12-27: accepted, keep working unlisted) Messages saved with the old names (`{{partner_name}}` and the rest): keep them working or stop? Owner: Obinna.
   Recommendation: keep them working as before, unlisted, so no saved message or template breaks.
-- [ ] For one message, may the values differ per receiver (an upload with one row per receiver for this send only)? Owner: Obinna.
+- [x] (owner, 2026-12-27: accepted, not in this unit) For one message, may the values differ per receiver (an upload with one row per receiver for this send only)? Owner: Obinna.
   Recommendation: not in this unit. Saved receiver fields cover per-receiver values; a per-send upload comes after.
-- [ ] Do reminders get the same filling? Owner: Obinna. Recommendation: yes if it is the same code path, otherwise a follow-up.
+- [x] (owner, 2026-12-27: accepted, yes if the same code path, otherwise a follow-up) Do reminders get the same filling? Owner: Obinna. Recommendation: yes if it is the same code path, otherwise a follow-up.
 
 ## Acceptance
 - An operator defines a field, fills it for two email receivers from one CSV, types a second name of their own that is used only for this message, and a test announcement arrives with each receiver's own value and the shared value in the subject and body. A message with no fields is unchanged.
