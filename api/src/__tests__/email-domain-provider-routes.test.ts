@@ -26,6 +26,7 @@ const db = {
   delete: vi.fn(),
 };
 vi.mock('../database.js', () => ({ getDb: () => db }));
+vi.mock('../services/email-provider-setting.js', () => ({ readActiveEmailProvider: async () => 'resend' }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');

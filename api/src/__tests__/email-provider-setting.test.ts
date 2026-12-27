@@ -71,8 +71,8 @@ describe('the email provider setting', () => {
     const rows = await db.select().from(adminAuditLog).where(eq(adminAuditLog.actorEmail, ACTOR));
     const row = rows.find((r) => r.action === 'email_provider.active');
     expect(row).toMatchObject({ targetId: 'fake', reason: 'testing' });
-    expect(row?.before).toEqual({ active: 'resend' });
-    expect(row?.after).toEqual({ active: 'fake' });
+    expect(row?.beforeState).toEqual({ active: 'resend' });
+    expect(row?.afterState).toEqual({ active: 'fake' });
   });
 
   it('refuses a provider that does not exist, or one that cannot hold domains, or one with no key', async () => {

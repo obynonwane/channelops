@@ -1,4 +1,6 @@
+import { getDb } from '../database.js';
 import type { orgEmailDomains } from '../db/index.js';
+import { readActiveEmailProvider } from './email-provider-setting.js';
 import { getEmailProvider, providerNameForNewDomains } from './email-providers/registry.js';
 import type { ProviderDomain } from './email-providers/provider.js';
 
@@ -38,10 +40,11 @@ export function columnsFor(held: HeldDomain) {
 
 export async function registerDomain(
   name: string,
-  provider = providerNameForNewDomains(process.env),
+  provider?: string,
 ): Promise<{ held: HeldDomain; domain: ProviderDomain }> {
-  const domain = await domainsOf(provider).register(name);
-  return { held: { provider, providerDomainId: domain.providerDomainId }, domain };
+  const chosen = provider ?? providerNameForNewDomains(process.env, await readActiveEmailProvider(getDb()));
+  const domain = await domainsOf(chosen).register(name);
+  return { held: { provider: chosen, providerDomainId: domain.providerDomainId }, domain };
 }
 
 export const readDomain = (held: HeldDomain): Promise<ProviderDomain> =>
