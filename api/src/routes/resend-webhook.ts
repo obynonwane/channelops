@@ -1,4 +1,4 @@
-/** POST /webhooks/resend: the address registered with the first provider before provider names were in the path. */
+/** POST /webhooks/resend: an alias of /webhooks/email/resend, kept so a webhook already registered keeps working. */
 
 import { Hono } from 'hono';
 import { handleEmailWebhook } from './email-webhook.js';

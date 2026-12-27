@@ -121,7 +121,9 @@ function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent
   const data = (payload['data'] ?? {}) as Record<string, unknown>;
   const to = data['to'];
   const addresses = (Array.isArray(to) ? to : [to]).filter((a): a is string => typeof a === 'string' && a !== '');
-  if (type === 'email.complained') return addresses.map((address) => ({ type: 'complained', eventId, address }));
+  // A complaint names every recipient of the message, not who complained, so it counts only when there was one.
+  if (type === 'email.complained')
+    return addresses.length !== 1 ? [] : addresses.map((address) => ({ type: 'complained', eventId, address }));
   if (type !== 'email.bounced') return [];
   const bounce = data['bounce'] as Record<string, unknown> | undefined;
   const code = bounce?.['code'] as string | undefined;

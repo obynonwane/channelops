@@ -58,6 +58,23 @@ describe('Resend adapter verify', () => {
   });
 });
 
+describe('Resend adapter checkKey', () => {
+  it('accepts a key the provider accepts and refuses one it does not', async () => {
+    const ok = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    expect(await createResendProvider({ fetch: ok as unknown as typeof fetch }).checkKey?.('re_own')).toBe(true);
+    expect(ok.mock.calls[0]?.[1]).toMatchObject({ headers: { Authorization: 'Bearer re_own' } });
+    const refused = vi.fn().mockResolvedValue({ ok: false, status: 401 });
+    expect(await createResendProvider({ fetch: refused as unknown as typeof fetch }).checkKey?.('bad')).toBe(false);
+  });
+
+  it('answers false when the request fails or the key is empty', async () => {
+    const down = vi.fn().mockRejectedValue(new Error('network'));
+    expect(await createResendProvider({ fetch: down as unknown as typeof fetch }).checkKey?.('re_own')).toBe(false);
+    vi.stubEnv('RESEND_API_KEY', '');
+    expect(await createResendProvider().checkKey?.('')).toBe(false);
+  });
+});
+
 describe('Resend adapter events', () => {
   it('returns one event for every address a bounce names', () => {
     const rawBody = JSON.stringify({

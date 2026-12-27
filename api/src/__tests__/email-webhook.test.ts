@@ -89,6 +89,12 @@ describe('POST /webhooks/email/:provider', () => {
     expect(inserts).toHaveLength(0);
   });
 
+  it('ignores a complaint on a message with several recipients, since it does not say who complained', async () => {
+    givenChannels({ id: 'ch-1', orgId: 'org-1' });
+    expect((await signed(complaint(['a@example.com', 'b@example.com']))).status).toBe(200);
+    expect(inserts).toHaveLength(0);
+  });
+
   it('handles every recipient named in one event', async () => {
     givenChannels({ id: 'ch-1', orgId: 'org-1' });
     await signed(bounce(['a@example.com', 'b@example.com']));

@@ -336,8 +336,18 @@ export default function AnalyticsPage() {
                       <td style={{ padding: '0.6rem 1.25rem' }}>
                         <span
                           style={{
-                            background: e.reason === 'stop' ? '#FEF2F2' : e.reason === 'bounce' ? '#FFF7ED' : '#F0FDF4',
-                            color: e.reason === 'stop' ? '#DC2626' : e.reason === 'bounce' ? '#C2410C' : '#166534',
+                            background:
+                              e.reason === 'stop'
+                                ? '#FEF2F2'
+                                : e.reason === 'bounce' || e.reason === 'complaint'
+                                  ? '#FFF7ED'
+                                  : '#F0FDF4',
+                            color:
+                              e.reason === 'stop'
+                                ? '#DC2626'
+                                : e.reason === 'bounce' || e.reason === 'complaint'
+                                  ? '#C2410C'
+                                  : '#166534',
                             padding: '2px 8px',
                             borderRadius: 20,
                             fontSize: 11,

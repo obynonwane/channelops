@@ -33,3 +33,15 @@ created: 2026-12-27
 | 4 | `dnsGuide()` throws for a provider without a guide | Fixed: falls back to the first provider's guide |
 | 5 | Registry comment said "active provider" but the default is fixed | Fixed: comment says what it does; the platform setting arrives in PR 4 |
 | 6 | Branding removed the old domain before registering the new one (already so before this PR) | Fixed: register first, remove the old after the save |
+
+## PR 3 (#737): webhook route, complaints, own key
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The new `complaint` reason was missing from the suppression route, web page and admin colouring | Fixed in api, web and admin; `suppression.test.ts` accepts it |
+| 2 | No tests for `checkKey` | Fixed: adapter tests for accepted, refused, network failure, empty key |
+| 3 | A complaint on a message with several recipients would block them all | Fixed: a complaint counts only when the message had one recipient |
+| 4 | A failure part-way through several recipients makes the provider retry and a bounce row repeat | Later: follow-up issue opened for idempotency on the event id (also covers finding 7) |
+| 5 | Env examples still described the old path and secret | Fixed in `api/.env.example` and `deploy/backend.env.example` |
+| 6 | Comment in `resend-webhook.ts` narrated history | Fixed |
+| 7 | A signed message can be replayed inside the five-minute window (existing) | Later: same issue as 4 |
