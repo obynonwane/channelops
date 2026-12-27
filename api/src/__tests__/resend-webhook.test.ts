@@ -50,12 +50,17 @@ const givenChannels = (...rows: Array<{ id: string; orgId: string }>) => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(1_700_000_000_000);
   vi.resetAllMocks();
   vi.stubEnv('RESEND_WEBHOOK_SECRET', 'whsec');
   givenChannels();
   inserts.length = 0;
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 describe('POST /webhooks/resend', () => {
   it('records a hard bounce and blocks the address for the matching channel owner', async () => {
