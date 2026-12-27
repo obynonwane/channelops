@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../database.js';
 import { creditLedger, creditWallets } from '../db/index.js';
-import { chargeCreditsAllowingDebt, getWallet, grantCredits } from '../services/credits.js';
+import { chargeCreditsAllowingDebt, closeSeatWallets, getWallet, grantCredits } from '../services/credits.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 const db = getDb();
@@ -54,11 +54,27 @@ describe('charging for a received reply', () => {
   });
 });
 
+describe('a seat that is removed while its balance is below zero', () => {
+  it('moves the debt to the reserve, with ledger rows on both sides', async () => {
+    const reserveBefore = (await getWallet(db, org.orgId, null, 'email')).topup;
+    const before = (await getWallet(db, org.orgId, org.userId, 'email')).topup;
+    expect(before).toBeLessThan(0);
+    await db.transaction((tx) => closeSeatWallets(tx, { orgId: org.orgId, userId: org.userId }));
+    expect(await getWallet(db, org.orgId, org.userId, 'email')).toEqual({ allowance: 0, topup: 0 });
+    expect((await getWallet(db, org.orgId, null, 'email')).topup).toBe(reserveBefore + before);
+    const rows = await db.query.creditLedger.findMany({
+      where: and(eq(creditLedger.orgId, org.orgId), eq(creditLedger.reason, 'seat_removed')),
+    });
+    expect(rows.map((r) => r.amount).sort((a, b) => a - b)).toEqual([before, -before]);
+  });
+});
+
 describe('chargeForReply', () => {
   const creditsEnforced = vi.fn();
   const getRate = vi.fn();
   const getAnnouncement = vi.fn();
   const charge = vi.fn();
+  const getUserInOrg = vi.fn();
 
   async function load() {
     vi.resetModules();
@@ -68,19 +84,36 @@ describe('chargeForReply', () => {
     }));
     vi.doMock('../services/pricing.js', () => ({ FALLBACK_COUNTRY: 'XX', getRate }));
     vi.doMock('../repositories/announcements.js', () => ({ getAnnouncement }));
+    vi.doMock('../repositories/users.js', () => ({ getUserInOrg }));
     vi.doMock('../services/credits.js', () => ({ chargeCreditsAllowingDebt: charge }));
     return (await import('../services/inbound-email/credits.js')).chargeForReply;
   }
 
   const thread = { orgId: 'org-1', announcementId: 'ann-1' };
+  const visible = { conversationId: 'conv-1', automatic: false };
+
+  it.each([
+    ['no conversation was made for it', { conversationId: null, automatic: false }],
+    ['it is an automatic answer', { conversationId: 'conv-1', automatic: true }],
+  ])('charges nothing when %s', async (_name, reply) => {
+    charge.mockClear();
+    creditsEnforced.mockResolvedValue(true);
+    getRate.mockResolvedValue(1);
+    getAnnouncement.mockResolvedValue({ createdBy: 'u1', payerUserId: null });
+    await (
+      await load()
+    )({} as never, thread, { ...reply, inboundEmailId: 'ie-5' });
+    expect(charge).not.toHaveBeenCalled();
+  });
 
   it('charges the payer of the announcement the staff-set price', async () => {
     creditsEnforced.mockResolvedValue(true);
     getRate.mockResolvedValue(2);
     getAnnouncement.mockResolvedValue({ createdBy: 'u-creator', payerUserId: 'u-payer' });
+    getUserInOrg.mockResolvedValue({ id: 'u-payer', deactivatedAt: null });
     await (
       await load()
-    )({} as never, thread, 'ie-1');
+    )({} as never, thread, { ...visible, inboundEmailId: 'ie-1' });
     expect(getRate).toHaveBeenCalledWith(expect.anything(), {
       creditType: 'email',
       country: 'XX',
@@ -107,8 +140,23 @@ describe('chargeForReply', () => {
     arrange();
     await (
       await load()
-    )({} as never, thread, 'ie-2');
+    )({} as never, thread, { ...visible, inboundEmailId: 'ie-2' });
     expect(charge).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['has left the org', undefined],
+    ['is deactivated', { id: 'u-payer', deactivatedAt: new Date() }],
+  ])('charges the org reserve when the payer %s', async (_name, user) => {
+    charge.mockClear();
+    creditsEnforced.mockResolvedValue(true);
+    getRate.mockResolvedValue(1);
+    getAnnouncement.mockResolvedValue({ createdBy: 'u-payer', payerUserId: null });
+    getUserInOrg.mockResolvedValue(user);
+    await (
+      await load()
+    )({} as never, thread, { ...visible, inboundEmailId: 'ie-4' });
+    expect(charge).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: null }));
   });
 
   it('charges nothing when the thread has no announcement', async () => {
@@ -116,7 +164,7 @@ describe('chargeForReply', () => {
     creditsEnforced.mockResolvedValue(true);
     await (
       await load()
-    )({} as never, { orgId: 'org-1', announcementId: null }, 'ie-3');
+    )({} as never, { orgId: 'org-1', announcementId: null }, { ...visible, inboundEmailId: 'ie-3' });
     expect(charge).not.toHaveBeenCalled();
   });
 });

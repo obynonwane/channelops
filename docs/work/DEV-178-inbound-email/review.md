@@ -38,3 +38,20 @@ created: 2026-12-27
 | 8 | `INBOUND_EMAIL_DOMAIN` missing from `deploy/backend.env.example` | Nit | Fixed |
 | 9 | The shared send fixture was reformatted | Nit | Fixed: original formatting restored, one case added |
 | 10 | The test cleanup deleted every `fake` rejection | Nit | Fixed: deletes only its own message ids |
+
+## PR 744 (PR 3 of 4: attachments, virus scan, credits, answering by email)
+
+`/code-review high 744`
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A reply was charged even when no conversation was made (channel not watched or disconnected) and for automatic answers | Important | Fixed: charged only for a reply shown as a conversation and written by a person; tests added |
+| 2 | Dropping the two CHECKs removes the guard for every credit path, not only replies | Important | Accepted with a reason: spends, holds and transfers test the balance before they write, so they still refuse; the owner chose "store the reply and go below zero"; recorded in the plan |
+| 3 | Removing a seat with a negative top-up balance made the debt vanish with no ledger row; a payer who had left was still charged | Important | Fixed: the debt moves to the org reserve with ledger rows on both sides, and the reserve pays when the payer has left or is deactivated; tests added |
+| 4 | Attachments were kept only on the first attempt, and a failing record call escaped the per-file catch | Important | Fixed: migration 0131 (one row per provider attachment), the work runs again on a retry, and each file is guarded; tests added |
+| 5 | The 10 MB total counted declared sizes of files never kept, ignored files with no size, and the file count was unbounded | Important | Fixed: the total counts downloaded bytes of kept files, at most ten files are kept and fifty listed; tests added |
+| 6 | An empty or invalid `CLAMAV_PORT` became port 0 | Nit | Fixed: falls back to 3310 |
+| 7 | A stored copy was left behind when recording it failed | Nit | Fixed: the copy is deleted; test added |
+| 8 | The 0130 DOWN left wallets with negative top-ups and deleted a staff-changed rate | Nit | Fixed: debt is set to zero before the check returns, the rate is deleted only while it is still 1, and the ledger check stays NOT VALID (stated in the file) |
+| 9 | `chargeCreditsAllowingDebt` copied the body of `spendCredits` | Nit | Fixed: both use one `takeFromWallet` helper |
+| 10 | No ClamAV service in the deploy files | Nit | Later: #745 (the runbook has an uncommitted owner edit, so it is not touched here) |

@@ -96,14 +96,12 @@ async function storeReply(
   });
   if (!claimed) return false;
 
-  if (!claimed.existed) {
-    await keepAttachments(
-      db,
-      inbound,
-      { orgId: thread.orgId, inboundEmailId: claimed.row.id, providerMessageId: notice.providerMessageId },
-      message.attachments,
-    );
-  }
+  await keepAttachments(
+    db,
+    inbound,
+    { orgId: thread.orgId, inboundEmailId: claimed.row.id, providerMessageId: notice.providerMessageId },
+    message.attachments,
+  );
   const conversationId = await conversationFor(db, thread, {
     externalMsgId: notice.providerMessageId,
     senderId: from,
@@ -111,9 +109,11 @@ async function storeReply(
     body: visible,
     automatic,
   });
-  await chargeForReply(db, thread, claimed.row.id).catch((err: unknown) => {
-    console.error('[inbound-email] credits not charged:', err instanceof Error ? err.message : err);
-  });
+  await chargeForReply(db, thread, { inboundEmailId: claimed.row.id, conversationId, automatic }).catch(
+    (err: unknown) => {
+      console.error('[inbound-email] credits not charged:', err instanceof Error ? err.message : err);
+    },
+  );
   await finishInboundEmail(db, thread.orgId, claimed.row.id, conversationId);
   return true;
 }

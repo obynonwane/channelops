@@ -35,7 +35,8 @@ function verdict(reply: string): ScanResult {
 export function scanBuffer(bytes: Buffer): Promise<ScanResult> {
   const host = process.env['CLAMAV_HOST']?.trim();
   if (!host) return Promise.resolve('unavailable');
-  const port = Number(process.env['CLAMAV_PORT'] ?? 3310);
+  const configured = Number(process.env['CLAMAV_PORT']);
+  const port = Number.isInteger(configured) && configured > 0 ? configured : 3310;
   return new Promise((resolve) => {
     const socket = createConnection({ host, port });
     let reply = '';

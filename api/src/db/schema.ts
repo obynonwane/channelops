@@ -2577,10 +2577,14 @@ export const inboundEmailAttachments = pgTable(
     contentType: text('content_type').notNull().default('application/octet-stream'),
     size: integer('size').notNull().default(0),
     r2Key: text('r2_key'),
+    providerAttachmentId: text('provider_attachment_id'),
     scan: text('scan').notNull().default('pending'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('inbound_email_attachments_email_idx').on(t.inboundEmailId)],
+  (t) => [
+    index('inbound_email_attachments_email_idx').on(t.inboundEmailId),
+    uniqueIndex('inbound_email_attachments_provider_uniq').on(t.inboundEmailId, t.providerAttachmentId),
+  ],
 );
 
 export const inboundEmailRejections = pgTable(

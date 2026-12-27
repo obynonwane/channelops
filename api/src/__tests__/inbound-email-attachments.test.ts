@@ -5,10 +5,12 @@ const scannerConfigured = vi.fn();
 const putObject = vi.fn();
 const storageConfigured = vi.fn();
 const recordInboundAttachment = vi.fn();
+const readRecordedAttachmentIds = vi.fn();
+const deleteObject = vi.fn();
 
 vi.mock('../lib/virus-scan.js', () => ({ scanBuffer, scannerConfigured }));
-vi.mock('../lib/object-storage.js', () => ({ putObject, storageConfigured }));
-vi.mock('../repositories/inbound-email-attachments.js', () => ({ recordInboundAttachment }));
+vi.mock('../lib/object-storage.js', () => ({ putObject, storageConfigured, deleteObject }));
+vi.mock('../repositories/inbound-email-attachments.js', () => ({ recordInboundAttachment, readRecordedAttachmentIds }));
 
 const { keepAttachments } = await import('../services/inbound-email/attachments.js');
 
@@ -29,6 +31,9 @@ beforeEach(() => {
   storageConfigured.mockReturnValue(true);
   scanBuffer.mockResolvedValue('clean');
   downloadAttachment.mockResolvedValue(Buffer.from('%PDF-'));
+  recordInboundAttachment.mockResolvedValue(true);
+  readRecordedAttachmentIds.mockResolvedValue(new Set());
+  deleteObject.mockResolvedValue(undefined);
 });
 
 const recorded = () => recordInboundAttachment.mock.calls.map((c) => c[3] as Record<string, unknown>);
@@ -39,7 +44,13 @@ describe('keeping the files of a received email', () => {
     const key = putObject.mock.calls[0]![0] as string;
     expect(key).toBe('inbound/org-1/ie-1/a1/proof_1.pdf');
     expect(recorded()).toEqual([
-      expect.objectContaining({ scan: 'clean', r2Key: key, filename: 'proof 1.pdf', size: 5 }),
+      expect.objectContaining({
+        scan: 'clean',
+        r2Key: key,
+        filename: 'proof 1.pdf',
+        size: 5,
+        providerAttachmentId: 'a1',
+      }),
     ]);
   });
 
@@ -76,9 +87,46 @@ describe('keeping the files of a received email', () => {
 
   it('skips the files that push the total over 10 MB, and keeps the ones before', async () => {
     const mb = 1024 * 1024;
+    downloadAttachment.mockResolvedValue(Buffer.alloc(6 * mb));
     await keepAttachments({} as never, inbound, where, [file('a1', 'a.pdf', 6 * mb), file('a2', 'b.pdf', 6 * mb)]);
-    expect(downloadAttachment).toHaveBeenCalledTimes(1);
     expect(recorded().map((r) => r['scan'])).toEqual(['clean', 'skipped']);
+  });
+
+  it('counts what was downloaded, not what the sender declared, and not files that were never kept', async () => {
+    const mb = 1024 * 1024;
+    downloadAttachment.mockResolvedValue(Buffer.alloc(6 * mb));
+    await keepAttachments({} as never, inbound, where, [
+      file('a1', 'setup.exe', 9 * mb),
+      file('a2', 'a.pdf', null),
+      file('a3', 'b.pdf', null),
+    ]);
+    expect(recorded().map((r) => r['scan'])).toEqual(['skipped', 'clean', 'skipped']);
+  });
+
+  it('keeps at most ten files and lists the rest as skipped', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => file(`a${i}`, `f${i}.pdf`));
+    await keepAttachments({} as never, inbound, where, many);
+    expect(putObject).toHaveBeenCalledTimes(10);
+    expect(recorded().filter((r) => r['scan'] === 'skipped')).toHaveLength(2);
+  });
+
+  it('does nothing again for a file an earlier attempt already recorded', async () => {
+    readRecordedAttachmentIds.mockResolvedValue(new Set(['a1']));
+    await keepAttachments({} as never, inbound, where, [file('a1', 'a.pdf'), file('a2', 'b.pdf')]);
+    expect(downloadAttachment).toHaveBeenCalledTimes(1);
+    expect(recorded().map((r) => r['providerAttachmentId'])).toEqual(['a2']);
+  });
+
+  it('removes the stored copy when the file could not be recorded', async () => {
+    recordInboundAttachment.mockRejectedValueOnce(new Error('db down'));
+    await keepAttachments({} as never, inbound, where, [file('a1', 'a.pdf')]);
+    expect(deleteObject).toHaveBeenCalledWith('inbound/org-1/ie-1/a1/a.pdf');
+  });
+
+  it('removes the stored copy when another attempt recorded the same file first', async () => {
+    recordInboundAttachment.mockResolvedValueOnce(false);
+    await keepAttachments({} as never, inbound, where, [file('a1', 'a.pdf')]);
+    expect(deleteObject).toHaveBeenCalledTimes(1);
   });
 
   it('never fails the reply because one file could not be fetched', async () => {

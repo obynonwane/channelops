@@ -101,14 +101,7 @@ export async function spendCredits(db: Db | Tx, options: SpendOptions): Promise<
     if (!wallet || balance < options.amount) {
       return { ok: false, shortBy: options.amount - balance, balance };
     }
-    const fromAllowance = Math.min(wallet.allowanceBalance, options.amount);
-    const fromTopup = options.amount - fromAllowance;
-    const after = { allowance: wallet.allowanceBalance - fromAllowance, topup: wallet.topupBalance - fromTopup };
-    await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
-    await appendLedgerRows(
-      tx,
-      spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference, options.reason ?? 'spend'),
-    );
+    await takeFromWallet(tx, wallet, options, options.reason ?? 'spend');
     return { ok: true };
   });
 }
@@ -123,12 +116,21 @@ export async function chargeCreditsAllowingDebt(db: Db | Tx, options: SpendOptio
   await db.transaction(async (tx) => {
     const wallet = await lockOrCreateWallet(tx, options);
     if (await alreadyPaid(tx, wallet, options.reference)) return;
-    const fromAllowance = Math.min(wallet.allowanceBalance, options.amount);
-    const fromTopup = options.amount - fromAllowance;
-    const after = { allowance: wallet.allowanceBalance - fromAllowance, topup: wallet.topupBalance - fromTopup };
-    await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
-    await appendLedgerRows(tx, spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference, 'spend'));
+    await takeFromWallet(tx, wallet, options, 'spend');
   });
+}
+
+async function takeFromWallet(
+  tx: Tx,
+  wallet: CreditWallet,
+  options: Pick<SpendOptions, 'amount' | 'reference'>,
+  reason: 'spend' | 'hold',
+): Promise<void> {
+  const fromAllowance = Math.min(wallet.allowanceBalance, options.amount);
+  const fromTopup = options.amount - fromAllowance;
+  const after = { allowance: wallet.allowanceBalance - fromAllowance, topup: wallet.topupBalance - fromTopup };
+  await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
+  await appendLedgerRows(tx, spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference, reason));
 }
 
 async function alreadyPaid(tx: Tx, wallet: CreditWallet, reference: string): Promise<boolean> {
@@ -269,7 +271,7 @@ export async function closeSeatWallets(tx: Tx, scope: { orgId: string; userId: s
       };
       rows.push(ledgerRow(wallet, change, { reason: 'allowance_expiry' }));
     }
-    if (wallet.topupBalance > 0) {
+    if (wallet.topupBalance !== 0) {
       const reserve = await lockOrCreateWallet(tx, {
         orgId: scope.orgId,
         userId: null,

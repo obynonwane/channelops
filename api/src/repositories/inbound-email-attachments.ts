@@ -10,7 +10,17 @@ export async function recordInboundAttachment(
   inboundEmailId: string,
   values: NewInboundAttachment,
 ) {
-  await db.insert(inboundEmailAttachments).values({ ...values, orgId, inboundEmailId });
+  const inserted = await db
+    .insert(inboundEmailAttachments)
+    .values({ ...values, orgId, inboundEmailId })
+    .onConflictDoNothing()
+    .returning({ id: inboundEmailAttachments.id });
+  return inserted.length > 0;
+}
+
+export async function readRecordedAttachmentIds(db: Db, orgId: string, inboundEmailId: string): Promise<Set<string>> {
+  const rows = await readInboundAttachments(db, orgId, inboundEmailId);
+  return new Set(rows.flatMap((r) => (r.providerAttachmentId ? [r.providerAttachmentId] : [])));
 }
 
 export async function readInboundAttachments(db: Db, orgId: string, inboundEmailId: string) {
