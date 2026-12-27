@@ -23,6 +23,12 @@ const inet = customType<{ data: string }>({
 
 // ─── ORGANISATIONS ──────────────────────────────────────────────────────────
 
+/** Where each `{{field}}` in an announcement gets its value; see docs/work/DEV-170-merge-fields. */
+export type MergeFieldSources = Record<
+  string,
+  { source: 'receiver_field' | 'receiver_name' | 'message_value' | 'as_written'; value?: string }
+>;
+
 export const orgs = pgTable('orgs', {
   id: uuid('id').primaryKey().defaultRandom(),
   slug: text('slug').notNull().unique(),
@@ -329,6 +335,7 @@ export const announcements = pgTable(
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'),
     emailSubject: text('email_subject'),
+    mergeFields: jsonb('merge_fields').$type<MergeFieldSources>().notNull().default({}),
     emailDomainId: uuid('email_domain_id'),
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
