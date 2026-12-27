@@ -25,7 +25,7 @@ export async function tenantRoleReady(db: Db): Promise<boolean> {
 }
 
 /** This database's sessions with their state and how long the current query has run, or how long an open transaction has sat idle. Idle sessions report no running time. */
-export async function listDatabaseSessions(
+export async function readDatabaseSessions(
   db: Db,
 ): Promise<Array<{ state: string | null; runningSeconds: number | null }>> {
   const rows = await db.execute<{ state: string | null; running: string | null }>(sql`

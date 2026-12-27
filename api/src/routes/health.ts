@@ -5,7 +5,7 @@ import {
   pingDatabase,
   listAppliedMigrationVersions,
   tenantRoleReady,
-  listDatabaseSessions,
+  readDatabaseSessions,
 } from '../repositories/health.js';
 import { summarizeSessions } from '../lib/db-session-summary.js';
 import { createSessionLogger } from '../lib/db-session-log.js';
@@ -72,7 +72,7 @@ export const defaultReadinessDeps: ReadinessDeps = {
     const db = createDiagnosticDb();
     const stuck = setTimeout(() => void db.$client.end({ timeout: 0 }), DIAGNOSTIC_TIMEOUT_MS);
     try {
-      return summarizeSessions(await listDatabaseSessions(db), poolMax);
+      return summarizeSessions(await readDatabaseSessions(db), poolMax);
     } finally {
       clearTimeout(stuck);
       await db.$client.end({ timeout: 2 });
