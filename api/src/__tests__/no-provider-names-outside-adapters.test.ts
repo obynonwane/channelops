@@ -8,13 +8,7 @@ const src = resolve(here, '..');
 const workerSrc = resolve(here, '../../../worker/src');
 
 /** Files that still call or name Resend directly. Each later step of the provider work removes entries; none is added. */
-const NOT_YET_MOVED = [
-  'routes/branding.ts',
-  'routes/byok.ts',
-  'routes/connectors/email.ts',
-  'routes/email-domains.ts',
-  'routes/resend-webhook.ts',
-];
+const NOT_YET_MOVED = ['routes/byok.ts', 'routes/resend-webhook.ts'];
 
 const WORKER_NOT_YET_MOVED = [
   'processors/approval-escalation.ts',
