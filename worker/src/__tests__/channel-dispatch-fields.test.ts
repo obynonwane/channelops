@@ -162,4 +162,17 @@ describe('channel-dispatch fills receiver fields', () => {
     await processChannelDispatch(job);
     expect(sendEmail.mock.calls[0]![3]).not.toHaveProperty('subject');
   });
+
+  it('sends to an email connection that stores no token', async () => {
+    arrange(
+      { ...base, emailSubject: null },
+      {
+        channel: { platform: 'email', externalId: 'a@b.example' },
+        variant: { platform: 'email' },
+        connection: { id: 'pc-1', status: 'active', meta: { fromEmail: 'from@x.example', fromName: 'X' } },
+      },
+    );
+    await processChannelDispatch(job);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
 });
