@@ -193,6 +193,17 @@ describe('where replies come to', () => {
     expect(status.domains.every((d) => d['lastReplyAt'] === null)).toBe(true);
   });
 
+  it('lists sending domains in a stable order, by creation time and then by name', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    await db.insert(orgEmailDomains).values([
+      { orgId: other.orgId, domain: `zz-${run}.test`, createdAt },
+      { orgId: other.orgId, domain: `aa-${run}.test`, createdAt },
+    ]);
+    const status = await json<Status>(other.call('GET', '/api/inbound-email/status'));
+    const names = status.domains.map((d) => String(d['domain']));
+    expect(names.slice(0, 2)).toEqual([`aa-${run}.test`, `zz-${run}.test`]);
+  });
+
   it('leaves changing the domain to Org Owners and Org Admins, while a Space Admin may look', async () => {
     expect((await spaceAdmin.call('GET', '/api/inbound-email/status')).status).toBe(200);
     expect((await spaceAdmin.call('POST', `/api/inbound-email/domains/${domainId}/reply-domain`)).status).toBe(403);

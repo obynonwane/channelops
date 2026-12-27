@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -82,4 +82,4 @@ It ships as four pull requests, each safe on its own with replies still off unti
 - 2026-12-27 (PR 4): Resend's documentation shows receiving as `capabilities.receiving` on a domain at creation, a receiving MX value that is shown in its dashboard (not in the API examples), and no call to turn receiving on for an existing domain or to start a re-check. A customer's reply subdomain is therefore registered as its own provider domain (`replies.<domain>`) with receiving on, stored in `reply_provider_domain_id` (migration 0132), and checked with the same `verify` and `read` calls as a sending domain. The interface change is one option, `register(name, { receiving })`, instead of a separate DNS guide. Not verified against a real Resend account: whether the receiving MX appears in the returned `records`, and whether a subdomain can be registered with receiving on.
 - 2026-12-27 (PR 4): The staff list of refused replies is `GET /admin/inbound-rejections` (paged, newest first), served from the existing email provider admin route file; its page is in PR 5.
 - 2026-12-27 (PR 4 review): Setting up and checking a reply subdomain (`POST/GET /api/inbound-email/domains/:id/...`) is for Org Owners and Org Admins, not Space Admins as the spec's matrix says, because sending domains belong to the whole organisation and `/api/email-domains` already keeps their changes there. `GET /api/inbound-email/status` stays open to Space Admins. Replies on the customer's domain switch on only when every record the provider returns, a receiving MX included, is verified.
-
+- 2026-12-27 (PR 5): The Settings page is named "Email replies" in the screens (plain language) and is for Org Owners and Org Admins only, matching the narrowed routes from PR 4; it is not in the Space Admin page list, so a Space Admin is sent back to the settings home. A Space Admin still sees the reply view in a conversation. Walked in the browser with the fake provider; the file download link was not walked (no storage locally), it is covered by the api tests.

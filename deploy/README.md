@@ -175,6 +175,13 @@ For the demo domain `channelops.gatrevo.com`, the Host values are:
 
 Wait until `dig +short app.channelops.gatrevo.com` shows the IP. Certificates need this.
 
+**Email replies (optional).** Replies to announcement emails arrive on a subdomain that points at your email provider,
+not at this server. Pick one (for example `replies.channelops.gatrevo.com`), set it as `INBOUND_EMAIL_DOMAIN` on the api
+and the worker, add the receiving MX record the provider shows for it, and point the provider's webhook at
+`https://api.<your domain>/webhooks/email/<provider>`. Without `INBOUND_EMAIL_DOMAIN` replies stay off. With Ansible, put `INBOUND_EMAIL_DOMAIN` in `channelops_api_env` and `channelops_worker_env`, and `CLAMAV_HOST` in `channelops_api_env`, because the role passes on only the variables it lists. A customer who has
+verified a sending domain can use their own `replies.<their domain>` instead (Settings, Email replies). Files in a reply
+are kept only when `CLAMAV_HOST` points at a running ClamAV daemon and file storage is set up.
+
 ### Step 6: Set up the server (Ansible)
 
 ```bash
