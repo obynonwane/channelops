@@ -19,39 +19,57 @@ export function newReplyToken(): string {
 
 /**
  * The address a partner's reply goes to, for one email to one recipient. The same announcement to the same recipient on
- * the same channel always gets the same address, so a retried send keeps the conversation. Null when replies are off or
- * the address could not be made: the email is sent without a reply address then.
+ * the same channel gets the same address (a unique index settles two sends racing), so a retried send keeps the conversation.
+ * Null when replies are off, the channel is not set to see partner replies, or the address could not be made: the email is
+ * sent without a reply address then.
  */
 export async function replyAddressFor(
   db: Db,
-  input: { orgId: string; spaceId: string | null; announcementId: string; channelId: string; recipient: string },
+  input: {
+    orgId: string;
+    spaceId: string | null;
+    announcementId: string;
+    channelId: string;
+    recipient: string;
+    monitor: boolean;
+  },
 ): Promise<string | null> {
   const domain = replyDomain();
-  if (!domain) return null;
+  if (!domain || !input.monitor) return null;
   const recipient = input.recipient.trim().toLowerCase();
   try {
-    const existing = await db.query.emailThreads.findFirst({
-      where: and(
-        eq(emailThreads.orgId, input.orgId),
-        eq(emailThreads.announcementId, input.announcementId),
-        eq(emailThreads.channelId, input.channelId),
-        eq(emailThreads.recipientAddress, recipient),
-      ),
-    });
-    if (existing) return `${REPLY_LOCAL_PREFIX}${existing.token}@${existing.replyDomain}`;
-    const token = newReplyToken();
-    await db.insert(emailThreads).values({
-      orgId: input.orgId,
-      spaceId: input.spaceId,
-      token,
-      recipientAddress: recipient,
-      replyDomain: domain,
-      announcementId: input.announcementId,
-      channelId: input.channelId,
-    });
-    return `${REPLY_LOCAL_PREFIX}${token}@${domain}`;
+    const found = await findThread(db, input, recipient);
+    if (found) return addressOf(found);
+    await db
+      .insert(emailThreads)
+      .values({
+        orgId: input.orgId,
+        spaceId: input.spaceId,
+        token: newReplyToken(),
+        recipientAddress: recipient,
+        replyDomain: domain,
+        announcementId: input.announcementId,
+        channelId: input.channelId,
+      })
+      .onConflictDoNothing();
+    const made = await findThread(db, input, recipient);
+    return made ? addressOf(made) : null;
   } catch (err) {
     console.warn('[email] reply address not made:', err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+const addressOf = (thread: { token: string; replyDomain: string }): string =>
+  `${REPLY_LOCAL_PREFIX}${thread.token}@${thread.replyDomain}`;
+
+function findThread(db: Db, input: { orgId: string; announcementId: string; channelId: string }, recipient: string) {
+  return db.query.emailThreads.findFirst({
+    where: and(
+      eq(emailThreads.orgId, input.orgId),
+      eq(emailThreads.announcementId, input.announcementId),
+      eq(emailThreads.channelId, input.channelId),
+      eq(emailThreads.recipientAddress, recipient),
+    ),
+  });
 }

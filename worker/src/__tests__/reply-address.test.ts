@@ -11,15 +11,15 @@ const input = {
   announcementId: 'ann-1',
   channelId: 'ch-1',
   recipient: 'Ada@Example.com',
+  monitor: true,
 };
 
 function fakeDb(existing?: { token: string; replyDomain: string }) {
-  const values = vi.fn().mockResolvedValue(undefined);
-  const db = {
-    query: { emailThreads: { findFirst: vi.fn().mockResolvedValue(existing) } },
-    insert: vi.fn().mockReturnValue({ values }),
-  };
-  return { db: db as never, values, insert: db.insert };
+  const onConflictDoNothing = vi.fn().mockResolvedValue(undefined);
+  const values = vi.fn().mockReturnValue({ onConflictDoNothing });
+  const findFirst = vi.fn().mockResolvedValue(existing);
+  const db = { query: { emailThreads: { findFirst } }, insert: vi.fn().mockReturnValue({ values }) };
+  return { db: db as never, values, insert: db.insert, findFirst, onConflictDoNothing };
 }
 
 beforeEach(() => vi.stubEnv('INBOUND_EMAIL_DOMAIN', 'Inbound.Acme.test'));
@@ -41,7 +41,11 @@ describe('the address a partner replies to', () => {
   });
 
   it('stores a thread for the org, Space, recipient and channel, and returns the address', async () => {
-    const { db, values } = fakeDb();
+    const { db, values, findFirst } = fakeDb();
+    findFirst.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => ({
+      token: (values.mock.calls[0]![0] as { token: string }).token,
+      replyDomain: 'inbound.acme.test',
+    }));
     const address = await replyAddressFor(db, input);
     expect(address).toMatch(/^r\+[A-Za-z0-9_-]{22}@inbound\.acme\.test$/);
     const token = address!.slice(2, 24);
@@ -56,6 +60,20 @@ describe('the address a partner replies to', () => {
         channelId: 'ch-1',
       }),
     );
+  });
+
+  it('is off for a channel that is not set to see partner replies', async () => {
+    const { db, insert } = fakeDb();
+    expect(await replyAddressFor(db, { ...input, monitor: false })).toBeNull();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('uses the address of the send that won when two sends race', async () => {
+    const { db, findFirst } = fakeDb();
+    findFirst
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ token: 'wwwwwwwwwwwwwwwwwwwwww', replyDomain: 'inbound.acme.test' });
+    expect(await replyAddressFor(db, input)).toBe('r+wwwwwwwwwwwwwwwwwwwwww@inbound.acme.test');
   });
 
   it('gives a retried send the same address and stores nothing new', async () => {

@@ -11,6 +11,8 @@ const REPLY_MARKERS = [
   /^_{5,}\s*$/,
 ];
 
+const codePoint = (n: number): string => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');
+
 function stripTags(html: string): string {
   return html
     .replace(/<(style|script)[\s\S]*?<\/\1>/gi, '')
@@ -21,7 +23,8 @@ function stripTags(html: string): string {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => codePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, num: string) => codePoint(Number(num)))
     .replace(/&amp;/g, '&');
 }
 
@@ -37,11 +40,21 @@ function startsHeaderBlock(lines: string[], i: number): boolean {
   return lines.slice(i + 1, i + 5).some((l) => /^(sent|date|to|subject):/i.test(l.trim()));
 }
 
+/** An attribution that a mail client wrapped: `On …` and then `wrote:` on one of the next two lines. */
+function startsWrappedAttribution(lines: string[], i: number): boolean {
+  if (!/^on\s.{3,200}$/i.test(lines[i]!.trim())) return false;
+  return lines.slice(i + 1, i + 3).some((l) => /^.{0,200}wrote:\s*$/i.test(l.trim()));
+}
+
 /** What the partner wrote, and the earlier messages quoted under it. Nothing is discarded. */
 export function splitReply(text: string): { visible: string; quoted: string } {
   const lines = text.split('\n');
   let cut = lines.findIndex(
-    (line, i) => line.startsWith('>') || REPLY_MARKERS.some((m) => m.test(line.trim())) || startsHeaderBlock(lines, i),
+    (line, i) =>
+      line.startsWith('>') ||
+      REPLY_MARKERS.some((m) => m.test(line.trim())) ||
+      startsHeaderBlock(lines, i) ||
+      startsWrappedAttribution(lines, i),
   );
   if (cut === -1) cut = lines.length;
   const visible = lines.slice(0, cut).join('\n').trim();

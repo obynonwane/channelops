@@ -8,6 +8,10 @@ describe('splitReply', () => {
     ['a German attribution line', 'Yes.\n\nAm 27.12.2026 um 10:00 schrieb Acme <a@b.c>:\n> Hallo'],
     ['quoted lines', 'Yes.\n> Hello\n> there'],
     ['an original-message divider', 'Yes.\n\n-----Original Message-----\nFrom: Acme\nSent: Monday'],
+    [
+      'a wrapped attribution line',
+      'Yes.\n\nOn Mon, 27 Dec 2026 at 10:00, Acme Corporation Operations <ops@acme.example>\nwrote:\n> Hello',
+    ],
     ['an Outlook header block', 'Yes.\n\nFrom: Acme <a@b.c>\nSent: Monday\nTo: Ada\nSubject: Hello\n\nHello'],
   ])('keeps what was written apart from %s', (_name, text) => {
     const { visible, quoted } = splitReply(text);
@@ -43,6 +47,10 @@ describe('plainTextOf', () => {
     expect(text).toBe('Hi & bye\n\nNext');
     expect(text).not.toContain('<');
     expect(text).not.toContain('alert');
+  });
+
+  it('decodes numeric entities and ignores impossible ones', () => {
+    expect(plainTextOf({ text: null, html: '<p>It&#8217;s &#x27;ok&#x27; &#99999999999;</p>' })).toBe("It’s 'ok'");
   });
 
   it('stops at a size limit', () => {

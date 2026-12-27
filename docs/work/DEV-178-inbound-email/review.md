@@ -21,3 +21,20 @@ created: 2026-12-27
 | 6 | ADR 0037 and the spec did not match the built interface (`downloadAttachment`, no DNS guide yet, no `spamFailed`) | Nit | Fixed: both amended in this PR, before merge |
 | 7 | Module-level `text` and `addresses` helpers were shadowed by locals | Nit | Fixed: renamed `asString` and `asAddressList` |
 | 8 | A signed body of `null`, a string or an array made the webhook throw a TypeError (500) | Pre-existing | Fixed: answered as an invalid payload for both the events and the receiving webhook; tests added |
+
+## PR 742 (PR 2 of 4: reply address, webhook intake, reply parsing)
+
+`/code-review high 742`
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A retry after a half-finished attempt marked the reply received with no conversation | Important | Fixed: the retry finds the conversation the first attempt made; test added |
+| 2 | Replies skipped the "see partner replies" and connected checks other partner messages get, and spent AI credits | Important | Fixed: the worker makes a reply address only for such a channel, and a reply on any other channel is kept without a conversation; tests added |
+| 3 | A reply whose channel was deleted was kept as received with no conversation | Nit | Accepted: the reply is still stored in `inbound_emails`, and the settings and admin lists in PR 4 show it |
+| 4 | The same reply address twice in `To` was rejected; unlimited token lookups | Nit | Fixed: threads de-duplicated by id, at most 5 addresses looked up; test added |
+| 5 | A message that can never be fetched answers 502 for ever with no record | Nit | Later: #743 |
+| 6 | Wrapped attribution lines and numeric entities were not handled | Nit | Fixed: tests added |
+| 7 | Two racing sends could make two threads for one recipient | Nit | Fixed: unique index (migration 0129) and an insert that yields to the winner; tests added |
+| 8 | `INBOUND_EMAIL_DOMAIN` missing from `deploy/backend.env.example` | Nit | Fixed |
+| 9 | The shared send fixture was reformatted | Nit | Fixed: original formatting restored, one case added |
+| 10 | The test cleanup deleted every `fake` rejection | Nit | Fixed: deletes only its own message ids |

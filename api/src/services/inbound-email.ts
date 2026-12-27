@@ -7,7 +7,8 @@ import {
 import { isAutomatic, plainTextOf, splitReply } from './inbound-email/reply-text.js';
 import { tokensIn } from './inbound-email/reply-address.js';
 import { storeAndSort } from './monitoring.js';
-import { getChannel } from '../repositories/channels.js';
+import { getChannel, isChannelDisconnected } from '../repositories/channels.js';
+import { findMonitoredMessageByExternalId } from '../repositories/monitored-messages.js';
 import { findThreadByTokenAcrossOrgs } from '../repositories/email-threads.js';
 import {
   claimInboundEmail,
@@ -19,16 +20,18 @@ import type { Db } from '../db/index.js';
 
 export type InboundOutcome = 'stored' | 'duplicate' | 'rejected';
 
+const MAX_REPLY_ADDRESSES = 5;
+
 type Thread = NonNullable<Awaited<ReturnType<typeof findThreadByTokenAcrossOrgs>>>;
 
 /** The one thread the recipients name, or null when none does or more than one does. */
 async function soleThread(db: Db, recipients: string[]): Promise<Thread | null> {
-  const found: Thread[] = [];
-  for (const { token, domain } of tokensIn(recipients)) {
+  const found = new Map<string, Thread>();
+  for (const { token, domain } of tokensIn(recipients).slice(0, MAX_REPLY_ADDRESSES)) {
     const thread = await findThreadByTokenAcrossOrgs(db, token);
-    if (thread && thread.replyDomain.toLowerCase() === domain) found.push(thread);
+    if (thread && thread.replyDomain.toLowerCase() === domain) found.set(thread.id, thread);
   }
-  return found.length === 1 ? found[0]! : null;
+  return found.size === 1 ? [...found.values()][0]! : null;
 }
 
 /**
@@ -85,16 +88,31 @@ async function storeReply(
   });
   if (!claimed) return false;
 
-  const channel = thread.channelId ? await getChannel(db, thread.orgId, thread.channelId) : null;
-  const conversation = channel
-    ? await storeAndSort(db, channel, {
-        externalMsgId: notice.providerMessageId,
-        senderId: from,
-        senderName: from,
-        body: visible,
-        automatic,
-      })
-    : null;
-  await finishInboundEmail(db, thread.orgId, claimed.row.id, conversation?.id ?? null);
+  const conversationId = await conversationFor(db, thread, {
+    externalMsgId: notice.providerMessageId,
+    senderId: from,
+    senderName: from,
+    body: visible,
+    automatic,
+  });
+  await finishInboundEmail(db, thread.orgId, claimed.row.id, conversationId);
   return true;
+}
+
+/**
+ * The conversation a reply is shown in, only for a channel that is set to see partner replies and is connected: a reply on
+ * any other channel is kept as an inbound email and costs nothing. A retry after a half-finished attempt finds the
+ * conversation the first attempt made.
+ */
+async function conversationFor(
+  db: Db,
+  thread: Thread,
+  message: Parameters<typeof storeAndSort>[2],
+): Promise<string | null> {
+  const channel = thread.channelId ? await getChannel(db, thread.orgId, thread.channelId) : null;
+  if (!channel || !channel.monitor || (await isChannelDisconnected(db, channel.id))) return null;
+  const stored = await storeAndSort(db, channel, message);
+  if (stored.id) return stored.id;
+  if (stored.skipped !== 'duplicate' || !message.externalMsgId) return null;
+  return (await findMonitoredMessageByExternalId(db, thread.orgId, channel.id, message.externalMsgId))?.id ?? null;
 }

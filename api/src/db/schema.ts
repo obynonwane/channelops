@@ -2511,6 +2511,9 @@ export const emailThreads = pgTable(
   },
   (t) => [
     index('email_threads_org_recipient_idx').on(t.orgId, t.recipientAddress),
+    uniqueIndex('email_threads_send_uniq')
+      .on(t.orgId, t.announcementId, t.channelId, t.recipientAddress)
+      .where(sql`${t.announcementId} is not null and ${t.channelId} is not null`),
     index('email_threads_space_idx')
       .on(t.spaceId)
       .where(sql`${t.spaceId} is not null`),

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
@@ -37,6 +37,7 @@ async function seed(label: string, token: string): Promise<Seed> {
       platform: 'email',
       externalId: recipient,
       name: 'Ada',
+      monitor: true,
     })
     .returning();
   const [thread] = await db
@@ -56,6 +57,7 @@ async function seed(label: string, token: string): Promise<Seed> {
 let a: Seed;
 let b: Seed;
 let counter = 0;
+const rejectedIds: string[] = [];
 
 beforeAll(async () => {
   a = await seed('in-a', `aaaaaaaaaaaaaaaaaaaa${run.slice(0, 2)}`.slice(0, 22));
@@ -67,7 +69,7 @@ afterAll(async () => {
     await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, s.org.orgId));
     await removeTestOrg(s.org);
   }
-  await db.delete(inboundEmailRejections).where(eq(inboundEmailRejections.provider, 'fake'));
+  await db.delete(inboundEmailRejections).where(inArray(inboundEmailRejections.providerMessageId, rejectedIds));
 });
 
 function message(overrides: Partial<InboundMessage> & { to: string[] }): InboundMessage {
@@ -88,6 +90,7 @@ function message(overrides: Partial<InboundMessage> & { to: string[] }): Inbound
 }
 
 async function deliver(m: InboundMessage): Promise<Response> {
+  rejectedIds.push(m.providerMessageId);
   const hook = fake.receive(m);
   return app.fetch(
     new Request('http://localhost/webhooks/email/fake', { method: 'POST', headers: hook.headers, body: hook.rawBody }),
@@ -170,6 +173,46 @@ describe('a reply to an email we sent', () => {
       where: eq(monitoredMessages.id, row!.monitoredMessageId!),
     });
     expect(conversation?.status).toBe('ignored');
+  });
+});
+
+describe('a reply that is not shown as a conversation, or is shown twice', () => {
+  it('is kept as an inbound email only, with no conversation, when the channel is not set to see partner replies', async () => {
+    const c = await seed('in-c', 'cccccccccccccccccccccc');
+    await db.update(channels).set({ monitor: false }).where(eq(channels.id, c.channelId));
+    const m = message({ to: [addressOf(c)] });
+    await deliver(m);
+    const row = await stored(m.providerMessageId);
+    expect(row).toMatchObject({ status: 'received', monitoredMessageId: null });
+    expect(await db.query.monitoredMessages.findMany({ where: eq(monitoredMessages.orgId, c.org.orgId) })).toEqual([]);
+    await removeTestOrg(c.org);
+  });
+
+  it('finds the conversation an earlier half-finished attempt made, instead of losing it', async () => {
+    const m = message({ to: [addressOf(a)], text: 'Retry me.' });
+    const [claimedConversation] = await db
+      .insert(monitoredMessages)
+      .values({ orgId: a.org.orgId, channelId: a.channelId, externalMsgId: m.providerMessageId, body: 'Retry me.' })
+      .returning();
+    await db.insert(inboundEmails).values({
+      orgId: a.org.orgId,
+      threadId: a.threadId,
+      provider: 'fake',
+      providerMessageId: m.providerMessageId,
+      fromAddress: a.recipient,
+      fromMatchesRecipient: true,
+      automatic: false,
+      status: 'failed',
+    });
+    await deliver(m);
+    const row = await stored(m.providerMessageId);
+    expect(row).toMatchObject({ status: 'received', monitoredMessageId: claimedConversation!.id });
+  });
+
+  it('is still attributed when the same reply address is listed twice', async () => {
+    const m = message({ to: [addressOf(a), addressOf(a).toUpperCase().replace('R+', 'r+')] });
+    await deliver(m);
+    expect((await stored(m.providerMessageId))?.threadId).toBe(a.threadId);
   });
 });
 
