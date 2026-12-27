@@ -2547,6 +2547,7 @@ export const inboundEmails = pgTable(
     bodyText: text('body_text').notNull().default(''),
     quotedText: text('quoted_text').notNull().default(''),
     status: text('status').notNull().default('received'),
+    monitoredMessageId: uuid('monitored_message_id').references(() => monitoredMessages.id, { onDelete: 'set null' }),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -7,6 +7,7 @@ export type OutgoingEmail = {
   subject: string;
   html?: string;
   text?: string;
+  replyTo?: string;
   headers?: Record<string, string>;
   attachments?: { filename: string; content: string; contentType?: string }[];
 };

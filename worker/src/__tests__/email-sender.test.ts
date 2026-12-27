@@ -39,6 +39,17 @@ describe('Email sender', () => {
     expect(result.messageId).toBe('resend-msg-id');
   });
 
+  it('sends the reply address when one was made, and none otherwise', async () => {
+    const ctx = { orgFromName: null, orgId: 'org-1', branding: BASE_BRANDING };
+    await sendEmailMessage('noreply@example.com', 'Acme', 'partner@external.com', BASE_PAYLOAD, {
+      ...ctx,
+      replyTo: 'r+tok@inbound.acme.test',
+    });
+    await sendEmailMessage('noreply@example.com', 'Acme', 'partner@external.com', BASE_PAYLOAD, ctx);
+    expect(mockSendEmail.mock.calls[0]![0]).toMatchObject({ replyTo: 'r+tok@inbound.acme.test' });
+    expect(mockSendEmail.mock.calls[1]![0]).not.toHaveProperty('replyTo');
+  });
+
   it('uses subject from payload.subject when provided', async () => {
     await sendEmailMessage(
       'noreply@example.com',

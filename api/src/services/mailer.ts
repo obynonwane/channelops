@@ -19,6 +19,8 @@ export interface EmailPayload {
   plain?: boolean;
   from?: string;
   fromName?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
 }
 
 export interface SendOptions {
@@ -63,6 +65,8 @@ export async function sendEmail(payload: EmailPayload, options: SendOptions = {}
     subject: resolved.subject,
     ...(resolved.html && { html: resolved.html }),
     ...(resolved.text && { text: resolved.text }),
+    ...(resolved.replyTo && { replyTo: resolved.replyTo }),
+    ...(resolved.headers && { headers: resolved.headers }),
   });
   return messageId;
 }

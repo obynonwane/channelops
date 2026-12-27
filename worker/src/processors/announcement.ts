@@ -55,6 +55,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { replyAddressFor } from '../lib/reply-address.js';
 import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
 import { sendViberMessage } from '../senders/viber.js';
@@ -419,6 +420,13 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           { fromEmail: connFromEmail, fromName: connFromName },
         );
 
+        const replyTo = await replyAddressFor(db, {
+          orgId: announcement.orgId,
+          spaceId: announcement.spaceId,
+          announcementId,
+          channelId: channel.id,
+          recipient: channel.externalId,
+        });
         ({ messageId, note } = await sendEmailMessage(
           fromEmail,
           fromName,
@@ -427,7 +435,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             ...payload,
             ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
           },
-          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider },
+          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider, replyTo },
         ));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));

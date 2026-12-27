@@ -101,26 +101,51 @@ export async function ingestMessage(
 
   if (await isChannelDisconnected(db, channel.id)) return { stored: false, skipped: 'disconnected' };
 
-  const base = {
-    orgId: opts.orgId,
+  return storeAndSort(db, channel, opts);
+}
+
+type StoredMessage = {
+  externalMsgId?: string | undefined;
+  senderId?: string | undefined;
+  senderName?: string | undefined;
+  body: string;
+  /** An automatic message is stored as handled, with no model call. */
+  automatic?: boolean;
+};
+
+function newMessage(channel: { id: string; orgId: string }, opts: StoredMessage) {
+  return {
+    orgId: channel.orgId,
     channelId: channel.id,
     ...(opts.externalMsgId && { externalMsgId: opts.externalMsgId }),
     ...(opts.senderId && { senderId: opts.senderId }),
     ...(opts.senderName && { senderName: opts.senderName }),
     body: opts.body,
   };
+}
+
+/** Claims the message, sorts it (unless it is automatic) and stores the result. */
+export async function storeAndSort(
+  db: Db,
+  channel: { id: string; orgId: string; noiseThreshold: string | null },
+  opts: StoredMessage,
+): Promise<{ stored: boolean; id?: string; skipped?: 'noise' | 'duplicate' }> {
+  const orgId = channel.orgId;
   // The message is claimed before it is sorted, so a second delivery of it stops here and does not spend credits.
-  const claimed = await claimMonitoredMessage(db, base);
+  const claimed = await claimMonitoredMessage(db, newMessage(channel, opts));
   if (!claimed) return { stored: false, skipped: 'duplicate' };
 
-  const { classification, confidence, priority, unpaid } = await classify(db, opts.orgId, opts.body);
+  const sorted: Classified = opts.automatic
+    ? { classification: 'noise', confidence: 100, priority: 'low', unpaid: false }
+    : await classify(db, orgId, opts.body);
+  const { classification, confidence, priority, unpaid } = sorted;
 
   if (!unpaid && classification === 'noise' && channel.noiseThreshold === 'strict') {
-    await dropMonitoredMessage(db, opts.orgId, claimed.id);
+    await dropMonitoredMessage(db, orgId, claimed.id);
     return { stored: false, skipped: 'noise' };
   }
 
   const status = classification === 'noise' && !unpaid ? 'ignored' : 'pending';
-  await finishMonitoredMessage(db, opts.orgId, claimed.id, { classification, confidence, priority, status });
+  await finishMonitoredMessage(db, orgId, claimed.id, { classification, confidence, priority, status });
   return { stored: true, id: claimed.id };
 }

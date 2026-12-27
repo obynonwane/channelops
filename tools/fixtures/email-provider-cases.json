@@ -27,8 +27,16 @@
         "from": "news@acme.example",
         "subject": "Report",
         "html": "<p>Hi</p>",
-        "headers": { "List-Unsubscribe": "<https://app.example/u/1>" },
-        "attachments": [{ "filename": "r.pdf", "content": "QUJD", "contentType": "application/pdf" }]
+        "headers": {
+          "List-Unsubscribe": "<https://app.example/u/1>"
+        },
+        "attachments": [
+          {
+            "filename": "r.pdf",
+            "content": "QUJD",
+            "contentType": "application/pdf"
+          }
+        ]
       },
       "resend": {
         "url": "https://api.resend.com/emails",
@@ -38,8 +46,43 @@
           "to": ["a@example.com", "b@example.com"],
           "subject": "Report",
           "html": "<p>Hi</p>",
-          "headers": { "List-Unsubscribe": "<https://app.example/u/1>" },
-          "attachments": [{ "filename": "r.pdf", "content": "QUJD", "content_type": "application/pdf" }]
+          "headers": {
+            "List-Unsubscribe": "<https://app.example/u/1>"
+          },
+          "attachments": [
+            {
+              "filename": "r.pdf",
+              "content": "QUJD",
+              "content_type": "application/pdf"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a reply address and a message id",
+      "message": {
+        "to": "ada@example.com",
+        "from": "news@acme.example",
+        "subject": "Hello",
+        "text": "Hi",
+        "replyTo": "r+tok@inbound.acme.example",
+        "headers": {
+          "In-Reply-To": "<m1@acme.example>"
+        }
+      },
+      "resend": {
+        "url": "https://api.resend.com/emails",
+        "method": "POST",
+        "body": {
+          "from": "news@acme.example",
+          "to": ["ada@example.com"],
+          "subject": "Hello",
+          "text": "Hi",
+          "reply_to": "r+tok@inbound.acme.example",
+          "headers": {
+            "In-Reply-To": "<m1@acme.example>"
+          }
         }
       }
     }

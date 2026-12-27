@@ -23,7 +23,9 @@ export const mailtrapProvider: EmailProvider = {
         subject: message.subject,
         ...(message.html && { html: message.html }),
         ...(message.text && { text: message.text }),
-        ...(message.headers && { headers: message.headers }),
+        ...((message.headers || message.replyTo) && {
+          headers: { ...message.headers, ...(message.replyTo && { 'Reply-To': message.replyTo }) },
+        }),
         ...attachmentsFor(message, (a) => ({
           filename: a.filename,
           content: a.content,

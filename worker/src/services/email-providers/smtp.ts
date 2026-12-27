@@ -45,6 +45,7 @@ async function sendViaSmtp(message: OutgoingEmail): Promise<string> {
     subject: message.subject,
     ...(message.html && { html: message.html }),
     ...(message.text && { text: message.text }),
+    ...(message.replyTo && { replyTo: message.replyTo }),
     ...(message.headers && { headers: message.headers }),
     ...attachmentsFor(message, (a) => ({
       filename: a.filename,
