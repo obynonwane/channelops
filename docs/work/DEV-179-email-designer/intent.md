@@ -4,7 +4,7 @@ status: accepted
 author: Obinna Johnson
 created: 2026-12-28
 branch: feat/dev-179-email-designer
-adr: none
+adr: ../../adr/0038-an-email-design-is-data-rendered-once-by-us.md
 implements: [0036]
 external_refs: ['#749', 'DEV-179']
 ---
