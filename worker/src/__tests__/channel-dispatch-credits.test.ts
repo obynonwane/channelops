@@ -48,6 +48,7 @@ vi.mock('../db/index.js', () => {
     'partnerFieldDefinitions',
     'partnerCustomFields',
     'creditRates',
+    'orgEmailDomains',
   ];
   return {
     createDb: vi.fn(() => {

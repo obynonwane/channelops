@@ -34,6 +34,8 @@ vi.mock('../db/index.js', () => ({
         platformConnections: { findFirst: mockFindFirst },
         partners: { findFirst: mockFindFirst },
         linkClicks: { findFirst: linkFind },
+        spaces: { findFirst: vi.fn().mockResolvedValue(null) },
+        orgEmailDomains: { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
       },
       update: mockUpdate,
       insert: mockInsert,
@@ -63,6 +65,7 @@ vi.mock('../db/index.js', () => ({
   partnerFieldDefinitions: {},
   partnerCustomFields: {},
   linkClicks: {},
+  orgEmailDomains: {},
 }));
 
 import { processChannelDispatch } from '../processors/channel-dispatch.js';
