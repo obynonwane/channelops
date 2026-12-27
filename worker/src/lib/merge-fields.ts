@@ -13,7 +13,7 @@ export interface FillContext {
 }
 
 const MAX_VALUE_LENGTH = 1000;
-const FIELD = /\{\{\s*([A-Za-z][A-Za-z0-9_]{0,49})\s*(?:\|([^}\n]{0,200}))?\}\}/g;
+const FIELD = /\{\{\s*([A-Za-z0-9_]{1,50})\s*(?:\|([^}\n]{0,200}))?\}\}/g;
 export const LEGACY_NAMES = new Set(['partner_name', 'org_name', 'sender_name', 'space_name', 'deadline']);
 const ESCAPED_PLATFORMS = new Set(['slack', 'telegram']);
 
@@ -31,13 +31,13 @@ function entities(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** One line, at most 1000 characters, and escaped for the platforms that read markup in the text (the renderers' own escaping). */
-function clean(value: string, platform: string): string {
+/** One line, at most 1000 characters, and escaped for the platforms that read markup in the text. A fallback is written in the message, which the renderer has already escaped. */
+function clean(value: string, platform: string, escape: boolean): string {
   const oneLine = value
     .replace(/\s*[\r\n]+\s*/g, ' ')
     .trim()
     .slice(0, MAX_VALUE_LENGTH);
-  return ESCAPED_PLATFORMS.has(platform) ? entities(oneLine) : oneLine;
+  return escape && ESCAPED_PLATFORMS.has(platform) ? entities(oneLine) : oneLine;
 }
 
 function chosenValue(chosen: FieldSource, name: string, receiver: FillContext['receiver']): string | null | undefined {
@@ -63,13 +63,13 @@ function valueFor(name: string, ctx: FillContext): string | null | undefined {
 /**
  * Fills each `{{name}}` or `{{name|fallback}}` for one receiver. A name with no source, no legacy meaning and no saved field of
  * that name, or marked "as written", is left exactly as typed. Everything else is replaced, never left as braces.
- * tools/fixtures/merge-field-cases.json holds the cases; the api and web copies run the same ones.
+ * tools/fixtures/merge-field-cases.json holds the cases; the api and worker copies run the same ones.
  */
 export function fillFields(text: string, ctx: FillContext): string {
   return text.replace(FIELD, (whole, rawName: string, fallback: string | undefined) => {
     const value = valueFor(rawName.toLowerCase(), ctx);
     if (value === undefined) return whole;
-    const text = value && value.trim() !== '' ? value : (fallback ?? '');
-    return clean(text, ctx.platform);
+    const given = value !== null && value.trim() !== '';
+    return clean(given ? value : (fallback ?? ''), ctx.platform, given);
   });
 }

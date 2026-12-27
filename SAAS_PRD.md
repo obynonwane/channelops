@@ -10217,7 +10217,7 @@ body or the email subject.
 ### 28.1 Writing a field
 
 A field is written `{{name}}`, or `{{name|fallback}}` to say what to use when a
-receiver has no value. A name starts with a letter and holds letters, digits and
+receiver has no value. A name holds letters, digits and
 underscores (up to 50). Case is ignored and spaces inside the braces are allowed. A
 fallback is up to 200 characters and cannot contain `}`.
 

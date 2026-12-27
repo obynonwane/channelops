@@ -479,8 +479,8 @@
     "expected": "Hi A & B <b>"
   },
   {
-    "name": "the fallback is escaped like a value",
-    "text": "{{plan|a & b}}",
+    "name": "a fallback arrives already escaped from the renderer and is not escaped again",
+    "text": "{{plan|a &amp; b}}",
     "platform": "slack",
     "sources": {
       "plan": {
@@ -518,5 +518,24 @@
     "legacy": {},
     "spaceFields": [],
     "expected": "Tier  date soon"
+  },
+  {
+    "name": "a name may start with a digit",
+    "text": "Goal: {{2024_goal}}",
+    "platform": "email",
+    "sources": {
+      "2024_goal": {
+        "source": "receiver_field"
+      }
+    },
+    "receiver": {
+      "name": "Ada Lovelace",
+      "fields": {
+        "2024_goal": "ship"
+      }
+    },
+    "legacy": {},
+    "spaceFields": [],
+    "expected": "Goal: ship"
   }
 ]

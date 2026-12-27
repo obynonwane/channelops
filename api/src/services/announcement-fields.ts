@@ -27,7 +27,8 @@ function inferredSource(name: string, sources: FieldSources, saved: ReadonlySet<
 
 /**
  * The fields a draft's message uses, where each gets its value, and for the receivers it would go to now: how many have no value
- * (and who, up to five) and what a few of them would see. Uses the same rule as the send, so the two cannot disagree.
+ * (and who, up to five) and what a few of them would see. Uses the same fill rule as the send. Built-in names are filled only when
+ * sending, so they show no sample value; samples are plain text, without a platform's escaping.
  */
 export async function describeFields(db: Db, orgId: string, announcement: Announcement) {
   const used = findFields([announcement.title, announcement.source, announcement.emailSubject ?? ''].join('\n'));
@@ -66,7 +67,11 @@ export async function describeFields(db: Db, orgId: string, announcement: Announ
   });
   const samples = receivers.slice(0, SAMPLES).map((r) => ({
     label: r.label,
-    values: Object.fromEntries(used.map(({ name }) => [name, valueOf(name, r.ctx) || null])),
+    values: Object.fromEntries(
+      used
+        .filter(({ name }) => inferredSource(name, sources, saved) !== 'built_in')
+        .map(({ name }) => [name, valueOf(name, r.ctx) || null]),
+    ),
   }));
   return { total: receivers.length, fields, samples };
 }

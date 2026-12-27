@@ -17,7 +17,7 @@ before sending which receivers lack a value. A CSV import can fill any saved fie
 ## Requirements
 
 **Writing a field**
-1. A field is written `{{name}}` or `{{name|fallback}}`. `name` is letters, digits and underscores, starting with a letter, up to
+1. A field is written `{{name}}` or `{{name|fallback}}`. `name` is letters, digits and underscores, up to
    50 characters, and is matched without regard to case (`{{Name}}` and `{{name}}` are the same field). Spaces just inside the
    braces are allowed (`{{ name }}`). A fallback is any text without `}`, up to 200 characters.
 2. A message with no `{{...}}` is sent exactly as written. Nothing else about such a message changes.

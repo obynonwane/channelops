@@ -318,7 +318,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId, channel.id);
     const payload = {
       ...rawPayload,
-      title: fill(rawPayload.title, channel),
+      title: fill(rawPayload.title ?? '', channel),
       text: withConfirmLine(channel.platform, fill(trackedText, channel), ackToken),
       ...(rawPayload.subject != null && { subject: fill(rawPayload.subject, channel) }),
     };

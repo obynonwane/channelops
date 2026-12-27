@@ -14,13 +14,19 @@ describe('mergeFieldsSchema', () => {
   });
 
   it.each([
-    ['a name that starts with a digit', { '1a': { source: 'receiver_name' } }],
+    ['a name that starts with a dash', { '-a': { source: 'receiver_name' } }],
     ['a name with a space', { 'a b': { source: 'receiver_name' } }],
     ['a name longer than 50 characters', { [`a${'b'.repeat(50)}`]: { source: 'receiver_name' } }],
     ['an unknown source', { a: { source: 'nope' } }],
     ['a value over 1000 characters', { a: { source: 'message_value', value: 'x'.repeat(1001) } }],
   ])('refuses %s', (_label, input) => {
     expect(mergeFieldsSchema.safeParse(input).success).toBe(false);
+  });
+
+  it('refuses two names that differ only by case', () => {
+    expect(
+      mergeFieldsSchema.safeParse({ Name: { source: 'receiver_name' }, name: { source: 'as_written' } }).success,
+    ).toBe(false);
   });
 
   it('refuses more than 50 fields', () => {

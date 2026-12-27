@@ -255,6 +255,10 @@ roleMatrix({
       await m.owner.call('POST', `/api/announcements/${id}/versions`, {}, fresh());
       return { method: 'POST', path: `/api/announcements/${id}/versions/1/restore` };
     });
+    m.add('GET /announcements/:id/fields', 'viewer', true, async () => ({
+      method: 'GET',
+      path: `/api/announcements/${await draftId()}/fields`,
+    }));
     m.add('GET /announcements/:id/versions', 'viewer', true, async () => ({
       method: 'GET',
       path: `/api/announcements/${await draftId()}/versions`,
