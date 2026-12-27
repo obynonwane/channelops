@@ -3,7 +3,7 @@ import { poolOptions } from '../db/pool-options.js';
 
 describe('poolOptions', () => {
   it('closes idle connections and bounds the wait for a new one by default', () => {
-    expect(poolOptions({})).toEqual({ prepare: false, idle_timeout: 20, connect_timeout: 10, max_lifetime: 1800 });
+    expect(poolOptions({})).toEqual({ prepare: false, idle_timeout: 20, connect_timeout: 10 });
   });
 
   it('reads the timeouts from the environment', () => {
@@ -20,10 +20,11 @@ describe('poolOptions', () => {
     });
   });
 
-  it('retires a connection after a maximum age, changeable by environment', () => {
+  it('leaves the connection maximum age to the library unless set, and then retires at that age', () => {
+    expect(poolOptions({})).not.toHaveProperty('max_lifetime');
     expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: '600' })).toMatchObject({ max_lifetime: 600 });
-    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: 'never' })).toMatchObject({ max_lifetime: 1800 });
-    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: '-5' })).toMatchObject({ max_lifetime: 1800 });
+    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: 'never' })).not.toHaveProperty('max_lifetime');
+    expect(poolOptions({ DB_MAX_LIFETIME_SECONDS: '-5' })).not.toHaveProperty('max_lifetime');
   });
 
   it('caps the pool size when asked', () => {
