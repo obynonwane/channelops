@@ -64,10 +64,11 @@ describe('Resend adapter events', () => {
       type: 'email.bounced',
       data: { to: ['a@x.example', 'b@x.example'], bounce: { type: 'Permanent' } },
     });
-    const signature = createHmac('sha256', 'secret').update(`id1.1700000000.${rawBody}`).digest('base64');
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', 'secret').update(`id1.${timestamp}.${rawBody}`).digest('base64');
     const events = createResendProvider().events!.parse({
       rawBody,
-      headers: { 'svix-id': 'id1', 'svix-timestamp': '1700000000', 'svix-signature': `v1,${signature}` },
+      headers: { 'svix-id': 'id1', 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` },
     });
     expect(events.map((e) => e.type === 'bounced' && e.address)).toEqual(['a@x.example', 'b@x.example']);
   });

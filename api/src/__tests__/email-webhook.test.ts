@@ -32,7 +32,8 @@ const REAL_SECRET = `whsec_${SECRET_BYTES.toString('base64')}`;
 
 const bounce = (to: string[] = ['partner@example.com']) =>
   JSON.stringify({ type: 'email.bounced', data: { to, bounce: { type: 'Permanent', code: '550' } } });
-const complaint = (to: string[] = ['partner@example.com']) => JSON.stringify({ type: 'email.complained', data: { to } });
+const complaint = (to: string[] = ['partner@example.com']) =>
+  JSON.stringify({ type: 'email.complained', data: { to } });
 
 const now = () => String(Math.floor(Date.now() / 1000));
 const signWith = (key: string | Buffer, id: string, ts: string, body: string) =>

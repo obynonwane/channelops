@@ -30,7 +30,7 @@ function resendBody(events: EmailEvent[]): string {
 }
 
 function svixHeaders(rawBody: string, id: string, secret: string): Record<string, string> {
-  const timestamp = '1700000000';
+  const timestamp = String(Math.floor(Date.now() / 1000));
   const signature = createHmac('sha256', secret).update(`${id}.${timestamp}.${rawBody}`).digest('base64');
   return { 'svix-id': id, 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` };
 }

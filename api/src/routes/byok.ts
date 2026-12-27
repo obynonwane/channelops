@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { deleteByokCredential, listByokCredentials, upsertByokCredential } from '../repositories/byok.js';
 import { getDb } from '../database.js';
 import { encryptSecret, makeKeyHint } from '../lib/encrypt.js';
+import { getEmailProvider } from '../services/email-providers/registry.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -22,7 +23,7 @@ async function verifyProviderKey(provider: string, key: string): Promise<boolean
   if (provider === 'anthropic') {
     return probe('https://api.anthropic.com/v1/models', { 'x-api-key': key, 'anthropic-version': '2023-06-01' });
   }
-  if (provider === 'resend') return probe('https://api.resend.com/domains', { Authorization: `Bearer ${key}` });
+  if (provider === 'resend') return (await getEmailProvider('resend').checkKey?.(key)) ?? false;
   if (provider === 'twilio') {
     const [sid, token] = key.split(':');
     if (!sid || !token) return false;

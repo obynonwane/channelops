@@ -490,7 +490,7 @@ export const blockList = pgTable(
       .references(() => orgs.id),
     identifier: text('identifier').notNull(), // email, phone, Telegram @username, etc.
     platform: text('platform'), // null = block on all platforms
-    reason: text('reason'), // 'unsubscribe' | 'bounce' | 'manual' | 'stop'
+    reason: text('reason'), // 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.orgId, t.identifier, t.platform)],

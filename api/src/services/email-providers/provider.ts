@@ -56,6 +56,8 @@ export interface EmailProvider {
     verify(providerDomainId: string): Promise<void>;
     remove(providerDomainId: string): Promise<void>;
   };
+  /** Whether a customer's own key is accepted by the provider. */
+  readonly checkKey?: (apiKey: string) => Promise<boolean>;
   readonly dnsGuide?: {
     records(domain: string): DnsGuideRecord[];
     check(domain: string): Promise<DnsCheck[]>;
