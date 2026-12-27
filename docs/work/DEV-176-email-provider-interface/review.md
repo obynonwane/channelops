@@ -22,3 +22,14 @@ created: 2026-12-27
 | 7 | New domains before PR 2 get no `provider_domain_id` | Nit | Accepted: nothing reads it until PR 2, which writes both columns; the unit ships in one release (stated in the PR) |
 | 8 | The boundary test scanned only `api/src` | Nit | Fixed: it scans the worker too, with its own list shrinking in PR 4 |
 | 9 | Docs disagreed: `adr: none`, "Proposed", the CLAUDE.md email row | Nit | Fixed: all three corrected in this PR |
+
+## PR 2 (#736): domain routes through the provider
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Branding single-domain flow registered with the forced provider but later reads assumed Resend | Fixed: the branding flow always registers with the first provider (`SINGLE_DOMAIN_PROVIDER`) |
+| 2 | No tests for `heldBy`, `columnsFor`, `providerNameForNewDomains` | Fixed: `email-domains-service.test.ts`. The Resend DNS lookups and connector routes keep their existing tests (`email-connector.test.ts`), which pass unchanged |
+| 3 | A 403 from the provider now shows its own wording | Accepted: the pass-through was decided in PR 1 (a 403 is not always a key problem) |
+| 4 | `dnsGuide()` throws for a provider without a guide | Fixed: falls back to the first provider's guide |
+| 5 | Registry comment said "active provider" but the default is fixed | Fixed: comment says what it does; the platform setting arrives in PR 4 |
+| 6 | Branding removed the old domain before registering the new one (already so before this PR) | Fixed: register first, remove the old after the save |

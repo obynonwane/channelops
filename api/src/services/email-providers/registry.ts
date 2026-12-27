@@ -40,3 +40,19 @@ export function providerNameFor(env: NodeJS.ProcessEnv, activeProvider = 'resend
   if (!smtpHost && (env['NODE_ENV'] === 'test' || env['MAILTRAP_API_TOKEN'])) return 'mailtrap';
   return 'smtp';
 }
+
+/**
+ * The provider a new sending domain is registered with. EMAIL_PROVIDER forces one that manages domains (the in-memory one, in
+ * development); otherwise the first provider, until the platform setting for the active provider is read here.
+ */
+export function providerNameForNewDomains(env: NodeJS.ProcessEnv, activeProvider = 'resend'): string {
+  const explicit = env['EMAIL_PROVIDER'];
+  if (explicit && explicit !== 'mailpit') {
+    try {
+      if (getEmailProvider(explicit).domains) return explicit;
+    } catch {
+      // An unknown name falls through to the active provider.
+    }
+  }
+  return activeProvider;
+}

@@ -18,6 +18,10 @@ export type ProviderDomain = {
   records: DnsRecord[];
 };
 
+/** What a customer adds at their DNS host, and whether it is there, for a domain set up without the provider's own domain API. */
+export type DnsGuideRecord = { type: string; name: string; value: string; purpose: string };
+export type DnsCheck = { type: string; name: string; verified: boolean };
+
 export type OutgoingEmail = {
   to: string | string[];
   from: string;
@@ -51,6 +55,10 @@ export interface EmailProvider {
     read(providerDomainId: string): Promise<ProviderDomain>;
     verify(providerDomainId: string): Promise<void>;
     remove(providerDomainId: string): Promise<void>;
+  };
+  readonly dnsGuide?: {
+    records(domain: string): DnsGuideRecord[];
+    check(domain: string): Promise<DnsCheck[]>;
   };
   readonly events?: {
     /** Checks the signature on the raw body and returns our own events. Throws InvalidSignatureError when it does not match. */

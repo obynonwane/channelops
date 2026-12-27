@@ -17,6 +17,15 @@ import {
 import type { EmailDomainChanges } from '../repositories/org-email-domains.js';
 import { orgContext } from '../middleware/org-context.js';
 import { isOrgAdmin } from '../lib/space-access.js';
+import {
+  columnsFor,
+  heldBy,
+  NOT_REGISTERED,
+  readDomain,
+  registerDomain,
+  removeDomain,
+  verifyDomain,
+} from '../services/email-domains.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const emailDomainsRoute = new Hono<HonoEnv>();
@@ -31,56 +40,6 @@ emailDomainsRoute.use(async (c, next) => {
   if (isOrgAdmin(c.get('orgRole')) || listing) return next();
   return c.json({ error: ONLY_ORG_ADMINS }, 403);
 });
-
-// ── shared Resend helper ──────────────────────────────────────────────────────
-
-type ResendDnsRecord = {
-  record: string;
-  name: string;
-  type: string;
-  value: string;
-  ttl: string;
-  status: string;
-  priority?: number;
-};
-
-type ResendDomainResponse = {
-  id: string;
-  name: string;
-  status: string;
-  records: ResendDnsRecord[];
-};
-
-async function resendRequest(method: string, path: string, body?: unknown): Promise<ResendDomainResponse> {
-  const apiKey = process.env['RESEND_API_KEY'];
-  if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
-
-  const res = await fetch(`https://api.resend.com${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    let humanMsg: string;
-    try {
-      const body = JSON.parse(text) as { message?: string };
-      humanMsg = body.message ?? text;
-    } catch {
-      humanMsg = text;
-    }
-    if (res.status === 401 || res.status === 403) {
-      humanMsg = 'Resend API key is not configured or is invalid. Add RESEND_API_KEY to your environment.';
-    }
-    throw new Error(humanMsg);
-  }
-
-  return res.json() as Promise<ResendDomainResponse>;
-}
 
 // ── GET /api/email-domains ────────────────────────────────────────────────────
 
@@ -103,7 +62,7 @@ emailDomainsRoute.get('/', async (c) => {
   });
 });
 
-// ── POST /api/email-domains — register new domain with Resend ─────────────────
+// ── POST /api/email-domains — register a new domain with the email provider ──
 
 const addDomainSchema = z.object({
   domain: z.string().min(3).max(253),
@@ -123,28 +82,28 @@ emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async (c) => {
   // Determine if this will be the first (primary) domain
   const isPrimary = (await countEmailDomains(db, orgId)) === 0;
 
-  let resendDomain: ResendDomainResponse;
+  let registered: Awaited<ReturnType<typeof registerDomain>>;
   try {
-    resendDomain = await resendRequest('POST', '/domains', { name: domain });
+    registered = await registerDomain(domain);
   } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain with Resend' }, 502);
+    return c.json({ error: err instanceof Error ? err.message : 'Failed to register the domain' }, 502);
   }
 
   const row = await createEmailDomain(db, {
     orgId,
     domain,
-    resendDomainId: resendDomain.id,
-    status: resendDomain.status,
+    ...columnsFor(registered.held),
+    status: registered.domain.status,
     fromName: fromName ?? '',
     fromAddress: fromAddress ?? '',
-    dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+    dnsRecords: registered.domain.records as unknown as Record<string, unknown>[],
     isPrimary,
   });
 
   return c.json({ domain: row }, 201);
 });
 
-// ── GET /api/email-domains/:id/dns — fetch DNS records from Resend ────────────
+// ── GET /api/email-domains/:id/dns — the records and status, from the provider ─
 
 emailDomainsRoute.get('/:id/dns', async (c) => {
   const orgId = c.get('orgId');
@@ -153,22 +112,23 @@ emailDomainsRoute.get('/:id/dns', async (c) => {
 
   const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
-  if (!row.resendDomainId) return c.json({ error: 'Domain not yet registered with Resend' }, 409);
+  const held = heldBy(row);
+  if (!held) return c.json({ error: NOT_REGISTERED }, 409);
 
-  let resendDomain: ResendDomainResponse;
+  let found: Awaited<ReturnType<typeof readDomain>>;
   try {
-    resendDomain = await resendRequest('GET', `/domains/${row.resendDomainId}`);
+    found = await readDomain(held);
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'Failed to fetch DNS status' }, 502);
   }
 
-  const isVerified = resendDomain.status === 'verified';
+  const isVerified = found.status === 'verified';
 
   // Sync status back to DB
-  if (resendDomain.status !== row.status || isVerified !== (row.status === 'verified')) {
+  if (found.status !== row.status || isVerified !== (row.status === 'verified')) {
     await saveEmailDomainChanges(db, orgId, id, {
-      status: resendDomain.status,
-      dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+      status: found.status,
+      dnsRecords: found.records as unknown as Record<string, unknown>[],
       updatedAt: new Date(),
     });
   }
@@ -176,9 +136,9 @@ emailDomainsRoute.get('/:id/dns', async (c) => {
   return c.json({
     id: row.id,
     domain: row.domain,
-    status: resendDomain.status,
+    status: found.status,
     verified: isVerified,
-    records: resendDomain.records,
+    records: found.records,
   });
 });
 
@@ -191,37 +151,23 @@ emailDomainsRoute.post('/:id/verify', async (c) => {
 
   const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
-  if (!row.resendDomainId) return c.json({ error: 'Domain not registered with Resend' }, 409);
+  const held = heldBy(row);
+  if (!held) return c.json({ error: NOT_REGISTERED }, 409);
 
+  let found: Awaited<ReturnType<typeof verifyDomain>>;
   try {
-    const apiKey = process.env['RESEND_API_KEY'];
-    await fetch(`https://api.resend.com/domains/${row.resendDomainId}/verify`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-  } catch {
-    // Non-fatal — continue to fetch current status
-  }
-
-  let resendDomain: ResendDomainResponse;
-  try {
-    resendDomain = await resendRequest('GET', `/domains/${row.resendDomainId}`);
+    found = await verifyDomain(held);
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
   }
 
   await saveEmailDomainChanges(db, orgId, id, {
-    status: resendDomain.status,
-    dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+    status: found.status,
+    dnsRecords: found.records as unknown as Record<string, unknown>[],
     updatedAt: new Date(),
   });
 
-  return c.json({
-    id: row.id,
-    domain: row.domain,
-    status: resendDomain.status,
-    verified: resendDomain.status === 'verified',
-  });
+  return c.json({ id: row.id, domain: row.domain, status: found.status, verified: found.status === 'verified' });
 });
 
 // ── PATCH /api/email-domains/:id — update fromName / fromAddress / isPrimary ──
@@ -266,18 +212,8 @@ emailDomainsRoute.delete('/:id', async (c) => {
   const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
 
-  // Remove from Resend
-  if (row.resendDomainId) {
-    const apiKey = process.env['RESEND_API_KEY'];
-    try {
-      await fetch(`https://api.resend.com/domains/${row.resendDomainId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${apiKey}` },
-      });
-    } catch {
-      // Non-fatal
-    }
-  }
+  const held = heldBy(row);
+  if (held) await removeDomain(held);
 
   await deleteEmailDomain(db, orgId, id);
 

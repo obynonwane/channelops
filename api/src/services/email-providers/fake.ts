@@ -58,6 +58,13 @@ export class FakeEmailProvider implements EmailProvider {
     },
   };
 
+  readonly dnsGuide = {
+    records: (domain: string) => [
+      { type: 'TXT', name: '@', value: `v=spf1 include:fake.example ~all`, purpose: `SPF for ${domain}` },
+    ],
+    check: async () => [{ type: 'TXT', name: '@', verified: false }],
+  };
+
   readonly events = {
     parse: ({ rawBody, headers }: { rawBody: string; headers: Record<string, string> }): EmailEvent[] => {
       if (headers['x-fake-signature'] !== 'ok') throw new InvalidSignatureError();

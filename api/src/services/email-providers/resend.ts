@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import dns from 'node:dns/promises';
 import {
   attachmentsFor,
   InvalidPayloadError,
@@ -30,6 +31,62 @@ async function failure(res: { status: number; text(): Promise<string> }): Promis
     return new Error(text);
   }
 }
+
+async function lookup<T>(find: () => Promise<T>, passes: (found: T) => boolean): Promise<boolean> {
+  try {
+    return passes(await find());
+  } catch {
+    return false;
+  }
+}
+
+const dnsGuide: NonNullable<EmailProvider['dnsGuide']> = {
+  records: (domain) => [
+    {
+      type: 'TXT',
+      name: '@',
+      value: 'v=spf1 include:_spf.resend.com ~all',
+      purpose: 'SPF — authorises Resend to send on your behalf',
+    },
+    {
+      type: 'TXT',
+      name: 'resend._domainkey',
+      value: 'p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQ...',
+      purpose: 'DKIM — cryptographic signature for deliverability',
+    },
+    {
+      type: 'TXT',
+      name: '_dmarc',
+      value: `v=DMARC1; p=none; rua=mailto:dmarc@${domain}`,
+      purpose: 'DMARC — policy for failed SPF/DKIM',
+    },
+    { type: 'MX', name: '@', value: 'feedback-smtp.resend.com', purpose: 'MX — bounce and complaint feedback loop' },
+  ],
+  async check(domain) {
+    const spf = await lookup(
+      () => dns.resolveTxt(domain),
+      (txt) => txt.some((r) => r.join('').includes('include:_spf.resend.com')),
+    );
+    const dkim = await lookup(
+      () => dns.resolveTxt(`resend._domainkey.${domain}`),
+      () => true,
+    );
+    const dmarc = await lookup(
+      () => dns.resolveTxt(`_dmarc.${domain}`),
+      (txt) => txt.some((r) => r.join('').includes('v=DMARC1')),
+    );
+    const mx = await lookup(
+      () => dns.resolveMx(domain),
+      (found) => found.some((r) => r.exchange.includes('resend.com')),
+    );
+    return [
+      { type: 'TXT', name: '@', verified: spf },
+      { type: 'TXT', name: 'resend._domainkey', verified: dkim },
+      { type: 'TXT', name: '_dmarc', verified: dmarc },
+      { type: 'MX', name: '@', verified: mx },
+    ];
+  },
+};
 
 function toDomain(row: ResendDomain): ProviderDomain {
   return { providerDomainId: row.id, status: row.status, records: row.records ?? [] };
@@ -83,6 +140,7 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
   return {
     name: 'resend',
     configured: () => Boolean(process.env['RESEND_API_KEY']),
+    dnsGuide,
 
     async send(message, options) {
       const to = Array.isArray(message.to) ? message.to : [message.to];
@@ -115,7 +173,6 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
       register: (name) => readDomain('/domains', { method: 'POST', body: { name } }),
       read: (id) => readDomain(`/domains/${id}`, { method: 'GET' }),
       async verify(id) {
-        // Verifying is a request to look again; the result is read afterwards, so a refusal here is not an error.
         // A refused or failed request is not an error here: the status read that follows reports the outcome.
         const request = call(`/domains/${id}/verify`, { method: 'POST' });
         await request.catch(() => undefined);
