@@ -170,7 +170,9 @@ export const partners = pgTable('partners', {
   orgId: uuid('org_id')
     .notNull()
     .references(() => orgs.id),
-  spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id')
+    .notNull()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   meta: jsonb('meta'), // {website, notes, crm_id}
   timezone: text('timezone'),
