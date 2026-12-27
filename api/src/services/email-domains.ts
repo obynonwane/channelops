@@ -1,6 +1,6 @@
 import { getDb } from '../database.js';
 import type { orgEmailDomains } from '../db/index.js';
-import { readActiveEmailProvider } from './email-provider-setting.js';
+import { readActiveEmailProvider } from './active-email-provider.js';
 import { getEmailProvider, providerNameForNewDomains } from './email-providers/registry.js';
 import type { ProviderDomain } from './email-providers/provider.js';
 

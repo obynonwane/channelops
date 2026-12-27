@@ -7,7 +7,7 @@
 import { getAppName } from '../db/lib/system-settings.js';
 import { withBrandedLayout } from './email-layout.js';
 import { getDb } from '../database.js';
-import { readActiveEmailProvider } from './email-provider-setting.js';
+import { readActiveEmailProvider } from './active-email-provider.js';
 import { getEmailProvider, providerNameFor } from './email-providers/registry.js';
 
 export interface EmailPayload {
