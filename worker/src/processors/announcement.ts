@@ -428,7 +428,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           ? space?.emailFromName?.trim() || chosen.fromName?.trim() || connFromName
           : connFromName;
 
-        ({ messageId } = await sendEmailMessage(
+        ({ messageId, note } = await sendEmailMessage(
           fromEmail,
           fromName,
           channel.externalId,

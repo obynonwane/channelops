@@ -1,4 +1,5 @@
 import { safeFetch } from '../lib/safe-fetch.js';
+import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
@@ -62,7 +63,7 @@ export async function sendEmailMessage(
     ackToken?: string | null;
     brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null;
   },
-): Promise<{ messageId: string }> {
+): Promise<SendResult> {
   const { orgFromName, orgId, branding, ackToken, brandedReach } = ctx;
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
@@ -98,17 +99,21 @@ export async function sendEmailMessage(
   // Build Resend-compatible attachments array
   type ResendAttachment = { filename: string; content: string; content_type?: string };
   const attachments: ResendAttachment[] = [];
+  const failed: string[] = [];
   if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
     for (const url of payload.attachmentUrls) {
       try {
         const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
-        if (!fileRes.ok) continue;
+        if (!fileRes.ok) {
+          failed.push(fileNameOf(url));
+          continue;
+        }
         const buffer = Buffer.from(await fileRes.arrayBuffer());
         const filename = url.split('/').pop()?.split('?')[0] ?? 'attachment';
         const contentType = fileRes.headers.get('content-type') ?? 'application/octet-stream';
         attachments.push({ filename, content: buffer.toString('base64'), content_type: contentType });
       } catch {
-        // Skip attachment that can't be fetched
+        failed.push(fileNameOf(url));
       }
     }
   }
@@ -130,5 +135,6 @@ export async function sendEmailMessage(
     byokResendKey ?? undefined,
   );
 
-  return { messageId };
+  const note = attachmentNote(failed, payload.attachmentUrls?.length ?? 0);
+  return { messageId, ...(note && { note }) };
 }

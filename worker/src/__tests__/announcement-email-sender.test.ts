@@ -164,6 +164,17 @@ describe('an email connection made by the app', () => {
   });
 });
 
+describe('an email that left out an attachment', () => {
+  it('is recorded as sent with the note the sender gave', async () => {
+    arrange({});
+    h.sendEmail.mockResolvedValue({ messageId: 'm1', note: 'Sent, but 1 of 1 attachment did not arrive: a.pdf.' });
+    await run();
+    expect(h.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'sent', error: 'Sent, but 1 of 1 attachment did not arrive: a.pdf.' }),
+    );
+  });
+});
+
 describe('the sender of an email announcement', () => {
   it('uses the announcement’s own verified domain, with that domain’s address and name', async () => {
     arrange({ announcementDomainId: 'dom-a', candidates: [domain({})] });
