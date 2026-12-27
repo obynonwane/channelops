@@ -1,4 +1,5 @@
 import {
+  bareAddress,
   InvalidSignatureError,
   type EmailEvent,
   type InboundMessage,
@@ -79,12 +80,16 @@ export class FakeEmailProvider implements EmailProvider {
   readonly inbound = {
     parse: ({ rawBody, headers }: { rawBody: string; headers: Record<string, string> }): InboundNotice[] => {
       if (headers['x-fake-signature'] !== 'ok') throw new InvalidSignatureError();
-      return (JSON.parse(rawBody) as { inbound: InboundNotice[] }).inbound;
+      return (JSON.parse(rawBody) as { inbound: InboundNotice[] }).inbound.map((n) => ({
+        ...n,
+        from: bareAddress(n.from),
+        to: n.to.map(bareAddress),
+      }));
     },
     fetch: async (providerMessageId: string): Promise<InboundMessage> => {
       const row = this.received.get(providerMessageId);
       if (!row) throw new Error('Message not found');
-      return row.message;
+      return { ...row.message, from: bareAddress(row.message.from), to: row.message.to.map(bareAddress) };
     },
     downloadAttachment: async (providerMessageId: string, attachmentId: string): Promise<Buffer> => {
       const file = this.received.get(providerMessageId)?.files.get(attachmentId);

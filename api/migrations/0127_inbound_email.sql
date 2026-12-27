@@ -16,6 +16,10 @@ CREATE TABLE email_threads (
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX email_threads_org_recipient_idx ON email_threads (org_id, recipient_address);
+CREATE INDEX email_threads_space_idx ON email_threads (space_id) WHERE space_id IS NOT NULL;
+CREATE INDEX email_threads_announcement_idx ON email_threads (announcement_id) WHERE announcement_id IS NOT NULL;
+CREATE INDEX email_threads_reminder_idx ON email_threads (reminder_id) WHERE reminder_id IS NOT NULL;
+CREATE INDEX email_threads_channel_idx ON email_threads (channel_id) WHERE channel_id IS NOT NULL;
 
 CREATE TABLE inbound_emails (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -26,8 +30,8 @@ CREATE TABLE inbound_emails (
   provider_message_id   TEXT NOT NULL,
   message_id            TEXT,
   from_address          TEXT NOT NULL,
-  from_matches_recipient BOOLEAN NOT NULL DEFAULT true,
-  automatic             BOOLEAN NOT NULL DEFAULT false,
+  from_matches_recipient BOOLEAN NOT NULL,
+  automatic             BOOLEAN NOT NULL,
   subject               TEXT NOT NULL DEFAULT '',
   body_text             TEXT NOT NULL DEFAULT '',
   quoted_text           TEXT NOT NULL DEFAULT '',
@@ -37,6 +41,7 @@ CREATE TABLE inbound_emails (
 );
 CREATE INDEX inbound_emails_thread_idx ON inbound_emails (thread_id, received_at);
 CREATE INDEX inbound_emails_org_idx ON inbound_emails (org_id, received_at DESC);
+CREATE INDEX inbound_emails_space_idx ON inbound_emails (space_id) WHERE space_id IS NOT NULL;
 
 CREATE TABLE inbound_email_attachments (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),

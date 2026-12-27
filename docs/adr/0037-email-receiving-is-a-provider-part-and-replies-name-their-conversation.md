@@ -11,8 +11,10 @@ delivers a webhook with metadata and a fetch for the body, SES delivers to stora
 receive at all). The owner wants to change company without a rewrite, and a customer with a verified domain to receive on it.
 
 ## Decision
-- `EmailProvider` gains an optional `inbound` part: `parse` (check the signature, return metadata), `fetch` (the full message)
-  and a DNS guide and check for a reply subdomain. A company without it never receives.
+- `EmailProvider` gains an optional `inbound` part: `parse` (check the signature, return metadata), `fetch` (the full message,
+  with the company's SPF, DKIM and DMARC results) and `downloadAttachment`. A company without it never receives. A DNS guide
+  and check for a customer's reply subdomain is added to the interface when customer reply domains are built, because a
+  company can show its receiving record only per domain.
 - Everything after `fetch` is ours and has no provider in it: attribution, spam and virus checks, storage, the conversation,
   credits. A contract test runs every adapter and the fake through the same cases.
 - A reply address is `r+<token>@<reply domain>`. The token is 128 random bits stored with the org, Space and recipient. A

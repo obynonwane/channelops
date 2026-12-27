@@ -2509,7 +2509,21 @@ export const emailThreads = pgTable(
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('email_threads_org_recipient_idx').on(t.orgId, t.recipientAddress)],
+  (t) => [
+    index('email_threads_org_recipient_idx').on(t.orgId, t.recipientAddress),
+    index('email_threads_space_idx')
+      .on(t.spaceId)
+      .where(sql`${t.spaceId} is not null`),
+    index('email_threads_announcement_idx')
+      .on(t.announcementId)
+      .where(sql`${t.announcementId} is not null`),
+    index('email_threads_reminder_idx')
+      .on(t.reminderId)
+      .where(sql`${t.reminderId} is not null`),
+    index('email_threads_channel_idx')
+      .on(t.channelId)
+      .where(sql`${t.channelId} is not null`),
+  ],
 );
 
 export const inboundEmails = pgTable(
@@ -2527,8 +2541,8 @@ export const inboundEmails = pgTable(
     providerMessageId: text('provider_message_id').notNull(),
     messageId: text('message_id'),
     fromAddress: text('from_address').notNull(),
-    fromMatchesRecipient: boolean('from_matches_recipient').notNull().default(true),
-    automatic: boolean('automatic').notNull().default(false),
+    fromMatchesRecipient: boolean('from_matches_recipient').notNull(),
+    automatic: boolean('automatic').notNull(),
     subject: text('subject').notNull().default(''),
     bodyText: text('body_text').notNull().default(''),
     quotedText: text('quoted_text').notNull().default(''),
@@ -2539,6 +2553,9 @@ export const inboundEmails = pgTable(
     unique('inbound_emails_provider_message_uniq').on(t.provider, t.providerMessageId),
     index('inbound_emails_thread_idx').on(t.threadId, t.receivedAt),
     index('inbound_emails_org_idx').on(t.orgId, t.receivedAt.desc()),
+    index('inbound_emails_space_idx')
+      .on(t.spaceId)
+      .where(sql`${t.spaceId} is not null`),
   ],
 );
 

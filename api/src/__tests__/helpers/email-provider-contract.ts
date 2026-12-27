@@ -95,6 +95,7 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
 
     it('turns a signed received-mail webhook into our own notice, without the body', () => {
       const { provider, receive } = make();
+      expect(Boolean(provider.inbound)).toBe(Boolean(receive));
       if (!provider.inbound || !receive) return;
       const notices = provider.inbound.parse(receive(inboundCase, { 'att-1': Buffer.from('%PDF-') }));
       expect(notices).toEqual([
@@ -111,6 +112,7 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
 
     it('fetches the full received message in our own shape', async () => {
       const { provider, receive } = make();
+      expect(Boolean(provider.inbound)).toBe(Boolean(receive));
       if (!provider.inbound || !receive) return;
       receive(inboundCase, { 'att-1': Buffer.from('%PDF-') });
       const full = await provider.inbound.fetch('in-1');
@@ -127,14 +129,31 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
 
     it('downloads a received attachment', async () => {
       const { provider, receive } = make();
+      expect(Boolean(provider.inbound)).toBe(Boolean(receive));
       if (!provider.inbound || !receive) return;
       receive(inboundCase, { 'att-1': Buffer.from('%PDF-') });
       const file = await provider.inbound.downloadAttachment('in-1', 'att-1');
       expect(file.toString()).toBe('%PDF-');
     });
 
+    it('hands over bare lower-case addresses when the provider sends names and angle brackets', async () => {
+      const { provider, receive } = make();
+      if (!provider.inbound || !receive) return;
+      const named = {
+        ...inboundCase,
+        providerMessageId: 'in-2',
+        from: 'Ada Lovelace <Ada@Example.com>',
+        to: ['Acme Replies <r+tok123@inbound.acme.example>'],
+      };
+      const [notice] = provider.inbound.parse(receive(named));
+      expect(notice).toMatchObject({ from: 'ada@example.com', to: ['r+tok123@inbound.acme.example'] });
+      const full = await provider.inbound.fetch('in-2');
+      expect(full).toMatchObject({ from: 'ada@example.com', to: ['r+tok123@inbound.acme.example'] });
+    });
+
     it('refuses a received-mail webhook whose signature does not match', () => {
       const { provider, receiveUnsigned } = make();
+      expect(Boolean(provider.inbound)).toBe(Boolean(receiveUnsigned));
       if (!provider.inbound || !receiveUnsigned) return;
       expect(() => provider.inbound!.parse(receiveUnsigned(inboundCase))).toThrow(InvalidSignatureError);
     });

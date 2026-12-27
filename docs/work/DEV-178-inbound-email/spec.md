@@ -35,7 +35,7 @@ Receiving
    by the provider's message id. A fetch that fails is retried by the queue and ends as a visible `failed` row after 5 tries.
 6. A message id already stored is ignored (same provider message id twice stores once).
 7. Receiving is a new optional `inbound` part of `EmailProvider`: `parse` (signature and metadata), `fetch` (full message),
-   and `dnsGuide`/`check` for a customer's reply subdomain. Everything after `fetch` (attribution, scanning, storage,
+   `downloadAttachment`, and (added when customer reply domains are built) a DNS guide and check for a reply subdomain. Everything after `fetch` (attribution, scanning, storage,
    conversation, credits) is provider-free, and no provider name appears outside the registry and the adapters. A
    contract test run against every adapter that implements `inbound` (and the fake) proves the same cases give the same events.
 7a. The receiving provider is chosen per reply domain and may differ from the sending provider. A provider that has no
@@ -62,7 +62,7 @@ Content
 Visibility and rejections
 15. A rejected message stores only: provider message id, received time, reason (`unknown_address`, `deleted_thread`,
     `too_large`, `signature`, `spam`), no body. Staff see them in the admin app; the org sees nothing from it.
-16. Spam (provider spam verdict failed, or sender suppressed for `complaint`) is rejected with reason `spam`.
+16. Spam (the provider reports a DMARC failure on the message, or the sender is suppressed for `complaint`) is rejected with reason `spam`.
 16a. Each accepted reply (attributed, not rejected, not a duplicate) charges the org the credits staff set in the admin app
    for receiving (like the credit price of a send, never in code). Rejected mail is not charged. A reply whose org has no
    credits is still stored and shown (a partner's message is never dropped), the org's balance goes below zero, and the
@@ -117,8 +117,9 @@ Migration `0127_inbound_email.sql`, with DOWN:
 
 ### Interfaces
 
-- Provider interface: `inbound.parse({rawBody, headers})` returns `{providerMessageId, to[], from, receivedAt, spamFailed}[]`;
-  `inbound.fetch(providerMessageId)` returns `{messageId, inReplyTo, headers, text, html, attachments[]}`. Resend implements
+- Provider interface: `inbound.parse({rawBody, headers})` returns `{providerMessageId, to[], from, subject, messageId, receivedAt}[]` with bare lower-case
+  addresses; `inbound.fetch(providerMessageId)` returns `{messageId, inReplyTo, headers, text, html, authentication, attachments[]}`;
+  `inbound.downloadAttachment(providerMessageId, attachmentId)` returns the bytes and refuses over 10 MB. Resend implements
   both (`email.received`, Receiving API). The fake provider implements both for tests. The other providers leave it out.
 - Env: `INBOUND_EMAIL_DOMAIN` (api and worker; our shared reply domain), documented in each `.env.example`. The webhook secret is the existing one.
 - Routes: `POST /webhooks/email/:provider/inbound` (public, signature only); `GET /api/inbound-email/status` (Settings);

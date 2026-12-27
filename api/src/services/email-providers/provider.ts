@@ -33,6 +33,12 @@ export type OutgoingEmail = {
   attachments?: { filename: string; content: string; contentType?: string }[];
 };
 
+/** The bare lower-case address in a header value such as `Ada <Ada@Example.com>`. */
+export function bareAddress(value: string): string {
+  const angle = /<([^<>]*)>/.exec(value);
+  return (angle ? angle[1]! : value).trim().toLowerCase();
+}
+
 /** What a provider tells us when mail arrives for one of our reply addresses. The body is fetched separately. */
 export type InboundNotice = {
   providerMessageId: string;
@@ -118,3 +124,12 @@ export class InvalidPayloadError extends Error {
 
 /** The provider needs a key or secret that is not set. */
 export class NotConfiguredError extends Error {}
+
+/** The largest received attachment we download (spec: 10 MB). */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+export class AttachmentTooLargeError extends Error {
+  constructor() {
+    super('Attachment is larger than the limit');
+  }
+}
