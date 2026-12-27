@@ -84,4 +84,4 @@ where the original did not name one.
 - [0035. A migration can opt out of the transaction, for index work only](0035-a-migration-can-opt-out-of-the-transaction.md): Accepted
 - [0036. Email goes through a provider interface, and a domain records which provider holds it](0036-email-goes-through-a-provider-interface.md): Accepted
 - [0037. Email receiving is an optional provider part, and a reply address names its conversation](0037-email-receiving-is-a-provider-part-and-replies-name-their-conversation.md): Accepted
-- [0038. An email design is stored as data and rendered once by us, with MJML](0038-an-email-design-is-data-rendered-once-by-us.md): Proposed
+- [0038. An email design is stored as data and rendered once by us, with MJML](0038-an-email-design-is-data-rendered-once-by-us.md): Accepted

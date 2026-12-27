@@ -1,6 +1,6 @@
 # 0038. An email design is stored as data and rendered once by us, with MJML
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Issue: #749
 
