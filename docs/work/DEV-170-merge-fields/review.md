@@ -14,3 +14,16 @@
 | 8 | Comment said a web copy exists | Fixed: says api and worker |
 | 9 | Worker `partners.spaceId` is nullable while the api's is not | Accepted: making it required breaks `crm-sync.ts`, which inserts partners without a Space; tracked in #724 |
 | 10 | Two names that differ only by case collapse silently | Fixed: such a body is refused; test added |
+
+## PR 2 (web)
+
+## PR #728 (`/code-review high`, web and the moderation fix)
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | The moderation exemption let spam or a link hide in a fallback or in words typed for a field | Fixed: only the field name is exempt; the prompt says the text after `|` and the typed words are judged like the rest, and the typed words are added to what is checked. Tests added |
+| 2 | Review not recorded, UI surfaces not browser-checked, plan marked done | Fixed: recorded here. The surfaces not walked (channels "Not used" note, Slack and Telegram previews, Settings, Custom fields) are named in the PR under Not verified; accepted because they are small text or untouched pages |
+| 3 | A failed fields check showed nothing, and the old report stayed while the new one loaded | Fixed: the report clears first and says it could not check; test added |
+| 4 | An older saved-fields response could overwrite a newer Space's | Fixed: stale guard and reset |
+| 5 | Typo hint matched unrelated short names and took the first match | Fixed: one letter for names under six characters, closest wins; tests added |
+| 6 | Web carried an unused third copy of the fill rule | Fixed: web keeps `findFields` and the built-in names only; the shared cases still run in the api and worker |

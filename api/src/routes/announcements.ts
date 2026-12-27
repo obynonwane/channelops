@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { mergeFieldsSchema } from '../lib/merge-fields-schema.js';
+import { moderationPrompt } from '../lib/moderation-prompt.js';
 import { announcementFor } from '../lib/announcement-access.js';
 import { getDb } from '../database.js';
 import { correctionQueue } from '../queues.js';
@@ -550,7 +551,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
         messages: [
           {
             role: 'user',
-            content: `Is the following business announcement message spam, phishing, or abusive? Reply with JSON: {"flagged": boolean, "reason": string}.\n\nMessage:\n${announcement.source.slice(0, 2000)}`,
+            content: moderationPrompt(announcement.source, announcement.mergeFields),
           },
         ],
       });
