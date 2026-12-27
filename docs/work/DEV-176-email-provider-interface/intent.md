@@ -4,7 +4,7 @@ status: accepted
 author: Obinna Johnson
 created: 2026-12-27
 branch: feat/dev-176-email-provider-interface
-adr: none
+adr: ../../adr/0036-email-goes-through-a-provider-interface.md
 implements: []
 external_refs: ['#734', 'DEV-176']
 ---

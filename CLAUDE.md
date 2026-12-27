@@ -62,7 +62,7 @@ Start them in separate terminals:
 | Auth            | Better Auth             | Self-hosted OSS. Sessions, MFA, SSO, org membership. We own the data. |
 | Job queue       | BullMQ + Redis          | Dead-letter queues, per-platform rate limiting, retry logic built in   |
 | Payments        | `PaymentProvider` interface (Flutterwave first; Stripe or others as adapters) | ChannelOps owns seats, renewals and credits; a provider only takes payments (ADR 0021) |
-| Email           | Resend                  | Invites, approval notifications, scheduled reports                     |
+| Email           | `EmailProvider` interface (Resend first; others as adapters) | Invites, approval notifications, scheduled reports; a provider only sends, holds domains and reports bounces (ADR 0036) |
 | Object storage  | Cloudflare R2           | Attachments, exported reports. No egress fees.                         |
 | Structure       | Self-contained apps     | Each app has its own package.json, node_modules, and tsconfig          |
 | Deployment      | Railway                 | One project: web, api, worker, admin as separate services              |

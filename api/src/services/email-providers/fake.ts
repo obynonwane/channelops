@@ -12,10 +12,12 @@ export class FakeEmailProvider implements EmailProvider {
   readonly sent: OutgoingEmail[] = [];
   private readonly held = new Map<string, ProviderDomain>();
   private counter = 0;
+  private sentCount = 0;
 
   async send(message: OutgoingEmail): Promise<{ messageId: string }> {
     this.sent.push(message);
-    return { messageId: `fake-msg-${this.sent.length}` };
+    if (this.sent.length > 200) this.sent.shift();
+    return { messageId: `fake-msg-${++this.sentCount}` };
   }
 
   readonly domains = {

@@ -20,7 +20,7 @@ function fromHeader(message: OutgoingEmail): string {
 
 async function failure(res: { status: number; text(): Promise<string> }): Promise<Error> {
   const text = await res.text();
-  if (res.status === 401 || res.status === 403) {
+  if (res.status === 401) {
     return new Error('Resend API key is not configured or is invalid. Add RESEND_API_KEY to your environment.');
   }
   try {
@@ -53,21 +53,13 @@ function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent
   const type = payload['type'];
   const data = (payload['data'] ?? {}) as Record<string, unknown>;
   const to = data['to'];
-  const address = (Array.isArray(to) ? (to[0] as string | undefined) : (to as string | undefined)) ?? '';
-  if (!address) return [];
-  if (type === 'email.complained') return [{ type: 'complained', eventId, address }];
+  const addresses = (Array.isArray(to) ? to : [to]).filter((a): a is string => typeof a === 'string' && a !== '');
+  if (type === 'email.complained') return addresses.map((address) => ({ type: 'complained', eventId, address }));
   if (type !== 'email.bounced') return [];
   const bounce = data['bounce'] as Record<string, unknown> | undefined;
   const code = bounce?.['code'] as string | undefined;
-  return [
-    {
-      type: 'bounced',
-      eventId,
-      address,
-      hard: (bounce?.['type'] as string | undefined)?.toLowerCase() === 'permanent',
-      ...(code && { code }),
-    },
-  ];
+  const hard = (bounce?.['type'] as string | undefined)?.toLowerCase() === 'permanent';
+  return addresses.map((address) => ({ type: 'bounced', eventId, address, hard, ...(code && { code }) }));
 }
 
 export function createResendProvider(deps: { fetch?: typeof fetch } = {}): EmailProvider {
@@ -126,11 +118,9 @@ export function createResendProvider(deps: { fetch?: typeof fetch } = {}): Email
       read: (id) => readDomain(`/domains/${id}`, { method: 'GET' }),
       async verify(id) {
         // Verifying is a request to look again; the result is read afterwards, so a refusal here is not an error.
-        try {
-          await call(`/domains/${id}/verify`, { method: 'POST' });
-        } catch {
-          // The status read that follows reports the outcome.
-        }
+        // A refused or failed request is not an error here: the status read that follows reports the outcome.
+        const request = call(`/domains/${id}/verify`, { method: 'POST' });
+        await request.catch(() => undefined);
       },
       async remove(id) {
         const res = await call(`/domains/${id}`, { method: 'DELETE' });

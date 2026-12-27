@@ -12,16 +12,19 @@ export class UnknownEmailProviderError extends Error {
 
 const providers = new Map<string, EmailProvider>();
 for (const provider of [createResendProvider(), smtpProvider, mailtrapProvider]) providers.set(provider.name, provider);
-if (process.env['NODE_ENV'] !== 'production') providers.set('fake', new FakeEmailProvider());
+const fake = new FakeEmailProvider();
+
+/** The in-memory provider is for tests and for walking the screens in development; no other environment accepts it. */
+const fakeAllowed = (): boolean => process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development';
 
 export function getEmailProvider(name: string): EmailProvider {
-  const found = providers.get(name);
+  const found = name === 'fake' && fakeAllowed() ? fake : providers.get(name);
   if (!found) throw new UnknownEmailProviderError(name);
   return found;
 }
 
 export function emailProviderNames(): string[] {
-  return [...providers.keys()].sort();
+  return [...providers.keys(), ...(fakeAllowed() ? ['fake'] : [])].sort();
 }
 
 /**
@@ -31,7 +34,7 @@ export function emailProviderNames(): string[] {
 export function providerNameFor(env: NodeJS.ProcessEnv, activeProvider = 'resend'): string {
   const explicit = env['EMAIL_PROVIDER'];
   if (explicit === 'mailpit') return 'smtp';
-  if (explicit && providers.has(explicit)) return explicit;
+  if (explicit && (providers.has(explicit) || (explicit === 'fake' && fakeAllowed()))) return explicit;
   if (env['NODE_ENV'] === 'production') return activeProvider;
   const smtpHost = env['DEV_SMTP_HOST']?.trim();
   if (!smtpHost && (env['NODE_ENV'] === 'test' || env['MAILTRAP_API_TOKEN'])) return 'mailtrap';

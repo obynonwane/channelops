@@ -45,6 +45,16 @@ async function sendViaSmtp(message: OutgoingEmail): Promise<string> {
     subject: message.subject,
     ...(message.html && { html: message.html }),
     ...(message.text && { text: message.text }),
+    ...(message.headers && { headers: message.headers }),
+    ...(message.attachments &&
+      message.attachments.length > 0 && {
+        attachments: message.attachments.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+          encoding: 'base64',
+          ...(a.contentType && { contentType: a.contentType }),
+        })),
+      }),
   });
   return String(info.messageId ?? '');
 }

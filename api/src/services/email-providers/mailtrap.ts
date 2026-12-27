@@ -23,6 +23,15 @@ export const mailtrapProvider: EmailProvider = {
         subject: message.subject,
         ...(message.html && { html: message.html }),
         ...(message.text && { text: message.text }),
+        ...(message.headers && { headers: message.headers }),
+        ...(message.attachments &&
+          message.attachments.length > 0 && {
+            attachments: message.attachments.map((a) => ({
+              filename: a.filename,
+              content: a.content,
+              ...(a.contentType && { type: a.contentType }),
+            })),
+          }),
       }),
     });
     if (!res.ok) throw new Error(`MailTrap error ${res.status}: ${await res.text()}`);
