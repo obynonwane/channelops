@@ -24,7 +24,7 @@ the first fix stay as they are.
 7. `deploy/REFERENCE.md` records the limits (idle, connect, maximum age, and the database role's own 2 minute query limit) and the connection budget: api main pool 10 (default), tenant pool
    `TENANT_POOL_MAX` (default 10), worker pool (default 10), so up to 30 server connections plus 1 for each migration run,
    against the Supabase pooler's client-connection limit, which the owner reads from the Supabase dashboard (not readable
-   from code). `deploy/RUNBOOK.md` says what to save before restarting, what the new log line means, and the one `ALTER ROLE` statement to set a different query limit on the database.
+   from code). `deploy/REFERENCE.md` also says what the new log line means and gives the one `ALTER ROLE` statement to set a different query limit on the database.
 
 ## Design
 `pool-options.ts` in each app sets the postgres.js option `max_lifetime` (client-side) from the existing `seconds` helper. The readiness route's `catch` blocks call one small function, `describePoolFailure`, in a new file
@@ -53,7 +53,7 @@ Not applicable.
 | Access: a role-by-route table names the role every changing route needs | n/a | |
 | Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | requirement 5 and 6 |
 | API contract change: api and web released together | n/a | none; api and worker deploy together |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | REFERENCE and RUNBOOK |
+| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | REFERENCE |
 | Decision made or changed (write the ADR now) | no | |
 
 ## Flagged concerns

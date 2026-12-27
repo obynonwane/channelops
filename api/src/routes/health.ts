@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
-import { getDb, getOwnerDb } from '../database.js';
+import { createDiagnosticDb, getDb, getOwnerDb } from '../database.js';
 import {
   migrationVersionsOnDisk,
   pingDatabase,
   listAppliedMigrationVersions,
   tenantRoleReady,
+  listDatabaseSessions,
 } from '../repositories/health.js';
+import { summarizeSessions } from '../lib/db-session-summary.js';
 import { tenantRlsEnabled } from '../lib/tenant-db.js';
 import { announcementQueue } from '../queues.js';
 
@@ -32,6 +34,8 @@ export interface ReadinessDeps {
   checkRedis(): Promise<void>;
   /** Resolves true when the role that enforces tenant isolation is usable. Only asked while TENANT_RLS=on. */
   tenantRoleReady?(): Promise<boolean>;
+  /** One line about the database sessions, logged when a check fails. */
+  describeSessions?(): Promise<string>;
 }
 
 const CHECK_TIMEOUT_MS = 3000;
@@ -61,6 +65,15 @@ export const defaultReadinessDeps: ReadinessDeps = {
   async tenantRoleReady() {
     return tenantRoleReady(getOwnerDb());
   },
+  async describeSessions() {
+    const poolMax = getOwnerDb().$client.options.max;
+    const db = createDiagnosticDb();
+    try {
+      return summarizeSessions(await listDatabaseSessions(db), poolMax);
+    } finally {
+      await db.$client.end({ timeout: 2 });
+    }
+  },
 };
 
 type CheckResult = 'ok' | 'fail';
@@ -78,6 +91,15 @@ async function checkTenantIsolation(deps: ReadinessDeps): Promise<CheckResult> {
   } catch (err) {
     console.error('[ready] tenant role check failed:', err instanceof Error ? err.message : err);
     return 'fail';
+  }
+}
+
+async function logDatabaseSessions(deps: ReadinessDeps, ready: boolean): Promise<void> {
+  if (ready || !deps.describeSessions) return;
+  try {
+    console.error(`[ready] ${await withTimeout(deps.describeSessions(), 'sessions')}`);
+  } catch {
+    console.error('[ready] could not read database sessions');
   }
 }
 
@@ -114,6 +136,7 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
     if (tenantRlsEnabled()) checks.tenantIsolation = await checkTenantIsolation(deps);
 
     const ready = Object.values(checks).every((v) => v === 'ok');
+    await logDatabaseSessions(deps, ready);
     return c.json(
       {
         status: ready ? 'ready' : 'not_ready',

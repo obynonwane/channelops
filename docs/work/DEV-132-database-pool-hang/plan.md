@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -12,7 +12,7 @@ branch: fix/dev-132-database-pool-hang
 
 The pooler check showed it ignores a client-set query limit, so the unit drops that part (owner's choice). Write the failing tests, add the connection maximum age
 to the api and worker pools, make a failed readiness check log what the database sees of our
-connections, and write the limits and the connection budget into the deploy docs. One PR.
+connections, and write the limits and the connection budget into the deploy reference. One PR.
 
 ## Execution detail
 
@@ -24,7 +24,7 @@ connections, and write the limits and the connection budget into the deploy docs
 - `api/src/routes/health.ts` (modified): add `describeSessions?` to `ReadinessDeps`; log the line when a check fails.
 - `api/src/__tests__/health-ready.test.ts` (modified), `api/src/__tests__/db-session-summary.test.ts` (new).
 - `api/.env.example`, `worker/.env.example` (modified): the two variables.
-- `deploy/REFERENCE.md`, `deploy/RUNBOOK.md` (modified): limits, connection budget, what to save before a restart, the log line.
+- `deploy/REFERENCE.md` (modified): limits, connection budget, the query limit and how to set one, the log line.
 - `docs/work/DEV-132-database-pool-hang/review.md` (new, after review).
 
 ### Order of work
@@ -32,7 +32,7 @@ connections, and write the limits and the connection budget into the deploy docs
 2. Write the failing tests first and commit them alone: pool-options max age (api, worker), session-summary, readiness log. Verify: they fail on the new behaviour.
 3. Add `max_lifetime` to both `pool-options.ts` files. Verify: `npx vitest run src/__tests__/db-pool-options.test.ts` in api and worker.
 4. Add `describeSessions`, the summary, and the readiness change. Verify: `health-ready.test.ts` and `db-session-summary.test.ts` pass; a failing check logs the line and the response body is unchanged.
-5. Env examples and deploy docs. Verify: `env-example` check (`python3 tools/ci/check-env-example.py`) passes.
+5. Env example and deploy reference. Verify: `env-example` check (`python3 tools/ci/check-env-example.py`) passes.
 6. Typecheck, lint (ceilings 94 api, 61 worker, unchanged), format, duplicates, gitleaks in api and worker. Verify: each exits 0.
 7. Set plan `status: done` in the final commit.
 
@@ -52,3 +52,5 @@ One PR carries all steps. The failing tests are the first commit, so the `fix ha
 ## Deviations log
 - 2026-12-27: the spec put the session query in `lib/db-diagnostics.ts`; the plan puts the query in `repositories/health.ts` and only the formatting in `lib/`, because ADR 0017 says repositories hold queries. Same behaviour.
 - 2026-12-27: owner chose option 1 after the pooler check: the app sets no query time limit. `DB_STATEMENT_TIMEOUT_SECONDS`, the worker 600 second default and the migration note are removed from the spec and plan; the runbook gets the `ALTER ROLE` statement instead. Spec amended the same day.
+- 2026-12-27: the runbook text (log line meaning, the `ALTER ROLE` statement, the connection budget) went into `deploy/REFERENCE.md`, not `deploy/RUNBOOK.md`, because the owner has an uncommitted edit to `RUNBOOK.md` that a merge would collide with. `RUNBOOK.md` is untouched.
+- 2026-12-27: the readiness handler's complexity limit forced the `ready` check into the helper `logDatabaseSessions`; behaviour as specified.

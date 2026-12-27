@@ -29,3 +29,10 @@ export function getTenantPoolDb(): Db {
   if (!_tenantDb) _tenantDb = createDb(url, Number(process.env['TENANT_POOL_MAX']) || undefined);
   return _tenantDb;
 }
+
+/** A fresh single-connection client for diagnostics, so a stuck main pool cannot block the look. */
+export function createDiagnosticDb(): Db {
+  const url = process.env['DATABASE_URL'];
+  if (!url) throw new Error('DATABASE_URL is required');
+  return createDb(url, 1);
+}
