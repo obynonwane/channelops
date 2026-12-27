@@ -10,11 +10,7 @@ const workerSrc = resolve(here, '../../../worker/src');
 /** Files that still call or name Resend directly. Each later step of the provider work removes entries; none is added. */
 const NOT_YET_MOVED: string[] = [];
 
-const WORKER_NOT_YET_MOVED = [
-  'processors/approval-escalation.ts',
-  'processors/scheduled-reports.ts',
-  'services/mailer.ts',
-];
+const WORKER_NOT_YET_MOVED: string[] = [];
 
 const NAMES = /api\.resend\.com|RESEND_(API|WEBHOOK)[A-Z_]*|\bResend\b/;
 

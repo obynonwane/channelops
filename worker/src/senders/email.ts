@@ -86,9 +86,10 @@ export async function sendEmailMessage(
     branding: { displayName: string | null; logoUrl: string | null };
     ackToken?: string | null;
     brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null;
+    provider?: string | undefined;
   },
 ): Promise<SendResult> {
-  const { orgFromName, orgId, branding, ackToken, brandedReach } = ctx;
+  const { orgFromName, orgId, branding, ackToken, brandedReach, provider } = ctx;
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
   const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
@@ -118,7 +119,7 @@ export async function sendEmailMessage(
     customFooter: brandedReach?.customEmailFooter ?? null,
   });
 
-  const byokResendKey = await getOrgCredential(orgId, 'resend').catch(() => null);
+  const ownKey = await getOrgCredential(orgId, 'resend').catch(() => null);
 
   const { attachments, failed } = await fetchAttachments(payload.attachmentUrls ?? []);
 
@@ -136,7 +137,7 @@ export async function sendEmailMessage(
       },
       ...(attachments.length > 0 && { attachments }),
     },
-    byokResendKey ?? undefined,
+    { provider, apiKey: ownKey ?? undefined },
   );
 
   const note = attachmentNote(failed, payload.attachmentUrls?.length ?? 0);

@@ -97,7 +97,7 @@ export async function processApprovalEscalations(): Promise<void> {
 
       console.log(`[approval-escalation] auto-approved ${ann.id} "${ann.title}"`);
     } else if (action === 'escalate') {
-      // Notify all org owners/admins via email (best-effort; no Resend dep in worker)
+      // Notify all org owners/admins via email (best-effort)
       const owners = await db.query.users.findMany({
         where: and(eq(users.orgId, ann.orgId)),
         columns: { email: true, name: true, orgRole: true },

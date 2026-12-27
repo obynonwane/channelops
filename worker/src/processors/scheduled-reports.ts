@@ -1,6 +1,6 @@
 /**
  * Daily sweep: send scheduled delivery reports (weekly/monthly) to recipient emails.
- * Generates a CSV of announcement delivery stats and emails it via Resend.
+ * Generates a CSV of announcement delivery stats and emails it.
  */
 import { and, eq, lte, sql } from 'drizzle-orm';
 import { createDb, scheduledReports, announcements, deliveryLog, spaces } from '../db/index.js';
