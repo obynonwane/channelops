@@ -38,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
 import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
 import { sendViberMessage } from '../senders/viber.js';
@@ -534,9 +535,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       }
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
-      const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
-      const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
+      const { fromEmail, fromName } = await senderForAnnouncement(db, announcement, {
+        fromEmail: connFromEmail,
+        fromName: String(meta?.['fromName'] ?? ''),
+      });
       const subject = announcement.emailSubject != null ? fill(announcement.emailSubject, channel) : null;
       ({ messageId, note } = await sendEmailMessage(
         fromEmail,
