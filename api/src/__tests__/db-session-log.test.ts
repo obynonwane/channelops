@@ -37,7 +37,7 @@ describe('createSessionLogger', () => {
     expect(describe).toHaveBeenCalledTimes(1);
     release('line');
     await first;
-    await logOnce(false);
+    void logOnce(false);
     expect(describe).toHaveBeenCalledTimes(2);
   });
 });

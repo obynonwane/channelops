@@ -24,15 +24,17 @@ export async function tenantRoleReady(db: Db): Promise<boolean> {
   return Array.from(rows)[0]?.ok === true;
 }
 
-/** This database's sessions with their state and how long the current query has run. Idle sessions report no running time. */
+/** This database's sessions with their state and how long the current query has run, or how long an open transaction has sat idle. Idle sessions report no running time. */
 export async function listDatabaseSessions(
   db: Db,
 ): Promise<Array<{ state: string | null; runningSeconds: number | null }>> {
   const rows = await db.execute<{ state: string | null; running: string | null }>(sql`
     select state,
-      case when state is distinct from 'idle' then extract(epoch from now() - query_start)::text end as running
+      case when state = 'idle' then null
+        when state like 'idle in transaction%' then extract(epoch from now() - state_change)::text
+        else extract(epoch from now() - query_start)::text end as running
     from pg_stat_activity
-    where datname = current_database() and pid <> pg_backend_pid()`);
+    where datname = current_database() and pid <> pg_backend_pid() and state is not null`);
   return Array.from(rows).map((r) => ({
     state: r.state,
     runningSeconds: r.running === null ? null : Number(r.running),

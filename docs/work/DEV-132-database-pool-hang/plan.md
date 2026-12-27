@@ -20,6 +20,7 @@ connections, and write the limits and the connection budget into the deploy refe
 - `api/src/db/pool-options.ts`, `worker/src/db/pool-options.ts` (modified): `max_lifetime`.
 - `api/src/__tests__/db-pool-options.test.ts`, `worker/src/__tests__/db-pool-options.test.ts` (modified): the new setting, default, override and bad value.
 - `api/src/repositories/health.ts` (modified): `describeSessions`, the `pg_stat_activity` read through a short-lived single connection (queries live in repositories, ADR 0017).
+- `api/src/lib/db-session-log.ts` (new): one at a time, at most once in 30 seconds.
 - `api/src/lib/db-session-summary.ts` (new): turns session rows into the one log line, with no connection details.
 - `api/src/routes/health.ts` (modified): add `describeSessions?` to `ReadinessDeps`; log the line when a check fails.
 - `api/src/__tests__/health-ready.test.ts` (modified), `api/src/__tests__/db-session-summary.test.ts` (new).
@@ -54,3 +55,4 @@ One PR carries all steps. The failing tests are the first commit, so the `fix ha
 - 2026-12-27: owner chose option 1 after the pooler check: the app sets no query time limit. `DB_STATEMENT_TIMEOUT_SECONDS`, the worker 600 second default and the migration note are removed from the spec and plan; the runbook gets the `ALTER ROLE` statement instead. Spec amended the same day.
 - 2026-12-27: the runbook text (log line meaning, the `ALTER ROLE` statement, the connection budget) went into `deploy/REFERENCE.md`, not `deploy/RUNBOOK.md`, because the owner has an uncommitted edit to `RUNBOOK.md` that a merge would collide with. `RUNBOOK.md` is untouched.
 - 2026-12-27: the readiness handler's complexity limit forced the `ready` check into the helper `logDatabaseSessions`; behaviour as specified.
+- 2026-12-27: review of PR #721 found postgres.js already retires connections after 30 to 60 minutes at random, so `max_lifetime` is set only from `DB_MAX_LIFETIME_SECONDS`. The session look moved to `lib/db-session-log.ts` (one at a time, once per 30 seconds, not awaited by the response) and the extra connection is force-closed after 3 seconds. Spec amended the same day.

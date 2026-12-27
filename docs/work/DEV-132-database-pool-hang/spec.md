@@ -8,16 +8,16 @@ created: 2026-12-27
 
 # Spec: The live api must not hang on dead database connections
 
-Every live connection is retired after 30 minutes. When the readiness check fails, the log says what the database sees of ChannelOps' connections.
+When the readiness check fails, the log says what the database sees of ChannelOps' connections.
 The connection total is written down next to the pooler limit. The idle and connect limits and the `ServiceDown` alert from
 the first fix stay as they are.
 
 ## Requirements
-1. `poolOptions` (api and worker) sets `max_lifetime` from `DB_MAX_LIFETIME_SECONDS`, default 1800.
-2. A bad `DB_MAX_LIFETIME_SECONDS` (not a number, zero or negative) falls back to the default, as the existing two do.
+1. `poolOptions` (api and worker) sets `max_lifetime` only when `DB_MAX_LIFETIME_SECONDS` is set to a positive number; otherwise postgres.js keeps its own default of 30 to 60 minutes chosen at random.
+2. A bad `DB_MAX_LIFETIME_SECONDS` (not a number, zero or negative) is ignored.
 3. The app does not set a query time limit (see Amended).
 4. When any readiness check fails, one log line is written with: the pool's configured maximum, and, when a short extra
-   connection (5 second limit) can be opened, the count of this database's sessions by state (active, idle, idle in
+   connection (3 second limit, then it is closed) can be opened, the count of this database's sessions by state (active, idle, idle in
    transaction) and the longest time one has been running. If that extra connection fails, the line says so.
 5. The log line and the readiness response never include the connection string, user, host or any secret.
 6. `api/.env.example` and `worker/.env.example` list `DB_MAX_LIFETIME_SECONDS`.
@@ -27,8 +27,7 @@ the first fix stay as they are.
    from code). `deploy/REFERENCE.md` also says what the new log line means and gives the one `ALTER ROLE` statement to set a different query limit on the database.
 
 ## Design
-`pool-options.ts` in each app sets the postgres.js option `max_lifetime` (client-side) from the existing `seconds` helper. The readiness route's `catch` blocks call one small function, `describePoolFailure`, in a new file
-`api/src/lib/db-diagnostics.ts`, which reads `pg_stat_activity` for the current database through a throwaway single connection.
+`pool-options.ts` in each app sets the postgres.js option `max_lifetime` (client-side) from the existing `seconds` helper. The readiness route's `catch` blocks call one small function, `describeSessions`, which reads `pg_stat_activity` for the current database through a throwaway single connection.
 A route may not import the db folder, so the route calls the service-layer function through `ReadinessDeps` (the existing
 dependency object) and the test passes a fake.
 
@@ -77,3 +76,14 @@ about the pooler refusing the setting is resolved by this change.
 - Changing the idle or connect limits, the `ServiceDown` alert, or the pool sizes.
 - Per-route time limits, retries, or a circuit breaker.
 - A connection-count metric in Prometheus.
+
+## Amended again 2026-12-27 (review of PR #721)
+- postgres.js already retires every connection after 30 to 60 minutes (random, `max_lifetime` default). The intent was wrong that
+  a connection had no maximum age. The app now sets a fixed age only when `DB_MAX_LIFETIME_SECONDS` is given.
+- The look at the sessions is one at a time and at most one per 30 seconds, and the readiness answer does not wait for it,
+  so a loop of failing probes cannot add connections or delay the 503.
+- The extra connection is forced closed after 3 seconds, so a stuck database cannot leave it open.
+- `longest running` counts an open transaction from its last state change, and rows with no state are left out.
+- The acceptance line about a query past the time limit being cancelled, and about "waiting" counts, no longer applies:
+  the query limit was dropped (see Amended) and postgres.js does not expose waiting counts; the database-side session counts
+  stand in.

@@ -8,6 +8,7 @@ import {
   listDatabaseSessions,
 } from '../repositories/health.js';
 import { summarizeSessions } from '../lib/db-session-summary.js';
+import { createSessionLogger } from '../lib/db-session-log.js';
 import { tenantRlsEnabled } from '../lib/tenant-db.js';
 import { announcementQueue } from '../queues.js';
 
@@ -39,6 +40,7 @@ export interface ReadinessDeps {
 }
 
 const CHECK_TIMEOUT_MS = 3000;
+const DIAGNOSTIC_TIMEOUT_MS = 3000;
 
 function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -68,9 +70,11 @@ export const defaultReadinessDeps: ReadinessDeps = {
   async describeSessions() {
     const poolMax = getOwnerDb().$client.options.max;
     const db = createDiagnosticDb();
+    const stuck = setTimeout(() => void db.$client.end({ timeout: 0 }), DIAGNOSTIC_TIMEOUT_MS);
     try {
       return summarizeSessions(await listDatabaseSessions(db), poolMax);
     } finally {
+      clearTimeout(stuck);
       await db.$client.end({ timeout: 2 });
     }
   },
@@ -94,17 +98,9 @@ async function checkTenantIsolation(deps: ReadinessDeps): Promise<CheckResult> {
   }
 }
 
-async function logDatabaseSessions(deps: ReadinessDeps, ready: boolean): Promise<void> {
-  if (ready || !deps.describeSessions) return;
-  try {
-    console.error(`[ready] ${await withTimeout(deps.describeSessions(), 'sessions')}`);
-  } catch {
-    console.error('[ready] could not read database sessions');
-  }
-}
-
 export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps): Hono {
   const route = new Hono();
+  const logSessions = createSessionLogger(deps.describeSessions);
 
   route.get('/', async (c) => {
     const checks: Record<'database' | 'migrations' | 'redis' | 'tenantIsolation', CheckResult> = {
@@ -136,7 +132,7 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
     if (tenantRlsEnabled()) checks.tenantIsolation = await checkTenantIsolation(deps);
 
     const ready = Object.values(checks).every((v) => v === 'ok');
-    await logDatabaseSessions(deps, ready);
+    void logSessions(ready);
     return c.json(
       {
         status: ready ? 'ready' : 'not_ready',
