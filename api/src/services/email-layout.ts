@@ -170,7 +170,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 const URL_IN_TEXT_SPLIT = /(\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/;
 
 /** Plain text as paragraphs: escaped, line breaks kept, web addresses turned into links. */
-export function textToHtml(text: string): string {
+export function textToHtml(text: string, linkColor = '#C84000'): string {
   return text
     .trim()
     .split(/\n{2,}/)
@@ -179,7 +179,7 @@ export function textToHtml(text: string): string {
         .split(URL_IN_TEXT_SPLIT)
         .map((piece, i) =>
           i % 2 === 1
-            ? `<a href="${esc(piece)}" style="color:#C84000;word-break:break-all;">${esc(piece)}</a>`
+            ? `<a href="${esc(piece)}" style="color:${linkColor};word-break:break-all;">${esc(piece)}</a>`
             : esc(piece),
         )
         .join('');

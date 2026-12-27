@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -76,3 +76,7 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 - Manual: in the browser, create a design with a logo, header and footer; copy it; use it on an announcement; change it for one email only; send a test to Mailpit and open it; check the phone preview and dark mode; confirm a Slack or Telegram preview of the same announcement is unchanged. Before each release, open a real test send in Outlook on Windows, Gmail and Apple Mail.
 
 ## Deviations log
+- 2026-12-28 (PR 1): The preview does not take a `mode` (desktop or phone). The email is responsive, so the screen shows the same HTML at two widths. It also answers 200 with a `tooLarge` flag instead of 422, so the screen can show the warning while the person is still editing; the refusal to approve a too-large email stays in PR 2.
+- 2026-12-28 (PR 1): The picture upload takes the Space as `?spaceId=` in the address, not in the form, so the role check runs before the file is read (and the role matrix can prove it).
+- 2026-12-28 (PR 1): The migration also turns on row-level security with a policy and the `channelops_app` grant for `email_designs`, as every table with an `org_id` must (`tenant-rls.test.ts` found it).
+- 2026-12-28 (PR 1): A design has a `font` (sans or serif) and an optional text colour for the header and the footer, so text stays readable on a dark band. `mjml` is pinned at 5.4.1 and has no type declarations, so `src/types/mjml.d.ts` declares the one function used.

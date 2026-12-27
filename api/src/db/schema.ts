@@ -379,6 +379,8 @@ export const announcements = pgTable(
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'), // source template if created from one
     emailSubject: text('email_subject'),
+    emailDesign: jsonb('email_design'),
+    emailDesignId: uuid('email_design_id').references(() => emailDesigns.id, { onDelete: 'set null' }),
     mergeFields: jsonb('merge_fields').$type<MergeFieldSources>().notNull().default({}),
     emailDomainId: uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
     urgent: boolean('urgent').notNull().default(false),
@@ -760,6 +762,30 @@ export const announcementTemplates = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('announcement_templates_space_idx').on(t.spaceId)],
+);
+
+export const emailDesigns = pgTable(
+  'email_designs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    name: text('name').notNull(),
+    content: jsonb('content').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('email_designs_space_idx').on(t.spaceId, t.name),
+    uniqueIndex('email_designs_space_name_idx').on(t.spaceId, sql`lower(${t.name})`),
+  ],
 );
 
 // ─── ANNOUNCEMENT VERSIONS (§8.11) ──────────────────────────────────────────
