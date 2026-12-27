@@ -6,6 +6,8 @@ import {
 } from './email-providers/provider.js';
 import { isAutomatic, plainTextOf, splitReply } from './inbound-email/reply-text.js';
 import { tokensIn } from './inbound-email/reply-address.js';
+import { keepAttachments } from './inbound-email/attachments.js';
+import { chargeForReply } from './inbound-email/credits.js';
 import { storeAndSort } from './monitoring.js';
 import { getChannel, isChannelDisconnected } from '../repositories/channels.js';
 import { findMonitoredMessageByExternalId } from '../repositories/monitored-messages.js';
@@ -60,15 +62,21 @@ export async function takeInInboundEmail(
   const message = await inbound.fetch(notice.providerMessageId);
   if (message.authentication?.dmarc === 'fail') return reject('spam');
 
-  return (await storeReply(db, { provider: provider.name, notice, message, thread })) ? 'stored' : 'duplicate';
+  return (await storeReply(db, { provider: provider.name, inbound, notice, message, thread })) ? 'stored' : 'duplicate';
 }
 
 /** Writes the reply and its conversation. False when the same message was already taken in. */
 async function storeReply(
   db: Db,
-  given: { provider: string; notice: InboundNotice; message: InboundMessage; thread: Thread },
+  given: {
+    provider: string;
+    inbound: NonNullable<EmailProvider['inbound']>;
+    notice: InboundNotice;
+    message: InboundMessage;
+    thread: Thread;
+  },
 ): Promise<boolean> {
-  const { provider, notice, message, thread } = given;
+  const { provider, inbound, notice, message, thread } = given;
   const from = bareAddress(message.from);
   const { visible, quoted } = splitReply(plainTextOf(message));
   const automatic = isAutomatic(message.headers);
@@ -88,6 +96,12 @@ async function storeReply(
   });
   if (!claimed) return false;
 
+  await keepAttachments(
+    db,
+    inbound,
+    { orgId: thread.orgId, inboundEmailId: claimed.row.id, providerMessageId: notice.providerMessageId },
+    message.attachments,
+  );
   const conversationId = await conversationFor(db, thread, {
     externalMsgId: notice.providerMessageId,
     senderId: from,
@@ -95,6 +109,11 @@ async function storeReply(
     body: visible,
     automatic,
   });
+  await chargeForReply(db, thread, { inboundEmailId: claimed.row.id, conversationId, automatic }).catch(
+    (err: unknown) => {
+      console.error('[inbound-email] credits not charged:', err instanceof Error ? err.message : err);
+    },
+  );
   await finishInboundEmail(db, thread.orgId, claimed.row.id, conversationId);
   return true;
 }
