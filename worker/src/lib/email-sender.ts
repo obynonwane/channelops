@@ -4,8 +4,9 @@ type SenderDomain = {
   status: string;
   isPrimary: boolean;
   fromAddress: string | null;
+  fromName?: string | null;
 };
-type SenderSpace = { emailDomainId?: string | null; emailFromAddress?: string | null };
+type SenderSpace = { emailDomainId?: string | null; emailFromAddress?: string | null; emailFromName?: string | null };
 
 /**
  * The domain an email announcement is sent from, or null when it is not verified (the email connection's own address
@@ -36,4 +37,17 @@ export function senderAddressAt(domain: SenderDomain, space: SenderSpace | undef
 export function chooseSenderAddress(pick: Parameters<typeof chooseSenderDomain>[0]): string | null {
   const domain = chooseSenderDomain(pick);
   return domain ? senderAddressAt(domain, pick.space) : null;
+}
+
+/** The address and name an email is sent from: the chosen domain with the Space's name, else the connection's own. */
+export function emailSender(
+  pick: Parameters<typeof chooseSenderDomain>[0],
+  connection: { fromEmail: string; fromName: string },
+): { fromEmail: string; fromName: string } {
+  const domain = chooseSenderDomain(pick);
+  if (!domain) return connection;
+  return {
+    fromEmail: senderAddressAt(domain, pick.space),
+    fromName: pick.space?.emailFromName?.trim() || domain.fromName?.trim() || connection.fromName,
+  };
 }

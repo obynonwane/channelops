@@ -5,8 +5,8 @@
 
 import { skipsLiveSend } from '../lib/send-guard.js';
 import { channelsToSendTo } from '../lib/announcement-recipients.js';
-import { eq, and, inArray, isNull, sql } from 'drizzle-orm';
-import { chooseSenderDomain, senderAddressAt } from '../lib/email-sender.js';
+import { eq, and, isNull, sql } from 'drizzle-orm';
+import { senderFor } from '../lib/email-sender-lookup.js';
 import {
   createDb,
   announcements,
@@ -412,21 +412,12 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const connFromName = emailMeta?.['fromName'] ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
 
-        const candidateIds = [announcement.emailDomainId, space?.emailDomainId].filter((id): id is string => !!id);
-        const domains = [
-          ...(candidateIds.length > 0
-            ? await db.query.orgEmailDomains.findMany({
-                where: and(inArray(orgEmailDomains.id, candidateIds), eq(orgEmailDomains.orgId, announcement.orgId)),
-              })
-            : []),
-          ...(orgPrimaryDomain ? [orgPrimaryDomain] : []),
-        ];
-        const pick = { announcementDomainId: announcement.emailDomainId ?? '', space: space ?? undefined, domains };
-        const chosen = chooseSenderDomain(pick);
-        const fromEmail = chosen ? senderAddressAt(chosen, pick.space) : connFromEmail;
-        const fromName = chosen
-          ? space?.emailFromName?.trim() || chosen.fromName?.trim() || connFromName
-          : connFromName;
+        const { fromEmail, fromName } = await senderFor(
+          db,
+          announcement,
+          { space, primary: orgPrimaryDomain },
+          { fromEmail: connFromEmail, fromName: connFromName },
+        );
 
         ({ messageId, note } = await sendEmailMessage(
           fromEmail,
