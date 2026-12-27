@@ -298,7 +298,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     const isOAuthConnection =
       (channel.platform === 'teams' || channel.platform === 'google_chat') && meta?.['authType'] === 'oauth';
     const isSharedTelegramBot = channel.platform === 'telegram' && meta?.['sharedBot'] === true;
-    const sendsWithoutToken = channel.platform === 'email';
+    const sendsWithoutToken = channel.platform === 'email' && Boolean(meta?.['fromEmail']);
     if (!encryptedToken && !isOAuthConnection && !isSharedTelegramBot && !sendsWithoutToken) {
       // SMS credits-path channels have no stored token — hand off to channel-dispatch
       // where the credits check and platform Twilio send happen.
