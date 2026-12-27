@@ -8,7 +8,7 @@ export type HeldDomain = { provider: string; providerDomainId: string };
 type DomainRow = Pick<typeof orgEmailDomains.$inferSelect, 'provider' | 'providerDomainId' | 'resendDomainId'>;
 
 /** The single-domain setting on an organisation stores only a provider id, and was only ever kept for the first provider. */
-const SINGLE_DOMAIN_PROVIDER = 'resend';
+export const SINGLE_DOMAIN_PROVIDER = 'resend';
 
 export const NOT_REGISTERED = 'This domain is not yet registered with the email provider.';
 
@@ -36,8 +36,10 @@ export function columnsFor(held: HeldDomain) {
   };
 }
 
-export async function registerDomain(name: string): Promise<{ held: HeldDomain; domain: ProviderDomain }> {
-  const provider = providerNameForNewDomains(process.env);
+export async function registerDomain(
+  name: string,
+  provider = providerNameForNewDomains(process.env),
+): Promise<{ held: HeldDomain; domain: ProviderDomain }> {
   const domain = await domainsOf(provider).register(name);
   return { held: { provider, providerDomainId: domain.providerDomainId }, domain };
 }
@@ -63,7 +65,9 @@ export async function removeDomain(held: HeldDomain): Promise<void> {
 
 /** The DNS help for the email connection screen, from the provider that new domains go to. */
 export function dnsGuide() {
-  const guide = getEmailProvider(providerNameForNewDomains(process.env)).dnsGuide;
+  const guide =
+    getEmailProvider(providerNameForNewDomains(process.env)).dnsGuide ??
+    getEmailProvider(SINGLE_DOMAIN_PROVIDER).dnsGuide;
   if (!guide) throw new Error('This email provider has no DNS guide.');
   return guide;
 }

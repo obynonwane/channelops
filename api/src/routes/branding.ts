@@ -27,6 +27,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import {
   heldBySingleDomain,
+  SINGLE_DOMAIN_PROVIDER,
   readDomain,
   registerDomain,
   removeDomain,
@@ -169,18 +170,17 @@ brandingRoute.post(
 
     const org = await getOrg(db, orgId);
 
-    // Remove the domain already registered, if any
     const previous = heldBySingleDomain(org?.emailDomainResendId);
-    if (previous) await removeDomain(previous);
 
     let registered: Awaited<ReturnType<typeof registerDomain>>;
     try {
-      registered = await registerDomain(domain);
+      registered = await registerDomain(domain, SINGLE_DOMAIN_PROVIDER);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
     }
 
     await registerOrgEmailDomain(db, orgId, domain, registered.held.providerDomainId);
+    if (previous) await removeDomain(previous);
 
     return c.json(
       {

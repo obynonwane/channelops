@@ -43,7 +43,7 @@ export function providerNameFor(env: NodeJS.ProcessEnv, activeProvider = 'resend
 
 /**
  * The provider a new sending domain is registered with. EMAIL_PROVIDER forces one that manages domains (the in-memory one, in
- * development); otherwise the active provider.
+ * development); otherwise the first provider, until the platform setting for the active provider is read here.
  */
 export function providerNameForNewDomains(env: NodeJS.ProcessEnv, activeProvider = 'resend'): string {
   const explicit = env['EMAIL_PROVIDER'];
