@@ -32,6 +32,28 @@ export async function visibleImage(db: Db, caller: Caller, id: string): Promise<
   return image && (await canSeeSpace(db, caller, image.spaceId)) ? image : undefined;
 }
 
+/** Each picture with whether the caller may remove it, so the screen shows Remove only where it can work. */
+export async function withRemoval<T extends Image>(db: Db, caller: Caller, images: T[]) {
+  const manage = new Map<string, Promise<boolean>>();
+  const draft = new Map<string, Promise<boolean>>();
+  const ask = (cache: Map<string, Promise<boolean>>, spaceId: string, check: () => Promise<boolean>) => {
+    if (!cache.has(spaceId)) cache.set(spaceId, check());
+    return cache.get(spaceId)!;
+  };
+  return Promise.all(
+    images.map(async (image) => {
+      const manages = await ask(manage, image.spaceId, () =>
+        canManageSpace(db, caller.userId, caller.orgRole, image.spaceId),
+      );
+      const own =
+        !manages &&
+        image.createdBy === caller.userId &&
+        (await ask(draft, image.spaceId, () => canDraftInSpace(db, caller.userId, caller.orgRole, image.spaceId)));
+      return { ...image, canRemove: manages || own };
+    }),
+  );
+}
+
 async function mayRemove(db: Db, caller: Caller, image: Image) {
   if (await canManageSpace(db, caller.userId, caller.orgRole, image.spaceId)) return true;
   return image.createdBy === caller.userId && canDraftInSpace(db, caller.userId, caller.orgRole, image.spaceId);

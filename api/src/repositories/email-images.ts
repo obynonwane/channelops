@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, like, sql } from 'drizzle-orm';
 import { announcements, emailDesigns, emailImages, emailSignatures } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { escapeLike, firstPageTotal, type PageCursor } from '../lib/paging.js';
@@ -71,6 +71,7 @@ export async function isImageInUse(db: Db, orgId: string, url: string): Promise<
         and(
           eq(announcements.orgId, orgId),
           inArray(announcements.status, WAITING_STATUSES),
+          isNotNull(announcements.emailDesign),
           like(sql`${announcements.emailDesign}::text`, needle),
         ),
       )
