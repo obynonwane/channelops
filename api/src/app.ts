@@ -58,6 +58,8 @@ import { inboundEmailRoute } from './routes/inbound-email.js';
 import { emergencyStopRoute } from './routes/emergency-stop.js';
 import { announcementTemplatesRoute } from './routes/announcement-templates.js';
 import { emailDesignsRoute } from './routes/email-designs.js';
+import { emailImagesRoute } from './routes/email-images.js';
+import { emailSignatureRoute } from './routes/email-signature.js';
 import { linkTrackingRoute } from './routes/link-tracking.js';
 import { emailWebhookRoute } from './routes/email-webhook.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
@@ -578,6 +580,8 @@ app.route('/api/inbound-email', inboundEmailRoute);
 app.route('/api/emergency-stop', emergencyStopRoute);
 app.route('/api/announcement-templates', announcementTemplatesRoute);
 app.route('/api/email-designs', emailDesignsRoute);
+app.route('/api/email-images', emailImagesRoute);
+app.route('/api/email-signature', emailSignatureRoute);
 
 app.route('/api/mcp', mcpRoute);
 app.route('/api/analytics', analyticsRoute);

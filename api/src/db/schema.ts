@@ -785,6 +785,42 @@ export const emailDesigns = pgTable(
   (t) => [uniqueIndex('email_designs_space_name_idx').on(t.spaceId, sql`lower(${t.name})`)],
 );
 
+export const emailImages = pgTable(
+  'email_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    name: text('name').notNull(),
+    url: text('url').notNull(),
+    sizeBytes: integer('size_bytes').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('email_images_space_idx').on(t.spaceId, t.createdAt.desc(), t.id)],
+);
+
+export const emailSignatures = pgTable(
+  'email_signatures',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.orgId] })],
+);
+
 // ─── ANNOUNCEMENT VERSIONS (§8.11) ──────────────────────────────────────────
 
 export const announcementVersions = pgTable(

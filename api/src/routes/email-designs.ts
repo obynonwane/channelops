@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { callerOf, canDraftInSpace, resolveSpaceScope } from '../lib/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
+import { recordImage } from '../services/email-images.js';
 import { designsPage } from '../services/small-lists.js';
 import {
   NO_ACCESS_TO_CHANGE,
@@ -105,7 +106,9 @@ emailDesignsRoute.post('/images', imageBodyLimit, async (c) => {
   if (!(file instanceof File)) return c.json({ error: 'Choose a picture to upload.' }, 400);
   if (file.size > MAX_IMAGE_BYTES) return c.json({ error: IMAGE_TOO_BIG_MESSAGE }, 400);
   const stored = await storeDesignImage(caller.orgId, Buffer.from(await file.arrayBuffer()));
-  return stored.ok ? c.json({ url: stored.url }, 201) : c.json({ error: stored.error }, stored.status);
+  if (!stored.ok) return c.json({ error: stored.error }, stored.status);
+  const image = await recordImage(db, caller, { spaceId, url: stored.url, name: file.name, sizeBytes: file.size });
+  return c.json({ url: stored.url, image }, 201);
 });
 
 emailDesignsRoute.get('/:id', async (c) => {
