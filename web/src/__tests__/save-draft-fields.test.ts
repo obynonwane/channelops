@@ -59,11 +59,32 @@ describe('saving a draft with an email design', () => {
     await saveDraft('d1', { ...fields, emailDesignId: 'x', emailSignature: 'Ada' });
     expect(update.mock.calls[0]![1]).toMatchObject({ emailDesignId: 'x', emailSignature: 'Ada' });
     update.mockClear();
-    await saveDraft('d1', { ...fields, emailDesignId: '', emailSignature: 'Ada' });
+    await saveDraft('d1', { ...fields, emailDesignId: '', emailDesignWas: 'x', emailSignature: 'Ada' });
     expect(update.mock.calls[0]![1]).toMatchObject({ emailDesignId: null });
     expect(update.mock.calls[0]![1]).not.toHaveProperty('emailSignature');
     update.mockClear();
     await saveDraft('d1', fields);
     expect(update.mock.calls[0]![1]).not.toHaveProperty('emailDesignId');
+  });
+});
+
+describe('saving a draft again keeps its own copy of the design', () => {
+  it('sends only the sign-off when the design is the one the draft already has', async () => {
+    await saveDraft('d1', { ...fields, emailDesignId: 'x', emailDesignWas: 'x', emailSignature: 'Ada' });
+    expect(update.mock.calls[0]![1]).toMatchObject({ emailSignature: 'Ada' });
+    expect(update.mock.calls[0]![1]).not.toHaveProperty('emailDesignId');
+  });
+
+  it('does the same for a draft whose saved design is gone, and clears it only when the person chooses the standard look', async () => {
+    await saveDraft('d1', { ...fields, emailDesignId: 'kept', emailDesignWas: 'kept', emailSignature: 'Ada' });
+    expect(update.mock.calls[0]![1]).not.toHaveProperty('emailDesignId');
+    update.mockClear();
+    await saveDraft('d1', { ...fields, emailDesignId: '', emailDesignWas: 'kept' });
+    expect(update.mock.calls[0]![1]).toMatchObject({ emailDesignId: null });
+  });
+
+  it('sends a different design when the person chose another one', async () => {
+    await saveDraft('d1', { ...fields, emailDesignId: 'y', emailDesignWas: 'x', emailSignature: '' });
+    expect(update.mock.calls[0]![1]).toMatchObject({ emailDesignId: 'y' });
   });
 });

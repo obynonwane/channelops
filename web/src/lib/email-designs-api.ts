@@ -28,6 +28,9 @@ export type PreviewInput = {
   ack: boolean;
 };
 
+/** Stands for the design a draft already holds when the saved design it came from is gone. */
+export const KEPT_DESIGN = 'kept';
+
 export const emptyBand = (): Band => ({ text: '', background: null, imageUrl: null, textColor: null });
 
 export const newDesign = (): DesignContent => ({

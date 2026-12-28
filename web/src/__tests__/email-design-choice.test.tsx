@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const list = vi.fn();
 const preview = vi.fn();
-vi.mock('../lib/email-designs-api', () => ({
+vi.mock('../lib/email-designs-api', async (original) => ({
+  ...(await original<typeof import('../lib/email-designs-api')>()),
   emailDesigns: { list: (...a: unknown[]) => list(...a), preview: (...a: unknown[]) => preview(...a) },
 }));
 vi.mock('next/link', () => ({
@@ -62,5 +63,38 @@ describe('choosing an email design', () => {
     list.mockResolvedValue({ designs: [] });
     render(<EmailDesignChoice {...base} onChange={vi.fn()} />);
     expect(await screen.findByText('Make a design')).toBeTruthy();
+  });
+
+  it("keeps a draft's own design when the saved design is gone, and shows it as chosen", async () => {
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} designId="kept" signature="Ada" onChange={onChange} />);
+    expect(await screen.findByText('The design this draft already has')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Sign-off/)).toBeTruthy();
+    expect(screen.queryByText('See how the email will look')).toBeNull();
+  });
+
+  it('does not drop the choice when the list could not be loaded, or has more than one page', async () => {
+    list.mockRejectedValueOnce(new Error('down'));
+    const onChange = vi.fn();
+    const { unmount } = render(<EmailDesignChoice {...base} designId="d1" onChange={onChange} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onChange).not.toHaveBeenCalled();
+    unmount();
+    list.mockResolvedValueOnce({ designs: [], nextCursor: 'more' });
+    render(<EmailDesignChoice {...base} designId="d1" onChange={onChange} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('waits for the new Space’s list before judging the design when the Space changes', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<EmailDesignChoice {...base} designId="" onChange={onChange} />);
+    await screen.findByText('Manage designs');
+    rerender(<EmailDesignChoice {...base} spaceId="s2" designId="d9" onChange={onChange} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onChange).toHaveBeenCalledWith({ designId: '', signature: '' });
+    expect(list).toHaveBeenLastCalledWith('s2');
   });
 });

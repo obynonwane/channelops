@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Band, DesignContent } from '../lib/email-designs-api';
 import LookPictureField, { type PictureRules } from './LookPictureField';
 
@@ -16,6 +16,9 @@ const PICTURES: PictureRules = {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const valid = HEX.test(text);
   return (
     <label className="flex items-center gap-3 text-sm">
       <input
@@ -28,10 +31,14 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
       <span className="flex-1">{label}</span>
       <input
         className="field"
-        style={{ width: 100 }}
-        value={value}
+        style={{ width: 100, borderColor: valid ? undefined : 'var(--color-error)' }}
+        value={text}
         aria-label={`${label} code`}
-        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={!valid}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (HEX.test(e.target.value)) onChange(e.target.value.toUpperCase());
+        }}
       />
     </label>
   );

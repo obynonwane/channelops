@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { announcements, type Announcement, type MergeFieldSources } from './api';
+import { KEPT_DESIGN } from './email-designs-api';
 import type { SendTo } from '../components/SendToPicker';
 
 export type LoadedDraft = {
@@ -26,7 +27,7 @@ type Recipients = Awaited<ReturnType<typeof announcements.recipients>>;
 
 /** The saved design a draft uses ('' for none) and its sign-off. */
 const designOf = (a: Announcement) => ({
-  emailDesignId: a.emailDesignId ?? '',
+  emailDesignId: a.emailDesignId ?? (a.emailDesign ? KEPT_DESIGN : ''),
   emailSignature: a.emailDesign?.signature ?? '',
 });
 

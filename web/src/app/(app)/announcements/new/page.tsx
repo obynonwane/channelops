@@ -158,6 +158,7 @@ export default function NewAnnouncementPage() {
   const [emailDomainId, setEmailDomainId] = useState('');
   const [emailDesignId, setEmailDesignId] = useState('');
   const [emailSignature, setEmailSignature] = useState('');
+  const designWas = useRef('');
   const [emailDomainOverride, setEmailDomainOverride] = useState(false);
   const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
   const [domainsReady, setDomainsReady] = useState(false);
@@ -199,6 +200,7 @@ export default function NewAnnouncementPage() {
     setEmailSubject(d.emailSubject);
     setEmailDomainId(d.emailDomainId);
     setEmailDesignId(d.emailDesignId);
+    designWas.current = d.emailDesignId;
     setEmailSignature(d.emailSignature);
     setAttachments(
       d.attachmentUrls.map((url) => ({
@@ -326,6 +328,7 @@ export default function NewAnnouncementPage() {
         emailDomainId,
         emailDesignId,
         emailSignature,
+        emailDesignWas: designWas.current,
         attachmentUrls: attachments.map((a) => a.url),
         sendTo,
         via,
@@ -334,6 +337,7 @@ export default function NewAnnouncementPage() {
         campaignWas: campaignWas.current,
       });
       campaignWas.current = campaignId;
+      designWas.current = emailDesignId;
       setAnnouncementId(savedId);
       await announcements.format(savedId);
       setRecipients(await announcements.recipients(savedId));

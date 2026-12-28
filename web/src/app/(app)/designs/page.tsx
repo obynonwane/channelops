@@ -6,6 +6,14 @@ import DesignWorkbench from '../../../components/DesignWorkbench';
 import { emailDesigns, newDesign, type EmailDesign } from '../../../lib/email-designs-api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
+/** "New design 1", "New design 2"...: the lowest number no design of the Space already uses. */
+function freeName(items: EmailDesign[]): string {
+  const used = new Set(items.map((d) => d.name));
+  let n = 1;
+  while (used.has(`New design ${n}`)) n += 1;
+  return `New design ${n}`;
+}
+
 const muted = { color: 'var(--color-text-secondary)' } as const;
 
 function DesignRow({
@@ -103,8 +111,7 @@ export default function DesignsPage() {
   const create = () =>
     run(async () => {
       if (!spaceId) return;
-      const n = items.length + 1;
-      add((await emailDesigns.create({ spaceId, name: `New design ${n}`, content: newDesign() })).design);
+      add((await emailDesigns.create({ spaceId, name: freeName(items), content: newDesign() })).design);
     });
   const copy = (id: string) => run(async () => add((await emailDesigns.copy(id)).design));
   const remove = (id: string) =>

@@ -35,4 +35,15 @@ describe('the design editor', () => {
     fireEvent.click(screen.getByText('Classic'));
     expect(onChange.mock.calls[1]![0].font).toBe('serif');
   });
+
+  it('sends a colour code only once it is complete, and marks a half-typed one', () => {
+    const onChange = vi.fn();
+    render(<DesignEditor content={newDesign()} onChange={onChange} upload={vi.fn()} />);
+    const box = screen.getByLabelText('Buttons and links code') as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '#1F' } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(box, { target: { value: '#1f2e3d' } });
+    expect(onChange.mock.calls[0]![0].colors.accent).toBe('#1F2E3D');
+  });
 });

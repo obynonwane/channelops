@@ -123,7 +123,7 @@ export default function DesignWorkbench({
   const [withButton, setWithButton] = useState(false);
   const { preview, problem: previewProblem } = useDesignPreview(design.spaceId, useDebounced(content, 400), withButton);
   const { problem, saving, saved, save } = useSave(design, onSaved);
-  const dirty = name !== design.name || JSON.stringify(content) !== JSON.stringify(design.content);
+  const dirty = name.trim() !== design.name || JSON.stringify(content) !== JSON.stringify(design.content);
   const shown = problem || previewProblem;
 
   return (

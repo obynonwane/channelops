@@ -51,12 +51,12 @@ describe('the Designs page', () => {
   });
 
   it('makes a new design and opens it', async () => {
-    api.create.mockResolvedValue({ design: make('b', 'New design 2') });
+    api.create.mockResolvedValue({ design: make('b', 'New design 1') });
     render(<DesignsPage />);
     await screen.findByDisplayValue('Plain');
     fireEvent.click(screen.getByText('New design'));
-    expect(await screen.findByDisplayValue('New design 2')).toBeTruthy();
-    expect(api.create.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', name: 'New design 2' });
+    expect(await screen.findByDisplayValue('New design 1')).toBeTruthy();
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', name: 'New design 1' });
   });
 
   it('asks twice before deleting, then removes the design', async () => {
@@ -82,5 +82,15 @@ describe('the Designs page', () => {
     ctx = { activeSpaceId: null, spacesLoaded: true };
     render(<DesignsPage />);
     expect(await screen.findByText(/Choose a Space/)).toBeTruthy();
+  });
+
+  it('names a new design with the lowest number not in use', async () => {
+    api.list.mockResolvedValue({ designs: [make('a', 'New design 1'), make('c', 'New design 3')] });
+    api.create.mockResolvedValue({ design: make('b', 'New design 2') });
+    render(<DesignsPage />);
+    await screen.findByDisplayValue('New design 1');
+    fireEvent.click(screen.getByText('New design'));
+    await waitFor(() => expect(api.create).toHaveBeenCalled());
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ name: 'New design 2' });
   });
 });
