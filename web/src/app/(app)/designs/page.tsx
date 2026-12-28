@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PageContainer } from '../../../components/PageContainer';
 import DesignWorkbench from '../../../components/DesignWorkbench';
-import { emailDesigns, newDesign, type EmailDesign } from '../../../lib/email-designs-api';
+import LookGallery from '../../../components/LookGallery';
+import { emailDesigns, type DesignContent, type EmailDesign } from '../../../lib/email-designs-api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
-/** "New design 1", "New design 2"...: the lowest number no design of the Space already uses. */
-function freeName(items: EmailDesign[]): string {
+/** A look keeps its own name; a second one, or a blank design, takes the lowest number no design of the Space uses. */
+function freeName(items: EmailDesign[], base: string): string {
   const used = new Set(items.map((d) => d.name));
-  let n = 1;
-  while (used.has(`New design ${n}`)) n += 1;
-  return `New design ${n}`;
+  const numbered = base === 'New design';
+  if (!numbered && !used.has(base)) return base;
+  let n = numbered ? 1 : 2;
+  while (used.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
 }
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -73,6 +76,7 @@ export default function DesignsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [problem, setProblem] = useState('');
+  const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
     setItems([]);
@@ -108,10 +112,11 @@ export default function DesignsPage() {
     setItems((all) => [design, ...all]);
     setOpenId(design.id);
   };
-  const create = () =>
+  const create = (name: string, content: DesignContent) =>
     run(async () => {
       if (!spaceId) return;
-      add((await emailDesigns.create({ spaceId, name: freeName(items), content: newDesign() })).design);
+      add((await emailDesigns.create({ spaceId, name: freeName(items, name), content })).design);
+      setChoosing(false);
     });
   const copy = (id: string) => run(async () => add((await emailDesigns.copy(id)).design));
   const remove = (id: string) =>
@@ -137,7 +142,7 @@ export default function DesignsPage() {
       {state === 'ready' && (
         <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="space-y-3">
-            <button type="button" className="btn btn-primary w-full" onClick={create}>
+            <button type="button" className="btn btn-primary w-full" onClick={() => setChoosing(true)}>
               New design
             </button>
             {problem && (
@@ -164,7 +169,8 @@ export default function DesignsPage() {
             </ul>
           </aside>
           <main>
-            {open && (
+            {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}
+            {!choosing && open && (
               <DesignWorkbench
                 key={open.id}
                 design={open}
