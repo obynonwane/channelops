@@ -63,7 +63,7 @@ function cardOf(p: Parts): string {
   const around = (x: string) => `<mj-section padding="0"><mj-column>${x}</mj-column></mj-section>`;
   return `<mj-wrapper background-color="${card}" ${border} padding="0 44px">${around(head)}
 ${inner}
-${around(tail)}</mj-wrapper>`;
+${around(`<mj-spacer height="16px" />${tail}`)}</mj-wrapper>`;
 }
 
 function mjmlOf(p: Parts): string {
