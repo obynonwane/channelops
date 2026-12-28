@@ -21,6 +21,9 @@ app_env_api_base:
   ADMIN_JWT_SECRET: "{{ vault_admin_jwt_secret }}"
   ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
   RESEND_API_KEY: "{{ vault_resend_api_key | default('') }}"
+  SES_REGION: "{{ ses_region | default('') }}"
+  SES_SNS_TOPIC_ARNS: "{{ ses_sns_topic_arns | default('') }}"
+  SES_EVENTS_TOPIC_ARN: "{{ ses_events_topic_arn | default('') }}"
   APP_NAME: "{{ channelops_app_name }}"
   # The API's own public URL (OAuth callbacks, inbound webhooks) and the sign-in base URL.
   APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
@@ -40,6 +43,7 @@ app_env_worker_base:
   BYOK_ENCRYPTION_KEY: "{{ vault_byok_encryption_key }}"
   ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
   RESEND_API_KEY: "{{ vault_resend_api_key | default('') }}"
+  SES_REGION: "{{ ses_region | default('') }}"
   APP_NAME: "{{ channelops_app_name }}"
   APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
   WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"

@@ -1,13 +1,16 @@
 import {
   CreateConfigurationSetCommand,
+  CreateConfigurationSetEventDestinationCommand,
   CreateTenantCommand,
   CreateTenantResourceAssociationCommand,
   DeleteTenantResourceAssociationCommand,
   GetTenantCommand,
   ListResourceTenantsCommand,
   ListTenantsCommand,
+  UpdateConfigurationSetEventDestinationCommand,
 } from '@aws-sdk/client-sesv2';
 import { sesRegion, tenantNameFor, type SesClient } from './ses-client.js';
+import { allowedTopics } from './ses-sns.js';
 
 const exists = (err: unknown): boolean => err instanceof Error && err.name === 'AlreadyExistsException';
 const missing = (err: unknown): boolean => err instanceof Error && err.name === 'NotFoundException';
@@ -58,8 +61,35 @@ export async function ensureTenant(client: SesClient, key: string): Promise<Tena
   await client.send(new CreateConfigurationSetCommand({ ConfigurationSetName: tenantName })).catch((err: unknown) => {
     if (!exists(err)) throw err;
   });
+  await publishEvents(client, tenantName);
   await associate(client, tenantName, scope.configArn);
   return scope;
+}
+
+/** Sends the configuration set's bounces and complaints to our topic, so the webhook can block the address. */
+async function publishEvents(client: SesClient, configurationSet: string): Promise<void> {
+  const topic = process.env['SES_EVENTS_TOPIC_ARN']?.trim();
+  if (!topic) return;
+  if (!allowedTopics().includes(topic)) {
+    throw new Error(
+      'Bounce and complaint tracking is not set up correctly. Ask your administrator to check the topic settings.',
+    );
+  }
+  const input = {
+    ConfigurationSetName: configurationSet,
+    EventDestinationName: 'events',
+    EventDestination: {
+      Enabled: true,
+      MatchingEventTypes: ['BOUNCE', 'COMPLAINT'] as ('BOUNCE' | 'COMPLAINT')[],
+      SnsDestination: { TopicArn: topic },
+    },
+  };
+  try {
+    await client.send(new CreateConfigurationSetEventDestinationCommand(input));
+  } catch (err) {
+    if (!exists(err)) throw err;
+    await client.send(new UpdateConfigurationSetEventDestinationCommand(input));
+  }
 }
 
 export async function associate(client: SesClient, tenantName: string, resourceArn: string): Promise<void> {

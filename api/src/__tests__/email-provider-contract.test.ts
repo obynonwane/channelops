@@ -3,6 +3,9 @@ import { beforeEach, afterEach, vi } from 'vitest';
 import { runEmailProviderContract, type EmailProviderHarness } from './helpers/email-provider-contract.js';
 import { FakeEmailProvider } from '../services/email-providers/fake.js';
 import { createResendProvider } from '../services/email-providers/resend.js';
+import { createSesProvider } from '../services/email-providers/ses.js';
+import type { SesClient } from '../services/email-providers/ses-client.js';
+import { TOPIC, certificateFetch, notificationFor } from './helpers/sns-signing.js';
 import type { EmailEvent, InboundMessage } from '../services/email-providers/provider.js';
 
 runEmailProviderContract('fake', (): EmailProviderHarness => {
@@ -175,3 +178,56 @@ beforeEach(() => {
   vi.stubEnv('RESEND_WEBHOOK_SECRET', SECRET);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+/** What SES answers to the calls a send and a domain make; nothing else is asked in the contract. */
+function sesAnswers(): SesClient {
+  return {
+    send: async (command: { constructor: { name: string } }) => {
+      const name = command.constructor.name;
+      if (name === 'SendEmailCommand') return { MessageId: 'ses-msg-1' };
+      if (name === 'GetEmailIdentityCommand') {
+        return {
+          VerifiedForSendingStatus: false,
+          DkimAttributes: { Status: 'PENDING', Tokens: ['aaa', 'bbb', 'ccc'] },
+          MailFromAttributes: { MailFromDomain: 'bounce.news.acme.example', MailFromDomainStatus: 'PENDING' },
+        };
+      }
+      return {};
+    },
+  } as unknown as SesClient;
+}
+
+function sesNotice(events: EmailEvent[]): string {
+  const e = events[0]!;
+  return notificationFor(
+    e.type === 'bounced'
+      ? {
+          eventType: 'Bounce',
+          bounce: {
+            bounceType: e.hard ? 'Permanent' : 'Transient',
+            feedbackId: e.eventId,
+            bouncedRecipients: [{ emailAddress: e.address, ...(e.code && { status: e.code }) }],
+          },
+        }
+      : {
+          eventType: 'Complaint',
+          complaint: { feedbackId: e.eventId, complainedRecipients: [{ emailAddress: e.address }] },
+        },
+  );
+}
+
+runEmailProviderContract('ses', (): EmailProviderHarness => {
+  vi.stubEnv('SES_SNS_TOPIC_ARNS', TOPIC);
+  vi.stubEnv('SES_REGION', 'us-east-1');
+  return {
+    provider: createSesProvider({ client: sesAnswers(), fetch: certificateFetch() }),
+    signed: (events) => ({ rawBody: sesNotice(events), headers: {} }),
+    unsigned: (events) => ({
+      rawBody: JSON.stringify({
+        ...JSON.parse(sesNotice(events)),
+        Signature: Buffer.from('not the signature').toString('base64'),
+      }),
+      headers: {},
+    }),
+  };
+});
