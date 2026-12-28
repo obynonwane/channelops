@@ -39,13 +39,15 @@ describe('Email sender', () => {
     expect(result.messageId).toBe('resend-msg-id');
   });
 
-  it('names the organisation as the tenant, so a provider can keep its reputation apart', async () => {
-    await sendEmailMessage('noreply@example.com', 'Acme', 'partner@external.com', BASE_PAYLOAD, {
-      orgFromName: null,
-      orgId: 'org-1',
-      branding: BASE_BRANDING,
+  it('names the organisation as the tenant only when the sending domain is held at a provider', async () => {
+    const ctx = { orgFromName: null, orgId: 'org-1', branding: BASE_BRANDING };
+    await sendEmailMessage('news@acme.example', 'Acme', 'partner@external.com', BASE_PAYLOAD, {
+      ...ctx,
+      provider: 'ses',
     });
-    expect(mockSendEmail.mock.calls[0]![1]).toMatchObject({ tenant: 'org-1' });
+    await sendEmailMessage('noreply@example.com', 'Acme', 'partner@external.com', BASE_PAYLOAD, ctx);
+    expect(mockSendEmail.mock.calls[0]![1]).toMatchObject({ provider: 'ses', tenant: 'org-1' });
+    expect(mockSendEmail.mock.calls[1]![1]).not.toHaveProperty('tenant');
   });
 
   it('sends the reply address when one was made, and none otherwise', async () => {

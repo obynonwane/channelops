@@ -7,7 +7,7 @@ import {
 } from '@aws-sdk/client-sesv2';
 import type { DnsRecord, EmailProvider, ProviderDomain } from './provider.js';
 import { sesRegion, type SesClient } from './ses-client.js';
-import { associate, ensureTenant } from './ses-tenant.js';
+import { associate, dropFromTenants, ensureTenant } from './ses-tenant.js';
 
 const MAIL_FROM_LABEL = 'bounce';
 
@@ -97,6 +97,7 @@ export function sesDomains(client: SesClient): NonNullable<EmailProvider['domain
     // SES looks at the DNS records on its own schedule; there is no call that makes it look sooner.
     async verify() {},
     async remove(id) {
+      await dropFromTenants(client, id);
       await client.send(new DeleteEmailIdentityCommand({ EmailIdentity: id }));
     },
   };

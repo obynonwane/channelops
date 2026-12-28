@@ -102,6 +102,7 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
       token,
       fromEmail: orgFromEmail(org),
       fromProvider: orgFromProvider(org),
+      orgId: org.id,
       ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch (err) {
@@ -173,6 +174,7 @@ teamRoute.post('/invites/:id/resend', async (c) => {
       token: invite.token,
       fromEmail: orgFromEmail(org),
       fromProvider: orgFromProvider(org),
+      orgId: org.id,
       ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch {

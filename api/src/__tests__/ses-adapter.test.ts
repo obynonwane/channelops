@@ -286,10 +286,36 @@ describe('ses domains', () => {
     expect(calls).toEqual([]);
   });
 
-  it('removes the domain at SES', async () => {
-    const { client, named } = aws();
+  it('takes the domain out of its tenant, then removes it at SES', async () => {
+    const { client, calls } = aws({
+      ListTenants: { Tenants: [{ TenantName: 'org-acme', TenantArn: TENANT_ARN }] },
+      ListResourceTenants: { ResourceTenants: [{ TenantName: 'org-acme' }] },
+    });
     await createSesProvider({ client }).domains!.remove('acme.example');
-    expect(named('DeleteEmailIdentity')[0]!.input).toEqual({ EmailIdentity: 'acme.example' });
+    expect(calls.map((c) => c.name)).toEqual([
+      'ListTenants',
+      'ListResourceTenants',
+      'DeleteTenantResourceAssociation',
+      'DeleteEmailIdentity',
+    ]);
+    expect(calls[2]!.input).toEqual({
+      TenantName: 'org-acme',
+      ResourceArn: 'arn:aws:ses:us-east-1:111122223333:identity/acme.example',
+    });
+    expect(calls[3]!.input).toEqual({ EmailIdentity: 'acme.example' });
+  });
+
+  it('still removes the domain when the tenants cannot be listed', async () => {
+    const { client, named } = aws({ ListTenants: awsError('AccessDeniedException') });
+    await createSesProvider({ client }).domains!.remove('acme.example');
+    expect(named('DeleteEmailIdentity')).toHaveLength(1);
+  });
+
+  it('says what went wrong when SES does not give the tenant an address', async () => {
+    const { client } = aws({ CreateTenant: {} });
+    await expect(createSesProvider({ client }).domains!.register('acme.example', { tenant: 'acme' })).rejects.toThrow(
+      /did not say where/,
+    );
   });
 });
 

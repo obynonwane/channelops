@@ -227,21 +227,18 @@ export async function dispatchReply(
         );
       }
       const thread = await findReplyContext(db, orgId, msg.id);
-      await sendEmail(
-        {
-          to: channel.externalId,
-          subject: thread ? answerSubject(thread.subject) : 'Reply',
-          text: replyText,
-          plain: true,
-          from: fromEmail,
-          ...(fromName && { fromName }),
-          ...(thread && {
-            replyTo: `r+${thread.token}@${thread.replyDomain}`,
-            ...(thread.messageId && { headers: { 'In-Reply-To': thread.messageId, References: thread.messageId } }),
-          }),
-        },
-        { tenant: orgId },
-      );
+      await sendEmail({
+        to: channel.externalId,
+        subject: thread ? answerSubject(thread.subject) : 'Reply',
+        text: replyText,
+        plain: true,
+        from: fromEmail,
+        ...(fromName && { fromName }),
+        ...(thread && {
+          replyTo: `r+${thread.token}@${thread.replyDomain}`,
+          ...(thread.messageId && { headers: { 'In-Reply-To': thread.messageId, References: thread.messageId } }),
+        }),
+      });
       break;
     }
 

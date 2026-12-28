@@ -58,7 +58,6 @@ describe('answering an email conversation', () => {
         replyTo: 'r+abcdefghijklmnopqrstuv@inbound.acme.test',
         headers: { 'In-Reply-To': '<partner-1@example.com>', References: '<partner-1@example.com>' },
       }),
-      { tenant: 'org-1' },
     );
     expect(findReplyContext).toHaveBeenCalledWith(expect.anything(), 'org-1', 'm1');
   });
