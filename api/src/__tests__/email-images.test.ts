@@ -175,4 +175,18 @@ describe('the saved sign-off', () => {
       );
     }
   });
+
+  it('says on each picture whether the caller may remove it', async () => {
+    const mine = await seed(drafter.userId, 'mine2.png');
+    const theirs = await seed(drafter2.userId, 'theirs2.png');
+    const seen = (await (await drafter.call('GET', `/api/email-images?spaceId=${org.spaceId}`)).json()) as {
+      images: { id: string; canRemove: boolean }[];
+    };
+    expect(seen.images.find((i) => i.id === mine.id)?.canRemove).toBe(true);
+    expect(seen.images.find((i) => i.id === theirs.id)?.canRemove).toBe(false);
+    const admin = (await (await org.call('GET', `/api/email-images?spaceId=${org.spaceId}`)).json()) as {
+      images: { id: string; canRemove: boolean }[];
+    };
+    expect(admin.images.find((i) => i.id === theirs.id)?.canRemove).toBe(true);
+  });
 });

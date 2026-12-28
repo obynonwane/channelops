@@ -32,9 +32,27 @@ export async function visibleImage(db: Db, caller: Caller, id: string): Promise<
   return image && (await canSeeSpace(db, caller, image.spaceId)) ? image : undefined;
 }
 
-async function mayRemove(db: Db, caller: Caller, image: Image) {
-  if (await canManageSpace(db, caller.userId, caller.orgRole, image.spaceId)) return true;
-  return image.createdBy === caller.userId && canDraftInSpace(db, caller.userId, caller.orgRole, image.spaceId);
+type Ask = (cache: string, spaceId: string, check: () => Promise<boolean>) => Promise<boolean>;
+
+const asAsked: Ask = (_cache, _spaceId, check) => check();
+
+async function mayRemove(db: Db, caller: Caller, image: Image, ask: Ask = asAsked) {
+  if (await ask('manage', image.spaceId, () => canManageSpace(db, caller.userId, caller.orgRole, image.spaceId))) {
+    return true;
+  }
+  if (image.createdBy !== caller.userId) return false;
+  return ask('draft', image.spaceId, () => canDraftInSpace(db, caller.userId, caller.orgRole, image.spaceId));
+}
+
+/** Each picture with whether the caller may remove it, by the same rule as removing it. */
+export async function withRemoval<T extends Image>(db: Db, caller: Caller, images: T[]) {
+  const memo = new Map<string, Promise<boolean>>();
+  const ask: Ask = (cache, spaceId, check) => {
+    const key = `${cache}:${spaceId}`;
+    if (!memo.has(key)) memo.set(key, check());
+    return memo.get(key)!;
+  };
+  return Promise.all(images.map(async (image) => ({ ...image, canRemove: await mayRemove(db, caller, image, ask) })));
 }
 
 /** The file stays in storage: an email already sent may still show it. */

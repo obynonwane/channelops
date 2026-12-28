@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../database.js';
-import { announcements, emailDesigns, variants } from '../db/index.js';
+import { announcementLangVariants, announcements, emailDesigns, variants } from '../db/index.js';
 import { assertDesignedEmailFits, DESIGN_NOT_FOUND, SIGN_OFF_NEEDS_DESIGN } from '../services/announcement-design.js';
 import { defaultDesign } from '../services/email-design/schema.js';
 import { TOO_LARGE_MESSAGE } from '../services/email-design/render.js';
@@ -212,5 +212,33 @@ describe('an email too large to arrive whole', () => {
     await expect(
       assertDesignedEmailFits(db, { ...announcement(''), id: made.id, emailDesign: null }),
     ).resolves.toBeUndefined();
+  });
+
+  it('is refused when a partner’s language version is too large, though the base email fits', async () => {
+    const made = (await draft({ emailDesignId: designId })).body.announcement!;
+    await db
+      .insert(variants)
+      .values({ announcementId: made.id, platform: 'email', payload: { title: 'T', text: 'short' } });
+    await db
+      .insert(announcementLangVariants)
+      .values({ announcementId: made.id, language: 'fr', source: 'mot '.repeat(30_000) });
+    await expect(
+      assertDesignedEmailFits(db, { ...announcement(''), id: made.id, emailDesign: made.emailDesign }),
+    ).rejects.toThrow(TOO_LARGE_MESSAGE);
+  });
+
+  it('refuses to save a language version that is too large for a designed email', async () => {
+    const made = (await draft({ emailDesignId: designId })).body.announcement!;
+    const big = await org.call('POST', `/api/announcements/${made.id}/lang-variants`, {
+      language: 'de',
+      source: 'Wort '.repeat(30_000),
+    });
+    expect(big.status).toBe(400);
+    expect(((await big.json()) as { error: string }).error).toBe(TOO_LARGE_MESSAGE);
+    const small = await org.call('POST', `/api/announcements/${made.id}/lang-variants`, {
+      language: 'de',
+      source: 'Hallo',
+    });
+    expect(small.status).toBe(200);
   });
 });

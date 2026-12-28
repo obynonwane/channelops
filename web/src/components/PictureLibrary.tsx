@@ -134,7 +134,7 @@ export default function PictureGrid({
             key={image.id}
             image={image}
             onPick={onPick && (() => onPick(image.url))}
-            onRemove={manage ? () => void remove(image) : undefined}
+            onRemove={manage && image.canRemove !== false ? () => void remove(image) : undefined}
           />
         ))}
       </ul>

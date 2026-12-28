@@ -12,8 +12,22 @@ import PictureGrid, { LibrarySpace, PictureLibrarySection } from '../components/
 import LookPictureField from '../components/LookPictureField';
 
 const images = [
-  { id: 'i1', name: 'logo.png', url: 'https://r2.test/a.png', sizeBytes: 10, createdAt: '2026-12-01T00:00:00Z' },
-  { id: 'i2', name: 'team.jpg', url: 'https://r2.test/b.jpg', sizeBytes: 20, createdAt: '2026-11-01T00:00:00Z' },
+  {
+    id: 'i1',
+    name: 'logo.png',
+    url: 'https://r2.test/a.png',
+    sizeBytes: 10,
+    createdAt: '2026-12-01T00:00:00Z',
+    canRemove: true,
+  },
+  {
+    id: 'i2',
+    name: 'team.jpg',
+    url: 'https://r2.test/b.jpg',
+    sizeBytes: 20,
+    createdAt: '2026-11-01T00:00:00Z',
+    canRemove: false,
+  },
 ];
 
 beforeEach(() => {
@@ -80,5 +94,12 @@ describe('the picture library', () => {
     list.mockReturnValue(new Promise(() => {}));
     rerender(<PictureGrid spaceId="s2" />);
     expect(screen.queryByAltText('logo.png')).toBeNull();
+  });
+
+  it('shows Remove only on pictures the caller may remove', async () => {
+    render(<PictureGrid spaceId="s1" manage />);
+    await screen.findByAltText('logo.png');
+    expect(screen.getByRole('button', { name: 'Remove logo.png' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove team.jpg' })).toBeNull();
   });
 });

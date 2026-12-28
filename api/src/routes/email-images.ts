@@ -6,7 +6,7 @@ import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
 import { emailImagesPage } from '../services/small-lists.js';
-import { removeImage, visibleImage } from '../services/email-images.js';
+import { removeImage, visibleImage, withRemoval } from '../services/email-images.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const emailImagesRoute = new Hono<HonoEnv>();
@@ -23,7 +23,7 @@ emailImagesRoute.get(
     const page = await emailImagesPage(db, c.get('orgId'), scope, query);
     if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
     const { items, ...rest } = page;
-    return c.json({ images: items, ...rest });
+    return c.json({ images: await withRemoval(db, callerOf(c), items), ...rest });
   },
 );
 

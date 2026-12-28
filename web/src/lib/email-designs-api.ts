@@ -68,7 +68,14 @@ export const emailDesigns = {
   },
 };
 
-export type LibraryImage = { id: string; name: string; url: string; sizeBytes: number; createdAt: string };
+export type LibraryImage = {
+  id: string;
+  name: string;
+  url: string;
+  sizeBytes: number;
+  createdAt: string;
+  canRemove: boolean;
+};
 
 export const emailImages = {
   list: (spaceId: string, cursor?: string) =>

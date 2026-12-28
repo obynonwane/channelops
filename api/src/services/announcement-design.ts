@@ -1,6 +1,7 @@
 import type { Db } from '../db/index.js';
 import type { Caller } from '../lib/space-access.js';
 import { getVariants, upsertVariant } from '../repositories/announcements.js';
+import { listLangVariants } from '../repositories/lang-variants.js';
 import { messageWithBlocksAsText } from './email-design/blocks.js';
 import { formatFixed } from './format-fixed.js';
 import type { Platform } from '../types/index.js';
@@ -77,7 +78,7 @@ export async function refreshEmailDesign(
   await upsertVariant(db, announcement.id, 'email', payload);
 }
 
-/** Refuses an email too large to arrive whole; nothing to check without a design or an email Preview. */
+/** Refuses an email too large to arrive whole, in any language version a partner may receive; nothing to check without a design or an email Preview. */
 export async function assertDesignedEmailFits(
   db: Db,
   announcement: { id: string; emailDesign: unknown; title: string; emailSubject: string | null },
@@ -87,7 +88,20 @@ export async function assertDesignedEmailFits(
   const preview = (await getVariants(db, announcement.id)).find((v) => v.platform === 'email');
   if (!preview) return;
   const { text } = preview.payload as { text?: string };
-  await assertEmailFits(snapshot, { subject: announcement.emailSubject ?? announcement.title, text: text ?? '' });
+  const subject = announcement.emailSubject ?? announcement.title;
+  await assertEmailFits(snapshot, { subject, text: text ?? '' });
+  const versions = await listLangVariants(db, announcement.id);
+  await Promise.all(versions.map((version) => assertEmailFits(snapshot, { subject, text: version.source })));
+}
+
+/** Refuses a language version too large for a designed email, when the announcement has a design. */
+export async function assertLanguageVersionFits(
+  announcement: { emailDesign: unknown; title: string; emailSubject: string | null },
+  source: string,
+) {
+  const snapshot = readSnapshot(announcement.emailDesign);
+  if (!snapshot) return;
+  await assertEmailFits(snapshot, { subject: announcement.emailSubject ?? announcement.title, text: source });
 }
 
 /** The text a platform's Preview is built from: the message, with the design's blocks as text on every platform but email. */
