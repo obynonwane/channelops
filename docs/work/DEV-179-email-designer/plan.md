@@ -94,3 +94,5 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 - PR 5, after the owner called the block editor cluttered: each block is a compact row (name and a short summary, opened by a click, a new block opens), move and remove are small buttons in one line, columns stack one under another instead of side by side, a table's spreadsheet and CSV fill sits in a closed section. No change to what is stored or rendered.
 
 - PR 5, preview width: the Computer preview was shrunk to the width of its panel, so columns stacked as on a phone. The frame now renders at 640 px and is scaled down to fit.
+
+- PR 5, columns editor: the owner could not follow the nested columns, so the editor draws them as boxes side by side with one line of explanation, hides the background, spacing and alignment fields inside a box, and keeps only remove on an item in a box. What is stored and rendered is unchanged.

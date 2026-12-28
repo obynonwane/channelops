@@ -128,4 +128,16 @@ describe('the blocks editor', () => {
     fireEvent.click(screen.getByLabelText('Give it a background colour'));
     expect(screen.getByLabelText('Background code')).toBeTruthy();
   });
+
+  it('explains that boxes sit side by side and lets an item in a box be removed but not moved', () => {
+    const seen = vi.fn();
+    render(<Harness start={[newBlock('columns')]} onChange={seen} />);
+    openAll();
+    expect(screen.getByText(/sit next to the others/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Move Text 1 in box/ })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove Text 1' })[1]!);
+    const cols = (seen.mock.calls.at(-1)![0] as Extract<Block, { type: 'columns' }>[])[0]!.columns;
+    expect(cols[0]).toHaveLength(1);
+    expect(cols[1]).toHaveLength(0);
+  });
 });

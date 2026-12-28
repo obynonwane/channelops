@@ -148,10 +148,13 @@ export function LeafForm({
   block,
   onChange,
   upload,
+  plain = false,
 }: {
   block: LeafBlock;
   onChange: (b: LeafBlock) => void;
   upload: Upload;
+  /** Inside a column: no background, spacing or alignment fields, which the column holds itself. */
+  plain?: boolean;
 }) {
   return (
     <div className="space-y-3">
@@ -188,7 +191,7 @@ export function LeafForm({
         </>
       )}
       {block.type === 'image' && <ImageForm block={block} onChange={onChange} upload={upload} />}
-      <StyleFields block={block} onChange={onChange} />
+      {!plain && <StyleFields block={block} onChange={onChange} />}
     </div>
   );
 }

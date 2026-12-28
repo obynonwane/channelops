@@ -29,7 +29,9 @@ function Controls({
   title,
   onMove,
   onRemove,
+  removeOnly = false,
 }: {
+  removeOnly?: boolean;
   title: string;
   index: number;
   count: number;
@@ -38,26 +40,30 @@ function Controls({
 }) {
   return (
     <div className="flex shrink-0 gap-1">
-      <button
-        type="button"
-        className={icon}
-        style={muted}
-        aria-label={`Move ${title} up`}
-        disabled={index === 0}
-        onClick={() => onMove(index - 1)}
-      >
-        ↑
-      </button>
-      <button
-        type="button"
-        className={icon}
-        style={muted}
-        aria-label={`Move ${title} down`}
-        disabled={index === count - 1}
-        onClick={() => onMove(index + 1)}
-      >
-        ↓
-      </button>
+      {!removeOnly && (
+        <>
+          <button
+            type="button"
+            className={icon}
+            style={muted}
+            aria-label={`Move ${title} up`}
+            disabled={index === 0}
+            onClick={() => onMove(index - 1)}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className={icon}
+            style={muted}
+            aria-label={`Move ${title} down`}
+            disabled={index === count - 1}
+            onClick={() => onMove(index + 1)}
+          >
+            ↓
+          </button>
+        </>
+      )}
       <button
         type="button"
         className={icon}
@@ -162,7 +168,6 @@ function Columns({
   const setColumn = (c: number, list: LeafBlock[]) =>
     onChange({ ...block, columns: replaceAt(block.columns, c, list) });
   const count = block.columns.length;
-  const [fresh, setFresh] = useState('');
   const [kept, setKept] = useState<LeafBlock[][]>([]);
   const resize = (n: string) => {
     const want = Number(n);
@@ -172,8 +177,11 @@ function Columns({
   };
   return (
     <div className="space-y-3">
+      <p className="text-sm" style={muted}>
+        Each box sits next to the others in the email. On a phone they stack.
+      </p>
       <div className="space-y-1 text-sm">
-        <span style={muted}>How many columns</span>
+        <span style={muted}>How many boxes</span>
         <div>
           <Segmented
             label="How many columns"
@@ -186,39 +194,42 @@ function Columns({
           />
         </div>
       </div>
-      <div className="space-y-4">
+      <div className="grid gap-3 items-start" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
         {block.columns.map((list, c) => (
-          <div key={c} className="space-y-2 border-l-2 pl-3" style={{ borderColor: 'var(--color-border-strong)' }}>
+          <div
+            key={c}
+            className="min-w-0 space-y-3 rounded-lg p-3"
+            style={{ background: 'var(--color-surface-subtle)' }}
+          >
             <h5 className="text-xs font-bold uppercase tracking-wider" style={muted}>
-              Column {c + 1}
+              Box {c + 1}
             </h5>
             {list.map((leaf, i) => (
-              <Card
+              <div
                 key={`${i}-${leaf.type}`}
-                title={BLOCK_NAMES[leaf.type]}
-                summary={summaryOf(leaf)}
-                startOpen={fresh === `${c}-${i}`}
-                controls={
+                className="space-y-2"
+                role="group"
+                aria-label={`${BLOCK_NAMES[leaf.type]} ${i + 1} in box ${c + 1}`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-sm font-semibold">{BLOCK_NAMES[leaf.type]}</span>
                   <Controls
+                    removeOnly
                     title={`${BLOCK_NAMES[leaf.type]} ${i + 1}`}
                     index={i}
                     count={list.length}
                     onMove={(to) => setColumn(c, move(list, i, to))}
                     onRemove={() => setColumn(c, without(list, i))}
                   />
-                }
-              >
-                <LeafForm block={leaf} upload={upload} onChange={(b) => setColumn(c, replaceAt(list, i, b))} />
-              </Card>
+                </div>
+                <LeafForm plain block={leaf} upload={upload} onChange={(b) => setColumn(c, replaceAt(list, i, b))} />
+              </div>
             ))}
             <AddRow
-              label="Add to this column"
+              label="Add to this box"
               types={LEAF_TYPES}
               disabled={() => list.length >= 5}
-              onAdd={(t) => {
-                setFresh(`${c}-${list.length}`);
-                setColumn(c, [...list, newLeaf(t)]);
-              }}
+              onAdd={(t) => setColumn(c, [...list, newLeaf(t)])}
             />
           </div>
         ))}
