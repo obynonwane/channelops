@@ -90,9 +90,18 @@ export async function assertDesignedEmailFits(
   const { text } = preview.payload as { text?: string };
   const subject = announcement.emailSubject ?? announcement.title;
   await assertEmailFits(snapshot, { subject, text: text ?? '' });
-  for (const version of await listLangVariants(db, announcement.id)) {
-    await assertEmailFits(snapshot, { subject, text: version.source });
-  }
+  const versions = await listLangVariants(db, announcement.id);
+  await Promise.all(versions.map((version) => assertEmailFits(snapshot, { subject, text: version.source })));
+}
+
+/** Refuses a language version too large for a designed email, when the announcement has a design. */
+export async function assertLanguageVersionFits(
+  announcement: { emailDesign: unknown; title: string; emailSubject: string | null },
+  source: string,
+) {
+  const snapshot = readSnapshot(announcement.emailDesign);
+  if (!snapshot) return;
+  await assertEmailFits(snapshot, { subject: announcement.emailSubject ?? announcement.title, text: source });
 }
 
 /** The text a platform's Preview is built from: the message, with the design's blocks as text on every platform but email. */

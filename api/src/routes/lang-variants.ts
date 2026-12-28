@@ -11,6 +11,8 @@ import {
 } from '../repositories/lang-variants.js';
 import { setPartnerLanguage } from '../repositories/partners.js';
 import { getDb } from '../database.js';
+import { assertLanguageVersionFits } from '../services/announcement-design.js';
+import { RecipientError } from '../services/can-send.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -45,6 +47,12 @@ router.post(
     if ('response' in seen) return seen.response;
     const ann = seen.announcement;
 
+    try {
+      await assertLanguageVersionFits(ann, source);
+    } catch (err) {
+      if (err instanceof RecipientError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
     const variant = await upsertManualLangVariant(db, ann.id, language, source);
     return c.json({ variant });
   },
@@ -91,6 +99,12 @@ router.post(
 
     const translated = msg.content[0]?.type === 'text' ? msg.content[0].text : '';
 
+    try {
+      await assertLanguageVersionFits(ann, translated);
+    } catch (err) {
+      if (err instanceof RecipientError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
     const variant = await upsertAiLangVariant(db, ann.id, targetLanguage, translated);
 
     return c.json({ variant });
