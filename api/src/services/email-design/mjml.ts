@@ -58,7 +58,7 @@ const bandTextColor = (band: Band, background: string, page: string) =>
 
 /** The header or the footer: a colour or an image behind an optional logo and text, centred. */
 export function bandSection(band: Band, page: string, logo: { url: string; name: string } | null, note = ''): string {
-  if (!band.text.trim() && !band.imageUrl && !logo && !note) return '';
+  if (!band.text.trim() && !band.imageUrl && !band.background && !logo && !note) return '';
   const background = band.background ?? (band.imageUrl ? IMAGE_FALLBACK : page);
   const color = band.textColor ?? bandTextColor(band, background, page);
   const content = logoTag(logo) + bandText(band.text, color) + bandNote(note, color);
