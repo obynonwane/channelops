@@ -38,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { readStoredDesign } from '../lib/email-design.js';
 import { replyAddressFor } from '../lib/reply-address.js';
 import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
 import { loadFiller } from '../lib/fill-context.js';
@@ -553,7 +554,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         fromEmail,
         fromName,
         channel.externalId,
-        subject ? { ...payload, subject } : payload,
+        { ...payload, ...(subject && { subject }), design: readStoredDesign(variant.payload) },
         {
           orgFromName: branding.emailFromName,
           orgId: announcement.orgId,

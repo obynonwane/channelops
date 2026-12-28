@@ -4,6 +4,7 @@ import type { Db } from '../db/index.js';
 import type { MergeFieldSources } from '../db/schema.js';
 import type { Tx } from './credit-wallets.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
+import type { EmailDesignSnapshot } from '../services/email-design/schema.js';
 import type { SpaceScope } from '../lib/space-access.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
 
@@ -17,6 +18,8 @@ export type NewAnnouncement = {
   sendAt?: Date;
   emailSubject?: string;
   emailDomainId?: string;
+  emailDesign?: EmailDesignSnapshot;
+  emailDesignId?: string;
   attachmentUrls?: string[];
   viaConnections?: Record<string, string> | undefined;
   mergeFields?: MergeFieldSources;
@@ -129,6 +132,8 @@ export async function updateAnnouncement(
     localTimeSend?: boolean;
     emailSubject?: string | null;
     emailDomainId?: string | null;
+    emailDesign?: EmailDesignSnapshot | null;
+    emailDesignId?: string | null;
     attachmentUrls?: string[];
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderEmail, MAX_BYTES, WARN_BYTES, type RenderInput } from '../services/email-design/render.js';
+import { renderEmail, renderShell, MAX_BYTES, WARN_BYTES, type RenderInput } from '../services/email-design/render.js';
 import { fillMarkers, MARKERS } from '../services/email-design/markers.js';
 import { contrastOn } from '../services/email-design/mjml.js';
 import {
@@ -159,5 +159,28 @@ describe('sniffImage', () => {
     expect(sniffImage(Buffer.from('RIFF\0\0\0\0WEBPVP8 '))?.ext).toBe('webp');
     expect(sniffImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeNull();
     expect(sniffImage(Buffer.from('<?php echo 1;'))).toBeNull();
+  });
+});
+
+describe('renderShell', () => {
+  it('keeps a marker for the subject, the body and the organisation, and fills to the same email as a full render', async () => {
+    const input = base({ ack: true, signature: 'Ada' });
+    const shell = await renderShell({ design: input.design, signature: 'Ada', ack: true });
+    for (const marker of [MARKERS.subject, MARKERS.body, MARKERS.orgName, MARKERS.confirm]) {
+      expect(shell.html).toContain(marker);
+    }
+    const body = '<p>Hello</p>';
+    const filled = fillMarkers(shell.html, { subject: 'A & B', body, orgName: 'Acme' }, 'html');
+    expect(filled).toContain('A &amp; B');
+    expect(filled).toContain(body);
+    expect(filled).not.toContain(MARKERS.subject);
+    expect(fillMarkers(shell.text, { body: 'Hello', subject: 'S' }, 'text')).toContain('Hello');
+  });
+
+  it('does not let a value that looks like a marker be filled twice', async () => {
+    const shell = await renderShell({ design: defaultDesign(), signature: '', ack: false });
+    const filled = fillMarkers(shell.html, { subject: MARKERS.unsubscribe, unsubscribe: 'https://x.test/u' }, 'html');
+    expect(filled).toContain(MARKERS.unsubscribe);
+    expect(filled).toContain('https://x.test/u');
   });
 });
