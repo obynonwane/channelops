@@ -39,3 +39,17 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 | 5 | `ses-sns.ts` | The certificate cache could grow without bound | Nit | **fix**: at most 8 entries, oldest dropped |
 | 6 | deploy files | The new settings were missing from the deploy env lists | Nit | **fix**: added to `deploy/backend.env.example` and the Ansible defaults |
 | 7 | `ses-events.test.ts` | A test named "not JSON" sent valid JSON | Nit | **fix**: it sends a message that is not JSON |
+
+## PR #766: received replies (2026-12-28)
+
+`/code-review high 766`
+
+| # | Where | Finding | Severity | Disposition |
+|---|-------|---------|----------|-------------|
+| 1 | `ses-inbound.ts` | A wrong bucket name or prefix made every reply a permanent "unreadable" rejection answered 200 | Important | **fix**: the notice's bucket and key are checked against the settings in `parse` (loud 503, logged with the message id, retried); a missing bucket is a retryable failure; tests for each |
+| 2 | `ses-domains.ts` | `read` answered a reply-domain record whenever SES had no identity of that name, hiding a deleted sending identity | Important | **fix**: a reply domain's id starts `receiving:`, so only such ids are read from DNS; a missing sending identity still errors; tests |
+| 3 | `ses-inbound.ts` | An unset bucket gave a 502 that left nothing recorded | Nit | **fix**: refused in `parse` as not set up (503, logged) |
+| 4 | `ses-inbound.ts` | A DMARC fail with a `p=none` policy is dropped as spam | Nit | **later**: #767 (it is the existing rule for every provider and the spec's decision) |
+| 5 | `ses-inbound.ts` | One cached message pinned memory and was shared by concurrent requests | Nit | **fix**: up to three messages for 60 seconds; a test with two interleaved messages |
+| 6 | `resend.ts` | Any Resend 404 became a permanent rejection | Nit | **fix**: the Resend change is removed; it was outside the plan and #743 stays open for Resend |
+| 7 | `ses-inbound.ts` | A notice with no S3 action was dropped quietly; the prefix comment named a path not yet in the repo | Nit | **fix**: refused loudly with the message id; comment reworded |

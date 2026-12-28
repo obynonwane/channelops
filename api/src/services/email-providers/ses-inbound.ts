@@ -6,6 +6,7 @@ import {
   bareAddress,
   MAX_ATTACHMENT_BYTES,
   MessageTooLargeError,
+  NotConfiguredError,
   UnreadableMessageError,
   type AuthResult,
   type EmailProvider,
@@ -18,7 +19,7 @@ import { readEnvelope, verifySns } from './ses-sns.js';
 /** SES allows messages up to 40 MB; we read up to 30 MB. */
 const MAX_MESSAGE_BYTES = 30 * 1024 * 1024;
 
-/** The receipt rule stores each message under this prefix, named by its SES message id (deploy/ses). */
+/** The receipt rule must store each message under this prefix, named by its SES message id. */
 export const INBOUND_PREFIX = 'inbound/';
 
 const verdict = z.object({ status: z.string() }).optional();
@@ -43,7 +44,9 @@ const received = z.object({
     recipients: z.array(z.string()).optional(),
     virusVerdict: verdict,
     dmarcVerdict: verdict,
-    action: z.object({ type: z.string() }).optional(),
+    action: z
+      .object({ type: z.string(), bucketName: z.string().optional(), objectKey: z.string().optional() })
+      .optional(),
   }),
 });
 
@@ -74,13 +77,32 @@ function noticeFrom({ mail, receipt }: Received): InboundNotice {
   };
 }
 
+const NOT_SET_UP = 'Received email is not set up correctly. Ask your administrator to check the mail settings.';
+
+function misconfigured(id: string, why: string): NotConfiguredError {
+  console.error(`[ses-inbound] message ${id}: ${why}`);
+  return new NotConfiguredError(NOT_SET_UP);
+}
+
+function inboundBucket(): string {
+  const name = process.env['SES_INBOUND_BUCKET']?.trim();
+  if (!name) throw new NotConfiguredError(NOT_SET_UP);
+  return name;
+}
+
+/** A message stored anywhere else could not be read later, so it is refused loudly (503, SNS tries again) and not lost quietly. */
+function checkStored({ mail, receipt }: Received): void {
+  const action = receipt.action;
+  if (action?.type !== 'S3') throw misconfigured(mail.messageId, 'the receipt rule does not store it in the bucket');
+  if (action.bucketName !== inboundBucket() || action.objectKey !== `${INBOUND_PREFIX}${mail.messageId}`) {
+    throw misconfigured(mail.messageId, 'it is not stored in SES_INBOUND_BUCKET under the inbound/ prefix');
+  }
+}
+
 function toNotice(message: string): InboundNotice[] {
   const read = readReceived(message);
   if (!read) return [];
-  if (read.receipt.action?.type !== 'S3') {
-    console.warn('[ses-inbound] a received message was not stored in the bucket; check the receipt rule');
-    return [];
-  }
+  checkStored(read);
   return [noticeFrom(read)];
 }
 
@@ -136,7 +158,7 @@ function toMessage(providerMessageId: string, parsed: ParsedMail): InboundMessag
 }
 
 const notFound = (err: unknown): boolean =>
-  err instanceof Error && (err.name === 'NotFound' || err.name === 'NoSuchKey' || err.name === 'NoSuchBucket');
+  err instanceof Error && (err.name === 'NotFound' || err.name === 'NoSuchKey');
 
 async function readStored(client: S3Reader, where: { Bucket: string; Key: string }): Promise<Buffer> {
   try {
@@ -152,25 +174,30 @@ async function readStored(client: S3Reader, where: { Bucket: string; Key: string
   }
 }
 
-function inboundBucket(): string {
-  const name = process.env['SES_INBOUND_BUCKET']?.trim();
-  if (!name) throw new Error('Received email is not set up. Ask your administrator to check the mail settings.');
-  return name;
-}
+/** A message is read again for each of its attachments, so a few are kept for a short time. */
+const CACHE_MS = 60_000;
+const CACHE_SIZE = 3;
 
 export function sesInbound(deps: {
   fetch: typeof fetch;
   bucket: () => S3Reader;
 }): NonNullable<EmailProvider['inbound']> {
-  let last: { id: string; parsed: ParsedMail } | null = null;
+  const recent = new Map<string, { at: number; parsed: ParsedMail }>();
+
+  function remember(id: string, parsed: ParsedMail): void {
+    for (const [key, entry] of recent) if (Date.now() - entry.at >= CACHE_MS) recent.delete(key);
+    while (recent.size >= CACHE_SIZE) recent.delete(recent.keys().next().value as string);
+    recent.set(id, { at: Date.now(), parsed });
+  }
 
   async function load(providerMessageId: string): Promise<ParsedMail> {
-    if (last?.id === providerMessageId) return last.parsed;
+    const known = recent.get(providerMessageId);
+    if (known && Date.now() - known.at < CACHE_MS) return known.parsed;
     const Bucket = inboundBucket();
     if (!/^[A-Za-z0-9_-]+$/.test(providerMessageId)) throw new UnreadableMessageError();
     const bytes = await readStored(deps.bucket(), { Bucket, Key: `${INBOUND_PREFIX}${providerMessageId}` });
     const parsed = await simpleParser(bytes, { skipImageLinks: true, skipTextToHtml: true });
-    last = { id: providerMessageId, parsed };
+    remember(providerMessageId, parsed);
     return parsed;
   }
 

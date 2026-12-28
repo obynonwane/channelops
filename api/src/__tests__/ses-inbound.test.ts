@@ -4,6 +4,7 @@ import {
   InvalidSignatureError,
   MAX_ATTACHMENT_BYTES,
   MessageTooLargeError,
+  NotConfiguredError,
   UnreadableMessageError,
   type InboundMessage,
 } from '../services/email-providers/provider.js';
@@ -62,12 +63,24 @@ describe('SES received mail: the notice', () => {
     expect(notice?.rejectAs).toBeUndefined();
   });
 
-  it('is skipped, with a warning, when the receipt rule did not store the message in the bucket', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it.each([
+    ['the receipt rule did not store the message in the bucket', { action: 'SNS' }],
+    ['it was stored in another bucket', { bucketName: 'someone-elses-bucket' }],
+    ['it was stored under another prefix', { objectKey: 'mail/abc123' }],
+  ])('is refused loudly, to be sent again, when %s', async (_name, verdicts) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { inbound } = make();
-    expect(await inbound.parse({ rawBody: receivedNotice(message, { action: 'SNS' }), headers: {} })).toEqual([]);
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
+    await expect(inbound.parse({ rawBody: receivedNotice(message, verdicts), headers: {} })).rejects.toThrow(
+      NotConfiguredError,
+    );
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('abc123'));
+    error.mockRestore();
+  });
+
+  it('is refused loudly, to be sent again, when the bucket is not set', async () => {
+    vi.stubEnv('SES_INBOUND_BUCKET', '');
+    const { inbound } = make();
+    await expect(inbound.parse({ rawBody: receivedNotice(message), headers: {} })).rejects.toThrow(/not set up/);
   });
 
   it('ignores a subscription confirmation and a bounce notice', async () => {
@@ -149,6 +162,20 @@ describe('SES received mail: reading the stored message', () => {
     expect(failure).not.toBeInstanceOf(UnreadableMessageError);
   });
 
+  it('does not call a wrong bucket name a gone message, so the notice is sent again', async () => {
+    const wrong = Object.assign(new Error('No such bucket'), { name: 'NoSuchBucket' });
+    const provider = createSesProvider({
+      client: noClient,
+      fetch: certificateFetch(),
+      bucket: {
+        send: async () => {
+          throw wrong;
+        },
+      } as never,
+    });
+    expect(await provider.inbound!.fetch('abc123').catch((e: unknown) => e)).toBe(wrong);
+  });
+
   it('answers in plain words when the bucket is not set', async () => {
     vi.stubEnv('SES_INBOUND_BUCKET', '');
     const { inbound } = make();
@@ -185,6 +212,18 @@ describe('SES received mail: attachments', () => {
     expect(full.attachments).toEqual([{ id: 'att-1', filename: 'proof.pdf', contentType: 'application/pdf', size: 5 }]);
     expect((await inbound.downloadAttachment('abc123', 'att-1')).toString()).toBe('%PDF-');
     expect(bucket.calls.filter((c) => c.startsWith('GetObjectCommand'))).toHaveLength(1);
+  });
+
+  it('keeps each of two interleaved messages for its own attachments', async () => {
+    const { inbound, bucket } = make();
+    const other = { ...message, providerMessageId: 'def456' };
+    bucket.put('abc123', rawReply(message, { 'att-1': Buffer.from('A') }));
+    bucket.put('def456', rawReply(other, { 'att-1': Buffer.from('B') }));
+    await inbound.fetch('abc123');
+    await inbound.fetch('def456');
+    expect((await inbound.downloadAttachment('abc123', 'att-1')).toString()).toBe('A');
+    expect((await inbound.downloadAttachment('def456', 'att-1')).toString()).toBe('B');
+    expect(bucket.calls.filter((c) => c.startsWith('GetObjectCommand'))).toHaveLength(2);
   });
 
   it('refuses a file over the 10 MB limit', async () => {
@@ -228,7 +267,7 @@ describe('SES reply domains', () => {
     sent.length = 0;
     const domain = await withMx([]).register('replies.acme.example', { receiving: true, tenant: 'org-1' });
     expect(domain).toMatchObject({
-      providerDomainId: 'replies.acme.example',
+      providerDomainId: 'receiving:replies.acme.example',
       status: 'pending',
       records: [
         {
@@ -245,17 +284,25 @@ describe('SES reply domains', () => {
 
   it('is verified once the MX record points at SES, with or without a trailing dot', async () => {
     for (const exchange of ['inbound-smtp.us-east-1.amazonaws.com', 'Inbound-SMTP.us-east-1.amazonaws.com.']) {
-      const domain = await withMx([exchange]).read('replies.acme.example');
+      const domain = await withMx([exchange]).read('receiving:replies.acme.example');
       expect(domain.status).toBe('verified');
     }
   });
 
   it('stays pending when the MX record points elsewhere or cannot be looked up', async () => {
-    expect((await withMx(['mx.other.example']).read('replies.acme.example')).status).toBe('pending');
-    expect((await withMx(new Error('ENOTFOUND')).read('replies.acme.example')).status).toBe('pending');
+    expect((await withMx(['mx.other.example']).read('receiving:replies.acme.example')).status).toBe('pending');
+    expect((await withMx(new Error('ENOTFOUND')).read('receiving:replies.acme.example')).status).toBe('pending');
   });
 
-  it('removes a reply domain that has no identity without an error', async () => {
-    await expect(withMx([]).remove('replies.acme.example')).resolves.toBeUndefined();
+  it('removes a reply domain without asking SES, which holds nothing for it', async () => {
+    sent.length = 0;
+    await expect(withMx([]).remove('receiving:replies.acme.example')).resolves.toBeUndefined();
+    expect(sent).toEqual([]);
+  });
+
+  it('still reports a missing sending identity as an error, never as a reply domain', async () => {
+    await expect(withMx(['inbound-smtp.us-east-1.amazonaws.com']).read('news.acme.example')).rejects.toThrow(
+      'not found',
+    );
   });
 });

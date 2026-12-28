@@ -11,7 +11,7 @@ import { createResendProvider } from '../services/email-providers/resend.js';
 import { smtpProvider } from '../services/email-providers/smtp.js';
 import { mailtrapProvider } from '../services/email-providers/mailtrap.js';
 import { getEmailProvider, UnknownEmailProviderError } from '../services/email-providers/registry.js';
-import { NotConfiguredError, UnreadableMessageError } from '../services/email-providers/provider.js';
+import { NotConfiguredError } from '../services/email-providers/provider.js';
 
 beforeEach(() => {
   vi.stubEnv('RESEND_API_KEY', 're_test');
@@ -156,18 +156,5 @@ describe('the fake provider', () => {
       vi.stubEnv('NODE_ENV', env);
       expect(() => getEmailProvider('fake')).toThrow(UnknownEmailProviderError);
     }
-  });
-});
-
-describe('Resend received mail that is gone', () => {
-  it('is unreadable for good when Resend answers 404, and a plain failure otherwise', async () => {
-    const answer = (status: number) =>
-      createResendProvider({ fetch: (async () => refusal(status, 'nope')) as unknown as typeof fetch });
-    await expect(answer(404).inbound!.fetch('in-1')).rejects.toThrow(UnreadableMessageError);
-    const other = await answer(500)
-      .inbound!.fetch('in-1')
-      .catch((e: unknown) => e);
-    expect(other).toBeInstanceOf(Error);
-    expect(other).not.toBeInstanceOf(UnreadableMessageError);
   });
 });

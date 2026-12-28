@@ -87,42 +87,39 @@ async function createIdentity(client: SesClient, domain: string, configurationSe
 
 export type ResolveMx = (name: string) => Promise<{ exchange: string; priority: number }[]>;
 
+/** A reply domain's id starts with this, so it is never taken for a sending domain whose identity is missing. */
+const RECEIVING_PREFIX = 'receiving:';
+
 /** A reply domain only receives, so SES holds no identity for it: it is ready once its MX record points at SES. */
-async function receivingDomain(name: string, resolveMx: ResolveMx): Promise<ProviderDomain> {
+async function receivingDomain(id: string, resolveMx: ResolveMx): Promise<ProviderDomain> {
+  const name = id.slice(RECEIVING_PREFIX.length);
   const target = `inbound-smtp.${sesRegion()}.amazonaws.com`;
   const found = await resolveMx(name).catch(() => []);
   const status = found.some((r) => r.exchange.toLowerCase().replace(/\.$/, '') === target) ? 'verified' : 'pending';
   return {
-    providerDomainId: name,
+    providerDomainId: id,
     status,
     records: [{ record: 'Receiving', name, type: 'MX', value: target, priority: 10, ttl: 'Auto', status }],
   };
 }
 
-const missing = (err: unknown): boolean => err instanceof Error && err.name === 'NotFoundException';
-
 export function sesDomains(client: SesClient, resolveMx: ResolveMx): NonNullable<EmailProvider['domains']> {
-  const readOrReceiving = (id: string): Promise<ProviderDomain> =>
-    read(client, id).catch((err: unknown) => {
-      if (missing(err)) return receivingDomain(id, resolveMx);
-      throw err;
-    });
+  const receiving = (id: string): boolean => id.startsWith(RECEIVING_PREFIX);
   return {
     async register(name, options) {
-      if (options?.receiving) return receivingDomain(name, resolveMx);
+      if (options?.receiving) return receivingDomain(`${RECEIVING_PREFIX}${name}`, resolveMx);
       const scope = options?.tenant ? await ensureTenant(client, options.tenant) : null;
       await createIdentity(client, name, scope?.configurationSet);
       if (scope) await associate(client, scope.tenantName, scope.identityArn(name));
       return read(client, name);
     },
-    read: readOrReceiving,
+    read: (id) => (receiving(id) ? receivingDomain(id, resolveMx) : read(client, id)),
     // SES looks at the DNS records on its own schedule; there is no call that makes it look sooner.
     async verify() {},
     async remove(id) {
+      if (receiving(id)) return;
       await dropFromTenants(client, id);
-      await client.send(new DeleteEmailIdentityCommand({ EmailIdentity: id })).catch((err: unknown) => {
-        if (!missing(err)) throw err;
-      });
+      await client.send(new DeleteEmailIdentityCommand({ EmailIdentity: id }));
     },
   };
 }
