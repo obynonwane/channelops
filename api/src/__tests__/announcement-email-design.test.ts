@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../database.js';
-import { announcements, emailDesigns, variants } from '../db/index.js';
+import { announcementLangVariants, announcements, emailDesigns, variants } from '../db/index.js';
 import { assertDesignedEmailFits, DESIGN_NOT_FOUND, SIGN_OFF_NEEDS_DESIGN } from '../services/announcement-design.js';
 import { defaultDesign } from '../services/email-design/schema.js';
 import { TOO_LARGE_MESSAGE } from '../services/email-design/render.js';
@@ -212,5 +212,18 @@ describe('an email too large to arrive whole', () => {
     await expect(
       assertDesignedEmailFits(db, { ...announcement(''), id: made.id, emailDesign: null }),
     ).resolves.toBeUndefined();
+  });
+
+  it('is refused when a partner’s language version is too large, though the base email fits', async () => {
+    const made = (await draft({ emailDesignId: designId })).body.announcement!;
+    await db
+      .insert(variants)
+      .values({ announcementId: made.id, platform: 'email', payload: { title: 'T', text: 'short' } });
+    await db
+      .insert(announcementLangVariants)
+      .values({ announcementId: made.id, language: 'fr', source: 'mot '.repeat(30_000) });
+    await expect(
+      assertDesignedEmailFits(db, { ...announcement(''), id: made.id, emailDesign: made.emailDesign }),
+    ).rejects.toThrow(TOO_LARGE_MESSAGE);
   });
 });
