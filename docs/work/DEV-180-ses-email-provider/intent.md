@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-28
 branch: feat/dev-180-ses-email-provider
@@ -75,10 +75,10 @@ Answered by the owner on 2026-12-28:
 - No customer brings their own SES key.
 - Sending reputation is kept apart for each customer, so one customer's bad list can be paused without stopping the others.
   SES offers tenants for this; the spec confirms the current feature and its limits.
-- [ ] AWS region. AWS's price list (2026-12-18) shows the same SES prices in every region ($0.10 per 1,000 sent, $0.12 per GB of
+- AWS region (decided 2026-12-28: `us-east-1`, no data-residency need was raised). AWS's price list (2026-12-18) shows the same SES prices in every region ($0.10 per 1,000 sent, $0.12 per GB of
       attachments, $0.09 per 1,000 received chunks, $0.005 per tenant a month), so cost does not decide it. Proposed: US East
       (N. Virginia, `us-east-1`), which supports receiving. A region in the EU or elsewhere is chosen instead if customers need their
-      data kept there. Production access is requested in the chosen region. Owner: owner
+      data kept there. Production access is requested in the chosen region.
 
 ## Acceptance
 - With SES made the active provider, a test domain is registered, verified and used to send a designed email with an attachment
