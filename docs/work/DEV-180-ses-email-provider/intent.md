@@ -26,6 +26,8 @@ domain cannot be set up on it, and nothing reads its bounce and complaint report
 - A partner's email reply to a customer's domain arrives through SES and becomes a conversation, as it does with Resend today
   (DEV-178, ADR 0037): the same attribution, scanning and limits, whichever company delivered it.
 - A bounce or complaint reported by SES blocks the address in the same way as one from Resend, and the same delivery screens show it.
+- One customer's bounces and complaints can never lower another customer's ability to send; a customer whose reputation falls
+  can be paused alone, and staff can see it.
 - A customer cannot tell which company sends. A message from a domain uses the company that holds that domain; other mail uses
   the active provider.
 - Setup of the SES account (production access, region, permissions, receiving) is written down in `deploy/` so it can be done without help,
@@ -68,9 +70,11 @@ Answered by the owner on 2026-12-28:
 - Replies received through SES are in this unit.
 - Deployment is Docker images on an AWS instance, not Railway. Access by the instance role is the default; a key is a fallback.
 - No customer brings their own SES key.
-- [ ] Sending reputation: keep each customer's bounce and complaint numbers apart from the start (proposed), so one customer's bad
-      list can be paused without stopping everyone, or share one setup at first. Owner: owner
-- [ ] Which AWS region? Receiving through SES exists only in some regions, so the choice must suit both sending and receiving.
+- Sending reputation is kept apart for each customer, so one customer's bad list can be paused without stopping the others.
+  SES offers tenants for this; the spec confirms the current feature and its limits.
+- [ ] Which AWS region? Cost matters. SES's own price looks the same in most regions, so the real costs are where the servers run
+      (data moving between regions costs money) and the SES pricing plan chosen. Receiving exists in most regions but not all, and
+      its SES, S3 and SNS pieces must share a region. Proposed: the region where the instance runs, if it supports receiving.
       Owner: owner
 
 ## Acceptance
