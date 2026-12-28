@@ -8,6 +8,8 @@ export type DesignContent = {
   logoUrl: string | null;
   header: Band;
   footer: Band;
+  /** Layout blocks, edited in the block editor; the other screens carry them unchanged. */
+  blocks?: unknown[];
 };
 export type EmailDesign = {
   id: string;

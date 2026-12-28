@@ -1,24 +1,8 @@
 import { z } from 'zod';
+import { blockImageAddresses, blocksSchema } from './blocks.js';
+import { hexColour, imageAddress, plainText } from './primitives.js';
 
-export const hexColour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #1A2B3C.');
-
-const imageAddress = z
-  .string()
-  .max(2000)
-  .refine((value) => {
-    try {
-      return new URL(value).protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'An image must have a secure web address.');
-
-export const MARKER_TEXT_MESSAGE = 'Please leave out text between double percent signs, such as %%NAME%%.';
-const plainText = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .refine((value) => !/%%[A-Z_]+%%/.test(value), MARKER_TEXT_MESSAGE);
+export { MARKER_TEXT_MESSAGE, hexColour } from './primitives.js';
 
 const band = z.object({
   text: plainText(500),
@@ -34,6 +18,7 @@ export const designContentSchema = z.object({
   logoUrl: imageAddress.nullable(),
   header: band,
   footer: band,
+  blocks: blocksSchema.default([]),
 });
 export type DesignContent = z.infer<typeof designContentSchema>;
 
@@ -54,10 +39,14 @@ export function defaultDesign(): DesignContent {
     logoUrl: null,
     header: { text: '', background: null, imageUrl: null, textColor: null },
     footer: { text: '', background: null, imageUrl: null, textColor: null },
+    blocks: [],
   };
 }
 
 /** Every image address a design uses. */
 export function imageAddressesOf(design: DesignContent): string[] {
-  return [design.logoUrl, design.header.imageUrl, design.footer.imageUrl].filter((u): u is string => u !== null);
+  return [
+    ...[design.logoUrl, design.header.imageUrl, design.footer.imageUrl].filter((u): u is string => u !== null),
+    ...blockImageAddresses(design.blocks),
+  ];
 }

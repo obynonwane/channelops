@@ -1,5 +1,7 @@
 import { esc, textToHtml } from '../email-layout.js';
 import { MARKERS } from './markers.js';
+import { blocksAsText } from './blocks.js';
+import { blocksMjml } from './blocks-mjml.js';
 import { SANS, SERIF, bandSection, contrastOn, lines, mix } from './mjml.js';
 import type { DesignContent } from './schema.js';
 
@@ -32,7 +34,7 @@ type Parts = {
   bodyPlain: string;
 };
 
-function cardColumn(p: Parts): string {
+function cardParts(p: Parts): { head: string; tail: string } {
   const { design, signature, ack } = p;
   const { accent, text, card } = design.colors;
   const serif = design.font === 'serif';
@@ -46,8 +48,22 @@ function cardColumn(p: Parts): string {
     ? `<mj-divider border-width="1px" border-color="${mix(text, card, 0.85)}" padding="22px 0 16px" /><mj-text padding="0" color="${mix(text, card, 0.15)}">${lines(signature)}</mj-text>`
     : '';
   const title = `<mj-text font-family="${heading}" font-size="${serif ? 32 : 28}px" font-weight="${serif ? 400 : 700}" letter-spacing="${serif ? '0' : '-0.01em'}" line-height="1.2" color="${text}" padding="0 0 18px">${p.subjectHtml}</mj-text>`;
-  return `<mj-spacer height="44px" />${rule}${title}
-<mj-text padding="0">${p.bodyHtml}</mj-text>${button}${sign}<mj-spacer height="40px" />`;
+  return { head: `<mj-spacer height="44px" />${rule}${title}`, tail: `${button}${sign}<mj-spacer height="40px" />` };
+}
+
+function cardOf(p: Parts): string {
+  const { head, tail } = cardParts(p);
+  const { card, text } = p.design.colors;
+  const border = `border="1px solid ${mix(text, card, 0.88)}" border-radius="14px"`;
+  const blocks = p.design.blocks;
+  if (blocks.length === 0)
+    return `<mj-section background-color="${card}" ${border} padding="0 44px"><mj-column>${head}
+<mj-text padding="0">${p.bodyHtml}</mj-text>${tail}</mj-column></mj-section>`;
+  const inner = blocksMjml(blocks, { accent: p.design.colors.accent, text, card, bodyHtml: p.bodyHtml });
+  const around = (x: string) => `<mj-section padding="0"><mj-column>${x}</mj-column></mj-section>`;
+  return `<mj-wrapper background-color="${card}" ${border} padding="0 44px">${around(head)}
+${inner}
+${around(tail)}</mj-wrapper>`;
 }
 
 function mjmlOf(p: Parts): string {
@@ -64,7 +80,7 @@ function mjmlOf(p: Parts): string {
 <mj-body background-color="${page}" width="600px">
 <mj-section padding="20px 0 0" />
 ${bandSection(design.header, page, logo)}
-<mj-section background-color="${card}" border="1px solid ${mix(text, card, 0.88)}" border-radius="14px" padding="0 44px"><mj-column>${cardColumn(p)}</mj-column></mj-section>
+${cardOf(p)}
 ${bandSection(design.footer, page, null, notice)}
 <mj-section padding="0 0 20px" />
 </mj-body>
@@ -77,7 +93,7 @@ function plainTextOf(p: Parts): string {
     : '';
   const sign = p.signature.trim() ? `\n\n${p.signature.trim()}` : '';
   const footer = p.design.footer.text.trim() ? `${p.design.footer.text.trim()}\n` : '';
-  return `${p.bodyPlain.trim()}${ack}${sign}\n\n---\n${footer}To unsubscribe, visit: ${MARKERS.unsubscribe}`;
+  return `${blocksAsText(p.design.blocks, p.bodyPlain)}${ack}${sign}\n\n---\n${footer}To unsubscribe, visit: ${MARKERS.unsubscribe}`;
 }
 
 async function build(p: Parts): Promise<{ html: string; text: string }> {

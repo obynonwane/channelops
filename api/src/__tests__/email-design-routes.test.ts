@@ -207,6 +207,60 @@ describe('copying a design with a long name', () => {
   });
 });
 
+describe('blocks', () => {
+  const table = {
+    type: 'table',
+    aligns: ['left', 'right'],
+    rows: [
+      ['Name', 'Score'],
+      ['Ada', '9'],
+    ],
+  };
+
+  it('shows a table in the preview and refuses a broken block in words', async () => {
+    const ok = await org.call('POST', '/api/email-designs/preview', {
+      spaceId: org.spaceId,
+      design: { ...content, blocks: [table] },
+      subject: 'Hello',
+      bodyText: 'Body',
+    });
+    expect(ok.status).toBe(200);
+    const out = (await ok.json()) as { html: string; text: string };
+    expect(out.html).toContain('Ada');
+    expect(out.text).toContain('Ada');
+    const broken = await org.call('POST', '/api/email-designs/preview', {
+      spaceId: org.spaceId,
+      design: { ...content, blocks: [{ ...table, rows: [['a', 'b'], ['c']] }] },
+    });
+    expect(broken.status).toBe(400);
+  });
+
+  it('accepts only own-organisation pictures inside blocks, also inside columns', async () => {
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('R2_BUCKET_NAME', 'bucket');
+    vi.stubEnv('R2_PUBLIC_URL', 'https://files.example.com');
+    const image = (url: string) => ({ type: 'image', url, alt: 'x' });
+    const foreign = image('https://elsewhere.example.com/a.png');
+    const own = image(`https://files.example.com/attachments/${org.orgId}/designs/a.png`);
+    for (const bad of [[foreign], [{ type: 'columns', columns: [[foreign], [{ type: 'text', text: 'x' }]] }]]) {
+      const res = await org.call('POST', '/api/email-designs', {
+        spaceId: org.spaceId,
+        name: nameOf(),
+        content: { ...content, blocks: bad },
+      });
+      expect(res.status).toBe(400);
+    }
+    const good = await org.call('POST', '/api/email-designs', {
+      spaceId: org.spaceId,
+      name: nameOf(),
+      content: { ...content, blocks: [own, table] },
+    });
+    expect(good.status).toBe(201);
+  });
+});
+
 describe('preview', () => {
   const body = (over: Record<string, unknown> = {}) => ({
     spaceId: org.spaceId,
