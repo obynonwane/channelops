@@ -75,10 +75,10 @@ Answered by the owner on 2026-12-28:
 - No customer brings their own SES key.
 - Sending reputation is kept apart for each customer, so one customer's bad list can be paused without stopping the others.
   SES offers tenants for this; the spec confirms the current feature and its limits.
-- [ ] Which AWS region? Cost matters. SES's own price looks the same in most regions, so the real costs are where the servers run
-      (data moving between regions costs money) and the SES pricing plan chosen. Receiving exists in most regions but not all, and
-      its SES, S3 and SNS pieces must share a region. Proposed: the region where the instance runs, if it supports receiving.
-      Owner: owner
+- [ ] AWS region. AWS's price list (2026-12-18) shows the same SES prices in every region ($0.10 per 1,000 sent, $0.12 per GB of
+      attachments, $0.09 per 1,000 received chunks, $0.005 per tenant a month), so cost does not decide it. Proposed: US East
+      (N. Virginia, `us-east-1`), which supports receiving. A region in the EU or elsewhere is chosen instead if customers need their
+      data kept there. Production access is requested in the chosen region. Owner: owner
 
 ## Acceptance
 - With SES made the active provider, a test domain is registered, verified and used to send a designed email with an attachment
