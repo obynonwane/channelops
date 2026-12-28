@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
@@ -12,7 +12,11 @@ import {
 } from '../db/index.js';
 import { getEmailProvider } from '../services/email-providers/registry.js';
 import type { FakeEmailProvider } from '../services/email-providers/fake.js';
-import type { InboundMessage } from '../services/email-providers/provider.js';
+import {
+  MessageTooLargeError,
+  UnreadableMessageError,
+  type InboundMessage,
+} from '../services/email-providers/provider.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 const fake = getEmailProvider('fake') as FakeEmailProvider;
@@ -243,6 +247,44 @@ describe('mail that is not a reply to one of our emails', () => {
     await deliver(m);
     expect(await stored(m.providerMessageId)).toBeUndefined();
     expect((await rejected(m.providerMessageId))?.reason).toBe('spam');
+  });
+
+  it('is rejected as spam without being read when the provider already judged it so', async () => {
+    const m = message({ to: [addressOf(a)] });
+    rejectedIds.push(m.providerMessageId);
+    const hook = fake.receive(m);
+    const flagged = JSON.stringify({ inbound: [{ ...JSON.parse(hook.rawBody).inbound[0], rejectAs: 'spam' }] });
+    const read = vi.spyOn(fake.inbound, 'fetch');
+    const res = await app.fetch(
+      new Request('http://localhost/webhooks/email/fake', { method: 'POST', headers: hook.headers, body: flagged }),
+    );
+    expect(res.status).toBe(200);
+    expect(read).not.toHaveBeenCalled();
+    expect(await stored(m.providerMessageId)).toBeUndefined();
+    expect((await rejected(m.providerMessageId))?.reason).toBe('spam');
+    read.mockRestore();
+  });
+
+  it.each([
+    ['is too large to read', new MessageTooLargeError(), 'too_large'],
+    ['can never be read', new UnreadableMessageError(), 'unreadable'],
+  ])('is recorded as a rejection and answered 200 when the message %s', async (_name, failure, reason) => {
+    const m = message({ to: [addressOf(a)] });
+    const read = vi.spyOn(fake.inbound, 'fetch').mockRejectedValueOnce(failure);
+    const res = await deliver(m);
+    expect(res.status).toBe(200);
+    expect(await stored(m.providerMessageId)).toBeUndefined();
+    expect((await rejected(m.providerMessageId))?.reason).toBe(reason);
+    read.mockRestore();
+  });
+
+  it('is answered 502 and recorded nowhere when the message cannot be read yet, so the provider tries again', async () => {
+    const m = message({ to: [addressOf(a)] });
+    const read = vi.spyOn(fake.inbound, 'fetch').mockRejectedValueOnce(new Error('S3 is slow'));
+    const res = await deliver(m);
+    expect(res.status).toBe(502);
+    expect(await rejected(m.providerMessageId)).toBeUndefined();
+    read.mockRestore();
   });
 
   it('is refused with 401 and stores nothing when the signature does not match', async () => {

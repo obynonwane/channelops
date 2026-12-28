@@ -4,6 +4,7 @@ import {
   attachmentsFor,
   bareAddress,
   AttachmentTooLargeError,
+  UnreadableMessageError,
   InvalidPayloadError,
   MAX_ATTACHMENT_BYTES,
   InvalidSignatureError,
@@ -223,6 +224,7 @@ function inboundPart(call: Call, fetchImpl: typeof fetch | undefined): NonNullab
     },
     async fetch(providerMessageId) {
       const res = await call(`/emails/receiving/${encodeURIComponent(providerMessageId)}`, { method: 'GET' });
+      if (res.status === 404) throw new UnreadableMessageError('Resend no longer has the message');
       if (!res.ok) throw await failure(res);
       return toInboundMessage(providerMessageId, (await res.json()) as Record<string, unknown>);
     },

@@ -24,6 +24,7 @@ app_env_api_base:
   SES_REGION: "{{ ses_region | default('') }}"
   SES_SNS_TOPIC_ARNS: "{{ ses_sns_topic_arns | default('') }}"
   SES_EVENTS_TOPIC_ARN: "{{ ses_events_topic_arn | default('') }}"
+  SES_INBOUND_BUCKET: "{{ ses_inbound_bucket | default('') }}"
   APP_NAME: "{{ channelops_app_name }}"
   # The API's own public URL (OAuth callbacks, inbound webhooks) and the sign-in base URL.
   APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"

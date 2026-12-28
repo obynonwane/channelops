@@ -1,5 +1,7 @@
 import {
   bareAddress,
+  MessageTooLargeError,
+  UnreadableMessageError,
   type EmailProvider,
   type InboundMessage,
   type InboundNotice,
@@ -38,8 +40,9 @@ async function soleThread(db: Db, recipients: string[]): Promise<Thread | null> 
 
 /**
  * Takes in one received message: finds the conversation its reply address names, and stores the reply there. Only an
- * address that names exactly one thread is attributed; anything else is kept as a rejection with no body. A failure to fetch
- * the message is thrown, so the provider's webhook retry delivers it again.
+ * address that names exactly one thread is attributed; anything else is kept as a rejection with no body, including a message
+ * too large to read or one that can never be read. Any other failure to fetch the message is thrown, so the provider's webhook
+ * retry delivers it again.
  */
 export async function takeInInboundEmail(
   db: Db,
@@ -59,10 +62,27 @@ export async function takeInInboundEmail(
   const already = await findInboundEmail(db, thread.orgId, provider.name, notice.providerMessageId);
   if (already?.status === 'received') return 'duplicate';
 
-  const message = await inbound.fetch(notice.providerMessageId);
-  if (message.authentication?.dmarc === 'fail') return reject('spam');
+  const read = await readOrReason(inbound, notice);
+  if ('reason' in read) return reject(read.reason);
+  const message = read.message;
 
   return (await storeReply(db, { provider: provider.name, inbound, notice, message, thread })) ? 'stored' : 'duplicate';
+}
+
+/** The message, or the reason to keep it as a rejection. Any failure to fetch it other than a permanent one is thrown. */
+async function readOrReason(
+  inbound: NonNullable<EmailProvider['inbound']>,
+  notice: InboundNotice,
+): Promise<{ message: InboundMessage } | { reason: string }> {
+  if (notice.rejectAs) return { reason: notice.rejectAs };
+  try {
+    const message = await inbound.fetch(notice.providerMessageId);
+    return message.authentication?.dmarc === 'fail' ? { reason: 'spam' } : { message };
+  } catch (err) {
+    if (err instanceof MessageTooLargeError) return { reason: 'too_large' };
+    if (err instanceof UnreadableMessageError) return { reason: 'unreadable' };
+    throw err;
+  }
 }
 
 /** Writes the reply and its conversation. False when the same message was already taken in. */

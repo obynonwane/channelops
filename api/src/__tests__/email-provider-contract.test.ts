@@ -6,6 +6,7 @@ import { createResendProvider } from '../services/email-providers/resend.js';
 import { createSesProvider } from '../services/email-providers/ses.js';
 import type { SesClient } from '../services/email-providers/ses-client.js';
 import { TOPIC, certificateFetch, notificationFor } from './helpers/sns-signing.js';
+import { BUCKET, fakeBucket, rawReply, receivedNotice } from './helpers/ses-inbound-fixtures.js';
 import type { EmailEvent, InboundMessage } from '../services/email-providers/provider.js';
 
 runEmailProviderContract('fake', (): EmailProviderHarness => {
@@ -219,8 +220,21 @@ function sesNotice(events: EmailEvent[]): string {
 runEmailProviderContract('ses', (): EmailProviderHarness => {
   vi.stubEnv('SES_SNS_TOPIC_ARNS', TOPIC);
   vi.stubEnv('SES_REGION', 'us-east-1');
+  vi.stubEnv('SES_INBOUND_BUCKET', BUCKET);
+  const bucket = fakeBucket();
   return {
-    provider: createSesProvider({ client: sesAnswers(), fetch: certificateFetch() }),
+    provider: createSesProvider({ client: sesAnswers(), fetch: certificateFetch(), bucket: bucket.reader }),
+    receive: (message, files) => {
+      bucket.put(message.providerMessageId, rawReply(message, files));
+      return { rawBody: receivedNotice(message), headers: {} };
+    },
+    receiveUnsigned: (message) => ({
+      rawBody: JSON.stringify({
+        ...JSON.parse(receivedNotice(message)),
+        Signature: Buffer.from('not the signature').toString('base64'),
+      }),
+      headers: {},
+    }),
     signed: (events) => ({ rawBody: sesNotice(events), headers: {} }),
     unsigned: (events) => ({
       rawBody: JSON.stringify({

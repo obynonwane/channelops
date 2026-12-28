@@ -48,6 +48,8 @@ export type InboundNotice = {
   subject: string;
   messageId: string | null;
   receivedAt: string;
+  /** Set when the provider already judged the message unacceptable (a virus, a failed sender check); it is kept as a rejection without being read. */
+  rejectAs?: 'spam';
 };
 
 export type InboundAttachmentInfo = { id: string; filename: string; contentType: string; size: number | null };
@@ -138,5 +140,19 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export class AttachmentTooLargeError extends Error {
   constructor() {
     super('Attachment is larger than the limit');
+  }
+}
+
+/** The message is larger than we read. It is recorded as a rejection and not asked for again. */
+export class MessageTooLargeError extends Error {
+  constructor() {
+    super('Message is larger than the limit');
+  }
+}
+
+/** The message can never be read (it is gone or unusable). It is recorded as a rejection and not asked for again. */
+export class UnreadableMessageError extends Error {
+  constructor(message = 'Message cannot be read') {
+    super(message);
   }
 }
