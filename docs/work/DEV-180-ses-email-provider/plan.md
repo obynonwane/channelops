@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved         # draft | approved | in-progress | done | superseded
+status: in-progress      # draft | approved | in-progress | done | superseded
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -88,4 +88,8 @@ PR 4, setup files and documents:
   This part is run by the owner in AWS and is stated as not verified by tests.
 
 ## Deviations log
-- None yet.
+- 2026-12-28 (PR 1): `domains.verify` for SES does nothing. SES has no call that makes it check the DNS records sooner, and it checks on its own schedule; the status read that follows reports the outcome. The spec said "asks SES to look again".
+- 2026-12-28 (PR 1): `register` ignores `receiving` for SES until PR 3, which adds the receiving record and the reply-domain check.
+- 2026-12-28 (PR 1): the staff "Email sending" line is served by `GET /admin/orgs/:id/email-sending` in `admin-email-providers.ts` and `services/org-email-sending.ts`, not under `services/admin/`; the admin component is `admin/src/app/orgs/email-sending.tsx`.
+- 2026-12-28 (PR 1): four existing tests changed: three now `await` a `parse` that may return a promise (`email-provider-adapters.test.ts`, `helpers/email-provider-contract.ts`), and `reply-dispatcher-email.test.ts` expects the second argument (`{ tenant }`) that the dispatcher now passes. No assertion was loosened.
+- 2026-12-28 (PR 1): the api's answer-a-conversation path (`reply-dispatcher.ts`) sends with the active provider and does not choose by the provider that holds the sending domain. This was already so; it matters only once SES is active and a domain is still at Resend, so the deploy guide (PR 4) says to switch only when every domain is at SES or Resend mail is not in use. Not changed here.

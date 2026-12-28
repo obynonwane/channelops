@@ -24,7 +24,8 @@ export interface EmailProvider {
   readonly name: string;
   /** False when the provider needs a key or setting that is not there. */
   configured?(): boolean;
-  send(message: OutgoingEmail, options?: { apiKey?: string }): Promise<{ messageId: string }>;
+  /** `tenant` names who the mail is sent for, so a provider that keeps reputation apart can do so; others ignore it. */
+  send(message: OutgoingEmail, options?: { apiKey?: string; tenant?: string }): Promise<{ messageId: string }>;
 }
 
 /** The provider needs a key or secret that is not set. */

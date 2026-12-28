@@ -2,6 +2,7 @@ import type { EmailProvider } from './provider.js';
 import { FakeEmailProvider } from './fake.js';
 import { mailtrapProvider } from './mailtrap.js';
 import { createResendProvider } from './resend.js';
+import { createSesProvider } from './ses.js';
 import { smtpProvider } from './smtp.js';
 
 export class UnknownEmailProviderError extends Error {
@@ -11,14 +12,15 @@ export class UnknownEmailProviderError extends Error {
 }
 
 const providers = new Map<string, EmailProvider>();
-for (const provider of [createResendProvider(), smtpProvider, mailtrapProvider]) providers.set(provider.name, provider);
+for (const provider of [createResendProvider(), createSesProvider(), smtpProvider, mailtrapProvider])
+  providers.set(provider.name, provider);
 const fake = new FakeEmailProvider();
 
 /** The in-memory provider is for tests and for walking the screens in development; no other environment accepts it. */
 const fakeAllowed = (): boolean => process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development';
 
 /** The providers that can send in production. The api keeps its own list; both are checked against tools/fixtures/email-provider-names.json. */
-const PRODUCTION_PROVIDERS = ['resend'];
+const PRODUCTION_PROVIDERS = ['resend', 'ses'];
 export const productionProviderNames = (): string[] => PRODUCTION_PROVIDERS.filter((name) => providers.has(name));
 
 export function getEmailProvider(name: string): EmailProvider {

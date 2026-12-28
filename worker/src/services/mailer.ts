@@ -34,6 +34,8 @@ export interface SendOptions {
   provider?: string | null | undefined;
   /** A customer's own key; it belongs to the first provider, so a send with one goes there. */
   apiKey?: string | undefined;
+  /** The organisation the mail is sent for; a provider that keeps reputation apart per organisation uses it. */
+  tenant?: string | undefined;
 }
 
 const OWN_KEY_PROVIDER = 'resend';
@@ -88,7 +90,10 @@ export async function sendEmail(unbranded: EmailPayload, options: SendOptions = 
         })),
       }),
     },
-    usesOwnKey(options) && options.apiKey ? { apiKey: options.apiKey } : undefined,
+    {
+      ...(usesOwnKey(options) && options.apiKey && { apiKey: options.apiKey }),
+      ...(options.tenant && { tenant: options.tenant }),
+    },
   );
   return messageId;
 }

@@ -99,14 +99,14 @@ describe('Resend adapter checkKey', () => {
 });
 
 describe('Resend adapter events', () => {
-  it('returns one event for every address a bounce names', () => {
+  it('returns one event for every address a bounce names', async () => {
     const rawBody = JSON.stringify({
       type: 'email.bounced',
       data: { to: ['a@x.example', 'b@x.example'], bounce: { type: 'Permanent' } },
     });
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = createHmac('sha256', 'secret').update(`id1.${timestamp}.${rawBody}`).digest('base64');
-    const events = createResendProvider().events!.parse({
+    const events = await createResendProvider().events!.parse({
       rawBody,
       headers: { 'svix-id': 'id1', 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` },
     });

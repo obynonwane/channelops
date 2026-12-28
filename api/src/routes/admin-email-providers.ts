@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
+import { getOrgForStaff } from '../repositories/admin/orgs.js';
+import { orgEmailSending } from '../services/org-email-sending.js';
 import {
   EmailProviderChangeError,
   getEmailProviderOverview,
@@ -58,3 +60,13 @@ emailProvidersRoute.get('/inbound-rejections', zValidator('query', pageQuery), a
   const page = await rejectionsPage(getDb(), c.req.valid('query'));
   return page === 'bad_cursor' ? c.json({ error: BAD_CURSOR_MESSAGE }, 400) : c.json(page);
 });
+
+emailProvidersRoute.get(
+  '/orgs/:id/email-sending',
+  zValidator('param', z.object({ id: z.string().uuid() })),
+  async (c) => {
+    const org = await getOrgForStaff(getDb(), c.req.valid('param').id);
+    if (!org) return c.json({ error: 'Not found' }, 404);
+    return c.json(await orgEmailSending(org.id));
+  },
+);

@@ -85,10 +85,11 @@ export interface EmailProvider {
   readonly name: string;
   /** False when the provider needs a key or setting that is not there. */
   configured?(): boolean;
-  send(message: OutgoingEmail, options?: { apiKey?: string }): Promise<{ messageId: string }>;
+  /** `tenant` names who the mail is sent for, so a provider that keeps reputation apart can do so; others ignore it. */
+  send(message: OutgoingEmail, options?: { apiKey?: string; tenant?: string }): Promise<{ messageId: string }>;
   readonly domains?: {
     /** `receiving` also asks for the receiving record, for a reply subdomain (ADR 0037). */
-    register(name: string, options?: { receiving?: boolean }): Promise<ProviderDomain>;
+    register(name: string, options?: { receiving?: boolean; tenant?: string }): Promise<ProviderDomain>;
     read(providerDomainId: string): Promise<ProviderDomain>;
     verify(providerDomainId: string): Promise<void>;
     remove(providerDomainId: string): Promise<void>;
@@ -102,13 +103,17 @@ export interface EmailProvider {
   /** Receiving (ADR 0037). A provider without this part never receives mail. */
   readonly inbound?: {
     /** Checks the signature on the raw body and returns the messages it announces. Throws InvalidSignatureError when it does not match. */
-    parse(input: { rawBody: string; headers: Record<string, string> }): InboundNotice[];
+    parse(input: { rawBody: string; headers: Record<string, string> }): InboundNotice[] | Promise<InboundNotice[]>;
     fetch(providerMessageId: string): Promise<InboundMessage>;
     downloadAttachment(providerMessageId: string, attachmentId: string): Promise<Buffer>;
   };
   readonly events?: {
     /** Checks the signature on the raw body and returns our own events. Throws InvalidSignatureError when it does not match. */
-    parse(input: { rawBody: string; headers: Record<string, string> }): EmailEvent[];
+    parse(input: { rawBody: string; headers: Record<string, string> }): EmailEvent[] | Promise<EmailEvent[]>;
+  };
+  /** Whether a provider that keeps reputation apart per organisation is sending for one. `none` when it has no tenant for it. */
+  readonly tenants?: {
+    status(tenant: string): Promise<'healthy' | 'paused' | 'none'>;
   };
 }
 
