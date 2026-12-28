@@ -26,6 +26,7 @@ import {
   NOT_SCHEDULED,
   recordMessageChange,
 } from '../services/announcement.js';
+import { chooseDesign, refreshEmailDesign, savedChoice } from '../services/announcement-design.js';
 import {
   deleteDraftAnnouncement,
   getAnnouncement,
@@ -120,6 +121,8 @@ const createSchema = z.object({
   sendAt: z.string().datetime().optional(),
   emailSubject: z.string().max(200).optional(),
   emailDomainId: z.string().uuid().optional(),
+  emailDesignId: z.string().uuid().optional(),
+  emailSignature: z.string().max(1000).optional(),
   attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   campaignId: z.string().uuid().optional(),
   viaConnections: viaSchema.optional(),
@@ -162,6 +165,17 @@ async function draftRefusal(
   return choice.campaignId ? checkCampaignFor(db, choice.drafter, choice.spaceId, choice.campaignId) : null;
 }
 
+function emailChoices(
+  chosen: { emailSubject: string | undefined; emailDomainId: string | undefined },
+  design: Parameters<typeof savedChoice>[0],
+) {
+  return {
+    ...(chosen.emailSubject && { emailSubject: chosen.emailSubject }),
+    ...(chosen.emailDomainId && { emailDomainId: chosen.emailDomainId }),
+    ...savedChoice(design),
+  };
+}
+
 // Create a draft.
 announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
@@ -173,6 +187,8 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     sendAt,
     emailSubject,
     emailDomainId,
+    emailDesignId,
+    emailSignature,
     attachmentUrls,
     campaignId,
     viaConnections,
@@ -188,6 +204,8 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     drafter: callerOf(c),
   });
   if (refused) return c.json({ error: refused.error }, refused.status);
+  const design = await chooseDesign(db, callerOf(c), { spaceId, emailDesign: null }, { emailDesignId, emailSignature });
+  if (!design.ok) return c.json({ error: design.error }, 400);
 
   try {
     const announcement = await createDraft(db, {
@@ -197,8 +215,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       source,
       createdBy: userId,
       ...(sendAt && { sendAt: new Date(sendAt) }),
-      ...(emailSubject && { emailSubject }),
-      ...(emailDomainId && { emailDomainId }),
+      ...emailChoices({ emailSubject, emailDomainId }, design.value),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
       viaConnections,
       ...(mergeFields && { mergeFields }),
@@ -277,6 +294,8 @@ const updateSchema = z.object({
   localTimeSend: z.boolean().optional(),
   emailSubject: z.string().max(200).nullable().optional(),
   emailDomainId: z.string().uuid().nullable().optional(),
+  emailDesignId: z.string().uuid().nullable().optional(),
+  emailSignature: z.string().max(1000).nullable().optional(),
   attachmentUrls: z.array(attachmentUrl).max(5).optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
@@ -338,9 +357,13 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);
 
+  const design = await chooseDesign(db, callerOf(c), announcement, body);
+  if (!design.ok) return c.json({ error: design.error }, 400);
+
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
-  const updated = await updateAnnouncement(db, id, orgId, draftChanges(body));
+  const updated = await updateAnnouncement(db, id, orgId, { ...draftChanges(body), ...design.value });
+  await refreshEmailDesign(db, updated, design.value !== null);
   if (body.campaignId !== undefined) await setAnnouncementCampaign(db, orgId, id, body.campaignId);
   await logActivity(db, {
     orgId,
@@ -822,6 +845,12 @@ announcementsRoute.post(
   },
 );
 
+/** The stored layout of an email is for the worker; the screens only need the text. */
+function withoutLayout<T extends { payload: unknown }>(row: T): T {
+  const { design: _layout, ...payload } = row.payload as Record<string, unknown>;
+  return { ...row, payload };
+}
+
 // Get formatted variants per platform.
 announcementsRoute.get('/:id/variants', async (c) => {
   const id = c.req.param('id');
@@ -831,7 +860,7 @@ announcementsRoute.get('/:id/variants', async (c) => {
     const seen = await announcementFor(c, id, false);
     if (seen.response) return seen.response;
     const rows = await getVariants(db, id);
-    return c.json({ variants: rows });
+    return c.json({ variants: rows.map(withoutLayout) });
   } catch {
     return c.json({ error: 'Failed to load variants' }, 500);
   }

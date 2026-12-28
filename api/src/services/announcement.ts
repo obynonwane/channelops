@@ -27,6 +27,8 @@ import { assertRecipientsReady, platformsToPreview } from './announcement-recipi
 import { assertViaReady } from './via-connections.js';
 import { formatForPlatforms } from './formatter.js';
 import { formatFixed } from './format-fixed.js';
+import { assertDesignedEmailFits, refreshEmailDesign } from './announcement-design.js';
+import type { EmailDesignSnapshot } from './email-design/schema.js';
 import { dispatchAnnouncement, removeScheduledJob } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
 import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
@@ -101,6 +103,8 @@ export async function createDraft(
     sendAt?: Date;
     emailSubject?: string;
     emailDomainId?: string;
+    emailDesign?: EmailDesignSnapshot;
+    emailDesignId?: string;
     attachmentUrls?: string[];
     viaConnections?: Record<string, string> | undefined;
     mergeFields?: MergeFieldSources;
@@ -129,6 +133,7 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
   for (const platform of platforms) {
     await upsertVariant(db, id, platform, formatFixed(announcement.source, platform, announcement.title).payload);
   }
+  await refreshEmailDesign(db, announcement, true);
   return { platforms };
 }
 
@@ -188,6 +193,7 @@ export async function testSendAnnouncement(db: Db, id: string, orgId: string): P
   if (existing.length === 0) {
     throw new Error('Format the announcement before sending a test');
   }
+  await assertDesignedEmailFits(db, announcement);
 
   // Ensure delivery rows exist for test channels.
   const testChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'test');
@@ -225,6 +231,7 @@ export async function submitAnnouncement(
   if (existing.length === 0) {
     throw new Error('Format the announcement before submitting');
   }
+  await assertDesignedEmailFits(db, announcement);
   const recipients = await assertRecipientsReady(
     db,
     orgId,

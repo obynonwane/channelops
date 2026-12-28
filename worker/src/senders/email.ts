@@ -4,6 +4,7 @@ import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
 import { textToHtml, wrapEmail } from '../services/email-templates.js';
+import { fillDesignedEmail, type StoredDesign } from '../lib/email-design.js';
 
 function htmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -79,7 +80,13 @@ export async function sendEmailMessage(
   fromEmail: string,
   fromName: string,
   toEmail: string,
-  payload: { title: string; text: string; subject?: string; attachmentUrls?: string[] },
+  payload: {
+    title: string;
+    text: string;
+    subject?: string;
+    attachmentUrls?: string[];
+    design?: StoredDesign | null;
+  },
   ctx: {
     orgFromName: string | null | undefined;
     orgId: string;
@@ -100,25 +107,36 @@ export async function sendEmailMessage(
   const ackUrl = apiPublicUrl();
   const unsubUrl = `${appUrl}/unsubscribe/${unsubToken}`;
 
-  const ackSection = ackToken
-    ? `\n\nTo confirm you've received and actioned this message:\n${ackUrl}/ack/${ackToken}\n\nNeed more time? ${ackUrl}/ack/extend?token=${ackToken}`
-    : '';
+  const confirmUrl = ackToken ? `${ackUrl}/ack/${ackToken}` : undefined;
+  const extendUrl = ackToken ? `${ackUrl}/ack/extend?token=${ackToken}` : undefined;
 
-  const textWithFooter = `${payload.text}${ackSection}\n\n---\nTo unsubscribe, visit: ${unsubUrl}`;
-
-  const html = buildHtml({
-    subject,
-    text: payload.text,
-    ack: ackToken
-      ? { confirmUrl: `${ackUrl}/ack/${ackToken}`, extendUrl: `${ackUrl}/ack/extend?token=${ackToken}` }
-      : null,
-    orgDisplayName,
-    logoUrl: branding.logoUrl,
-    unsubUrl,
-    showLogo: brandedReach?.showLogoInEmail ?? true,
-    showHeader: brandedReach?.showBrandInEmail ?? true,
-    customFooter: brandedReach?.customEmailFooter ?? null,
-  });
+  const { html, text: textWithFooter } = payload.design
+    ? fillDesignedEmail(payload.design, {
+        subject,
+        text: payload.text,
+        orgName: orgDisplayName,
+        unsubscribeUrl: unsubUrl,
+        confirmUrl,
+        extendUrl,
+      })
+    : {
+        html: buildHtml({
+          subject,
+          text: payload.text,
+          ack: confirmUrl && extendUrl ? { confirmUrl, extendUrl } : null,
+          orgDisplayName,
+          logoUrl: branding.logoUrl,
+          unsubUrl,
+          showLogo: brandedReach?.showLogoInEmail ?? true,
+          showHeader: brandedReach?.showBrandInEmail ?? true,
+          customFooter: brandedReach?.customEmailFooter ?? null,
+        }),
+        text: `${payload.text}${
+          confirmUrl
+            ? `\n\nTo confirm you've received and actioned this message:\n${confirmUrl}\n\nNeed more time? ${extendUrl}`
+            : ''
+        }\n\n---\nTo unsubscribe, visit: ${unsubUrl}`,
+      };
 
   const ownKey = await getOrgCredential(orgId, 'resend').catch(() => null);
 
