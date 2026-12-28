@@ -100,3 +100,6 @@ PR 4, setup files and documents:
 - 2026-12-28 (PR 2): the shared contract (`helpers/email-provider-contract.ts`) now awaits `events.parse` and `inbound.parse` everywhere and checks a refused signature as a rejection or a throw, because SES's `parse` is asynchronous. No assertion was loosened.
 - 2026-12-28 (PR 2): the tests sign SNS messages with a throwaway key made by `openssl` at run time (`helpers/sns-signing.ts`); no key is committed.
 
+- 2026-12-28 (PR 2, review fix): `publishEvents` checks the events topic is on `SES_SNS_TOPIC_ARNS` and, when the event destination already exists, updates it instead of ignoring the conflict, so a changed topic reaches existing tenants.
+- 2026-12-28 (PR 2, review fix): `ses-sns.ts` also refuses a message whose signing certificate is past its end date and keeps at most 8 certificates in its cache.
+- 2026-12-28 (PR 2): `SES_REGION`, `SES_SNS_TOPIC_ARNS` and `SES_EVENTS_TOPIC_ARN` are added to `deploy/backend.env.example` and the Ansible app defaults in this PR, not PR 4, so the settings reach the containers as soon as they exist.

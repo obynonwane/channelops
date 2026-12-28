@@ -25,3 +25,17 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 
 ### Process
 - The two existing tests changed in PR 1 (`await` on `parse`, and the reply-dispatcher assertion) are in the plan's Deviations log. The reply-dispatcher change was reverted by the fix for #1, so that test is back to its original form.
+
+## PR #763: bounces and complaints (2026-12-28)
+
+`/code-review high 763`
+
+| # | Where | Finding | Severity | Disposition |
+|---|-------|---------|----------|-------------|
+| 1 | `ses-tenant.ts` | The event destination was made only at registration and a conflict was ignored, so a changed topic never reached existing tenants | Important | **fix**: the destination is updated when it exists; the topic must be on the accepted list; tests |
+| 2 | `reply-dispatcher.ts`, platform mail | Mail sent without a tenant has no configuration set, so its bounces are not published | Important | **accept** for platform mail (it goes to team members, and the SES account suppression list stops repeats); **later** for conversation replies: #765 |
+| 3 | `email-bounces` repository | Events are not de-duplicated by event id (true for Resend as well) | Important | **later**: #764 |
+| 4 | `ses-sns.ts` | No replay check on the message time | Nit | **accept**: SNS retries a message for days, so a short window would drop real ones; an expired signing certificate is now refused |
+| 5 | `ses-sns.ts` | The certificate cache could grow without bound | Nit | **fix**: at most 8 entries, oldest dropped |
+| 6 | deploy files | The new settings were missing from the deploy env lists | Nit | **fix**: added to `deploy/backend.env.example` and the Ansible defaults |
+| 7 | `ses-events.test.ts` | A test named "not JSON" sent valid JSON | Nit | **fix**: it sends a message that is not JSON |

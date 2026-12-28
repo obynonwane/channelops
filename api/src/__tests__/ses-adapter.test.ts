@@ -39,7 +39,10 @@ const message = {
   ],
 };
 
-beforeEach(() => vi.stubEnv('SES_REGION', 'us-east-1'));
+beforeEach(() => {
+  vi.stubEnv('SES_REGION', 'us-east-1');
+  vi.stubEnv('SES_SNS_TOPIC_ARNS', 'arn:aws:sns:us-east-1:111122223333:events');
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe('ses configuration', () => {
@@ -237,6 +240,30 @@ describe('ses domains', () => {
         SnsDestination: { TopicArn: 'arn:aws:sns:us-east-1:111122223333:events' },
       },
     });
+  });
+
+  it('points an event destination that already exists at the current topic', async () => {
+    vi.stubEnv('SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:events');
+    const { client, named } = aws({
+      CreateTenant: { TenantArn: TENANT_ARN },
+      CreateConfigurationSetEventDestination: awsError('AlreadyExistsException'),
+      GetEmailIdentity: identity(),
+    });
+    await createSesProvider({ client }).domains!.register('acme.example', { tenant: 'acme' });
+    expect(named('UpdateConfigurationSetEventDestination')[0]!.input).toMatchObject({
+      ConfigurationSetName: 'org-acme',
+      EventDestination: { SnsDestination: { TopicArn: 'arn:aws:sns:us-east-1:111122223333:events' } },
+    });
+  });
+
+  it('refuses to register when the events topic is not one the webhook accepts', async () => {
+    vi.stubEnv('SES_SNS_TOPIC_ARNS', 'arn:aws:sns:us-east-1:111122223333:other');
+    vi.stubEnv('SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:events');
+    const { client, named } = aws({ CreateTenant: { TenantArn: TENANT_ARN } });
+    await expect(createSesProvider({ client }).domains!.register('acme.example', { tenant: 'acme' })).rejects.toThrow(
+      /not set up correctly/,
+    );
+    expect(named('CreateEmailIdentity')).toHaveLength(0);
   });
 
   it('adds no event destination when no topic is set, and tolerates one that exists', async () => {

@@ -56,6 +56,7 @@ function signedText(m: SnsMessage): string {
     .join('');
 }
 
+const MAX_CERTIFICATES = 8;
 const certificates = new Map<string, string>();
 
 async function certificateFor(url: string, fetchImpl: typeof fetch): Promise<string> {
@@ -64,6 +65,7 @@ async function certificateFor(url: string, fetchImpl: typeof fetch): Promise<str
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`The signing certificate could not be fetched (${res.status})`);
   const pem = await res.text();
+  if (certificates.size >= MAX_CERTIFICATES) certificates.delete(certificates.keys().next().value as string);
   certificates.set(url, pem);
   return pem;
 }
@@ -77,7 +79,9 @@ export async function verifySns(m: SnsMessage, fetchImpl: typeof fetch): Promise
   const pem = await certificateFor(m.SigningCertURL, fetchImpl);
   let valid = false;
   try {
-    valid = verifier.verify(new X509Certificate(pem).publicKey, m.Signature, 'base64');
+    const certificate = new X509Certificate(pem);
+    valid =
+      Date.now() < Date.parse(certificate.validTo) && verifier.verify(certificate.publicKey, m.Signature, 'base64');
   } catch {
     valid = false;
   }

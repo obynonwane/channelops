@@ -77,9 +77,12 @@ describe('ses events: what a notice becomes', () => {
     expect(out[0]).toMatchObject({ address: 'ada@example.com' });
   });
 
-  it.each([{ eventType: 'Delivery' }, { eventType: 'Bounce' }, 'not json at all', 7])('ignores %j', async (message) => {
-    const body = notificationFor(typeof message === 'string' ? message : message);
-    expect(await events()(body)).toEqual([]);
+  it.each([{ eventType: 'Delivery' }, { eventType: 'Bounce' }, 7])('ignores %j', async (message) => {
+    expect(await events()(notificationFor(message))).toEqual([]);
+  });
+
+  it('ignores a message that is not JSON', async () => {
+    expect(await events()(snsBody('Notification', { Message: 'not json at all' }))).toEqual([]);
   });
 
   it('accepts a message signed the older way (SHA-1)', async () => {
@@ -134,6 +137,17 @@ describe('ses events: who may send them', () => {
     const body = notificationFor(bounce('Permanent', [{ emailAddress: 'a@example.com' }]), {}, { certUrl });
     await expect(events(calls)(body)).rejects.toBeInstanceOf(InvalidSignatureError);
     expect(calls).toEqual([]);
+  });
+
+  it('refuses a message whose signing certificate has expired', async () => {
+    const certUrl = CERT_URL.replace('0123456789abcdef', 'expired000000001');
+    const body = notificationFor(bounce('Permanent', [{ emailAddress: 'a@example.com' }]), {}, { certUrl });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 24 * 60 * 60 * 1000 });
+    try {
+      await expect(events()(body)).rejects.toBeInstanceOf(InvalidSignatureError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers not set up while no topic is listed', async () => {
