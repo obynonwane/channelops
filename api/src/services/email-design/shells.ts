@@ -1,3 +1,4 @@
+import { RecipientError } from '../can-send.js';
 import { MAX_BYTES, TOO_LARGE_MESSAGE, renderEmail, renderShell } from './render.js';
 import { emailDesignSnapshotSchema, type EmailDesignSnapshot } from './schema.js';
 
@@ -33,5 +34,5 @@ export async function assertEmailFits(
     orgName: 'Your organisation',
     ack: true,
   });
-  if (rendered.bytes > MAX_BYTES) throw new Error(TOO_LARGE_MESSAGE);
+  if (rendered.bytes > MAX_BYTES) throw new RecipientError(TOO_LARGE_MESSAGE);
 }

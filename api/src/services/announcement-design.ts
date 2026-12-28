@@ -8,7 +8,7 @@ import { visibleDesign } from './email-designs.js';
 export const DESIGN_NOT_FOUND = 'That design was not found in this Space.';
 export const SIGN_OFF_NEEDS_DESIGN = 'Choose a design before adding a sign-off.';
 
-type Choice = { emailDesign: EmailDesignSnapshot | null; emailDesignId: string | null };
+type Choice = { emailDesign: EmailDesignSnapshot | null; emailDesignId?: string | null };
 type Picked = { ok: true; value: Choice | null } | { ok: false; error: string };
 
 type Asked = { emailDesignId?: string | null | undefined; emailSignature?: string | null | undefined };
@@ -26,6 +26,12 @@ async function pickSaved(
   return { ok: true, value: { emailDesign, emailDesignId: design.id } };
 }
 
+function signOffOnly(emailDesign: unknown, signature: string): Picked {
+  const current = readSnapshot(emailDesign);
+  if (!current) return signature ? { ok: false, error: SIGN_OFF_NEEDS_DESIGN } : { ok: true, value: null };
+  return { ok: true, value: { emailDesign: { ...current, signature } } };
+}
+
 /**
  * What an announcement keeps of a design: its own copy of the design as it is now plus the sender's sign-off, so
  * editing or deleting the saved design later does not change this email. `null` means nothing was asked for.
@@ -36,14 +42,14 @@ export async function chooseDesign(
   announcement: { spaceId: string; emailDesign: unknown },
   asked: Asked,
 ): Promise<Picked> {
-  const signature = asked.emailSignature === undefined ? undefined : signatureSchema.parse(asked.emailSignature ?? '');
+  const typed = signatureSchema.safeParse(asked.emailSignature ?? '');
+  if (!typed.success) return { ok: false, error: typed.error.issues[0]?.message ?? SIGN_OFF_NEEDS_DESIGN };
+  const signature = asked.emailSignature === undefined ? undefined : typed.data;
   if (asked.emailDesignId === null) return { ok: true, value: { emailDesign: null, emailDesignId: null } };
   if (asked.emailDesignId !== undefined)
     return pickSaved(db, caller, announcement, { id: asked.emailDesignId, signature });
   if (signature === undefined) return { ok: true, value: null };
-  const current = readSnapshot(announcement.emailDesign);
-  if (!current) return { ok: false, error: SIGN_OFF_NEEDS_DESIGN };
-  return { ok: true, value: { emailDesign: { ...current, signature }, emailDesignId: null } };
+  return signOffOnly(announcement.emailDesign, signature);
 }
 
 /** The fields a new announcement stores for a chosen design, or none. */

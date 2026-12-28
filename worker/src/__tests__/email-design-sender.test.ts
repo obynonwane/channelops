@@ -124,3 +124,13 @@ describe('reading the stored layout', () => {
     expect(fillMarkers('%%SUBJECT%% %%BODY%%', { subject: '%%BODY%%', body: 'B' }, 'text')).toBe('%%BODY%% B');
   });
 });
+
+describe('the marker code', () => {
+  it('is the same as the api’s copy, which writes the markers into stored layouts', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const apiCopy = new URL('../../../api/src/services/email-design/markers.ts', import.meta.url);
+    if (!existsSync(apiCopy)) return;
+    const ours = new URL('../lib/email-design-markers.ts', import.meta.url);
+    expect(readFileSync(ours, 'utf8')).toBe(readFileSync(apiCopy, 'utf8'));
+  });
+});

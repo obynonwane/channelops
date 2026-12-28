@@ -13,8 +13,15 @@ const imageAddress = z
     }
   }, 'An image must have a secure web address.');
 
+export const MARKER_TEXT_MESSAGE = 'Please leave out text between double percent signs, such as %%NAME%%.';
+const plainText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((value) => !/%%[A-Z_]+%%/.test(value), MARKER_TEXT_MESSAGE);
+
 const band = z.object({
-  text: z.string().max(500),
+  text: plainText(500),
   background: hexColour.nullable(),
   imageUrl: imageAddress.nullable(),
   textColor: hexColour.nullable(),
@@ -30,7 +37,7 @@ export const designContentSchema = z.object({
 });
 export type DesignContent = z.infer<typeof designContentSchema>;
 
-export const signatureSchema = z.string().max(1000);
+export const signatureSchema = plainText(1000);
 
 /** What an announcement keeps: its own copy of the design, and the sign-off the sender typed for this email. */
 export const emailDesignSnapshotSchema = z.object({

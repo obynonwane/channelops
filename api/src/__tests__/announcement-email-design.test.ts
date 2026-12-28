@@ -113,6 +113,8 @@ describe('choosing a design for an announcement', () => {
     expect(withDesign.design?.shells.ack.html).toContain('Confirm you');
 
     await org.call('PATCH', `/api/announcements/${made.id}`, { emailSignature: 'Grace H.' });
+    const kept = await db.query.announcements.findFirst({ where: eq(announcements.id, made.id) });
+    expect(kept?.emailDesignId).toBe(designId);
     expect((await emailPayload(made.id)).design?.shells.plain.html).toContain('Grace H.');
 
     await org.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: null });
@@ -135,6 +137,19 @@ describe('choosing a design for an announcement', () => {
   it('does not let a Viewer choose a design', async () => {
     const made = (await draft()).body.announcement!;
     expect((await viewer.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: designId })).status).toBe(403);
+  });
+});
+
+describe('the sign-off', () => {
+  it('may be cleared on a draft with no design, and may not hold text that looks like a marker', async () => {
+    const made = (await draft()).body.announcement!;
+    expect(
+      (await org.call('PATCH', `/api/announcements/${made.id}`, { title: 'New', emailSignature: '' })).status,
+    ).toBe(200);
+    const withDesign = (await draft({ emailDesignId: designId })).body.announcement!;
+    const res = await org.call('PATCH', `/api/announcements/${withDesign.id}`, { emailSignature: 'Re: %%SUBJECT%%' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain('double percent signs');
   });
 });
 
