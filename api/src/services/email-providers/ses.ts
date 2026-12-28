@@ -2,11 +2,12 @@ import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { NotConfiguredError, type EmailProvider } from './provider.js';
 import { sesClient, tenantNameFor, type SesClient } from './ses-client.js';
 import { sesDomains } from './ses-domains.js';
+import { sesEvents } from './ses-events.js';
 import { buildRawMessage, sendFailure } from './ses-message.js';
 import { tenantStatus } from './ses-tenant.js';
 
 /** Amazon SES (ADR 0039). The client is passed in by tests; otherwise it is made from SES_REGION. */
-export function createSesProvider(deps: { client?: SesClient } = {}): EmailProvider {
+export function createSesProvider(deps: { client?: SesClient; fetch?: typeof fetch } = {}): EmailProvider {
   const client = (): SesClient => deps.client ?? sesClient();
   return {
     name: 'ses',
@@ -37,6 +38,8 @@ export function createSesProvider(deps: { client?: SesClient } = {}): EmailProvi
       verify: (id) => sesDomains(client()).verify(id),
       remove: (id) => sesDomains(client()).remove(id),
     },
+
+    events: sesEvents(deps.fetch ?? ((url, init) => fetch(url, init))),
 
     tenants: { status: (tenant) => tenantStatus(client(), tenant) },
   };

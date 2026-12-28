@@ -224,6 +224,37 @@ describe('ses domains', () => {
     ]);
   });
 
+  it('sends the settings’ bounces and complaints to our topic when one is set', async () => {
+    vi.stubEnv('SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:events');
+    const { client, named } = aws({ CreateTenant: { TenantArn: TENANT_ARN }, GetEmailIdentity: identity() });
+    await createSesProvider({ client }).domains!.register('acme.example', { tenant: 'acme' });
+    expect(named('CreateConfigurationSetEventDestination')[0]!.input).toEqual({
+      ConfigurationSetName: 'org-acme',
+      EventDestinationName: 'events',
+      EventDestination: {
+        Enabled: true,
+        MatchingEventTypes: ['BOUNCE', 'COMPLAINT'],
+        SnsDestination: { TopicArn: 'arn:aws:sns:us-east-1:111122223333:events' },
+      },
+    });
+  });
+
+  it('adds no event destination when no topic is set, and tolerates one that exists', async () => {
+    const none = aws({ CreateTenant: { TenantArn: TENANT_ARN }, GetEmailIdentity: identity() });
+    await createSesProvider({ client: none.client }).domains!.register('acme.example', { tenant: 'acme' });
+    expect(none.named('CreateConfigurationSetEventDestination')).toHaveLength(0);
+
+    vi.stubEnv('SES_EVENTS_TOPIC_ARN', 'arn:aws:sns:us-east-1:111122223333:events');
+    const again = aws({
+      CreateTenant: { TenantArn: TENANT_ARN },
+      CreateConfigurationSetEventDestination: awsError('AlreadyExistsException'),
+      GetEmailIdentity: identity(),
+    });
+    await expect(
+      createSesProvider({ client: again.client }).domains!.register('acme.example', { tenant: 'acme' }),
+    ).resolves.toMatchObject({ providerDomainId: 'acme.example' });
+  });
+
   it('reuses a tenant, settings and domain that are already there', async () => {
     const { client, named } = aws({
       CreateTenant: awsError('AlreadyExistsException'),

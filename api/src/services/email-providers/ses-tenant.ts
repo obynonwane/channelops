@@ -1,5 +1,6 @@
 import {
   CreateConfigurationSetCommand,
+  CreateConfigurationSetEventDestinationCommand,
   CreateTenantCommand,
   CreateTenantResourceAssociationCommand,
   DeleteTenantResourceAssociationCommand,
@@ -58,8 +59,30 @@ export async function ensureTenant(client: SesClient, key: string): Promise<Tena
   await client.send(new CreateConfigurationSetCommand({ ConfigurationSetName: tenantName })).catch((err: unknown) => {
     if (!exists(err)) throw err;
   });
+  await publishEvents(client, tenantName);
   await associate(client, tenantName, scope.configArn);
   return scope;
+}
+
+/** Sends the configuration set's bounces and complaints to our topic, so the webhook can block the address. */
+async function publishEvents(client: SesClient, configurationSet: string): Promise<void> {
+  const topic = process.env['SES_EVENTS_TOPIC_ARN']?.trim();
+  if (!topic) return;
+  await client
+    .send(
+      new CreateConfigurationSetEventDestinationCommand({
+        ConfigurationSetName: configurationSet,
+        EventDestinationName: 'events',
+        EventDestination: {
+          Enabled: true,
+          MatchingEventTypes: ['BOUNCE', 'COMPLAINT'],
+          SnsDestination: { TopicArn: topic },
+        },
+      }),
+    )
+    .catch((err: unknown) => {
+      if (!exists(err)) throw err;
+    });
 }
 
 export async function associate(client: SesClient, tenantName: string, resourceArn: string): Promise<void> {

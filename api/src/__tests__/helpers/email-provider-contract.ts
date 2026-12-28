@@ -60,9 +60,9 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       await expect(domains!.remove(registered.providerDomainId)).resolves.toBeUndefined();
     });
 
-    it('turns a signed bounce into our own event', () => {
+    it('turns a signed bounce into our own event', async () => {
       const { provider, signed } = make();
-      const events = provider.events!.parse(
+      const events = await provider.events!.parse(
         signed([{ type: 'bounced', eventId: 'e1', address: 'ada@example.com', hard: true, code: '550' }]),
       );
       expect(events).toEqual([
@@ -70,9 +70,9 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       ]);
     });
 
-    it('turns a signed complaint into our own event', () => {
+    it('turns a signed complaint into our own event', async () => {
       const { provider, signed } = make();
-      const events = provider.events!.parse(
+      const events = await provider.events!.parse(
         signed([{ type: 'complained', eventId: 'e2', address: 'ada@example.com' }]),
       );
       expect(events).toEqual([expect.objectContaining({ type: 'complained', address: 'ada@example.com' })]);
@@ -86,18 +86,18 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       expect(events[0]).toMatchObject({ type: 'bounced', hard: false });
     });
 
-    it('refuses a body whose signature does not match', () => {
+    it('refuses a body whose signature does not match', async () => {
       const { provider, unsigned } = make();
-      const call = () =>
+      const call = async () =>
         provider.events!.parse(unsigned([{ type: 'bounced', eventId: 'e4', address: 'ada@example.com', hard: true }]));
-      expect(call).toThrow(InvalidSignatureError);
+      await expect(call()).rejects.toThrow(InvalidSignatureError);
     });
 
-    it('turns a signed received-mail webhook into our own notice, without the body', () => {
+    it('turns a signed received-mail webhook into our own notice, without the body', async () => {
       const { provider, receive } = make();
       expect(Boolean(provider.inbound)).toBe(Boolean(receive));
       if (!provider.inbound || !receive) return;
-      const notices = provider.inbound.parse(receive(inboundCase, { 'att-1': Buffer.from('%PDF-') }));
+      const notices = await provider.inbound.parse(receive(inboundCase, { 'att-1': Buffer.from('%PDF-') }));
       expect(notices).toEqual([
         expect.objectContaining({
           providerMessageId: 'in-1',
@@ -151,11 +151,13 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       expect(full).toMatchObject({ from: 'ada@example.com', to: ['r+tok123@inbound.acme.example'] });
     });
 
-    it('refuses a received-mail webhook whose signature does not match', () => {
+    it('refuses a received-mail webhook whose signature does not match', async () => {
       const { provider, receiveUnsigned } = make();
       expect(Boolean(provider.inbound)).toBe(Boolean(receiveUnsigned));
       if (!provider.inbound || !receiveUnsigned) return;
-      expect(() => provider.inbound!.parse(receiveUnsigned(inboundCase))).toThrow(InvalidSignatureError);
+      await expect(Promise.resolve().then(() => provider.inbound!.parse(receiveUnsigned(inboundCase)))).rejects.toThrow(
+        InvalidSignatureError,
+      );
     });
   });
 }
