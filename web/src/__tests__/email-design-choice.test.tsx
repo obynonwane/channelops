@@ -103,4 +103,28 @@ describe('choosing an email design', () => {
     expect(onChange).toHaveBeenCalledWith({ designId: '', signature: '' });
     expect(list).toHaveBeenLastCalledWith('s2');
   });
+
+  it('folds the list to the chosen design after a pick, and opens it again on request', async () => {
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} onChange={onChange} />);
+    const group = await screen.findByRole('radiogroup', { name: 'Email design' });
+    fireEvent.click(within(group).getByRole('radio', { name: 'Launch' }));
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Change the design/ }));
+    expect(screen.getByRole('radiogroup', { name: 'Email design' })).toBeTruthy();
+  });
+
+  it('searches the designs by name and says when none match', async () => {
+    render(<EmailDesignChoice {...base} onChange={vi.fn()} />);
+    const box = await screen.findByLabelText('Search your designs');
+    fireEvent.change(box, { target: { value: 'laun' } });
+    const group = screen.getByRole('radiogroup', { name: 'Email design' });
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label')),
+    ).toEqual(['Launch']);
+    fireEvent.change(box, { target: { value: 'zzz' } });
+    expect(screen.getByText('No design has that name.')).toBeTruthy();
+  });
 });

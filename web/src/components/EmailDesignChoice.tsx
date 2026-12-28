@@ -115,6 +115,101 @@ function Card({
   );
 }
 
+function ChosenBar({
+  chosen,
+  name,
+  total,
+  open,
+  onToggle,
+}: {
+  chosen: EmailDesign | undefined;
+  name: string;
+  total: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="email-design-choices"
+      onClick={onToggle}
+      className="flex w-full items-center gap-3 rounded-xl border p-2 text-left"
+      style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
+    >
+      <span style={{ width: 56, height: 48, overflow: 'hidden', borderRadius: 6, flexShrink: 0 }}>
+        {chosen ? <DesignThumb small content={chosen.content} /> : null}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold truncate">{name}</span>
+        <span className="block text-xs" style={muted}>
+          {open ? 'Close the list' : `Change the design (${total} saved)`}
+        </span>
+      </span>
+      <span aria-hidden="true" style={muted}>
+        {open ? '▴' : '▾'}
+      </span>
+    </button>
+  );
+}
+
+function Choices({
+  designs,
+  designId,
+  kept,
+  onPick,
+}: {
+  designs: EmailDesign[];
+  designId: string;
+  kept: boolean;
+  onPick: (id: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const shown = designs.filter((d) => d.name.toLowerCase().includes(term));
+  return (
+    <div id="email-design-choices" className="space-y-2">
+      {designs.length > 0 && (
+        <input
+          type="search"
+          className="field"
+          placeholder="Search your designs"
+          aria-label="Search your designs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      <div
+        role="radiogroup"
+        aria-labelledby="email-design-label"
+        className="grid gap-3 overflow-y-auto pr-1"
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', maxHeight: 380 }}
+      >
+        {!term && (
+          <Card name="Standard look" checked={designId === '' && !kept} onPick={() => onPick('')}>
+            {NO_DESIGN}
+          </Card>
+        )}
+        {kept && !term && (
+          <Card name="The design this draft already has" checked onPick={() => onPick(KEPT_DESIGN)}>
+            {NO_DESIGN}
+          </Card>
+        )}
+        {shown.map((d) => (
+          <Card key={d.id} name={d.name} checked={d.id === designId} onPick={() => onPick(d.id)}>
+            <DesignThumb small content={d.content} />
+          </Card>
+        ))}
+      </div>
+      {term && shown.length === 0 && (
+        <p className="text-sm" style={muted}>
+          No design has that name.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function DesignSelect({
   designs,
   designId,
@@ -126,6 +221,9 @@ function DesignSelect({
   kept: boolean;
   onPick: (id: string) => void;
 }) {
+  const [open, setOpen] = useState(designId === '');
+  const chosen = designs.find((d) => d.id === designId);
+  const name = kept ? 'The design this draft already has' : (chosen?.name ?? 'Standard look');
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -136,26 +234,18 @@ function DesignSelect({
           {designs.length === 0 ? 'Make a design' : 'Manage designs'}
         </Link>
       </div>
-      <div
-        role="radiogroup"
-        aria-labelledby="email-design-label"
-        className="grid gap-3"
-        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}
-      >
-        <Card name="Standard look" checked={designId === '' && !kept} onPick={() => onPick('')}>
-          {NO_DESIGN}
-        </Card>
-        {kept && (
-          <Card name="The design this draft already has" checked onPick={() => onPick(KEPT_DESIGN)}>
-            {NO_DESIGN}
-          </Card>
-        )}
-        {designs.map((d) => (
-          <Card key={d.id} name={d.name} checked={d.id === designId} onPick={() => onPick(d.id)}>
-            <DesignThumb small content={d.content} />
-          </Card>
-        ))}
-      </div>
+      <ChosenBar chosen={chosen} name={name} total={designs.length} open={open} onToggle={() => setOpen(!open)} />
+      {open && (
+        <Choices
+          designs={designs}
+          designId={designId}
+          kept={kept}
+          onPick={(id) => {
+            onPick(id);
+            setOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

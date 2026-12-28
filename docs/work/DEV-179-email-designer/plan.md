@@ -100,3 +100,4 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 - PR 5, room for the editor: the list of designs can be hidden (a narrow button stays to bring it back) and the editor column is 540 px instead of 460 px.
 
 - PR 5, choosing a design: the drop-down in the composer is a row of small pictures of each design (colours, top and bottom bands) with its name; the list toggle is its own component to stay under the lint ceiling.
+- The design picker in the composer folds to the chosen design and has a search box, so a long list of designs stays manageable.
