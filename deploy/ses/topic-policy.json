@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowSesToPublish",
+      "Effect": "Allow",
+      "Principal": { "Service": "ses.amazonaws.com" },
+      "Action": "sns:Publish",
+      "Resource": "THIS_TOPIC_ARN",
+      "Condition": {
+        "StringEquals": { "AWS:SourceAccount": "ACCOUNT_ID" },
+        "StringLike": { "AWS:SourceArn": "arn:aws:ses:us-east-1:ACCOUNT_ID:*" }
+      }
+    }
+  ]
+}

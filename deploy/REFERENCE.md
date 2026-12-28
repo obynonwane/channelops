@@ -91,7 +91,10 @@ Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server fro
 | `ADMIN_JWT_SECRET`                          |         | yes |        |     |  yes  |
 | `SUPER_ADMIN_PASSWORD`                      |         |     |        |     |  yes  |
 | `ANTHROPIC_API_KEY`, `RESEND_API_KEY`       |         | yes |  yes   |     |       |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (SES only; via `vault_*_extra_env`) | | yes | yes | | |
 
+- Amazon SES needs `ses_region`, `ses_sns_topic_arns`, `ses_events_topic_arn` and `ses_inbound_bucket` in `main.yml` (not secret) and an
+  access key in both extra-env lists. The containers cannot read the server's own AWS role (hop limit 1). The whole setup is in `ses/README.md`.
 - `REDIS_URL` is not a secret: compose sets it to `redis://redis:6379` for api and worker.
 - Other integration secrets (Slack, storage, push keys) go into `vault_api_extra_env`. Worker-only keys go into `vault_worker_extra_env`.
 - Empty values are left out of the files.

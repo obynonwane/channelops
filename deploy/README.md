@@ -22,6 +22,7 @@ scripts/smoke.sh           checks that everything works
 terraform/                 creates the AWS server, network and firewall
 ansible/                   installs Docker and nginx, writes secrets, starts the release
 REFERENCE.md               cost, secrets, migrations, Redis, rollback
+ses/                       Amazon SES setup: topics, bucket, receipt rule, permissions, production access
 RUNBOOK.md                 the script for the demo video
 EVALUATION.md              trial timings, pipeline data and the failure log
 DECISIONS.md               pointer to docs/adr/, where the decisions now live (one ADR each)

@@ -62,10 +62,10 @@ Start them in separate terminals:
 | Auth            | Better Auth             | Self-hosted OSS. Sessions, MFA, SSO, org membership. We own the data. |
 | Job queue       | BullMQ + Redis          | Dead-letter queues, per-platform rate limiting, retry logic built in   |
 | Payments        | `PaymentProvider` interface (Flutterwave first; Stripe or others as adapters) | ChannelOps owns seats, renewals and credits; a provider only takes payments (ADR 0021) |
-| Email           | `EmailProvider` interface (Resend first; others as adapters) | Invites, approval notifications, scheduled reports; a provider only sends, holds domains and reports bounces (ADR 0036) |
+| Email           | `EmailProvider` interface (Resend and Amazon SES; others as adapters) | Invites, approval notifications, scheduled reports; a provider only sends, holds domains, reports bounces and receives replies (ADR 0036, 0039) |
 | Object storage  | Cloudflare R2           | Attachments, exported reports. No egress fees.                         |
 | Structure       | Self-contained apps     | Each app has its own package.json, node_modules, and tsconfig          |
-| Deployment      | Railway                 | One project: web, api, worker, admin as separate services              |
+| Deployment      | Docker on one AWS server | web, api, worker and admin as separate containers from GHCR images; Terraform makes the server, Ansible sets it up, nginx serves HTTPS (`deploy/README.md`, ADR 0001) |
 | AI              | @anthropic-ai/sdk       | Formatting, classification, Auto-pilot (haiku for classification, sonnet for composition) |
 
 ### Why Hono over NestJS

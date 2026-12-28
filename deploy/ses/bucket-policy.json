@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowSesToStoreReceivedMail",
+      "Effect": "Allow",
+      "Principal": { "Service": "ses.amazonaws.com" },
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::BUCKET_NAME/inbound/*",
+      "Condition": {
+        "StringEquals": { "aws:SourceAccount": "ACCOUNT_ID" },
+        "StringLike": { "aws:SourceArn": "arn:aws:ses:us-east-1:ACCOUNT_ID:receipt-rule-set/*:receipt-rule/*" }
+      }
+    }
+  ]
+}

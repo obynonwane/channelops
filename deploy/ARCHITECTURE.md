@@ -4,8 +4,7 @@ One page that shows what runs where, who can reach what, where the secrets and t
 tools are split the way they are. It serves learning goal 3 (connected delivery phases) and backlog item DEV-006.
 Everything here describes what is built today. What is not built is listed at the end.
 
-Scope: this is the **AWS deployment built for the course**. `CLAUDE.md` lists Railway as the product's intended deployment
-platform; this page does not decide which one production uses.
+Scope: this is the deployment: Docker images on one AWS server (`CLAUDE.md`, ADR 0001). Railway is not used.
 
 **Contents:** [Picture](#the-picture) · [Parts](#the-parts) · [Public and private](#public-versus-private) · [Secrets](#how-secrets-flow) · [Data and state](#data-and-state) · [Why this split](#why-three-tools) · [Not built](#not-built-yet)
 

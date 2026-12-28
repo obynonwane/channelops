@@ -1,0 +1,15 @@
+{
+  "Name": "channelops-replies",
+  "Enabled": true,
+  "ScanEnabled": true,
+  "TlsPolicy": "Optional",
+  "Actions": [
+    {
+      "S3Action": {
+        "TopicArn": "INBOUND_TOPIC_ARN",
+        "BucketName": "BUCKET_NAME",
+        "ObjectKeyPrefix": "inbound/"
+      }
+    }
+  ]
+}

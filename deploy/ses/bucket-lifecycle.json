@@ -1,0 +1,11 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-received-mail",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "inbound/" },
+      "Expiration": { "Days": 2 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}
