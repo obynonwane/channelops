@@ -4321,6 +4321,29 @@ If two operators open the same draft simultaneously:
 
 ---
 
+### 8.12 Email Designs
+
+> Unit: DEV-179 (#749). Decision: ADR 0038.
+
+An email can have its own look. People keep a library of **saved designs** for each Space, reuse them, copy them or start a new one. Everyone in the Space
+sees the Space's designs; there is no default design and no organisation-wide sharing. Platforms other than email are not affected.
+
+- **A design** holds a name, four colours (page behind the message, message background, buttons and links, text), the lettering (clean or classic), a logo,
+  and a band at the top and at the bottom, each with text, an optional colour and an optional picture. A design is stored as data, never as HTML: the api
+  builds the table-based HTML and the plain-text copy itself, and everything a person types is escaped.
+- **Pictures** are uploaded to ChannelOps (PNG, JPG, GIF or WebP, up to 5 MB, checked by their contents and scanned when a scanner is set up). A design cannot
+  point at a picture stored anywhere else.
+- **The Designs page** (Email designs in the sidebar) lists the Space's designs. Choosing one shows its colours, lettering, logo and bands with a live
+  preview at a computer and a phone width, with or without the confirmation button. Space Drafters and above make designs; the maker and Space Admins change
+  or delete a design.
+- **In the composer**, below the message, "Email design" offers the Standard look (nothing changes) and the Space's designs. Once one is chosen, a sign-off box
+  appears: the sign-off is the sender's choice for this email, or none, and is never part of a design. "See how the email will look" shows the real email.
+- **The announcement keeps its own copy** of the design as chosen and the sign-off, so editing or deleting the saved design later does not change an email
+  already drafted. A design replaces the Branded Reach logo, header and footer text for that email.
+- **Size.** Gmail cuts off emails over about 102 KB. The preview warns from 90 KB, and a test send or a submit is refused over 100 KB with a plain message.
+- **Sending.** The Preview of the email keeps the layout once with markers; the worker fills in each recipient's subject, message, organisation name and links,
+  so merge fields, language versions, click tracking and confirmation links still work for each recipient.
+
 ## 9. Notifications — Operators Must Never Wonder What Happened
 
 ### 9.0 Bot and app requests
@@ -15132,6 +15155,8 @@ GET  /api/archive/:announcementId
 ---
 
 ### 47.12 Branded Reach Add-on API
+
+> An email that uses a saved design (§8.12) shows the design's logo, top and bottom instead of the Branded Reach logo, header and footer text.
 
 > Cross-reference: §5 at line 1363 describes the Branded Reach add-on commercially.
 > This section is the management API.

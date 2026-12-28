@@ -27,3 +27,18 @@
 | 5 | Text like `%%SUBJECT%%` in a footer or sign-off was filled in | Nit | Fixed: the design's header and footer text and the sign-off refuse text between double percent signs, with a plain message; test added |
 | 6 | The api and worker marker copies could drift | Nit | Fixed: a worker test fails when the two files differ |
 | 7 | A too-large email reached the person as "Error: ..." | Nit | Fixed: it is raised as a `RecipientError`, which is shown as the bare message |
+
+## PR 753 (PR 3 of 6: designs page, design picker and real email preview)
+
+`/code-review high 753`
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Every draft save re-copied the saved design, so a later edit of the design changed an email already drafted | Important | Fixed: the design is sent again only when the choice changed; otherwise only the sign-off; tests added |
+| 2 | A design missing from the list (deleted, failed list, more than one page) was dropped and the next save wiped it | Important | Fixed: a draft whose saved design is gone shows "The design this draft already has" and keeps it; a failed or partial list drops nothing; tests added |
+| 3 | Continuing a draft of another Space cleared its design before that Space's list had loaded | Important | Fixed: the list remembers which Space it was fetched for; test added |
+| 4 | "New design" took a name by counting, which clashes after a delete | Important | Fixed: the lowest unused number; test added |
+| 5 | A name with trailing spaces left "not saved" showing for good | Nit | Fixed: compared trimmed; test added |
+| 6 | A half-typed colour code went to the preview and showed an error | Nit | Fixed: sent only when complete, the box is marked while it is not; test added |
+| 7 | The composer preview is built from the text as written, not the formatted text | Nit | Fixed in words: the preview says formatting such as bold is applied when the message is reviewed |
+| 8 | `DesignWorkbench` had no test | Nit | Fixed: `design-workbench.test.tsx` |

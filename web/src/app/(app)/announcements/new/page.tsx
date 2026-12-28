@@ -38,6 +38,7 @@ import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { type SendTo } from '../../../../components/SendToPicker';
 import WhoGetsThis from '../../../../components/WhoGetsThis';
 import SendSummaryLine from '../../../../components/SendSummaryLine';
+import EmailDesignChoice from '../../../../components/EmailDesignChoice';
 import SpaceChoice from '../../../../components/SpaceChoice';
 import { formatBlockReason, whoGetsSummary } from '../../../../lib/who-gets-summary';
 import { type Via } from '../../../../components/SendThrough';
@@ -155,6 +156,9 @@ export default function NewAnnouncementPage() {
   const [aiError, setAiError] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailDomainId, setEmailDomainId] = useState('');
+  const [emailDesignId, setEmailDesignId] = useState('');
+  const [emailSignature, setEmailSignature] = useState('');
+  const designWas = useRef('');
   const [emailDomainOverride, setEmailDomainOverride] = useState(false);
   const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
   const [domainsReady, setDomainsReady] = useState(false);
@@ -195,6 +199,9 @@ export default function NewAnnouncementPage() {
     setSource((typed) => typed || d.source);
     setEmailSubject(d.emailSubject);
     setEmailDomainId(d.emailDomainId);
+    setEmailDesignId(d.emailDesignId);
+    designWas.current = d.emailDesignId;
+    setEmailSignature(d.emailSignature);
     setAttachments(
       d.attachmentUrls.map((url) => ({
         name: fileNameOf(url),
@@ -319,6 +326,9 @@ export default function NewAnnouncementPage() {
         source,
         emailSubject,
         emailDomainId,
+        emailDesignId,
+        emailSignature,
+        emailDesignWas: designWas.current,
         attachmentUrls: attachments.map((a) => a.url),
         sendTo,
         via,
@@ -327,6 +337,7 @@ export default function NewAnnouncementPage() {
         campaignWas: campaignWas.current,
       });
       campaignWas.current = campaignId;
+      designWas.current = emailDesignId;
       setAnnouncementId(savedId);
       await announcements.format(savedId);
       setRecipients(await announcements.recipients(savedId));
@@ -1185,6 +1196,20 @@ export default function NewAnnouncementPage() {
                 )
               }
             />
+
+            {connectedPlatforms.includes('email') && spaceId && (
+              <EmailDesignChoice
+                spaceId={spaceId}
+                designId={emailDesignId}
+                signature={emailSignature}
+                subject={emailSubject.trim() || title}
+                bodyText={source}
+                onChange={(next) => {
+                  setEmailDesignId(next.designId);
+                  setEmailSignature(next.signature);
+                }}
+              />
+            )}
 
             <AttachmentsField value={attachments} onChange={setAttachments} />
 

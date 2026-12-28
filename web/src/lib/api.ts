@@ -152,6 +152,8 @@ export type Announcement = {
   confirmedCount?: number;
   emailSubject?: string | null;
   emailDomainId?: string | null;
+  emailDesignId?: string | null;
+  emailDesign?: { signature: string } | null;
   attachmentUrls?: string[];
 };
 
@@ -232,6 +234,8 @@ export const announcements = {
     sendAt?: string;
     emailSubject?: string;
     emailDomainId?: string;
+    emailDesignId?: string;
+    emailSignature?: string;
     attachmentUrls?: string[];
     viaConnections?: Record<string, string>;
     mergeFields?: MergeFieldSources;
@@ -252,6 +256,8 @@ export const announcements = {
       source?: string;
       emailSubject?: string | null;
       emailDomainId?: string | null;
+      emailDesignId?: string | null;
+      emailSignature?: string | null;
       attachmentUrls?: string[];
       audienceMode?: 'all' | 'audiences' | 'channels';
       audienceIds?: string[];
