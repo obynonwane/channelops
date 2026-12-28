@@ -128,6 +128,11 @@ behind the existing staff login.
 - Daily per-organisation limits on received mail (discussed with the owner) are not in this unit. The existing limits stay: 10 MB per
   file, ten files and 10 MB kept per message, plus the size cap in requirement 12.
 
+- SES pricing plans (seen in the AWS console, 2026-12-28): the Essentials, Pro and Enterprise plans list tenants only under
+  Enterprise ($500 a month per region). Per-customer tenants therefore need à la carte pricing (about $0.10 per 1,000 sent plus
+  $0.005 per tenant a month and $0.000005 per recipient), which is also the cheapest. The account must be on à la carte before real
+  traffic; step 6 of the SES setup shows whether tenant management is offered. If it is not, the tenant design is revisited before build.
+
 ## Open questions resolved
 - Region -> `us-east-1`; SES prices are the same in every region.
 - Replies through SES -> in this unit.
@@ -137,5 +142,5 @@ behind the existing staff login.
 
 ## Out of scope
 - Customers bringing their own SES key; moving an existing domain from Resend to SES; pausing or resuming a tenant from the admin app;
-  daily per-organisation limits on received mail; SES dedicated IP addresses; the SES pricing plans (the plain pay-as-you-go
-  price is assumed).
+  daily per-organisation limits on received mail; SES dedicated IP addresses; the SES pricing plans (à la carte pricing is
+  assumed).
