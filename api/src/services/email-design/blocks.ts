@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { hexColour, imageAddress, plainText } from './primitives.js';
+import { MARKER_TEXT_MESSAGE, hexColour, imageAddress, noMarker, plainText } from './primitives.js';
 
 export const MAX_BLOCKS = 50;
 export const MAX_TABLE_COLUMNS = 8;
 export const MAX_TABLE_ROWS = 200;
 const MAX_CELL = 500;
+const MAX_BLOCKS_JSON = 200_000;
 
 const webAddress = z
   .string()
@@ -16,7 +17,8 @@ const webAddress = z
     } catch {
       return false;
     }
-  }, 'A link must start with http:// or https://.');
+  }, 'A link must start with http:// or https://.')
+  .refine(noMarker, MARKER_TEXT_MESSAGE);
 
 const style = {
   background: hexColour.nullable().default(null),
@@ -25,15 +27,17 @@ const style = {
 };
 
 const textBlock = z.object({ type: z.literal('text'), text: plainText(5000), ...style });
-const imageBlock = z.object({
-  type: z.literal('image'),
-  url: imageAddress,
-  alt: plainText(200),
-  decorative: z.boolean().default(false),
-  link: webAddress.nullable().default(null),
-  width: z.enum(['small', 'medium', 'full']).default('full'),
-  ...style,
-});
+const imageBlock = z
+  .object({
+    type: z.literal('image'),
+    url: imageAddress,
+    alt: plainText(200),
+    decorative: z.boolean().default(false),
+    link: webAddress.nullable().default(null),
+    width: z.enum(['small', 'medium', 'full']).default('full'),
+    ...style,
+  })
+  .refine((b) => b.decorative || b.alt.trim() !== '', { message: 'Describe the picture, or mark it as decoration.' });
 const buttonBlock = z.object({ type: z.literal('button'), label: plainText(80), url: webAddress, ...style });
 const dividerBlock = z.object({ type: z.literal('divider'), ...style });
 const spacerBlock = z.object({
@@ -83,6 +87,9 @@ export const blocksSchema = z
   .max(MAX_BLOCKS, `An email can have up to ${MAX_BLOCKS} blocks.`)
   .refine((blocks) => blocks.filter((b) => b.type === 'message').length <= 1, {
     message: 'The message can only be placed once.',
+  })
+  .refine((blocks) => JSON.stringify(blocks).length <= MAX_BLOCKS_JSON, {
+    message: 'These blocks hold too much. Remove some text or rows.',
   });
 
 export type Block = z.infer<typeof blockSchema>;
@@ -107,7 +114,6 @@ function endCell(r: Reader) {
   r.cell = '';
 }
 
-/** Reads one character; returns how many characters it used. */
 function readChar(r: Reader, ch: string, next: string | undefined, separator: string): number {
   if (r.quoted) {
     if (ch !== '"') r.cell += ch;
@@ -117,7 +123,7 @@ function readChar(r: Reader, ch: string, next: string | undefined, separator: st
     } else r.quoted = false;
     return 1;
   }
-  if (ch === '"' && r.cell === '') r.quoted = true;
+  if (ch === '"' && r.cell.trim() === '') r.quoted = true;
   else if (ch === separator) endCell(r);
   else if (ch === '\n') {
     endCell(r);
@@ -131,10 +137,10 @@ export function parseTable(input: string): string[][] {
   const text = input.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   if (!text.trim()) return [];
   const reader: Reader = { rows: [[]], cell: '', quoted: false };
-  const separator = text.includes('\t') ? '\t' : ',';
+  const separator = text.split('\n', 1)[0]!.includes('\t') ? '\t' : ',';
   for (let i = 0; i < text.length;) i += readChar(reader, text[i]!, text[i + 1], separator);
   endCell(reader);
-  const width = Math.max(...reader.rows.map((r) => r.length));
+  const width = reader.rows.reduce((most, r) => Math.max(most, r.length), 0);
   return reader.rows.map((r) => [...r, ...Array<string>(width - r.length).fill('')]);
 }
 
@@ -153,7 +159,7 @@ export function tableAsText(table: Pick<TableBlock, 'rows' | 'aligns' | 'header'
   return lines.join('\n');
 }
 
-/** What the blocks say in plain words: used for the plain-text copy and for platforms that show no layout. */
+/** The plain-text copy and the text for platforms that show no layout. */
 export function blocksAsText(blocks: Block[], messageText: string): string {
   const parts: string[] = [];
   const hasMessage = blocks.some((b) => b.type === 'message');
@@ -161,7 +167,7 @@ export function blocksAsText(blocks: Block[], messageText: string): string {
   const leaf = (b: LeafBlock): string => {
     if (b.type === 'text') return b.text.trim();
     if (b.type === 'button') return `${b.label}: ${b.url}`;
-    return b.decorative ? '' : `${b.alt} ${b.url}`.trim();
+    return b.decorative ? '' : [b.alt, b.url, b.link ? `(${b.link})` : ''].filter(Boolean).join(' ');
   };
   for (const block of blocks) {
     if (block.type === 'message') parts.push(messageText.trim());

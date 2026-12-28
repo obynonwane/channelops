@@ -8,6 +8,8 @@ import {
   MAX_TABLE_ROWS,
   type Block,
 } from '../services/email-design/blocks.js';
+import { buildShells, readSnapshot } from '../services/email-design/shells.js';
+import { fillMarkers } from '../services/email-design/markers.js';
 import { defaultDesign, designContentSchema, imageAddressesOf } from '../services/email-design/schema.js';
 
 const blocks = (list: unknown[]): Block[] => blocksSchema.parse(list);
@@ -113,9 +115,9 @@ describe('rendering blocks', () => {
 
   it('lets a table of more than 4 columns scroll sideways and keeps a small one full width', async () => {
     const wide = await renderEmail(input(blocks([table([Array(5).fill('a')])])));
-    expect(wide.html).toContain('min-width:520px');
+    expect(wide.html).toContain('min-width:400px');
     const narrow = await renderEmail(input(blocks([table([Array(4).fill('a')])])));
-    expect(narrow.html).not.toContain('min-width:520px');
+    expect(narrow.html).not.toContain('min-width:320px');
   });
 
   it('draws images with their alt text (empty when decorative), buttons, dividers, spacers and columns', async () => {
@@ -155,6 +157,76 @@ describe('rendering blocks', () => {
     const long = rows.map((r) => r.map((cell) => cell + ' with a longer description of what the partner did'));
     expect((await renderEmail(input(blocks([table(long)])))).tooLarge).toBe(true);
     expect((await renderEmail(input(blocks([table(rows.slice(0, 5))])))).warnings).toEqual([]);
+  });
+});
+
+describe('review fixes', () => {
+  it('links an address in a text block without the quote or bracket next to it', async () => {
+    const { html } = await renderEmail(
+      input(blocks([{ type: 'text', text: 'See "https://a.test/x" or <https://b.test/y>' }])),
+    );
+    expect(html).toContain('href="https://a.test/x"');
+    expect(html).toContain('href="https://b.test/y"');
+  });
+
+  it('refuses marker text in a button, image link and picture address, and a picture with no description', () => {
+    const bad = [
+      { type: 'button', label: 'Go', url: 'https://x.test/%%BODY%%' },
+      { type: 'image', url: 'https://f.test/%%BODY%%.png', alt: 'x' },
+      { type: 'image', url: 'https://f.test/a.png', alt: 'x', link: 'https://x.test/%%CONFIRM_URL%%' },
+      { type: 'image', url: 'https://f.test/a.png', alt: '  ' },
+    ];
+    for (const b of bad) expect(blocksSchema.safeParse([b]).success, JSON.stringify(b)).toBe(false);
+    expect(
+      blocksSchema.safeParse([{ type: 'image', url: 'https://f.test/a.png', alt: '', decorative: true }]).success,
+    ).toBe(true);
+  });
+
+  it('refuses blocks that hold far too much in total', () => {
+    const cells = Array.from({ length: 200 }, () => Array<string>(8).fill('x'.repeat(500)));
+    const tables = Array.from({ length: 5 }, () => table(cells));
+    expect(blocksSchema.safeParse(tables).success).toBe(false);
+  });
+
+  it('reads a very long paste without failing, and splits on the first line’s separator', () => {
+    expect(parseTable(Array.from({ length: 150_000 }, () => 'a,b').join('\n')).length).toBe(150_000);
+    expect(parseTable('a,b\nc,"x\ty"')).toEqual([
+      ['a', 'b'],
+      ['c', 'x\ty'],
+    ]);
+    expect(parseTable('a, "b, c"')).toEqual([['a', 'b, c']]);
+  });
+
+  it('writes where an image leads into the plain-text email', () => {
+    const [img] = blocks([{ type: 'image', url: 'https://f.test/a.png', alt: 'Sign up', link: 'https://x.test/join' }]);
+    expect(blocksAsText([img!], '')).toContain('Sign up https://f.test/a.png (https://x.test/join)');
+  });
+
+  it('keeps one message place, the blocks, the button and the sign-off in the stored layout', async () => {
+    const snapshot = {
+      design: { ...defaultDesign(), blocks: blocks([{ type: 'text', text: 'Middle' }]) },
+      signature: 'Ada',
+    };
+    const { shells } = await buildShells(snapshot);
+    expect(readSnapshot(snapshot)!.design.blocks).toHaveLength(1);
+    const html = shells.ack.html;
+    expect(html.split('%%BODY%%').length - 1).toBe(1);
+    expect(html.indexOf('%%BODY%%')).toBeLessThan(html.indexOf('Middle'));
+    expect(html.indexOf('Middle')).toBeLessThan(html.indexOf('%%CONFIRM_URL%%'));
+    expect(html.indexOf('%%CONFIRM_URL%%')).toBeLessThan(html.lastIndexOf('Ada'));
+    const filled = fillMarkers(
+      html,
+      {
+        subject: 'S',
+        body: '<p>Hi</p>',
+        orgName: 'O',
+        unsubscribe: 'https://u.test',
+        confirm: 'https://c.test',
+        extend: 'https://e.test',
+      },
+      'html',
+    );
+    expect(filled).not.toContain('%%');
   });
 });
 

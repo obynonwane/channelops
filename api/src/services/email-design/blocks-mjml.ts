@@ -1,6 +1,6 @@
 import { esc } from '../email-layout.js';
 import type { Block, LeafBlock, TableBlock } from './blocks.js';
-import { contrastOn, lines, mix } from './mjml.js';
+import { contrastOn, mix } from './mjml.js';
 
 export type BlockContext = { accent: string; text: string; card: string; bodyHtml: string };
 
@@ -30,7 +30,7 @@ const linked = (value: string, color: string) =>
 function leafMjml(b: LeafBlock, c: BlockContext): string {
   const padding = padOf(b);
   if (b.type === 'text')
-    return `<mj-text align="${b.align}" padding="${padding}">${lines(b.text).replace(/(https?:\/\/[^\s<>"]+)/g, (u) => `<a href="${u}" style="color:${c.accent};">${u}</a>`)}</mj-text>`;
+    return `<mj-text align="${b.align}" padding="${padding}">${linked(b.text.trim(), c.accent).replace(/\n/g, '<br>')}</mj-text>`;
   if (b.type === 'button')
     return `<mj-button href="${esc(b.url)}" align="${b.align}" background-color="${c.accent}" color="${contrastOn(c.accent)}" border-radius="10px" font-size="15px" font-weight="600" inner-padding="14px 30px" padding="${padding}">${esc(b.label)}</mj-button>`;
   const width = IMAGE_WIDTH[b.width];
@@ -51,7 +51,8 @@ function tableHtml(t: TableBlock, c: BlockContext): string {
     })
     .join('');
   const wide = t.aligns.length > 4;
-  return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><table role="presentation" cellpadding="10" cellspacing="0" style="width:100%;${wide ? 'min-width:520px;' : ''}border-collapse:collapse;font-size:14px;line-height:1.5;">${body}</table></div>`;
+  const minWidth = t.aligns.length * 80;
+  return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><table role="presentation" cellpadding="10" cellspacing="0" style="width:100%;${wide ? `min-width:${minWidth}px;` : ''}border-collapse:collapse;font-size:14px;line-height:1.5;">${body}</table></div>`;
 }
 
 function blockMjml(b: Block, c: BlockContext): string {
@@ -74,7 +75,6 @@ function blockMjml(b: Block, c: BlockContext): string {
   return section(b.background, leafMjml(b, c));
 }
 
-/** One section for each block; the message goes first when the blocks leave it out. */
 export function blocksMjml(blocks: Block[], c: BlockContext): string {
   const placed = blocks.some((b) => b.type === 'message')
     ? blocks

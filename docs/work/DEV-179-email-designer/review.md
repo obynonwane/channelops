@@ -72,3 +72,18 @@
 | 6 | No test for a coloured footer or an empty band | Nit | Fixed |
 | 7 | Top and Bottom tabs not checked in a browser | Nit | Fixed: both opened in the app before review (None; Colour was checked on the earlier layout) |
 
+## PR 756: blocks and a table in the email design
+
+`/code-review high 756`, fixed in the second commit.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | An address in a text block took the quote or bracket next to it into the link | Important | Fixed: the raw text is split on addresses, then escaped |
+| 2 | A table of 5 to 8 columns always scrolled, even on a desktop | Important | Fixed: the minimum width is 80 px a column |
+| 3 | No total size limit on blocks | Important | Fixed: a 200 000 character cap on blocks and a 1 MB body limit on the design routes |
+| 4 | A button or link address could hold marker text | Nit | Fixed: refused, as for other text |
+| 5 | `parseTable` failed on a huge paste and chose the separator from the whole text | Nit | Fixed |
+| 6 | The plain-text email left out where an image leads | Nit | Fixed; a picture with no description (and not decoration) is refused |
+| 7 | No test on the stored layout path | Nit | Fixed: a shells test and a PATCH case with a picture in columns |
+| 8 | Comments that restate the code | Nit | Fixed |
+

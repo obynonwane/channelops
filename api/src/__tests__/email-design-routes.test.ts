@@ -258,6 +258,17 @@ describe('blocks', () => {
       content: { ...content, blocks: [own, table] },
     });
     expect(good.status).toBe(201);
+    const id = ((await good.json()) as { design: { id: string } }).design.id;
+    const columns = { type: 'columns', columns: [[foreign], [{ type: 'text', text: 'x' }]] };
+    expect(
+      (await org.call('PATCH', `/api/email-designs/${id}`, { content: { ...content, blocks: [columns] } })).status,
+    ).toBe(400);
+  });
+
+  it('refuses a request that is far too large before reading it', async () => {
+    const huge = { ...content, blocks: [{ type: 'text', text: 'x'.repeat(2 * 1024 * 1024) }] };
+    const res = await org.call('POST', '/api/email-designs/preview', { spaceId: org.spaceId, design: huge });
+    expect(res.status).toBe(413);
   });
 });
 
