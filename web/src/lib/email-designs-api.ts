@@ -1,4 +1,5 @@
 import { BASE, failed, req } from './api';
+import type { Block } from './email-blocks';
 
 export type Band = { text: string; background: string | null; imageUrl: string | null; textColor: string | null };
 export type DesignContent = {
@@ -8,8 +9,7 @@ export type DesignContent = {
   logoUrl: string | null;
   header: Band;
   footer: Band;
-  /** Layout blocks, edited in the block editor; the other screens carry them unchanged. */
-  blocks?: unknown[];
+  blocks?: Block[];
 };
 export type EmailDesign = {
   id: string;

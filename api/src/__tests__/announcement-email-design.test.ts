@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../database.js';
 import { announcements, emailDesigns, variants } from '../db/index.js';
@@ -121,6 +121,45 @@ describe('choosing a design for an announcement', () => {
     const removed = await emailPayload(made.id);
     expect(removed.design).toBeUndefined();
     expect(removed.text).toBe('Hello team');
+  });
+
+  it('gives the other platforms a table as text, and takes it away again, while the email text stays as written', async () => {
+    const res = await org.call('POST', '/api/email-designs', {
+      spaceId: org.spaceId,
+      name: `Table look ${Date.now()}-${n++}`,
+      content: {
+        ...defaultDesign(),
+        blocks: [
+          {
+            type: 'table',
+            aligns: ['left', 'right'],
+            rows: [
+              ['Name', 'Score'],
+              ['Ada', '9'],
+            ],
+          },
+        ],
+      },
+    });
+    const withTable = ((await res.json()) as { design: { id: string } }).design.id;
+    const made = (await draft()).body.announcement!;
+    await giveEmailPreview(made.id);
+    await db
+      .insert(variants)
+      .values({ announcementId: made.id, platform: 'slack', payload: { title: 'T', text: 'Hello team' } });
+    const slackText = async () =>
+      (
+        (await db.query.variants.findFirst({
+          where: and(eq(variants.announcementId, made.id), eq(variants.platform, 'slack')),
+        }))!.payload as { text: string }
+      ).text;
+
+    await org.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: withTable });
+    expect(await slackText()).toContain('Ada       9');
+    expect((await emailPayload(made.id)).text).toBe('Hello team');
+
+    await org.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: null });
+    expect(await slackText()).not.toContain('Ada');
   });
 
   it('does not send the stored layout to the screens', async () => {

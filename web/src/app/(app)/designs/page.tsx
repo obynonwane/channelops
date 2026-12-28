@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { PageContainer } from '../../../components/PageContainer';
+import ListToggle from '../../../components/DesignListToggle';
 import DesignWorkbench from '../../../components/DesignWorkbench';
 import LookGallery, { BLANK_NAME } from '../../../components/LookGallery';
 import { emailDesigns, type DesignContent, type EmailDesign } from '../../../lib/email-designs-api';
@@ -128,6 +129,7 @@ export default function DesignsPage() {
       if (openId === id) setOpenId(rest[0]?.id ?? null);
     });
   const open = items.find((d) => d.id === openId);
+  const [tucked, setTucked] = useState(false);
 
   return (
     <PageContainer maxWidth={1320}>
@@ -141,8 +143,8 @@ export default function DesignsPage() {
       {state === 'loading' && <p style={muted}>Loading…</p>}
       {state === 'failed' && <p style={muted}>We could not load the designs. Choose a Space and try again.</p>}
       {state === 'ready' && (
-        <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="space-y-3">
+        <div className={`grid gap-8 ${tucked ? 'lg:grid-cols-[minmax(0,1fr)]' : 'lg:grid-cols-[260px_minmax(0,1fr)]'}`}>
+          <aside className="space-y-3" hidden={tucked}>
             <button type="button" className="btn btn-primary w-full" onClick={() => setChoosing(true)}>
               New design
             </button>
@@ -176,6 +178,7 @@ export default function DesignsPage() {
             {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}
             {open && (
               <div hidden={choosing}>
+                <ListToggle tucked={tucked} onToggle={() => setTucked(!tucked)} />
                 <DesignWorkbench
                   key={open.id}
                   design={open}

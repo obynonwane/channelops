@@ -26,7 +26,7 @@ import {
   NOT_SCHEDULED,
   recordMessageChange,
 } from '../services/announcement.js';
-import { chooseDesign, refreshEmailDesign, savedChoice } from '../services/announcement-design.js';
+import { chooseDesign, refreshDesignPreviews, savedChoice } from '../services/announcement-design.js';
 import {
   deleteDraftAnnouncement,
   getAnnouncement,
@@ -363,7 +363,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
   const updated = await updateAnnouncement(db, id, orgId, { ...draftChanges(body), ...design.value });
-  await refreshEmailDesign(db, updated, design.value !== null);
+  await refreshDesignPreviews(db, announcement, updated, design.value !== null);
   if (body.campaignId !== undefined) await setAnnouncementCampaign(db, orgId, id, body.campaignId);
   await logActivity(db, {
     orgId,

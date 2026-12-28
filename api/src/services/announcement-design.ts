@@ -1,6 +1,9 @@
 import type { Db } from '../db/index.js';
 import type { Caller } from '../lib/space-access.js';
 import { getVariants, upsertVariant } from '../repositories/announcements.js';
+import { messageWithBlocksAsText } from './email-design/blocks.js';
+import { formatFixed } from './format-fixed.js';
+import type { Platform } from '../types/index.js';
 import { assertEmailFits, buildShells, readSnapshot } from './email-design/shells.js';
 import { designContentSchema, signatureSchema, type EmailDesignSnapshot } from './email-design/schema.js';
 import { visibleDesign } from './email-designs.js';
@@ -85,4 +88,41 @@ export async function assertDesignedEmailFits(
   if (!preview) return;
   const { text } = preview.payload as { text?: string };
   await assertEmailFits(snapshot, { subject: announcement.emailSubject ?? announcement.title, text: text ?? '' });
+}
+
+/** The text a platform's Preview is built from: the message, with the design's blocks as text on every platform but email. */
+export function sourceFor(platform: Platform, announcement: { source: string; emailDesign: unknown }): string {
+  const snapshot = readSnapshot(announcement.emailDesign);
+  if (platform === 'email' || !snapshot) return announcement.source;
+  return messageWithBlocksAsText(snapshot.design.blocks, announcement.source);
+}
+
+/** Rebuilds the other platforms' Previews when the blocks they receive as text changed, so they never keep a removed table. */
+async function refreshOtherPreviews(
+  db: Db,
+  before: { source: string; emailDesign: unknown },
+  after: { id: string; title: string; source: string; emailDesign: unknown },
+): Promise<void> {
+  if (sourceFor('slack', before) === sourceFor('slack', after)) return;
+  for (const v of await getVariants(db, after.id)) {
+    if (v.platform === 'email') continue;
+    await upsertVariant(
+      db,
+      after.id,
+      v.platform as Platform,
+      formatFixed(sourceFor(v.platform as Platform, after), v.platform as Platform, after.title).payload,
+    );
+  }
+}
+
+/** After a design choice: the email Preview takes the layout, and the other Previews take the blocks as text. */
+export async function refreshDesignPreviews(
+  db: Db,
+  before: { source: string; emailDesign: unknown },
+  after: { id: string; title: string; source: string; emailDesign: unknown },
+  changed: boolean,
+): Promise<void> {
+  if (!changed) return;
+  await refreshEmailDesign(db, after, true);
+  await refreshOtherPreviews(db, before, after);
 }

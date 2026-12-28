@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { KEPT_DESIGN, emailDesigns, type DesignPreview, type EmailDesign } from '../lib/email-designs-api';
 import { useDebounced } from '../lib/use-debounced';
 import EmailPreviewFrame from './EmailPreviewFrame';
+import { DesignThumb } from './LookGallery';
 
 const label = { fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase' } as const;
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -68,6 +69,147 @@ function usePreview(input: {
   return { preview, problem };
 }
 
+const NO_DESIGN = (
+  <div
+    aria-hidden="true"
+    className="flex items-center justify-center text-xs"
+    style={{
+      background: 'var(--color-surface-subtle)',
+      borderRadius: 10,
+      minHeight: 96,
+      color: 'var(--color-text-secondary)',
+    }}
+  >
+    Plain email
+  </div>
+);
+
+function Card({
+  name,
+  checked,
+  onPick,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      aria-label={name}
+      onClick={onPick}
+      className="text-left rounded-xl border p-1.5 transition-shadow hover:shadow-md"
+      style={{
+        borderColor: checked ? 'var(--color-accent)' : 'var(--color-border)',
+        boxShadow: checked ? '0 0 0 2px var(--color-accent)' : undefined,
+        background: 'var(--color-surface)',
+      }}
+    >
+      {children}
+      <div className="px-1 pt-1.5 pb-0.5 text-sm font-semibold truncate">{name}</div>
+    </button>
+  );
+}
+
+function ChosenBar({
+  chosen,
+  name,
+  total,
+  open,
+  onToggle,
+}: {
+  chosen: EmailDesign | undefined;
+  name: string;
+  total: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="email-design-choices"
+      onClick={onToggle}
+      className="flex w-full items-center gap-3 rounded-xl border p-2 text-left"
+      style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
+    >
+      <span style={{ width: 56, height: 48, overflow: 'hidden', borderRadius: 6, flexShrink: 0 }}>
+        {chosen ? <DesignThumb small content={chosen.content} /> : null}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold truncate">{name}</span>
+        <span className="block text-xs" style={muted}>
+          {open ? 'Close the list' : `Change the design (${total} saved)`}
+        </span>
+      </span>
+      <span aria-hidden="true" style={muted}>
+        {open ? '▴' : '▾'}
+      </span>
+    </button>
+  );
+}
+
+function Choices({
+  designs,
+  designId,
+  kept,
+  onPick,
+}: {
+  designs: EmailDesign[];
+  designId: string;
+  kept: boolean;
+  onPick: (id: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const shown = designs.filter((d) => d.name.toLowerCase().includes(term));
+  return (
+    <div id="email-design-choices" className="space-y-2">
+      {designs.length > 0 && (
+        <input
+          type="search"
+          className="field"
+          placeholder="Search your designs"
+          aria-label="Search your designs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      <div
+        role="radiogroup"
+        aria-labelledby="email-design-label"
+        className="grid gap-3 overflow-y-auto pr-1"
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', maxHeight: 380 }}
+      >
+        {!term && (
+          <Card name="Standard look" checked={designId === '' && !kept} onPick={() => onPick('')}>
+            {NO_DESIGN}
+          </Card>
+        )}
+        {kept && !term && (
+          <Card name="The design this draft already has" checked onPick={() => onPick(KEPT_DESIGN)}>
+            {NO_DESIGN}
+          </Card>
+        )}
+        {shown.map((d) => (
+          <Card key={d.id} name={d.name} checked={d.id === designId} onPick={() => onPick(d.id)}>
+            <DesignThumb small content={d.content} />
+          </Card>
+        ))}
+      </div>
+      {term && shown.length === 0 && (
+        <p className="text-sm" style={muted}>
+          No design has that name.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function DesignSelect({
   designs,
   designId,
@@ -79,30 +221,31 @@ function DesignSelect({
   kept: boolean;
   onPick: (id: string) => void;
 }) {
-  const known = kept || designs.some((d) => d.id === designId);
+  const [open, setOpen] = useState(designId === '');
+  const chosen = designs.find((d) => d.id === designId);
+  const name = kept ? 'The design this draft already has' : (chosen?.name ?? 'Standard look');
   return (
-    <div className="flex items-center gap-3 flex-wrap">
-      <label htmlFor="email-design" style={{ ...label, ...muted }}>
-        Email design
-      </label>
-      <select
-        id="email-design"
-        className="field"
-        style={{ width: 'auto', minWidth: 200 }}
-        value={known ? designId : ''}
-        onChange={(e) => onPick(e.target.value)}
-      >
-        <option value="">Standard look</option>
-        {kept && <option value={KEPT_DESIGN}>The design this draft already has</option>}
-        {designs.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name}
-          </option>
-        ))}
-      </select>
-      <Link href="/designs" className="text-sm underline" style={muted}>
-        {designs.length === 0 ? 'Make a design' : 'Manage designs'}
-      </Link>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <span id="email-design-label" style={{ ...label, ...muted }}>
+          Email design
+        </span>
+        <Link href="/designs" className="text-sm underline" style={muted}>
+          {designs.length === 0 ? 'Make a design' : 'Manage designs'}
+        </Link>
+      </div>
+      <ChosenBar chosen={chosen} name={name} total={designs.length} open={open} onToggle={() => setOpen(!open)} />
+      {open && (
+        <Choices
+          designs={designs}
+          designId={designId}
+          kept={kept}
+          onPick={(id) => {
+            onPick(id);
+            setOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

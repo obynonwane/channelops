@@ -1,47 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Band, DesignContent } from '../lib/email-designs-api';
-import LookPictureField, { type PictureRules } from './LookPictureField';
-
-const muted = { color: 'var(--color-text-secondary)' } as const;
-const PICTURES: PictureRules = {
-  types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
-  maxBytes: 5 * 1024 * 1024,
-  description: 'PNG, JPG, GIF or WebP, up to 5 MB.',
-  wrongType: 'Use a PNG, JPG, GIF or WebP picture.',
-  tooBig: 'That picture is larger than 5 MB. Use a smaller one.',
-};
-const HEX = /^#[0-9a-fA-F]{6}$/;
-
-function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const valid = HEX.test(text);
-  return (
-    <label className="flex items-center gap-3 text-sm">
-      <input
-        type="color"
-        aria-label={label}
-        value={HEX.test(value) ? value : '#000000'}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        style={{ width: 40, height: 32, padding: 0, border: '1px solid var(--color-border)', borderRadius: 8 }}
-      />
-      <span className="flex-1">{label}</span>
-      <input
-        className="field"
-        style={{ width: 100, borderColor: valid ? undefined : 'var(--color-error)' }}
-        value={text}
-        aria-label={`${label} code`}
-        aria-invalid={!valid}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (HEX.test(e.target.value)) onChange(e.target.value.toUpperCase());
-        }}
-      />
-    </label>
-  );
-}
+import BlocksEditor from './BlocksEditor';
+import LookPictureField from './LookPictureField';
+import { ColourField, PICTURES, Segmented, muted } from './DesignFields';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -56,43 +19,6 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
       </div>
       {children}
     </section>
-  );
-}
-
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onPick,
-}: {
-  label: string;
-  options: { value: T; text: string; style?: React.CSSProperties }[];
-  value: T;
-  onPick: (v: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-lg border border-[var(--color-border)] overflow-hidden text-sm"
-    >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onPick(o.value)}
-          className="px-3 py-1.5 font-semibold"
-          style={{
-            background: value === o.value ? 'var(--color-accent)' : 'var(--color-surface)',
-            color: value === o.value ? '#fff' : 'var(--color-text-secondary)',
-            ...o.style,
-          }}
-        >
-          {o.text}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -189,7 +115,7 @@ export default function DesignEditor({
       onChange={(v) => onChange({ ...content, colors: { ...content.colors, [key]: v } })}
     />
   );
-  const [tab, setTab] = useState<'look' | 'top' | 'bottom'>('look');
+  const [tab, setTab] = useState<'look' | 'body' | 'top' | 'bottom'>('look');
   const [modes, setModes] = useState<{ top: Backdrop; bottom: Backdrop }>(() => ({
     top: backdropOf(content.header),
     bottom: backdropOf(content.footer),
@@ -201,6 +127,7 @@ export default function DesignEditor({
           [
             ['look', 'Look'],
             ['top', 'Top'],
+            ['body', 'Body'],
             ['bottom', 'Bottom'],
           ] as const
         ).map(([id, text]) => (
@@ -271,6 +198,18 @@ export default function DesignEditor({
                 onChange={(b) => onChange({ ...content, header: b })}
               />
             </div>
+          </Section>
+        )}
+        {tab === 'body' && (
+          <Section
+            title="Body of the email"
+            hint="Stack blocks around your message: text, pictures, buttons, a table of names, columns."
+          >
+            <BlocksEditor
+              blocks={content.blocks ?? []}
+              upload={upload}
+              onChange={(blocks) => onChange({ ...content, blocks })}
+            />
           </Section>
         )}
         {tab === 'bottom' && (

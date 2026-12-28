@@ -27,7 +27,7 @@ import { assertRecipientsReady, platformsToPreview } from './announcement-recipi
 import { assertViaReady } from './via-connections.js';
 import { formatForPlatforms } from './formatter.js';
 import { formatFixed } from './format-fixed.js';
-import { assertDesignedEmailFits, refreshEmailDesign } from './announcement-design.js';
+import { assertDesignedEmailFits, refreshEmailDesign, sourceFor } from './announcement-design.js';
 import type { EmailDesignSnapshot } from './email-design/schema.js';
 import { dispatchAnnouncement, removeScheduledJob } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
@@ -131,7 +131,8 @@ async function draftToPreview(db: Db, id: string, orgId: string) {
 export async function formatAnnouncement(db: Db, id: string, orgId: string): Promise<{ platforms: Platform[] }> {
   const { announcement, platforms } = await draftToPreview(db, id, orgId);
   for (const platform of platforms) {
-    await upsertVariant(db, id, platform, formatFixed(announcement.source, platform, announcement.title).payload);
+    const source = sourceFor(platform, announcement);
+    await upsertVariant(db, id, platform, formatFixed(source, platform, announcement.title).payload);
   }
   await refreshEmailDesign(db, announcement, true);
   return { platforms };

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderEmail, MAX_BYTES, type RenderInput } from '../services/email-design/render.js';
 import {
   blocksAsText,
+  messageWithBlocksAsText,
   blocksSchema,
-  parseTable,
   tableAsText,
   MAX_TABLE_ROWS,
   type Block,
@@ -188,15 +188,6 @@ describe('review fixes', () => {
     expect(blocksSchema.safeParse(tables).success).toBe(false);
   });
 
-  it('reads a very long paste without failing, and splits on the first line’s separator', () => {
-    expect(parseTable(Array.from({ length: 150_000 }, () => 'a,b').join('\n')).length).toBe(150_000);
-    expect(parseTable('a,b\nc,"x\ty"')).toEqual([
-      ['a', 'b'],
-      ['c', 'x\ty'],
-    ]);
-    expect(parseTable('a, "b, c"')).toEqual([['a', 'b, c']]);
-  });
-
   it('writes where an image leads into the plain-text email', () => {
     const [img] = blocks([{ type: 'image', url: 'https://f.test/a.png', alt: 'Sign up', link: 'https://x.test/join' }]);
     expect(blocksAsText([img!], '')).toContain('Sign up https://f.test/a.png (https://x.test/join)');
@@ -230,6 +221,37 @@ describe('review fixes', () => {
   });
 });
 
+describe('text for platforms with no layout', () => {
+  it('keeps the blocks in order with the message where its block sits, and first when none does', () => {
+    const t = table([['Name'], ['Ada']]);
+    const list = blocks([{ type: 'text', text: 'Heading' }, { type: 'message' }, t]);
+    expect(messageWithBlocksAsText(list, 'Msg')).toBe('Heading\n\nMsg\n\n```\nName\n----\nAda\n```');
+    expect(messageWithBlocksAsText(blocks([t]), 'Msg').startsWith('Msg\n\n```')).toBe(true);
+    expect(messageWithBlocksAsText([], 'Msg')).toBe('Msg');
+  });
+
+  it('uses a longer fence than any run of backticks in a cell', () => {
+    const out = messageWithBlocksAsText(blocks([table([['a ``` b']])]), 'M');
+    expect(out).toContain('````\n');
+  });
+
+  it('lines up columns by letters, not by code units', () => {
+    expect(
+      tableAsText(
+        blocks([
+          table(
+            [
+              ['😀', 'x'],
+              ['ab', 'y'],
+            ],
+            { header: false },
+          ),
+        ])[0] as never,
+      ),
+    ).toBe('😀   x\nab  y');
+  });
+});
+
 describe('plain text', () => {
   it('lines up a table and gives the plain-text email every block', async () => {
     const t = table(
@@ -258,31 +280,5 @@ describe('plain text', () => {
 
   it('puts the message where its block sits', () => {
     expect(blocksAsText(blocks([{ type: 'text', text: 'First' }, { type: 'message' }]), 'Msg')).toBe('First\n\nMsg');
-  });
-});
-
-describe('parseTable', () => {
-  it('reads cells pasted from a spreadsheet (tabs)', () => {
-    expect(parseTable('Name\tScore\nAda\t9\nBo\t7\n')).toEqual([
-      ['Name', 'Score'],
-      ['Ada', '9'],
-      ['Bo', '7'],
-    ]);
-  });
-
-  it('reads a CSV file with quotes, commas inside quotes, doubled quotes and Windows line ends', () => {
-    expect(parseTable('Name,Note\r\n"Ada, Jr.","said ""hi"""\r\nBo,')).toEqual([
-      ['Name', 'Note'],
-      ['Ada, Jr.', 'said "hi"'],
-      ['Bo', ''],
-    ]);
-  });
-
-  it('pads short rows and returns nothing for empty input', () => {
-    expect(parseTable('a,b,c\nd')).toEqual([
-      ['a', 'b', 'c'],
-      ['d', '', ''],
-    ]);
-    expect(parseTable('  \n')).toEqual([]);
   });
 });
