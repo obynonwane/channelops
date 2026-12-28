@@ -4338,6 +4338,11 @@ sees the Space's designs; there is no default design and no organisation-wide sh
   or delete a design.
 - **In the composer**, below the message, "Email design" offers the Standard look (nothing changes) and the Space's designs. Once one is chosen, a sign-off box
   appears: the sign-off is the sender's choice for this email, or none, and is never part of a design. "See how the email will look" shows the real email.
+- **Blocks.** The Body tab of a design stacks blocks around the message: text, picture, button, a table of names, two or three columns, a dividing line and a
+  space. Each can have a background colour, spacing and alignment, and can be moved up or down or removed. The message goes first unless a block places it. A
+  table has up to 8 columns and 200 rows, a heading row and shaded rows as options, and is filled by typing, pasting from a spreadsheet or importing a CSV file;
+  on a phone a table of more than 4 columns scrolls sideways. Other platforms receive a table as aligned text in a code block and a picture as its description
+  and address. Every picture needs a description or a mark that it is decoration, and a button or link must start with http:// or https://.
 - **The announcement keeps its own copy** of the design as chosen and the sign-off, so editing or deleting the saved design later does not change an email
   already drafted. A design replaces the Branded Reach logo, header and footer text for that email.
 - **Size.** Gmail cuts off emails over about 102 KB. The preview warns from 90 KB, and a test send or a submit is refused over 100 KB with a plain message.

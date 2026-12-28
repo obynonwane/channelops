@@ -26,6 +26,8 @@ import { initDeliveryRows, deleteDeliveryRows } from '../repositories/delivery.j
 import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
 import { assertViaReady } from './via-connections.js';
 import { formatForPlatforms } from './formatter.js';
+import { blocksForOtherPlatforms } from './email-design/blocks.js';
+import { readSnapshot } from './email-design/shells.js';
 import { formatFixed } from './format-fixed.js';
 import { assertDesignedEmailFits, refreshEmailDesign } from './announcement-design.js';
 import type { EmailDesignSnapshot } from './email-design/schema.js';
@@ -130,8 +132,12 @@ async function draftToPreview(db: Db, id: string, orgId: string) {
  */
 export async function formatAnnouncement(db: Db, id: string, orgId: string): Promise<{ platforms: Platform[] }> {
   const { announcement, platforms } = await draftToPreview(db, id, orgId);
+  const snapshot = readSnapshot(announcement.emailDesign);
+  const extra = snapshot ? blocksForOtherPlatforms(snapshot.design.blocks) : '';
+  const otherSource = extra ? `${announcement.source}\n\n${extra}` : announcement.source;
   for (const platform of platforms) {
-    await upsertVariant(db, id, platform, formatFixed(announcement.source, platform, announcement.title).payload);
+    const source = platform === 'email' ? announcement.source : otherSource;
+    await upsertVariant(db, id, platform, formatFixed(source, platform, announcement.title).payload);
   }
   await refreshEmailDesign(db, announcement, true);
   return { platforms };

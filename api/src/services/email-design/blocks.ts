@@ -177,3 +177,12 @@ export function blocksAsText(blocks: Block[], messageText: string): string {
   }
   return parts.filter(Boolean).join('\n\n');
 }
+
+/** What the blocks add for platforms that show no layout: the message is theirs already, and a table keeps its columns in a code block. */
+export function blocksForOtherPlatforms(blocks: Block[]): string {
+  const withoutMessage = blocks.filter((b) => b.type !== 'message');
+  const parts = withoutMessage.map((b) =>
+    b.type === 'table' ? `\`\`\`\n${tableAsText(b)}\n\`\`\`` : blocksAsText([b], ''),
+  );
+  return parts.filter(Boolean).join('\n\n');
+}

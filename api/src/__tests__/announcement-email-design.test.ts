@@ -123,6 +123,35 @@ describe('choosing a design for an announcement', () => {
     expect(removed.text).toBe('Hello team');
   });
 
+  it('adds a table to the other platforms’ messages as aligned text in a code block, and leaves the email text alone', async () => {
+    const res = await org.call('POST', '/api/email-designs', {
+      spaceId: org.spaceId,
+      name: `Table look ${Date.now()}-${n++}`,
+      content: {
+        ...defaultDesign(),
+        blocks: [
+          {
+            type: 'table',
+            aligns: ['left', 'right'],
+            rows: [
+              ['Name', 'Score'],
+              ['Ada', '9'],
+            ],
+          },
+        ],
+      },
+    });
+    const withTable = ((await res.json()) as { design: { id: string } }).design.id;
+    const made = (await draft({ emailDesignId: withTable })).body.announcement!;
+    const { formatFixed } = await import('../services/format-fixed.js');
+    const { blocksForOtherPlatforms } = await import('../services/email-design/blocks.js');
+    const extra = blocksForOtherPlatforms((made.emailDesign!.design as { blocks: never[] }).blocks);
+    expect(extra).toBe('```\nName  Score\n----  -----\nAda       9\n```');
+    expect(formatFixed(`Hello team\n\n${extra}`, 'slack', 'T').payload).toMatchObject({
+      text: expect.stringContaining('Ada       9'),
+    });
+  });
+
   it('does not send the stored layout to the screens', async () => {
     const made = (await draft({ emailDesignId: designId })).body.announcement!;
     await giveEmailPreview(made.id);
