@@ -52,7 +52,12 @@ const previewSchema = z.object({
   ack: z.boolean().default(false),
 });
 
-emailDesignsRoute.post('/preview', zValidator('json', previewSchema), async (c) => {
+const jsonBodyLimit = bodyLimit({
+  maxSize: 1024 * 1024,
+  onError: (c) => c.json({ error: 'This design is too large. Remove some blocks or rows.' }, 413),
+});
+
+emailDesignsRoute.post('/preview', jsonBodyLimit, zValidator('json', previewSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
   const caller = callerOf(c);
@@ -110,6 +115,7 @@ emailDesignsRoute.get('/:id', async (c) => {
 
 emailDesignsRoute.post(
   '/',
+  jsonBodyLimit,
   zValidator('json', z.object({ spaceId: z.string().uuid().optional(), name, content: designContentSchema })),
   async (c) => {
     const created = await createDesign(getDb(), callerOf(c), c.req.valid('json'));
@@ -130,6 +136,7 @@ emailDesignsRoute.post('/:id/copy', async (c) => {
 
 emailDesignsRoute.patch(
   '/:id',
+  jsonBodyLimit,
   zValidator('json', z.object({ name: name.optional(), content: designContentSchema.optional() })),
   async (c) => {
     const db = getDb();
