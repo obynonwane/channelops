@@ -186,59 +186,90 @@ export default function DesignEditor({
       onChange={(v) => onChange({ ...content, colors: { ...content.colors, [key]: v } })}
     />
   );
+  const [tab, setTab] = useState<'look' | 'top' | 'bottom'>('look');
   return (
     <div className="space-y-4">
-      <Section title="Colours and lettering" hint="The look of the whole email.">
-        <div className="space-y-3">
-          {colour('page', 'Page behind the message')}
-          {colour('card', 'Message background')}
-          {colour('accent', 'Buttons and links')}
-          {colour('text', 'Text')}
-        </div>
-        <div className="border-t border-[var(--color-border)] pt-4 space-y-2">
-          <span className="block text-sm" style={muted}>
-            Lettering
-          </span>
-          <Segmented
-            label="Lettering"
-            value={content.font}
-            onPick={(f) => onChange({ ...content, font: f })}
-            options={[
-              { value: 'sans', text: 'Clean' },
-              { value: 'serif', text: 'Classic', style: { fontFamily: 'Georgia, serif' } },
-            ]}
-          />
-        </div>
-      </Section>
-      <Section title="Top of the email" hint="Your logo, a line of text and a background.">
-        <div className="space-y-2">
-          <span className="block text-sm" style={muted}>
-            Logo
-          </span>
-          <LookPictureField
-            value={content.logoUrl ?? ''}
-            onChange={(url) => onChange({ ...content, logoUrl: url || null })}
-            upload={upload}
-            rules={PICTURES}
-          />
-        </div>
-        <div className="border-t border-[var(--color-border)] pt-4">
+      <div role="tablist" className="flex gap-1 border-b border-[var(--color-border)]">
+        {(
+          [
+            ['look', 'Look'],
+            ['top', 'Top'],
+            ['bottom', 'Bottom'],
+          ] as const
+        ).map(([id, text]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className="px-4 py-2 text-sm font-semibold -mb-px border-b-2"
+            style={{
+              borderColor: tab === id ? 'var(--color-accent)' : 'transparent',
+              color: tab === id ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+            }}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+      {tab === 'look' && (
+        <Section title="Colours and lettering" hint="The look of the whole email.">
+          <div className="space-y-3">
+            {colour('page', 'Page behind the message')}
+            {colour('card', 'Message background')}
+            {colour('accent', 'Buttons and links')}
+            {colour('text', 'Text')}
+          </div>
+          <div className="border-t border-[var(--color-border)] pt-4 space-y-2">
+            <span className="block text-sm" style={muted}>
+              Lettering
+            </span>
+            <Segmented
+              label="Lettering"
+              value={content.font}
+              onPick={(f) => onChange({ ...content, font: f })}
+              options={[
+                { value: 'sans', text: 'Clean' },
+                { value: 'serif', text: 'Classic', style: { fontFamily: 'Georgia, serif' } },
+              ]}
+            />
+          </div>
+        </Section>
+      )}
+      {tab === 'top' && (
+        <Section title="Top of the email" hint="Your logo, a line of text and a background.">
+          <div className="space-y-2">
+            <span className="block text-sm" style={muted}>
+              Logo
+            </span>
+            <LookPictureField
+              value={content.logoUrl ?? ''}
+              onChange={(url) => onChange({ ...content, logoUrl: url || null })}
+              upload={upload}
+              rules={PICTURES}
+            />
+          </div>
+          <div className="border-t border-[var(--color-border)] pt-4">
+            <BandEditor
+              name="top"
+              band={content.header}
+              upload={upload}
+              onChange={(b) => onChange({ ...content, header: b })}
+            />
+          </div>
+        </Section>
+      )}
+      {tab === 'bottom' && (
+        <Section title="Bottom of the email" hint="A line of text and a background, such as your address.">
           <BandEditor
-            name="top"
-            band={content.header}
+            name="bottom"
+            band={content.footer}
             upload={upload}
-            onChange={(b) => onChange({ ...content, header: b })}
+            onChange={(b) => onChange({ ...content, footer: b })}
           />
-        </div>
-      </Section>
-      <Section title="Bottom of the email" hint="A line of text and a background, such as your address.">
-        <BandEditor
-          name="bottom"
-          band={content.footer}
-          upload={upload}
-          onChange={(b) => onChange({ ...content, footer: b })}
-        />
-      </Section>
+        </Section>
+      )}
     </div>
   );
 }

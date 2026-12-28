@@ -5,12 +5,15 @@ import { newDesign } from '../lib/email-designs-api';
 
 const file = (size: number, type: string) => new File([new Uint8Array(size)], 'p', { type });
 
+const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
 describe('the design editor', () => {
   it('takes a WebP picture for the logo, and has no box for a pasted address', async () => {
     const upload = vi.fn(async () => 'https://files.test/logo.webp');
     const onChange = vi.fn();
     render(<DesignEditor content={newDesign()} onChange={onChange} upload={upload} />);
     expect(screen.queryByText(/paste a picture address/i)).toBeNull();
+    tab('Top');
     fireEvent.change(screen.getAllByLabelText('Choose a picture')[0]!, { target: { files: [file(10, 'image/webp')] } });
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.calls[0]![0].logoUrl).toBe('https://files.test/logo.webp');
@@ -19,6 +22,7 @@ describe('the design editor', () => {
   it('refuses a picture over 5 MB and a file that is not a picture, in words', async () => {
     const upload = vi.fn();
     render(<DesignEditor content={newDesign()} onChange={vi.fn()} upload={upload} />);
+    tab('Top');
     const input = screen.getAllByLabelText('Choose a picture')[0]!;
     fireEvent.change(input, { target: { files: [file(5 * 1024 * 1024 + 1, 'image/png')] } });
     expect((await screen.findByRole('alert')).textContent).toBe('That picture is larger than 5 MB. Use a smaller one.');
@@ -30,8 +34,10 @@ describe('the design editor', () => {
   it('turns on a colour for the top and shows the text colour field, and changes the lettering', () => {
     const onChange = vi.fn();
     render(<DesignEditor content={newDesign()} onChange={onChange} upload={vi.fn()} />);
+    tab('Top');
     fireEvent.click(within(screen.getByRole('group', { name: 'Background of the top' })).getByText('Colour'));
     expect(onChange.mock.calls[0]![0].header.background).toBe('#1F1F1F');
+    tab('Look');
     fireEvent.click(screen.getByText('Classic'));
     expect(onChange.mock.calls[1]![0].font).toBe('serif');
   });
