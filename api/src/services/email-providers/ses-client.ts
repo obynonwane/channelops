@@ -6,7 +6,7 @@ export type SesClient = Pick<SESv2Client, 'send'>;
 
 let cached: { region: string; client: SESv2Client } | null = null;
 
-/** The AWS region comes from SES_REGION; credentials come from the instance role, or AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. */
+/** The AWS region comes from SES_REGION; credentials come from the SDK's default chain: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or a role when the container can read one (ADR 0040). */
 export function sesClient(): SesClient {
   const region = process.env['SES_REGION']?.trim();
   if (!region) throw new NotConfiguredError('SES_REGION is not configured');

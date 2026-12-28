@@ -39,3 +39,6 @@ SNS message whose signature is checked with a certificate fetched from AWS, so t
 - **A function that copies received mail to R2:** keeps S3 out of the picture, rejected: it adds a function to deploy and watch for
   a saving of cents, and S3 is still needed as the landing place for large messages.
 - **Mail Manager relay to our own mail server:** rejected: it would make us run an email server.
+
+## Later changes
+- 2026-12-28: the credentials sentence in the Decision (the instance's own role) cannot work for the containers as deployed; ADR 0040 proposes what to use instead.

@@ -42,10 +42,14 @@ vault_api_extra_env: {}
 #  R2_ACCESS_KEY_ID: ""         # Cloudflare R2 file storage: token with Object Read & Write on the bucket
 #  R2_SECRET_ACCESS_KEY: ""     # shown once when the token is created; R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_PUBLIC_URL go in main.yml
 #  TELEGRAM_BOT_TOKEN: ""        # shared bot only; also in vault_worker_extra_env
+#  AWS_ACCESS_KEY_ID: ""          # Amazon SES only (deploy/ses/README.md); also in vault_worker_extra_env
+#  AWS_SECRET_ACCESS_KEY: ""
 #  TELEGRAM_WEBHOOK_SECRET: ""   # shared bot only: openssl rand -hex 32
 # worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
 vault_worker_extra_env: {}
 #  TELEGRAM_BOT_TOKEN: ""        # same value as in vault_api_extra_env (shared bot only)
+#  AWS_ACCESS_KEY_ID: ""          # same values as in vault_api_extra_env (Amazon SES only)
+#  AWS_SECRET_ACCESS_KEY: ""
 
 # SMTP login for alert emails (only used when channelops_monitoring_enabled is true).
 vault_alert_smtp_username: ""

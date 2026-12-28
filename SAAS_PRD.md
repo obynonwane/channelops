@@ -7268,7 +7268,7 @@ This separation is non-negotiable. Enforce it from the first commit.
 Next.js API routes are serverless-style — no persistent connections, no
 long-running processes. The API needs persistent WebSocket support (real-time
 delivery status), fine-grained rate limiting per API key, and clean separation
-from the UI deployment. A dedicated Hono service on Railway handles all of this
+from the UI deployment. A dedicated Hono service handles all of this
 without the constraints of the Next.js runtime.
 
 ---
@@ -7281,7 +7281,7 @@ without the constraints of the Next.js runtime.
 | ORM              | Drizzle ORM              | TypeScript-first, SQL-close, fast. No magic — queries are readable      |
 | Job queue        | BullMQ + Redis           | Scheduled announcements, reminder fire-and-retry, ack polling, AI jobs. Dead-letter queues and per-platform rate limiting built in |
 | Payments         | `PaymentProvider` interface (Flutterwave first) | ChannelOps owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
-| Email            | `EmailProvider` interface (Resend first) | Invite emails, approval notifications, scheduled PDF reports; a provider only sends, holds domains and reports bounces (ADR 0036) |
+| Email            | `EmailProvider` interface (Resend and Amazon SES) | Invite emails, approval notifications, scheduled PDF reports; a provider only sends, holds domains, reports bounces and receives replies (ADR 0036, 0039) |
 | Object storage   | Cloudflare R2            | Announcement attachments, exported reports. No egress fees              |
 | Platform SDK     | `@slack/web-api`         | Slack — existing, keep                                                  |
 | Platform SDK     | native `fetch`           | Telegram, Discord, WhatsApp — no heavy SDK needed                       |
@@ -7317,11 +7317,11 @@ is higher than any DX benefit.
 
 | Resource       | Provider                 | Notes                                                              |
 | -------------- | ------------------------ | ------------------------------------------------------------------ |
-| Hosting        | Railway                  | One project, four services: web, api, worker, admin               |
-| Database       | Postgres (Railway)       | PgBouncer for connection pooling at scale                          |
-| Cache / queue  | Redis (Railway)          | BullMQ queue backend + session cache                               |
-| Object storage | Cloudflare R2            | Separate from Railway; zero egress cost                            |
-| Secrets        | Railway environment vars | Promote to AWS Secrets Manager at larger scale                  |
+| Hosting        | Docker on one AWS server | Four containers: web, api, worker, admin, from GHCR images; nginx serves HTTPS |
+| Database       | Postgres (Supabase)      | Pooled connections; migrations run as a separate step              |
+| Cache / queue  | Redis (container)        | BullMQ queue backend + session cache                               |
+| Object storage | Cloudflare R2            | Separate from the server; zero egress cost                         |
+| Secrets        | Ansible vault            | Written to a private env file per service on the server            |
 | CDN            | Cloudflare               | In front of app.channelops.io and api.channelops.io                |
 
 ---
@@ -15101,10 +15101,20 @@ POST /webhooks/email/:provider      (POST /webhooks/resend is an alias for resen
 ```
 
 An event counts only when exactly one organisation has an email channel for the
-address.
+address. (With SES a complaint names the people who complained, so it is applied to each.)
 
 **Registration:** configure this URL in the provider's dashboard under
 "Webhooks". For Resend, set `RESEND_WEBHOOK_SECRET` to the signing secret Resend provides.
+
+**Amazon SES (ADR 0039):** SES publishes bounces, complaints and received-mail notices to Amazon SNS topics that deliver to
+`POST /webhooks/email/ses`. The adapter checks that Amazon SNS signed the message (the certificate must be at an Amazon SNS
+address and not expired) and that the topic is in `SES_SNS_TOPIC_ARNS`; 401 for a bad signature, 503 while no topic is listed.
+It confirms a subscription to one of those topics itself. A permanent bounce is hard, a transient or undetermined one is soft,
+and a complaint names each person who complained. Each organisation has its own SES tenant and configuration set, so one
+organisation's reputation or pause does not touch another's, and SES publishes the set's bounces and complaints to
+`SES_EVENTS_TOPIC_ARN`. Received replies: SES stores each message in a private bucket (`SES_INBOUND_BUCKET`, objects expire
+after two days) under `inbound/` and announces it; the adapter reads it from there (at most 30 MB), a virus or failed sender check
+is rejected as spam, and a message that can never be read is recorded and answered 200. The AWS setup is in `deploy/ses/`.
 
 **Choosing the provider:** staff choose the provider that new sending domains are
 registered with, and that sends platform email in production, on the Email
