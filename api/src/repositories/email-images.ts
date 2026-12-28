@@ -5,7 +5,7 @@ import { escapeLike, firstPageTotal, type PageCursor } from '../lib/paging.js';
 import { spaceInScope } from './space-channels.js';
 import type { SpaceScope } from '../lib/space-access.js';
 
-const WAITING_STATUSES = ['draft', 'pending_approval', 'scheduled', 'sending'];
+const WAITING_STATUSES = ['draft', 'pending_approval', 'scheduled', 'sending', 'failed'];
 
 /** One keyset page of the library pictures of the Spaces in scope, newest first. */
 export async function listEmailImagesPage(

@@ -103,3 +103,16 @@
 | 8 | A second CSV parser in the api | Nit | Fixed: the api copy and its tests were removed |
 | 9 | Move and Remove buttons had no per-block names | Nit | Fixed: each says which block it is for |
 
+
+## PR 758: picture library and saved sign-off
+
+`/code-review high 758`, fixed in the second commit.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The library showed only the newest 100 pictures | Important | Fixed: pages of 48 with "Show more pictures" |
+| 2 | "Your pictures" did not refresh after an upload and kept the old Space's pictures while another loaded | Nit | Fixed: it reloads when opened and clears on a Space change |
+| 3 | Every member sees Remove, though only the maker and Space Admins may | Nit | Later: #759 (the refusal is a plain message) |
+| 4 | A blank sign-off was accepted by the api | Nit | Fixed: trimmed before the length check, with a test |
+| 5 | A failed email could be retried after its picture was removed | Nit | Fixed: failed emails count as waiting (no dedicated test; one word in the status list) |
+| 6 | The in-use check searches all designs and unsent emails of the org | Nit | Later: #759 |

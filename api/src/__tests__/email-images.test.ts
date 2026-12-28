@@ -157,6 +157,7 @@ describe('the saved sign-off', () => {
     expect(mine.signature).toBe('Best,\nAda');
     const theirs = (await (await drafter2.call('GET', '/api/email-signature')).json()) as { signature: unknown };
     expect(theirs.signature).toBeNull();
+    expect((await drafter.call('PUT', '/api/email-signature', { signature: '  \n ' })).status).toBe(400);
     await drafter.call('PUT', '/api/email-signature', { signature: 'Cheers, Ada' });
     expect(
       ((await (await drafter.call('GET', '/api/email-signature')).json()) as { signature: string }).signature,

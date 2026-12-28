@@ -11,19 +11,36 @@ const muted = { color: 'var(--color-text-secondary)' } as const;
 
 function useImages(spaceId: string, reloadKey: number) {
   const [images, setImages] = useState<LibraryImage[] | null>(null);
+  const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let stale = false;
+    setImages(null);
+    setNext(null);
     setFailed(false);
     emailImages
       .list(spaceId)
-      .then((r) => !stale && setImages(r.images))
+      .then((r) => {
+        if (stale) return;
+        setImages(r.images);
+        setNext(r.nextCursor ?? null);
+      })
       .catch(() => !stale && setFailed(true));
     return () => {
       stale = true;
     };
   }, [spaceId, reloadKey]);
-  return { images, failed };
+  const more = async () => {
+    if (!next) return;
+    try {
+      const r = await emailImages.list(spaceId, next);
+      setImages((all) => [...(all ?? []), ...r.images]);
+      setNext(r.nextCursor ?? null);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return { images, failed, hasMore: next !== null, more };
 }
 
 function Tile({
@@ -74,7 +91,7 @@ export default function PictureGrid({
 }) {
   const [bump, setBump] = useState(0);
   const [problem, setProblem] = useState('');
-  const { images, failed } = useImages(spaceId, reloadKey + bump);
+  const { images, failed, hasMore, more } = useImages(spaceId, reloadKey + bump);
   if (failed)
     return (
       <p className="text-sm" style={muted}>
@@ -121,20 +138,30 @@ export default function PictureGrid({
           />
         ))}
       </ul>
+      {hasMore && (
+        <button type="button" className="text-sm underline" style={muted} onClick={() => void more()}>
+          Show more pictures
+        </button>
+      )}
     </div>
   );
 }
 
 export function PictureLibrarySection({ spaceId }: { spaceId: string }) {
+  const [opened, setOpened] = useState(0);
   return (
-    <details className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border)' }}>
+    <details
+      className="rounded-lg border px-3 py-2"
+      style={{ borderColor: 'var(--color-border)' }}
+      onToggle={(e) => e.currentTarget.open && setOpened((n) => n + 1)}
+    >
       <summary className="text-sm font-semibold cursor-pointer">Your pictures</summary>
       <div className="mt-2 space-y-2">
         <p className="text-xs" style={muted}>
           Pictures uploaded in this Space. A picture used by a saved design or an email that is not sent yet cannot be
           removed.
         </p>
-        <PictureGrid spaceId={spaceId} manage />
+        <PictureGrid spaceId={spaceId} manage reloadKey={opened} />
       </div>
     </details>
   );

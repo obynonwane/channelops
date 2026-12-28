@@ -15,7 +15,7 @@ emailSignatureRoute.get('/', async (c) => c.json({ signature: await mySignOff(ge
 
 emailSignatureRoute.put(
   '/',
-  zValidator('json', z.object({ signature: signatureSchema.pipe(z.string().min(1)) })),
+  zValidator('json', z.object({ signature: signatureSchema.pipe(z.string().trim().min(1)) })),
   async (c) => {
     await saveSignOff(getDb(), callerOf(c), c.req.valid('json').signature);
     return c.json({ signature: c.req.valid('json').signature });

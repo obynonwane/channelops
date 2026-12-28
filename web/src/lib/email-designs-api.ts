@@ -71,9 +71,9 @@ export const emailDesigns = {
 export type LibraryImage = { id: string; name: string; url: string; sizeBytes: number; createdAt: string };
 
 export const emailImages = {
-  list: (spaceId: string) =>
+  list: (spaceId: string, cursor?: string) =>
     req<{ images: LibraryImage[]; nextCursor?: string | null }>(
-      `/api/email-images?spaceId=${encodeURIComponent(spaceId)}&limit=100`,
+      `/api/email-images?spaceId=${encodeURIComponent(spaceId)}&limit=48${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
   remove: (id: string) => req<{ ok: boolean }>(`/api/email-images/${id}`, { method: 'DELETE' }),
 };

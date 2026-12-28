@@ -63,4 +63,22 @@ describe('the picture library', () => {
     expect(onChange).toHaveBeenCalledWith('https://r2.test/a.png');
     expect(screen.queryByRole('button', { name: 'Use logo.png' })).toBeNull();
   });
+
+  it('loads more pictures when there are more than one page', async () => {
+    list.mockResolvedValueOnce({ images: [images[0]], nextCursor: 'c1' });
+    list.mockResolvedValueOnce({ images: [images[1]], nextCursor: null });
+    render(<PictureGrid spaceId="s1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more pictures' }));
+    expect(await screen.findByAltText('team.jpg')).toBeTruthy();
+    expect(list).toHaveBeenLastCalledWith('s1', 'c1');
+    expect(screen.queryByRole('button', { name: 'Show more pictures' })).toBeNull();
+  });
+
+  it('clears the old Space’s pictures while another Space loads', async () => {
+    const { rerender } = render(<PictureGrid spaceId="s1" />);
+    await screen.findByAltText('logo.png');
+    list.mockReturnValue(new Promise(() => {}));
+    rerender(<PictureGrid spaceId="s2" />);
+    expect(screen.queryByAltText('logo.png')).toBeNull();
+  });
 });
