@@ -28,6 +28,13 @@ describe('renderEmail', () => {
     for (const colour of ['#112233', '#FFFFEE', '#00AA55']) expect(html.toLowerCase()).toContain(colour.toLowerCase());
   });
 
+  it('shows a coloured top band even with no text, so the colour is visible', async () => {
+    const design = defaultDesign();
+    design.header = { text: '', background: '#0F3D6B', imageUrl: null, textColor: null };
+    const { html } = await renderEmail(base({ design }));
+    expect(html.toLowerCase()).toContain('#0f3d6b');
+  });
+
   it('shows the logo, the header and footer texts and a header image', async () => {
     const design = defaultDesign();
     design.logoUrl = 'https://files.example.com/logo.png';

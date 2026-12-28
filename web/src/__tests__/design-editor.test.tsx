@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import DesignEditor from '../components/DesignEditor';
 import { newDesign } from '../lib/email-designs-api';
 
@@ -30,7 +30,7 @@ describe('the design editor', () => {
   it('turns on a colour for the top and shows the text colour field, and changes the lettering', () => {
     const onChange = vi.fn();
     render(<DesignEditor content={newDesign()} onChange={onChange} upload={vi.fn()} />);
-    fireEvent.click(screen.getAllByLabelText('Give it a colour')[0]!);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Background of the top' })).getByText('Colour'));
     expect(onChange.mock.calls[0]![0].header.background).toBe('#1F1F1F');
     fireEvent.click(screen.getByText('Classic'));
     expect(onChange.mock.calls[1]![0].font).toBe('serif');

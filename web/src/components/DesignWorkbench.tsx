@@ -128,8 +128,8 @@ export default function DesignWorkbench({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-      <div className="space-y-6">
-        <label className="block text-sm">
+      <div className="space-y-4">
+        <label className="block text-sm card p-5">
           <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-secondary)' }}>
             Name
           </span>
@@ -153,7 +153,9 @@ export default function DesignWorkbench({
           </p>
         )}
       </div>
-      <PreviewSide preview={preview} withButton={withButton} onWithButton={setWithButton} />
+      <div className="lg:sticky lg:top-4 self-start">
+        <PreviewSide preview={preview} withButton={withButton} onWithButton={setWithButton} />
+      </div>
     </div>
   );
 }
