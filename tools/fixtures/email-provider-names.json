@@ -1,1 +1,1 @@
-{ "production": ["resend"] }
+{ "production": ["resend", "ses"] }
