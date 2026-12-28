@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const WIDTHS = { desktop: 640, phone: 375 } as const;
 type Width = keyof typeof WIDTHS;
@@ -19,6 +19,19 @@ export default function EmailPreviewFrame({
   height?: number;
 }) {
   const [width, setWidth] = useState<Width>('desktop');
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setRoom(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, []);
+  const scale = room > 0 ? Math.min(1, room / WIDTHS[width]) : 1;
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -46,7 +59,8 @@ export default function EmailPreviewFrame({
         </p>
       ))}
       <div
-        className="rounded-xl border border-[var(--color-border)] overflow-auto"
+        ref={box}
+        className="rounded-xl border border-[var(--color-border)] overflow-hidden"
         style={{ background: 'var(--color-surface-subtle)', height }}
       >
         <iframe
@@ -55,11 +69,12 @@ export default function EmailPreviewFrame({
           srcDoc={html}
           style={{
             width: WIDTHS[width],
-            maxWidth: '100%',
-            height: '100%',
+            height: height / scale,
             border: 0,
             display: 'block',
-            margin: '0 auto',
+            margin: scale < 1 ? 0 : '0 auto',
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
           }}
         />
       </div>

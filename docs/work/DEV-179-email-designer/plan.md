@@ -92,3 +92,5 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 - 2026-12-28 (PR 5, review): the api copy of `parseTable` was removed, since paste and CSV reading run in the browser (`web/src/lib/email-blocks.ts`) and nothing in the api used it; the api keeps the aligned text (`tableAsText`). Choosing, changing or removing a design now also rebuilds the other platforms' Previews when the blocks they get as text changed, so a removed table does not stay in a Slack message.
 
 - PR 5, after the owner called the block editor cluttered: each block is a compact row (name and a short summary, opened by a click, a new block opens), move and remove are small buttons in one line, columns stack one under another instead of side by side, a table's spreadsheet and CSV fill sits in a closed section. No change to what is stored or rendered.
+
+- PR 5, preview width: the Computer preview was shrunk to the width of its panel, so columns stacked as on a phone. The frame now renders at 640 px and is scaled down to fit.
