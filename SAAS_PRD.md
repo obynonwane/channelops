@@ -4338,6 +4338,10 @@ sees the Space's designs; there is no default design and no organisation-wide sh
   or delete a design.
 - **In the composer**, below the message, "Email design" offers the Standard look (nothing changes) and the Space's designs. Once one is chosen, a sign-off box
   appears: the sign-off is the sender's choice for this email, or none, and is never part of a design. "See how the email will look" shows the real email.
+- **Pictures and sign-off.** Every picture uploaded for a design is kept in the Space's library ("Your pictures" on the Designs page). A picture field offers
+  "Choose from your pictures" next to the upload button. Whoever uploaded a picture, and Space Admins, can remove it, unless a saved design or an email that is
+  not sent yet uses it; the file itself stays in storage because a sent email may still show it. In the composer a sender can save the sign-off as their own,
+  use it again later, or forget it. It belongs to the person and is never part of a design.
 - **Blocks.** The Body tab of a design stacks blocks around the message: text, picture, button, a table of names, two or three columns, a dividing line and a
   space. Each can have a background colour, spacing and alignment, and can be moved up or down or removed. The message goes first unless a block places it. A
   table has up to 8 columns and 200 rows, a heading row and shaded rows as options, and is filled by typing, pasting from a spreadsheet or importing a CSV file;

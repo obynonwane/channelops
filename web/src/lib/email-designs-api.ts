@@ -67,3 +67,20 @@ export const emailDesigns = {
     return ((await res.json()) as { url: string }).url;
   },
 };
+
+export type LibraryImage = { id: string; name: string; url: string; sizeBytes: number; createdAt: string };
+
+export const emailImages = {
+  list: (spaceId: string) =>
+    req<{ images: LibraryImage[]; nextCursor?: string | null }>(
+      `/api/email-images?spaceId=${encodeURIComponent(spaceId)}&limit=100`,
+    ),
+  remove: (id: string) => req<{ ok: boolean }>(`/api/email-images/${id}`, { method: 'DELETE' }),
+};
+
+export const emailSignature = {
+  get: () => req<{ signature: string | null }>('/api/email-signature'),
+  save: (signature: string) =>
+    req<{ signature: string }>('/api/email-signature', { method: 'PUT', body: JSON.stringify({ signature }) }),
+  remove: () => req<{ ok: boolean }>('/api/email-signature', { method: 'DELETE' }),
+};

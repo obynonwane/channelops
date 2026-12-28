@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { LibraryChoice } from './PictureLibrary';
 
 const MAX_BYTES = 1024 * 1024;
 export type PictureRules = {
@@ -174,6 +175,14 @@ export default function LookPictureField({
         {!upload && whyNot ? `${whyNot} ` : ''}
         {rules.description}
       </p>
+      <LibraryChoice
+        buttonClass={button}
+        onPick={(url) => {
+          setBroken(false);
+          setError('');
+          onChange(url);
+        }}
+      />
       {error && (
         <p className="text-sm text-red-600" role="alert">
           {error}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LibrarySpace } from './PictureLibrary';
 import { useEffect, useState } from 'react';
 import { emailDesigns, type DesignContent, type DesignPreview, type EmailDesign } from '../lib/email-designs-api';
 import { useDebounced } from '../lib/use-debounced';
@@ -135,11 +136,13 @@ export default function DesignWorkbench({
           </span>
           <input className="field" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <DesignEditor
-          content={content}
-          onChange={setContent}
-          upload={(file) => emailDesigns.uploadImage(design.spaceId, file)}
-        />
+        <LibrarySpace.Provider value={design.spaceId}>
+          <DesignEditor
+            content={content}
+            onChange={setContent}
+            upload={(file) => emailDesigns.uploadImage(design.spaceId, file)}
+          />
+        </LibrarySpace.Provider>
         <SaveBar
           dirty={dirty}
           saving={saving}

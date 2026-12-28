@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PageContainer } from '../../../components/PageContainer';
 import ListToggle from '../../../components/DesignListToggle';
 import DesignWorkbench from '../../../components/DesignWorkbench';
+import { PictureLibrarySection } from '../../../components/PictureLibrary';
 import LookGallery, { BLANK_NAME } from '../../../components/LookGallery';
 import { emailDesigns, type DesignContent, type EmailDesign } from '../../../lib/email-designs-api';
 import { useSpace } from '../../../contexts/SpaceContext';
@@ -173,6 +174,7 @@ export default function DesignsPage() {
                 />
               ))}
             </ul>
+            {spaceId && <PictureLibrarySection spaceId={spaceId} />}
           </aside>
           <main>
             {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}

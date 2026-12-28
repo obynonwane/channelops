@@ -3,8 +3,16 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 
 const list = vi.fn();
 const preview = vi.fn();
+const sigGet = vi.fn();
+const sigSave = vi.fn();
+const sigRemove = vi.fn();
 vi.mock('../lib/email-designs-api', async (original) => ({
   ...(await original<typeof import('../lib/email-designs-api')>()),
+  emailSignature: {
+    get: (...a: unknown[]) => sigGet(...a),
+    save: (...a: unknown[]) => sigSave(...a),
+    remove: (...a: unknown[]) => sigRemove(...a),
+  },
   emailDesigns: { list: (...a: unknown[]) => list(...a), preview: (...a: unknown[]) => preview(...a) },
 }));
 vi.mock('next/link', () => ({
@@ -23,6 +31,7 @@ const base = { spaceId: 's1', designId: '', signature: '', subject: 'Hi', bodyTe
 beforeEach(() => {
   vi.resetAllMocks();
   list.mockResolvedValue({ designs });
+  sigGet.mockResolvedValue({ signature: null });
   preview.mockResolvedValue({ html: '<p>x</p>', text: 'x', bytes: 10, warnings: [], tooLarge: false });
 });
 
@@ -126,5 +135,33 @@ describe('choosing an email design', () => {
     ).toEqual(['Launch']);
     fireEvent.change(box, { target: { value: 'zzz' } });
     expect(screen.getByText('No design has that name.')).toBeTruthy();
+  });
+});
+
+describe('a saved sign-off', () => {
+  it('fills the box from the saved sign-off', async () => {
+    sigGet.mockResolvedValue({ signature: 'Best,\nAda' });
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} designId="d1" onChange={onChange} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Use my saved sign-off' }));
+    expect(onChange).toHaveBeenCalledWith({ designId: 'd1', signature: 'Best,\nAda' });
+  });
+
+  it('saves what is typed, then offers to forget it', async () => {
+    sigSave.mockResolvedValue({ signature: 'Ada' });
+    sigRemove.mockResolvedValue({ ok: true });
+    render(<EmailDesignChoice {...base} designId="d1" signature="Ada" onChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save this as my sign-off' }));
+    await waitFor(() => expect(sigSave).toHaveBeenCalledWith('Ada'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget my saved sign-off' }));
+    await waitFor(() => expect(sigRemove).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Forget my saved sign-off' })).toBeNull());
+  });
+
+  it('says why a save did not work', async () => {
+    sigSave.mockRejectedValue(new Error('Too long.'));
+    render(<EmailDesignChoice {...base} designId="d1" signature="Ada" onChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save this as my sign-off' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Too long.');
   });
 });
