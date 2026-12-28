@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -55,6 +55,7 @@ describe('the Designs page', () => {
     render(<DesignsPage />);
     await screen.findByDisplayValue('Plain');
     fireEvent.click(screen.getByText('New design'));
+    fireEvent.click(screen.getByText('Start blank'));
     expect(await screen.findByDisplayValue('New design 1')).toBeTruthy();
     expect(api.create.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', name: 'New design 1' });
   });
@@ -90,7 +91,34 @@ describe('the Designs page', () => {
     render(<DesignsPage />);
     await screen.findByDisplayValue('New design 1');
     fireEvent.click(screen.getByText('New design'));
+    fireEvent.click(screen.getByText('Start blank'));
     await waitFor(() => expect(api.create).toHaveBeenCalled());
     expect(api.create.mock.calls[0]![0]).toMatchObject({ name: 'New design 2' });
+  });
+
+  it('offers a gallery of looks, and makes a design named for the look chosen', async () => {
+    api.create.mockResolvedValue({ design: make('b', 'Editorial') });
+    render(<DesignsPage />);
+    await screen.findByDisplayValue('Plain');
+    fireEvent.click(screen.getByText('New design'));
+    expect(screen.getByText('Start from a look')).toBeTruthy();
+    fireEvent.click(screen.getByText('Editorial'));
+    await waitFor(() => expect(api.create).toHaveBeenCalled());
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', name: 'Editorial' });
+    expect(api.create.mock.calls[0]![0].content.font).toBe('serif');
+    expect(await screen.findByDisplayValue('Editorial')).toBeTruthy();
+  });
+
+  it('numbers a look that is already in the Space, and can be cancelled', async () => {
+    api.list.mockResolvedValue({ designs: [make('a', 'Midnight')] });
+    api.create.mockResolvedValue({ design: make('b', 'Midnight 2') });
+    render(<DesignsPage />);
+    await screen.findByDisplayValue('Midnight');
+    fireEvent.click(screen.getByText('New design'));
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.queryByText('Start from a look')).toBeNull();
+    fireEvent.click(screen.getByText('New design'));
+    fireEvent.click(within(screen.getByLabelText('Start from a look')).getByText('Midnight'));
+    await waitFor(() => expect(api.create.mock.calls[0]![0].name).toBe('Midnight 2'));
   });
 });

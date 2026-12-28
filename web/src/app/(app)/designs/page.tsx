@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PageContainer } from '../../../components/PageContainer';
 import DesignWorkbench from '../../../components/DesignWorkbench';
-import { emailDesigns, newDesign, type EmailDesign } from '../../../lib/email-designs-api';
+import LookGallery, { BLANK_NAME } from '../../../components/LookGallery';
+import { emailDesigns, type DesignContent, type EmailDesign } from '../../../lib/email-designs-api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
-/** "New design 1", "New design 2"...: the lowest number no design of the Space already uses. */
-function freeName(items: EmailDesign[]): string {
+/** A look keeps its own name; a second one, or a blank design, takes the lowest number no design of the Space uses. */
+function freeName(items: EmailDesign[], base: string): string {
   const used = new Set(items.map((d) => d.name));
-  let n = 1;
-  while (used.has(`New design ${n}`)) n += 1;
-  return `New design ${n}`;
+  const numbered = base === BLANK_NAME;
+  if (!numbered && !used.has(base)) return base;
+  let n = numbered ? 1 : 2;
+  while (used.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
 }
 
 const muted = { color: 'var(--color-text-secondary)' } as const;
@@ -73,10 +76,12 @@ export default function DesignsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [problem, setProblem] = useState('');
+  const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
     setItems([]);
     setOpenId(null);
+    setChoosing(false);
     if (!spacesLoaded) return;
     if (!spaceId) return setState('failed');
     setState('loading');
@@ -108,10 +113,11 @@ export default function DesignsPage() {
     setItems((all) => [design, ...all]);
     setOpenId(design.id);
   };
-  const create = () =>
+  const create = (name: string, content: DesignContent) =>
     run(async () => {
       if (!spaceId) return;
-      add((await emailDesigns.create({ spaceId, name: freeName(items), content: newDesign() })).design);
+      add((await emailDesigns.create({ spaceId, name: freeName(items, name), content })).design);
+      setChoosing(false);
     });
   const copy = (id: string) => run(async () => add((await emailDesigns.copy(id)).design));
   const remove = (id: string) =>
@@ -137,7 +143,7 @@ export default function DesignsPage() {
       {state === 'ready' && (
         <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="space-y-3">
-            <button type="button" className="btn btn-primary w-full" onClick={create}>
+            <button type="button" className="btn btn-primary w-full" onClick={() => setChoosing(true)}>
               New design
             </button>
             {problem && (
@@ -156,7 +162,10 @@ export default function DesignsPage() {
                   key={d.id}
                   design={d}
                   selected={d.id === openId}
-                  onOpen={() => setOpenId(d.id)}
+                  onOpen={() => {
+                    setChoosing(false);
+                    setOpenId(d.id);
+                  }}
                   onCopy={() => copy(d.id)}
                   onRemove={() => remove(d.id)}
                 />
@@ -164,12 +173,15 @@ export default function DesignsPage() {
             </ul>
           </aside>
           <main>
+            {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}
             {open && (
-              <DesignWorkbench
-                key={open.id}
-                design={open}
-                onSaved={(next) => setItems((all) => all.map((d) => (d.id === next.id ? next : d)))}
-              />
+              <div hidden={choosing}>
+                <DesignWorkbench
+                  key={open.id}
+                  design={open}
+                  onSaved={(next) => setItems((all) => all.map((d) => (d.id === next.id ? next : d)))}
+                />
+              </div>
             )}
           </main>
         </div>
