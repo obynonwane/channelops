@@ -55,6 +55,9 @@ domain cannot be set up on it, and nothing reads its bounce and complaint report
 
 ## Constraints
 - Nothing outside the adapter folders imports the AWS library, calls an AWS address or names SES; the existing test enforces it.
+- Everything kept is stored in Cloudflare R2. SES can deliver received mail only to Amazon S3 (or small notices to SNS), so S3 is a
+  short-lived landing place: the api copies each message to R2, scans it there, and deletes it from S3; a bucket rule removes any
+  leftover after a few days. Nothing permanent lives in S3.
 - AWS access is by the instance's role where possible; secrets only from environment variables; tests never call AWS; every new variable is in `.env.example`.
 - An event from AWS is verified (AWS's signature on the notice) before it blocks an address, and one organisation's event can never
   block another's address (the same rule as Resend's).
