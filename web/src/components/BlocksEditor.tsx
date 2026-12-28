@@ -20,7 +20,7 @@ import { Segmented, muted } from './DesignFields';
 type Upload = (file: File) => Promise<string>;
 const chip =
   'px-3 py-1.5 rounded-lg text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] disabled:opacity-50';
-const small = 'text-xs underline underline-offset-2 disabled:opacity-40 disabled:no-underline';
+const small = 'whitespace-nowrap text-xs underline underline-offset-2 disabled:opacity-40 disabled:no-underline';
 
 function Controls({
   index,
@@ -36,7 +36,7 @@ function Controls({
   onRemove: () => void;
 }) {
   return (
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-x-3 gap-y-1">
       <button
         type="button"
         className={small}
@@ -72,7 +72,7 @@ function Controls({
 function Card({ title, controls, children }: { title: string; controls: ReactNode; children: ReactNode }) {
   return (
     <section className="card p-4 space-y-3" aria-label={title}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h4 className="text-sm font-semibold">{title}</h4>
         {controls}
       </div>
