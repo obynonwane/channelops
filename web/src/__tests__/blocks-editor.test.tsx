@@ -133,7 +133,7 @@ describe('the blocks editor', () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('columns')]} onChange={seen} />);
     openAll();
-    expect(screen.getByText(/sit next to the others/)).toBeTruthy();
+    expect(screen.getByText(/sits next to the others/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Move Text 1 in box/ })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove Text 1' })[1]!);
     const cols = (seen.mock.calls.at(-1)![0] as Extract<Block, { type: 'columns' }>[])[0]!.columns;
