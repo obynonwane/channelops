@@ -1,6 +1,6 @@
 # 0040. The api and worker reach SES with a scoped access key, not the server's role
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Issue: #761
 
