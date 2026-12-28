@@ -1,0 +1,64 @@
+import { BASE, failed, req } from './api';
+
+export type Band = { text: string; background: string | null; imageUrl: string | null; textColor: string | null };
+export type DesignContent = {
+  version: 1;
+  font: 'sans' | 'serif';
+  colors: { page: string; card: string; accent: string; text: string };
+  logoUrl: string | null;
+  header: Band;
+  footer: Band;
+};
+export type EmailDesign = {
+  id: string;
+  spaceId: string;
+  name: string;
+  content: DesignContent;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type DesignPreview = { html: string; text: string; bytes: number; warnings: string[]; tooLarge: boolean };
+export type PreviewInput = {
+  spaceId: string;
+  design: DesignContent;
+  signature: string;
+  subject: string;
+  bodyText: string;
+  ack: boolean;
+};
+
+export const emptyBand = (): Band => ({ text: '', background: null, imageUrl: null, textColor: null });
+
+export const newDesign = (): DesignContent => ({
+  version: 1,
+  font: 'sans',
+  colors: { page: '#F4F1EC', card: '#FFFFFF', accent: '#C84000', text: '#1A1815' },
+  logoUrl: null,
+  header: emptyBand(),
+  footer: emptyBand(),
+});
+
+const json = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
+
+export const emailDesigns = {
+  list: (spaceId: string) =>
+    req<{ designs: EmailDesign[]; nextCursor?: string | null }>(
+      `/api/email-designs?spaceId=${encodeURIComponent(spaceId)}&limit=100`,
+    ),
+  create: (body: { spaceId: string; name: string; content: DesignContent }) =>
+    req<{ design: EmailDesign }>('/api/email-designs', json(body)),
+  copy: (id: string) => req<{ design: EmailDesign }>(`/api/email-designs/${id}/copy`, { method: 'POST' }),
+  update: (id: string, body: { name?: string; content?: DesignContent }) =>
+    req<{ design: EmailDesign }>(`/api/email-designs/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id: string) => req<{ ok: boolean }>(`/api/email-designs/${id}`, { method: 'DELETE' }),
+  preview: (body: PreviewInput) => req<DesignPreview>('/api/email-designs/preview', json(body)),
+  uploadImage: async (spaceId: string, file: File): Promise<string> => {
+    const form = new FormData();
+    form.append('file', file);
+    const path = `/api/email-designs/images?spaceId=${encodeURIComponent(spaceId)}`;
+    const res = await fetch(`${BASE}${path}`, { method: 'POST', credentials: 'include', body: form });
+    if (!res.ok) return failed<string>(res, path);
+    return ((await res.json()) as { url: string }).url;
+  },
+};

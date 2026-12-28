@@ -167,6 +167,16 @@ const TOOLS_NAV: NavItem[] = [
       </svg>
     ),
   },
+  {
+    href: '/designs',
+    label: 'Email designs',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="1.5" y="3" width="13" height="10" rx="1.5" />
+        <path d="M1.5 6.5h13M4 9.5h4" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ];
 
 const ADMIN_TOOLS_NAV: NavItem[] = [

@@ -9,6 +9,8 @@ export type LoadedDraft = {
   source: string;
   emailSubject: string;
   emailDomainId: string;
+  emailDesignId: string;
+  emailSignature: string;
   attachmentUrls: string[];
   sendTo: SendTo;
   via: Record<string, string>;
@@ -22,6 +24,12 @@ type State = 'none' | 'loading' | 'ready' | 'unavailable' | 'failed';
 
 type Recipients = Awaited<ReturnType<typeof announcements.recipients>>;
 
+/** The saved design a draft uses ('' for none) and its sign-off. */
+const designOf = (a: Announcement) => ({
+  emailDesignId: a.emailDesignId ?? '',
+  emailSignature: a.emailDesign?.signature ?? '',
+});
+
 function loadedDraft(a: Announcement, r: Recipients): LoadedDraft {
   return {
     id: a.id,
@@ -30,6 +38,7 @@ function loadedDraft(a: Announcement, r: Recipients): LoadedDraft {
     source: a.source,
     emailSubject: a.emailSubject ?? '',
     emailDomainId: a.emailDomainId ?? '',
+    ...designOf(a),
     attachmentUrls: a.attachmentUrls ?? [],
     sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
     via: a.viaConnections ?? {},

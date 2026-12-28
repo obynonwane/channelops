@@ -7,6 +7,9 @@ export type DraftFields = {
   source: string;
   emailSubject: string;
   emailDomainId: string;
+  /** The saved design chosen ('' for the standard look) and the sign-off typed for this email. */
+  emailDesignId?: string;
+  emailSignature?: string;
   attachmentUrls: string[];
   sendTo: SendTo;
   via?: Record<string, string>;
@@ -15,6 +18,14 @@ export type DraftFields = {
   campaignId?: string;
   campaignWas?: string;
 };
+
+/** An update names the design chosen (or none) and its sign-off, and says nothing when the page does not hold them. */
+function designFields(f: DraftFields) {
+  if (f.emailDesignId === undefined) return {};
+  return f.emailDesignId
+    ? { emailDesignId: f.emailDesignId, emailSignature: f.emailSignature ?? '' }
+    : { emailDesignId: null };
+}
 
 /** Saves what compose holds as a draft: creates it the first time, and updates the same draft after that. */
 export async function saveDraft(existingId: string | null, f: DraftFields): Promise<string> {
@@ -29,6 +40,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
       source: f.source,
       emailSubject: f.emailSubject.trim() || null,
       emailDomainId: f.emailDomainId || null,
+      ...designFields(f),
       attachmentUrls: f.attachmentUrls,
       ...(f.campaignId !== undefined && f.campaignId !== (f.campaignWas ?? '') && { campaignId: f.campaignId || null }),
       ...(f.via !== undefined && { viaConnections: f.via }),
@@ -43,6 +55,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
     source: f.source,
     ...(f.emailSubject.trim() && { emailSubject: f.emailSubject.trim() }),
     ...(f.emailDomainId && { emailDomainId: f.emailDomainId }),
+    ...(f.emailDesignId && { emailDesignId: f.emailDesignId, emailSignature: f.emailSignature ?? '' }),
     ...(f.attachmentUrls.length > 0 && { attachmentUrls: f.attachmentUrls }),
     ...(f.campaignId && { campaignId: f.campaignId }),
     ...(f.via && Object.keys(f.via).length > 0 && { viaConnections: f.via }),

@@ -1,0 +1,66 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+
+const list = vi.fn();
+const preview = vi.fn();
+vi.mock('../lib/email-designs-api', () => ({
+  emailDesigns: { list: (...a: unknown[]) => list(...a), preview: (...a: unknown[]) => preview(...a) },
+}));
+vi.mock('next/link', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <a href="/designs">{children}</a>,
+}));
+
+import EmailDesignChoice from '../components/EmailDesignChoice';
+
+const content = { version: 1, font: 'sans', colors: {}, logoUrl: null, header: {}, footer: {} };
+const designs = [
+  { id: 'd1', spaceId: 's1', name: 'Plain', content },
+  { id: 'd2', spaceId: 's1', name: 'Launch', content },
+];
+const base = { spaceId: 's1', designId: '', signature: '', subject: 'Hi', bodyText: 'Body' };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  list.mockResolvedValue({ designs });
+  preview.mockResolvedValue({ html: '<p>x</p>', text: 'x', bytes: 10, warnings: [], tooLarge: false });
+});
+
+describe('choosing an email design', () => {
+  it('offers the standard look and the Space’s designs, and shows no sign-off box until one is chosen', async () => {
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} onChange={onChange} />);
+    const select = (await screen.findByLabelText('Email design')) as HTMLSelectElement;
+    await waitFor(() => expect([...select.options].map((o) => o.text)).toEqual(['Standard look', 'Plain', 'Launch']));
+    expect(screen.queryByLabelText(/Sign-off/)).toBeNull();
+    fireEvent.change(select, { target: { value: 'd2' } });
+    expect(onChange).toHaveBeenCalledWith({ designId: 'd2', signature: '' });
+  });
+
+  it('shows the sign-off box once a design is chosen, and reports what is typed', async () => {
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} designId="d1" onChange={onChange} />);
+    const box = await screen.findByLabelText(/Sign-off/);
+    fireEvent.change(box, { target: { value: 'Ada' } });
+    expect(onChange).toHaveBeenCalledWith({ designId: 'd1', signature: 'Ada' });
+  });
+
+  it('drops a chosen design that is not in this Space’s list', async () => {
+    const onChange = vi.fn();
+    render(<EmailDesignChoice {...base} designId="gone" signature="Ada" onChange={onChange} />);
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ designId: '', signature: 'Ada' }));
+  });
+
+  it('asks for a preview once, not on every render, after it is opened', async () => {
+    render(<EmailDesignChoice {...base} designId="d1" onChange={vi.fn()} />);
+    fireEvent.click(await screen.findByText('See how the email will look'));
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(preview.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('suggests making a design when the Space has none', async () => {
+    list.mockResolvedValue({ designs: [] });
+    render(<EmailDesignChoice {...base} onChange={vi.fn()} />);
+    expect(await screen.findByText('Make a design')).toBeTruthy();
+  });
+});
