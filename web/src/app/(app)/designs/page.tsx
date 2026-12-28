@@ -142,31 +142,8 @@ export default function DesignsPage() {
       {state === 'loading' && <p style={muted}>Loading…</p>}
       {state === 'failed' && <p style={muted}>We could not load the designs. Choose a Space and try again.</p>}
       {state === 'ready' && (
-        <div
-          className={`grid gap-8 ${tucked ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : 'lg:grid-cols-[260px_minmax(0,1fr)]'}`}
-        >
-          {tucked && (
-            <aside>
-              <button
-                type="button"
-                className="btn btn-secondary w-full px-0"
-                aria-label="Show your designs"
-                title="Show your designs"
-                onClick={() => setTucked(false)}
-              >
-                ▸
-              </button>
-            </aside>
-          )}
+        <div className={`grid gap-8 ${tucked ? 'lg:grid-cols-[minmax(0,1fr)]' : 'lg:grid-cols-[260px_minmax(0,1fr)]'}`}>
           <aside className="space-y-3" hidden={tucked}>
-            <button
-              type="button"
-              className="text-xs underline underline-offset-2"
-              style={muted}
-              onClick={() => setTucked(true)}
-            >
-              Hide this list for more room
-            </button>
             <button type="button" className="btn btn-primary w-full" onClick={() => setChoosing(true)}>
               New design
             </button>
@@ -200,6 +177,17 @@ export default function DesignsPage() {
             {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}
             {open && (
               <div hidden={choosing}>
+                <div className="hidden lg:flex justify-start mb-2">
+                  <button
+                    type="button"
+                    className="text-sm underline underline-offset-2"
+                    style={muted}
+                    aria-pressed={tucked}
+                    onClick={() => setTucked(!tucked)}
+                  >
+                    {tucked ? 'Show the list of designs' : 'Expand the editor'}
+                  </button>
+                </div>
                 <DesignWorkbench
                   key={open.id}
                   design={open}
