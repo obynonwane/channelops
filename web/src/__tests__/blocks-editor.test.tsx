@@ -17,6 +17,9 @@ function Harness({ start = [], onChange }: { start?: Block[]; onChange?: (b: Blo
     />
   );
 }
+function openAll() {
+  for (let i = 0; i < 4; i += 1) screen.queryAllByRole('button', { name: /^Open / }).forEach((b) => fireEvent.click(b));
+}
 const add = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('the blocks editor', () => {
@@ -33,21 +36,18 @@ describe('the blocks editor', () => {
   it('reorders and removes a block', () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('text'), newBlock('divider'), newBlock('spacer')]} onChange={seen} />);
-    fireEvent.click(within(screen.getByRole('region', { name: 'Space' })).getByText('Move up'));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Space 3 up' }));
     expect(seen.mock.calls.at(-1)![0].map((b: Block) => b.type)).toEqual(['text', 'spacer', 'divider']);
-    fireEvent.click(within(screen.getByRole('region', { name: 'Text' })).getByText('Remove'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Text 1' }));
     expect(seen.mock.calls.at(-1)![0].map((b: Block) => b.type)).toEqual(['spacer', 'divider']);
   });
 
   it('does not let the first block move up or the last move down', () => {
     render(<Harness start={[newBlock('text'), newBlock('divider')]} />);
-    expect(
-      (within(screen.getByRole('region', { name: 'Text' })).getByText('Move up') as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(
-      (within(screen.getByRole('region', { name: 'Dividing line' })).getByText('Move down') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect((screen.getByRole('button', { name: 'Move Text 1 up' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Move Dividing line 2 down' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it('names each block’s buttons so they can be told apart', () => {
@@ -59,8 +59,10 @@ describe('the blocks editor', () => {
   it('brings back a column that was dropped by switching to two columns and back', () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('columns')]} onChange={seen} />);
+    openAll();
     const group = () => within(screen.getByRole('group', { name: 'How many columns' }));
     fireEvent.click(group().getByText('Three'));
+    openAll();
     fireEvent.change(screen.getAllByRole('textbox', { name: 'Text' })[2]!, { target: { value: 'Third' } });
     fireEvent.click(group().getByText('Two'));
     fireEvent.click(group().getByText('Three'));
@@ -77,6 +79,7 @@ describe('the blocks editor', () => {
   it('edits a text block and a button block', () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('text'), newBlock('button')]} onChange={seen} />);
+    openAll();
     fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'Hello' } });
     fireEvent.change(screen.getByLabelText('Where it goes (a web address)'), { target: { value: ' https://x.test ' } });
     const last = seen.mock.calls.at(-1)![0] as Block[];
@@ -86,6 +89,7 @@ describe('the blocks editor', () => {
 
   it('asks for a description of a picture unless it is only decoration', () => {
     render(<Harness start={[newBlock('image')]} />);
+    openAll();
     expect(screen.getByLabelText(/Describe the picture/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText('This picture is only decoration'));
     expect(screen.queryByLabelText(/Describe the picture/)).toBeNull();
@@ -94,6 +98,7 @@ describe('the blocks editor', () => {
   it('uploads a picture into a picture block', async () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('image')]} onChange={seen} />);
+    openAll();
     const file = new File([new Uint8Array(10)], 'p.png', { type: 'image/png' });
     fireEvent.change(screen.getByLabelText('Choose a picture'), { target: { files: [file] } });
     await waitFor(() => expect(seen).toHaveBeenCalled());
@@ -103,6 +108,7 @@ describe('the blocks editor', () => {
   it('puts blocks into each column, and switches between two and three columns', () => {
     const seen = vi.fn();
     render(<Harness start={[newBlock('columns')]} onChange={seen} />);
+    openAll();
     fireEvent.click(within(screen.getByRole('group', { name: 'How many columns' })).getByText('Three'));
     let cols = (seen.mock.calls.at(-1)![0] as Extract<Block, { type: 'columns' }>[])[0]!.columns;
     expect(cols).toHaveLength(3);
@@ -115,6 +121,7 @@ describe('the blocks editor', () => {
 
   it('shows a background colour field only when a colour is asked for', () => {
     render(<Harness start={[newBlock('text')]} />);
+    openAll();
     const details = screen.getByText('Background, spacing and alignment');
     fireEvent.click(details);
     expect(screen.queryByLabelText('Background code')).toBeNull();

@@ -31,19 +31,19 @@ describe('the table editor', () => {
     expect(latest(seen).rows.every((r) => r.length === 3)).toBe(true);
     fireEvent.change(screen.getByLabelText('Column 3 alignment'), { target: { value: 'right' } });
     expect(latest(seen).aligns[2]).toBe('right');
-    fireEvent.click(screen.getByText('Remove column 3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove column 3' }));
     expect(latest(seen).aligns).toHaveLength(2);
-    fireEvent.click(screen.getByText('Remove row 3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 3' }));
     expect(latest(seen).rows).toHaveLength(2);
   });
 
   it('keeps one row and one column at least', () => {
     const seen = vi.fn();
     render(<Harness onChange={seen} />);
-    fireEvent.click(screen.getByText('Remove row 2'));
-    expect(screen.queryByText(/Remove row/)).toBeNull();
-    fireEvent.click(screen.getByText('Remove column 2'));
-    expect(screen.queryByText(/Remove column/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 2' }));
+    expect(screen.queryByRole('button', { name: /Remove row/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove column 2' }));
+    expect(screen.queryByRole('button', { name: /Remove column/ })).toBeNull();
   });
 
   it('turns the heading row and the shading on and off', () => {

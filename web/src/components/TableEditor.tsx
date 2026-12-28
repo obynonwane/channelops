@@ -68,8 +68,14 @@ function Grid({ table, onChange }: { table: TableBlock; onChange: (t: TableBlock
                   ))}
                 </select>
                 {table.aligns.length > 1 && (
-                  <button type="button" className={small} style={muted} onClick={() => removeColumn(c)}>
-                    Remove column {c + 1}
+                  <button
+                    type="button"
+                    className={small}
+                    style={muted}
+                    aria-label={`Remove column ${c + 1}`}
+                    onClick={() => removeColumn(c)}
+                  >
+                    Remove
                   </button>
                 )}
               </th>
@@ -98,9 +104,10 @@ function Grid({ table, onChange }: { table: TableBlock; onChange: (t: TableBlock
                     type="button"
                     className={small}
                     style={muted}
+                    aria-label={`Remove row ${r + 1}`}
                     onClick={() => onChange({ ...table, rows: without(table.rows, r) })}
                   >
-                    Remove row {r + 1}
+                    ✕
                   </button>
                 )}
               </td>
@@ -189,7 +196,14 @@ export default function TableEditor({ table, onChange }: { table: TableBlock; on
           Add a column
         </button>
       </div>
-      <Importer onRows={take} />
+      <details className="text-sm">
+        <summary className="cursor-pointer" style={muted}>
+          Fill from a spreadsheet or CSV file
+        </summary>
+        <div className="pt-2">
+          <Importer onRows={take} />
+        </div>
+      </details>
     </div>
   );
 }

@@ -20,7 +20,8 @@ import { Segmented, muted } from './DesignFields';
 type Upload = (file: File) => Promise<string>;
 const chip =
   'px-3 py-1.5 rounded-lg text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] disabled:opacity-50';
-const small = 'whitespace-nowrap text-xs underline underline-offset-2 disabled:opacity-40 disabled:no-underline';
+const icon =
+  'h-7 w-7 inline-flex items-center justify-center rounded-md text-sm border border-[var(--color-border)] bg-[var(--color-surface)] disabled:opacity-30';
 
 function Controls({
   index,
@@ -36,47 +37,88 @@ function Controls({
   onRemove: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1">
+    <div className="flex shrink-0 gap-1">
       <button
         type="button"
-        className={small}
+        className={icon}
         style={muted}
         aria-label={`Move ${title} up`}
         disabled={index === 0}
         onClick={() => onMove(index - 1)}
       >
-        Move up
+        ↑
       </button>
       <button
         type="button"
-        className={small}
+        className={icon}
         style={muted}
+        aria-label={`Move ${title} down`}
         disabled={index === count - 1}
         onClick={() => onMove(index + 1)}
       >
-        Move down
+        ↓
       </button>
       <button
         type="button"
-        className={small}
+        className={icon}
         style={{ color: 'var(--color-error)' }}
         aria-label={`Remove ${title}`}
         onClick={onRemove}
       >
-        Remove
+        ✕
       </button>
     </div>
   );
 }
 
-function Card({ title, controls, children }: { title: string; controls: ReactNode; children: ReactNode }) {
+const clip = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
+
+function summaryOf(block: Block): string {
+  if (block.type === 'text') return clip(block.text.replace(/\s+/g, ' ').trim());
+  if (block.type === 'button') return clip(block.label);
+  if (block.type === 'image') return clip(block.alt);
+  if (block.type === 'table') return `${block.rows[0]?.length ?? 0} columns, ${block.rows.length} rows`;
+  if (block.type === 'columns') return `${block.columns.length} columns`;
+  return '';
+}
+
+function Card({
+  title,
+  summary,
+  startOpen,
+  controls,
+  children,
+}: {
+  title: string;
+  summary: string;
+  startOpen: boolean;
+  controls: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(startOpen);
   return (
-    <section className="card p-4 space-y-3" aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h4 className="text-sm font-semibold">{title}</h4>
+    <section className="card p-2 space-y-3" aria-label={title}>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? 'Close' : 'Open'} ${title}`}
+          className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1 text-left"
+          onClick={() => setOpen(!open)}
+        >
+          <span aria-hidden="true" style={muted}>
+            {open ? '▾' : '▸'}
+          </span>
+          <span className="text-sm font-semibold">{title}</span>
+          {summary && (
+            <span className="text-sm truncate" style={muted}>
+              {summary}
+            </span>
+          )}
+        </button>
         {controls}
       </div>
-      {children}
+      {open && <div className="px-2 pb-2 space-y-3">{children}</div>}
     </section>
   );
 }
@@ -120,6 +162,7 @@ function Columns({
   const setColumn = (c: number, list: LeafBlock[]) =>
     onChange({ ...block, columns: replaceAt(block.columns, c, list) });
   const count = block.columns.length;
+  const [fresh, setFresh] = useState('');
   const [kept, setKept] = useState<LeafBlock[][]>([]);
   const resize = (n: string) => {
     const want = Number(n);
@@ -143,9 +186,9 @@ function Columns({
           />
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="space-y-4">
         {block.columns.map((list, c) => (
-          <div key={c} className="space-y-3 rounded-lg border border-[var(--color-border)] p-3">
+          <div key={c} className="space-y-2 border-l-2 pl-3" style={{ borderColor: 'var(--color-border-strong)' }}>
             <h5 className="text-xs font-bold uppercase tracking-wider" style={muted}>
               Column {c + 1}
             </h5>
@@ -153,6 +196,8 @@ function Columns({
               <Card
                 key={`${i}-${leaf.type}`}
                 title={BLOCK_NAMES[leaf.type]}
+                summary={summaryOf(leaf)}
+                startOpen={fresh === `${c}-${i}`}
                 controls={
                   <Controls
                     title={`${BLOCK_NAMES[leaf.type]} ${i + 1}`}
@@ -170,7 +215,10 @@ function Columns({
               label="Add to this column"
               types={LEAF_TYPES}
               disabled={() => list.length >= 5}
-              onAdd={(t) => setColumn(c, [...list, newLeaf(t)])}
+              onAdd={(t) => {
+                setFresh(`${c}-${list.length}`);
+                setColumn(c, [...list, newLeaf(t)]);
+              }}
             />
           </div>
         ))}
@@ -195,6 +243,7 @@ export default function BlocksEditor({
   onChange: (b: Block[]) => void;
   upload: Upload;
 }) {
+  const [fresh, setFresh] = useState(-1);
   const placed = blocks.some((b) => b.type === 'message');
   return (
     <div className="space-y-4">
@@ -207,6 +256,8 @@ export default function BlocksEditor({
         <Card
           key={`${i}-${block.type}`}
           title={BLOCK_NAMES[block.type]}
+          summary={summaryOf(block)}
+          startOpen={i === fresh}
           controls={
             <Controls
               title={`${BLOCK_NAMES[block.type]} ${i + 1}`}
@@ -224,7 +275,10 @@ export default function BlocksEditor({
         label={blocks.length >= MAX_BLOCKS ? 'An email can have up to 50 blocks.' : 'Add a block'}
         types={ADDABLE}
         disabled={(t) => blocks.length >= MAX_BLOCKS || (t === 'message' && placed)}
-        onAdd={(t) => onChange([...blocks, newBlock(t)])}
+        onAdd={(t) => {
+          setFresh(blocks.length);
+          onChange([...blocks, newBlock(t)]);
+        }}
       />
     </div>
   );
