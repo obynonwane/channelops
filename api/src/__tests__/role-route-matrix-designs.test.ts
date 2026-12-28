@@ -4,7 +4,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { emailDesigns } from '../db/index.js';
+import { emailDesigns, emailImages, emailSignatures } from '../db/index.js';
 import { designContentSchema, defaultDesign } from '../services/email-design/schema.js';
 import { fresh, json, roleMatrix } from './helpers/role-matrix.js';
 
@@ -17,6 +17,8 @@ roleMatrix({
   title: 'role and route matrix: email designs',
   cleanup: async (org) => {
     await getDb().delete(emailDesigns).where(eq(emailDesigns.orgId, org.orgId));
+    await getDb().delete(emailImages).where(eq(emailImages.orgId, org.orgId));
+    await getDb().delete(emailSignatures).where(eq(emailSignatures.orgId, org.orgId));
   },
   fill: (m) => {
     const made = async (): Promise<string> =>
@@ -56,6 +58,38 @@ roleMatrix({
       method: 'POST',
       path: '/api/email-designs/preview',
       body: { spaceId: m.spaceA, design: content, subject: 'S', bodyText: 'B' },
+    }));
+    const image = async (): Promise<string> =>
+      (
+        await getDb()
+          .insert(emailImages)
+          .values({
+            orgId: m.owner.orgId,
+            spaceId: m.spaceA,
+            createdBy: m.owner.userId,
+            name: 'a.png',
+            url: `https://files.example.com/attachments/${m.owner.orgId}/designs/${Date.now()}-${counter++}.png`,
+          })
+          .returning({ id: emailImages.id })
+      )[0]!.id;
+
+    m.add('GET /email-images', 'viewer', true, async () => ({
+      method: 'GET',
+      path: `/api/email-images?spaceId=${m.spaceA}`,
+    }));
+    m.add('DELETE /email-images/:id', 'admin', true, async () => ({
+      method: 'DELETE',
+      path: `/api/email-images/${await image()}`,
+    }));
+    m.add('GET /email-signature', 'outsider', true, async () => ({ method: 'GET', path: '/api/email-signature' }));
+    m.add('PUT /email-signature', 'outsider', true, async () => ({
+      method: 'PUT',
+      path: '/api/email-signature',
+      body: { signature: 'Best' },
+    }));
+    m.add('DELETE /email-signature', 'outsider', true, async () => ({
+      method: 'DELETE',
+      path: '/api/email-signature',
     }));
     m.add('POST /email-designs/images', 'drafter', false, async () => ({
       method: 'POST',

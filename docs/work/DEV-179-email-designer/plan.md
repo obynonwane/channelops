@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -101,3 +101,4 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 
 - PR 5, choosing a design: the drop-down in the composer is a row of small pictures of each design (colours, top and bottom bands) with its name; the list toggle is its own component to stay under the lint ceiling.
 - The design picker in the composer folds to the chosen design and has a search box, so a long list of designs stays manageable.
+- PR 6: removing a library picture deletes its row only; the stored file stays because a sent email may still show it. A picture field reaches the library through a React context holding the Space, so the editor components take no new props.

@@ -187,6 +187,7 @@ variants              — one row per platform per announcement (rendered payloa
 delivery_log          — one row per channel per announcement (status, sent_at, error)
 email_threads, inbound_emails, inbound_email_attachments — email replies: a thread owns the `r+<token>@<reply domain>` address (ADR 0037), a row per received message, a row per attachment
 email_designs — saved email designs, one Space each, stored as validated data and rendered by the api (ADR 0038); `announcements.email_design` keeps the announcement's own copy plus the sender's sign-off, `email_design_id` the saved design it came from
+email_images, email_signatures — a Space's uploaded design pictures (one row per upload, newest first), and a person's saved sign-off (one per user and org)
 reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement
 target_acknowledgments — per-target ack tracking for reminders
 ```

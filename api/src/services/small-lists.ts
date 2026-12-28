@@ -15,6 +15,7 @@ import { listOtherMembersPage } from '../repositories/users.js';
 import { listLabelsPage } from '../repositories/labels.js';
 import { listVisibleAnnouncementTemplatesPage } from '../repositories/announcement-templates.js';
 import { listEmailDesignsPage } from '../repositories/email-designs.js';
+import { listEmailImagesPage } from '../repositories/email-images.js';
 
 type Page = { limit: number; cursor?: string | undefined };
 
@@ -32,6 +33,9 @@ export const templatesPage = (db: Db, orgId: string, userId: string, page: Page,
 
 export const designsPage = (db: Db, orgId: string, page: Page, scope: SpaceScope) =>
   readPage(page, 'text', (p) => listEmailDesignsPage(db, orgId, p, scope));
+
+export const emailImagesPage = (db: Db, orgId: string, scope: SpaceScope, page: Page) =>
+  readPage(page, 'time', (p) => listEmailImagesPage(db, orgId, scope, p));
 
 export const campaignsPage = (db: Db, orgId: string, scope: SpaceScope, page: Page) =>
   readPage(page, 'time', (p) => listCampaignsPage(db, orgId, scope, p));

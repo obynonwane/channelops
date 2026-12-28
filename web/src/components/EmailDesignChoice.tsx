@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { KEPT_DESIGN, emailDesigns, type DesignPreview, type EmailDesign } from '../lib/email-designs-api';
+import {
+  KEPT_DESIGN,
+  emailDesigns,
+  emailSignature,
+  type DesignPreview,
+  type EmailDesign,
+} from '../lib/email-designs-api';
 import { useDebounced } from '../lib/use-debounced';
 import EmailPreviewFrame from './EmailPreviewFrame';
 import { DesignThumb } from './LookGallery';
@@ -252,6 +258,60 @@ function DesignSelect({
 
 type Text = { spaceId: string; signature: string; subject: string; bodyText: string };
 
+function SavedSignOff({ value, onUse }: { value: string; onUse: (v: string) => void }) {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    emailSignature
+      .get()
+      .then((r) => setSaved(r.signature))
+      .catch(() => setSaved(null));
+  }, []);
+  async function run(job: () => Promise<string | null>) {
+    setProblem('');
+    try {
+      setSaved(await job());
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'That did not work. Try again.');
+    }
+  }
+  const link = 'text-xs underline';
+  return (
+    <div className="flex items-center gap-3 flex-wrap">
+      {saved && saved !== value && (
+        <button type="button" className={link} style={muted} onClick={() => onUse(saved)}>
+          Use my saved sign-off
+        </button>
+      )}
+      {value.trim() && value !== saved && (
+        <button
+          type="button"
+          className={link}
+          style={muted}
+          onClick={() => void run(async () => (await emailSignature.save(value)).signature)}
+        >
+          Save this as my sign-off
+        </button>
+      )}
+      {saved && (
+        <button
+          type="button"
+          className={link}
+          style={muted}
+          onClick={() => void run(async () => (await emailSignature.remove(), null))}
+        >
+          Forget my saved sign-off
+        </button>
+      )}
+      {problem && (
+        <span className="text-xs text-red-600" role="alert">
+          {problem}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function SignOffAndPreview({
   text,
   design,
@@ -276,6 +336,7 @@ function SignOffAndPreview({
           onChange={(e) => onSignature(e.target.value)}
         />
       </label>
+      <SavedSignOff value={text.signature} onUse={onSignature} />
       {design && (
         <button type="button" className="btn btn-secondary" onClick={() => setShowing((v) => !v)}>
           {showing ? 'Hide the email' : 'See how the email will look'}
