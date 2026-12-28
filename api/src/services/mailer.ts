@@ -26,6 +26,8 @@ export interface EmailPayload {
 export interface SendOptions {
   /** The provider that holds the sending domain. */
   provider?: string | undefined;
+  /** The organisation the mail is sent for; a provider that keeps reputation apart per organisation uses it. */
+  tenant?: string | undefined;
 }
 
 const stillOnTheFirstProvider = async (): Promise<string | undefined> =>
@@ -58,15 +60,18 @@ export async function sendEmail(payload: EmailPayload, options: SendOptions = {}
   const resolved: EmailPayload = html ? { ...named, html } : named;
   const { messageId } = await (
     await sendingProvider(options)
-  ).send({
-    to: resolved.to,
-    from: resolved.from ?? process.env['EMAIL_FROM'] ?? 'noreply@channelops.io',
-    ...(resolved.fromName && { fromName: resolved.fromName }),
-    subject: resolved.subject,
-    ...(resolved.html && { html: resolved.html }),
-    ...(resolved.text && { text: resolved.text }),
-    ...(resolved.replyTo && { replyTo: resolved.replyTo }),
-    ...(resolved.headers && { headers: resolved.headers }),
-  });
+  ).send(
+    {
+      to: resolved.to,
+      from: resolved.from ?? process.env['EMAIL_FROM'] ?? 'noreply@channelops.io',
+      ...(resolved.fromName && { fromName: resolved.fromName }),
+      subject: resolved.subject,
+      ...(resolved.html && { html: resolved.html }),
+      ...(resolved.text && { text: resolved.text }),
+      ...(resolved.replyTo && { replyTo: resolved.replyTo }),
+      ...(resolved.headers && { headers: resolved.headers }),
+    },
+    options.tenant ? { tenant: options.tenant } : undefined,
+  );
   return messageId;
 }

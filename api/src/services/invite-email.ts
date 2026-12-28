@@ -12,6 +12,8 @@ export async function sendInviteEmail(opts: {
   fromEmail?: string;
   fromName?: string;
   fromProvider?: string | undefined;
+  /** The organisation, named as the tenant when the invite goes out from its own sending domain. */
+  orgId?: string;
 }) {
   const inviteUrl = `${webAppUrl('http://localhost:3000')}/invite/${opts.token}`;
   const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
@@ -34,6 +36,6 @@ export async function sendInviteEmail(opts: {
       ...(opts.fromEmail && { from: opts.fromEmail }),
       ...(opts.fromName && { fromName: opts.fromName }),
     },
-    { provider: opts.fromProvider },
+    { provider: opts.fromProvider, ...(opts.fromProvider && opts.orgId && { tenant: opts.orgId }) },
   );
 }

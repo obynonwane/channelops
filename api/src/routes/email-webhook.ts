@@ -29,10 +29,10 @@ function providerFor(name: string): EmailProvider | null {
 }
 
 /** Checks the signature once for each kind of event the provider sends, so a body for one kind is not refused by the other. */
-function readDelivery(provider: EmailProvider, delivery: Delivery) {
+async function readDelivery(provider: EmailProvider, delivery: Delivery) {
   return {
-    events: provider.events?.parse(delivery) ?? [],
-    notices: provider.inbound?.parse(delivery) ?? [],
+    events: (await provider.events?.parse(delivery)) ?? [],
+    notices: (await provider.inbound?.parse(delivery)) ?? [],
   };
 }
 
@@ -41,9 +41,9 @@ export async function handleEmailWebhook(c: Context, providerName: string): Prom
   if (!provider) return c.json({ error: 'Unknown email provider' }, 404);
 
   const delivery = { rawBody: await c.req.text(), headers: Object.fromEntries(c.req.raw.headers) };
-  let read: ReturnType<typeof readDelivery>;
+  let read: Awaited<ReturnType<typeof readDelivery>>;
   try {
-    read = readDelivery(provider, delivery);
+    read = await readDelivery(provider, delivery);
   } catch (err) {
     if (err instanceof NotConfiguredError) return c.json({ error: err.message }, 503);
     if (err instanceof InvalidSignatureError) return c.json({ error: err.message }, 401);

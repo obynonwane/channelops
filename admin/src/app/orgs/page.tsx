@@ -5,6 +5,7 @@ import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { FLAG_LABELS } from '@/lib/constants';
 import { ShowMore } from '@/components/ShowMore';
 import { usePagedFetch } from '@/lib/use-paged-fetch';
+import { OrgEmailSending } from './email-sending';
 import { OrgMembersTab } from './members-tab';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -798,6 +799,8 @@ export default function OrgsPage() {
           {/* ── Tab: Overview ─────────────────────────────────────────────── */}
           {activeTab === 'overview' && (
             <>
+              <OrgEmailSending orgId={selected.id} />
+
               {/* Plan */}
               <div style={{ marginBottom: '0.75rem' }}>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 5 }}>

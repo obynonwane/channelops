@@ -78,9 +78,9 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
       expect(events).toEqual([expect.objectContaining({ type: 'complained', address: 'ada@example.com' })]);
     });
 
-    it('treats a soft bounce as not hard', () => {
+    it('treats a soft bounce as not hard', async () => {
       const { provider, signed } = make();
-      const events = provider.events!.parse(
+      const events = await provider.events!.parse(
         signed([{ type: 'bounced', eventId: 'e3', address: 'b@example.com', hard: false }]),
       );
       expect(events[0]).toMatchObject({ type: 'bounced', hard: false });
@@ -145,7 +145,7 @@ export function runEmailProviderContract(name: string, make: () => EmailProvider
         from: 'Ada Lovelace <Ada@Example.com>',
         to: ['Acme Replies <r+tok123@inbound.acme.example>'],
       };
-      const [notice] = provider.inbound.parse(receive(named));
+      const [notice] = await provider.inbound.parse(receive(named));
       expect(notice).toMatchObject({ from: 'ada@example.com', to: ['r+tok123@inbound.acme.example'] });
       const full = await provider.inbound.fetch('in-2');
       expect(full).toMatchObject({ from: 'ada@example.com', to: ['r+tok123@inbound.acme.example'] });

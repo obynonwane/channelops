@@ -84,7 +84,7 @@ emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async (c) => {
 
   let registered: Awaited<ReturnType<typeof registerDomain>>;
   try {
-    registered = await registerDomain(domain);
+    registered = await registerDomain(domain, undefined, { tenant: orgId });
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'Failed to register the domain' }, 502);
   }

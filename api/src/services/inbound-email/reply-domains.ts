@@ -74,7 +74,7 @@ export async function setUpReplyDomain(db: Db, orgId: string, domainId: string):
   if (!getEmailProvider(provider).inbound) return { ok: false, error: NO_OWN_DOMAIN_REPLIES, code: 409 };
   const name = `${REPLY_LABEL}.${row.domain}`;
   try {
-    const { held, domain } = await registerDomain(name, provider, { receiving: true });
+    const { held, domain } = await registerDomain(name, provider, { receiving: true, tenant: orgId });
     const mine = await claimReplyDomain(db, orgId, domainId, {
       replySubdomain: name,
       replyProviderDomainId: held.providerDomainId,

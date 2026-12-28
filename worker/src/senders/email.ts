@@ -157,7 +157,7 @@ export async function sendEmailMessage(
       },
       ...(attachments.length > 0 && { attachments }),
     },
-    { provider, apiKey: ownKey ?? undefined },
+    { provider, apiKey: ownKey ?? undefined, ...(provider && { tenant: orgId }) },
   );
 
   const note = attachmentNote(failed, payload.attachmentUrls?.length ?? 0);
