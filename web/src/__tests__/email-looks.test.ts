@@ -27,7 +27,7 @@ describe('the starting looks', () => {
     for (const l of EMAIL_LOOKS) {
       const { card, text, accent } = l.content.colors;
       expect(ratio(text, card), l.name).toBeGreaterThanOrEqual(7);
-      expect(ratio(accent, card), `${l.name} link on card`).toBeGreaterThanOrEqual(3);
+      expect(ratio(accent, card), `${l.name} link on card`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

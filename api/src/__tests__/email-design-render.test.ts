@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderEmail, renderShell, MAX_BYTES, WARN_BYTES, type RenderInput } from '../services/email-design/render.js';
 import { fillMarkers, MARKERS } from '../services/email-design/markers.js';
-import { contrastOn } from '../services/email-design/mjml.js';
+import { contrastOn, mix } from '../services/email-design/mjml.js';
 import {
   defaultDesign,
   designContentSchema,
@@ -182,5 +182,13 @@ describe('renderShell', () => {
     const filled = fillMarkers(shell.html, { subject: MARKERS.unsubscribe, unsubscribe: 'https://x.test/u' }, 'html');
     expect(filled).toContain(MARKERS.unsubscribe);
     expect(filled).toContain('https://x.test/u');
+  });
+});
+
+describe('mix', () => {
+  it('returns the ends and the middle as upper-case hex', () => {
+    expect(mix('#000000', '#FFFFFF', 0)).toBe('#000000');
+    expect(mix('#000000', '#FFFFFF', 1)).toBe('#FFFFFF');
+    expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
   });
 });

@@ -42,3 +42,19 @@
 | 6 | A half-typed colour code went to the preview and showed an error | Nit | Fixed: sent only when complete, the box is marked while it is not; test added |
 | 7 | The composer preview is built from the text as written, not the formatted text | Nit | Fixed in words: the preview says formatting such as bold is applied when the message is reviewed |
 | 8 | `DesignWorkbench` had no test | Nit | Fixed: `design-workbench.test.tsx` |
+
+## PR 754: elegant layout and looks gallery
+
+`/code-review high 754`, fixed in the second commit.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The gallery stayed open when a saved design was picked in the list or the Space changed | Important | Fixed: both close it |
+| 2 | Opening the gallery unmounted the workbench and lost unsaved edits | Important | Fixed: the workbench stays mounted and hidden |
+| 3 | Footer text on a light page was a mid-grey below 4.5:1 | Important | Fixed: the blend is 0.3, so it is darker |
+| 4 | No test for `mix` | Nit | Fixed |
+| 5 | The looks test allowed a link colour at 3:1 (Sunrise was 4.3:1) | Nit | Fixed: floor 4.5, Sunrise darkened |
+| 6 | The blank name was a literal in two files | Nit | Fixed: one exported constant |
+| 7 | Header and footer text forced to capitals | Nit | Fixed: removed, the customer's text is shown as written |
+| 8 | A comment narrated intent in `email-looks.ts` | Nit | Fixed: removed |
+

@@ -15,7 +15,6 @@ const look = (
   content: { version: 1, font, colors, logoUrl: null, header: emptyBand(), footer: emptyBand() },
 });
 
-/** Starting points: each is a finished palette with readable text, so a new design begins beautiful. */
 export const EMAIL_LOOKS: EmailLook[] = [
   look('editorial', 'Editorial', 'Warm paper, classic lettering', 'serif', {
     page: '#F1ECE3',
@@ -44,7 +43,7 @@ export const EMAIL_LOOKS: EmailLook[] = [
   look('sunrise', 'Sunrise', 'Warm and friendly', 'sans', {
     page: '#FBEEE4',
     card: '#FFFFFF',
-    accent: '#D9472B',
+    accent: '#C23A1F',
     text: '#2B1C16',
   }),
   look('mono', 'Monochrome', 'Black and white, sharp', 'sans', {

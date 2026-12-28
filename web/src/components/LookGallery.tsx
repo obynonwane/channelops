@@ -42,6 +42,8 @@ function Thumb({ content }: { content: DesignContent }) {
 }
 
 /** Pick a look to start from, or a blank design. */
+export const BLANK_NAME = 'New design';
+
 export default function LookGallery({
   onPick,
   onCancel,
@@ -79,7 +81,7 @@ export default function LookGallery({
         ))}
       </ul>
       <div className="flex gap-3">
-        <button type="button" className="btn btn-secondary" onClick={() => onPick('New design', newDesign())}>
+        <button type="button" className="btn btn-secondary" onClick={() => onPick(BLANK_NAME, newDesign())}>
           Start blank
         </button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>

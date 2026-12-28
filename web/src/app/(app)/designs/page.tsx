@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PageContainer } from '../../../components/PageContainer';
 import DesignWorkbench from '../../../components/DesignWorkbench';
-import LookGallery from '../../../components/LookGallery';
+import LookGallery, { BLANK_NAME } from '../../../components/LookGallery';
 import { emailDesigns, type DesignContent, type EmailDesign } from '../../../lib/email-designs-api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
 /** A look keeps its own name; a second one, or a blank design, takes the lowest number no design of the Space uses. */
 function freeName(items: EmailDesign[], base: string): string {
   const used = new Set(items.map((d) => d.name));
-  const numbered = base === 'New design';
+  const numbered = base === BLANK_NAME;
   if (!numbered && !used.has(base)) return base;
   let n = numbered ? 1 : 2;
   while (used.has(`${base} ${n}`)) n += 1;
@@ -81,6 +81,7 @@ export default function DesignsPage() {
   useEffect(() => {
     setItems([]);
     setOpenId(null);
+    setChoosing(false);
     if (!spacesLoaded) return;
     if (!spaceId) return setState('failed');
     setState('loading');
@@ -161,7 +162,10 @@ export default function DesignsPage() {
                   key={d.id}
                   design={d}
                   selected={d.id === openId}
-                  onOpen={() => setOpenId(d.id)}
+                  onOpen={() => {
+                    setChoosing(false);
+                    setOpenId(d.id);
+                  }}
                   onCopy={() => copy(d.id)}
                   onRemove={() => remove(d.id)}
                 />
@@ -170,12 +174,14 @@ export default function DesignsPage() {
           </aside>
           <main>
             {choosing && <LookGallery onPick={create} onCancel={() => setChoosing(false)} />}
-            {!choosing && open && (
-              <DesignWorkbench
-                key={open.id}
-                design={open}
-                onSaved={(next) => setItems((all) => all.map((d) => (d.id === next.id ? next : d)))}
-              />
+            {open && (
+              <div hidden={choosing}>
+                <DesignWorkbench
+                  key={open.id}
+                  design={open}
+                  onSaved={(next) => setItems((all) => all.map((d) => (d.id === next.id ? next : d)))}
+                />
+              </div>
             )}
           </main>
         </div>

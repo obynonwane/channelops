@@ -45,7 +45,7 @@ const logoTag = (logo: { url: string; name: string } | null) =>
 
 const bandText = (text: string, color: string) =>
   text.trim()
-    ? `<mj-text align="center" color="${color}" font-size="12px" font-weight="600" letter-spacing="0.16em" text-transform="uppercase" line-height="1.7" padding="0 0 4px">${lines(text)}</mj-text>`
+    ? `<mj-text align="center" color="${color}" font-size="12px" line-height="1.7" padding="0 0 4px">${lines(text)}</mj-text>`
     : '';
 
 const bandNote = (note: string, color: string) =>
@@ -54,7 +54,7 @@ const bandNote = (note: string, color: string) =>
     : '';
 
 const bandTextColor = (band: Band, background: string, page: string) =>
-  band.background || band.imageUrl ? contrastOn(background) : mix(contrastOn(page), page, 0.45);
+  band.background || band.imageUrl ? contrastOn(background) : mix(contrastOn(page), page, 0.3);
 
 /** The header or the footer: a colour or an image behind an optional logo and text, centred. */
 export function bandSection(band: Band, page: string, logo: { url: string; name: string } | null, note = ''): string {
