@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const list = vi.fn();
 const preview = vi.fn();
@@ -30,10 +30,16 @@ describe('choosing an email design', () => {
   it('offers the standard look and the Space’s designs, and shows no sign-off box until one is chosen', async () => {
     const onChange = vi.fn();
     render(<EmailDesignChoice {...base} onChange={onChange} />);
-    const select = (await screen.findByLabelText('Email design')) as HTMLSelectElement;
-    await waitFor(() => expect([...select.options].map((o) => o.text)).toEqual(['Standard look', 'Plain', 'Launch']));
+    const group = await screen.findByRole('radiogroup', { name: 'Email design' });
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole('radio')
+          .map((r) => r.getAttribute('aria-label')),
+      ).toEqual(['Standard look', 'Plain', 'Launch']),
+    );
     expect(screen.queryByLabelText(/Sign-off/)).toBeNull();
-    fireEvent.change(select, { target: { value: 'd2' } });
+    fireEvent.click(within(group).getByRole('radio', { name: /Launch/ }));
     expect(onChange).toHaveBeenCalledWith({ designId: 'd2', signature: '' });
   });
 

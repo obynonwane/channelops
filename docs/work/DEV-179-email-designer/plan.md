@@ -98,3 +98,5 @@ Each PR goes through `/code-review`, with its section in `review.md`. A release 
 - PR 5, columns editor: the owner could not follow the nested columns, so the editor draws them as boxes side by side with one line of explanation, hides the background, spacing and alignment fields inside a box, and keeps only remove on an item in a box. What is stored and rendered is unchanged.
 
 - PR 5, room for the editor: the list of designs can be hidden (a narrow button stays to bring it back) and the editor column is 540 px instead of 460 px.
+
+- PR 5, choosing a design: the drop-down in the composer is a row of small pictures of each design (colours, top and bottom bands) with its name; the list toggle is its own component to stay under the lint ceiling.

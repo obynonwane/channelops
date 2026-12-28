@@ -6,11 +6,27 @@ import { newDesign, type DesignContent } from '../lib/email-designs-api';
 const muted = { color: 'var(--color-text-secondary)' } as const;
 
 /** A small drawing of an email in the look: the page, the message card, a heading, a few lines and a button. */
-function Thumb({ content }: { content: DesignContent }) {
+export function DesignThumb({ content, small = false }: { content: DesignContent; small?: boolean }) {
   const { page, card, accent, text } = content.colors;
   const line = (w: string) => ({ height: 5, width: w, borderRadius: 3, background: text, opacity: 0.22 });
   return (
-    <div style={{ background: page, padding: 14, borderRadius: 10 }} aria-hidden="true">
+    <div style={{ background: page, padding: small ? 8 : 14, borderRadius: 10, overflow: 'hidden' }} aria-hidden="true">
+      {content.header.background && (
+        <div
+          style={{
+            background: content.header.background,
+            color: content.header.textColor ?? '#fff',
+            fontSize: 7,
+            textAlign: 'center',
+            padding: '4px 0',
+            marginBottom: 4,
+            borderRadius: 4,
+            minHeight: 8,
+          }}
+        >
+          {content.header.text}
+        </div>
+      )}
       <div
         style={{
           background: card,
@@ -37,6 +53,22 @@ function Thumb({ content }: { content: DesignContent }) {
         <div style={line('78%')} />
         <div style={{ height: 14, width: 54, background: accent, borderRadius: 5, marginTop: 4 }} />
       </div>
+      {content.footer.background && (
+        <div
+          style={{
+            background: content.footer.background,
+            color: content.footer.textColor ?? '#fff',
+            fontSize: 6,
+            textAlign: 'center',
+            padding: '4px 0',
+            marginTop: 4,
+            borderRadius: 4,
+            minHeight: 8,
+          }}
+        >
+          {content.footer.text}
+        </div>
+      )}
     </div>
   );
 }
@@ -69,7 +101,7 @@ export default function LookGallery({
               className="w-full text-left rounded-xl border p-2 transition-shadow hover:shadow-md"
               style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
             >
-              <Thumb content={l.content} />
+              <DesignThumb content={l.content} />
               <div className="px-1 pt-2 pb-1">
                 <div className="text-sm font-semibold">{l.name}</div>
                 <div className="text-xs" style={muted}>
