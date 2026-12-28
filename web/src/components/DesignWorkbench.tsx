@@ -153,7 +153,7 @@ export default function DesignWorkbench({
           </p>
         )}
       </div>
-      <div className="lg:sticky lg:top-4 self-start">
+      <div className="lg:sticky lg:top-4 self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
         <PreviewSide preview={preview} withButton={withButton} onWithButton={setWithButton} />
       </div>
     </div>

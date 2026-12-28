@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderEmail, renderShell, MAX_BYTES, WARN_BYTES, type RenderInput } from '../services/email-design/render.js';
 import { fillMarkers, MARKERS } from '../services/email-design/markers.js';
-import { contrastOn, mix } from '../services/email-design/mjml.js';
+import { bandSection, contrastOn, mix } from '../services/email-design/mjml.js';
 import {
   defaultDesign,
   designContentSchema,
@@ -33,6 +33,13 @@ describe('renderEmail', () => {
     design.header = { text: '', background: '#0F3D6B', imageUrl: null, textColor: null };
     const { html } = await renderEmail(base({ design }));
     expect(html.toLowerCase()).toContain('#0f3d6b');
+  });
+
+  it('shows a coloured bottom band with no text, and nothing when a band is empty', async () => {
+    const design = defaultDesign();
+    design.footer = { text: '', background: '#0A5C36', imageUrl: null, textColor: null };
+    expect((await renderEmail(base({ design }))).html.toLowerCase()).toContain('#0a5c36');
+    expect(bandSection(defaultDesign().header, '#FFFFFF', null)).toBe('');
   });
 
   it('shows the logo, the header and footer texts and a header image', async () => {

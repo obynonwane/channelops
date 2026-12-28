@@ -52,4 +52,36 @@ describe('the design editor', () => {
     fireEvent.change(box, { target: { value: '#1f2e3d' } });
     expect(onChange.mock.calls[0]![0].colors.accent).toBe('#1F2E3D');
   });
+
+  it('keeps the picture box after the picture is removed and when the tab changes', () => {
+    const content = newDesign();
+    content.header = { text: '', background: null, imageUrl: 'https://files.test/bg.png', textColor: null };
+    const { rerender } = render(<DesignEditor content={content} onChange={vi.fn()} upload={vi.fn()} />);
+    tab('Top');
+    expect(screen.getAllByLabelText('Choose a picture').length).toBeGreaterThan(1);
+    rerender(
+      <DesignEditor
+        content={{ ...content, header: { ...content.header, imageUrl: null } }}
+        onChange={vi.fn()}
+        upload={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByLabelText('Choose a picture').length).toBeGreaterThan(1);
+    tab('Bottom');
+    tab('Top');
+    expect(screen.getAllByLabelText('Choose a picture').length).toBeGreaterThan(1);
+  });
+
+  it('None clears the background, the picture and the text colour; Picture clears the colour', () => {
+    const content = newDesign();
+    content.footer = { text: 'x', background: '#112233', imageUrl: null, textColor: '#FFFFFF' };
+    const onChange = vi.fn();
+    render(<DesignEditor content={content} onChange={onChange} upload={vi.fn()} />);
+    tab('Bottom');
+    const group = within(screen.getByRole('group', { name: 'Background of the bottom' }));
+    fireEvent.click(group.getByText('Picture'));
+    expect(onChange.mock.calls[0]![0].footer.background).toBeNull();
+    fireEvent.click(group.getByText('None'));
+    expect(onChange.mock.calls[1]![0].footer).toMatchObject({ background: null, imageUrl: null, textColor: null });
+  });
 });

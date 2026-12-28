@@ -58,3 +58,17 @@
 | 7 | Header and footer text forced to capitals | Nit | Fixed: removed, the customer's text is shown as written |
 | 8 | A comment narrated intent in `email-looks.ts` | Nit | Fixed: removed |
 
+## PR 755: tidier design editor with tabs
+
+`/code-review high 755`, fixed in the second commit.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The Picture choice vanished when the picture was removed or the tab changed | Important | Fixed: the choice is kept in the editor, not in the tab |
+| 2 | Picture kept a hidden colour the screen did not show | Nit | Fixed: Picture clears the colour |
+| 3 | The sticky preview could hide the lower part of a tall email | Nit | Fixed: it scrolls inside the window height |
+| 4 | Tabs lacked a panel link and roving focus | Nit | Fixed: panel role and link, one tab stop |
+| 5 | No tests for None, Picture, picture removal | Nit | Fixed |
+| 6 | No test for a coloured footer or an empty band | Nit | Fixed |
+| 7 | Top and Bottom tabs not checked in a browser | Nit | Fixed: both opened in the app before review (None; Colour was checked on the earlier layout) |
+
