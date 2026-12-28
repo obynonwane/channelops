@@ -85,3 +85,4 @@ where the original did not name one.
 - [0036. Email goes through a provider interface, and a domain records which provider holds it](0036-email-goes-through-a-provider-interface.md): Accepted
 - [0037. Email receiving is an optional provider part, and a reply address names its conversation](0037-email-receiving-is-a-provider-part-and-replies-name-their-conversation.md): Accepted
 - [0038. An email design is stored as data and rendered once by us, with MJML](0038-an-email-design-is-data-rendered-once-by-us.md): Accepted
+- [0039. Amazon SES adapter: one tenant per organisation, and received mail lands in S3 before the api reads it](0039-amazon-ses-adapter-tenant-per-organisation-and-s3-landing.md): Accepted

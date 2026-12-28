@@ -1,6 +1,6 @@
 # 0039. Amazon SES adapter: one tenant per organisation, and received mail lands in S3 before the api reads it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-28
 - Issue: #761
 
