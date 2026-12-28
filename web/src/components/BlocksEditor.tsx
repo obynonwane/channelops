@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ADDABLE,
   BLOCK_NAMES,
@@ -25,9 +25,11 @@ const small = 'text-xs underline underline-offset-2 disabled:opacity-40 disabled
 function Controls({
   index,
   count,
+  title,
   onMove,
   onRemove,
 }: {
+  title: string;
   index: number;
   count: number;
   onMove: (to: number) => void;
@@ -35,7 +37,14 @@ function Controls({
 }) {
   return (
     <div className="flex gap-3">
-      <button type="button" className={small} style={muted} disabled={index === 0} onClick={() => onMove(index - 1)}>
+      <button
+        type="button"
+        className={small}
+        style={muted}
+        aria-label={`Move ${title} up`}
+        disabled={index === 0}
+        onClick={() => onMove(index - 1)}
+      >
         Move up
       </button>
       <button
@@ -47,7 +56,13 @@ function Controls({
       >
         Move down
       </button>
-      <button type="button" className={small} style={{ color: 'var(--color-error)' }} onClick={onRemove}>
+      <button
+        type="button"
+        className={small}
+        style={{ color: 'var(--color-error)' }}
+        aria-label={`Remove ${title}`}
+        onClick={onRemove}
+      >
         Remove
       </button>
     </div>
@@ -105,9 +120,11 @@ function Columns({
   const setColumn = (c: number, list: LeafBlock[]) =>
     onChange({ ...block, columns: replaceAt(block.columns, c, list) });
   const count = block.columns.length;
+  const [kept, setKept] = useState<LeafBlock[][]>([]);
   const resize = (n: string) => {
     const want = Number(n);
-    const columns = Array.from({ length: want }, (_, c) => block.columns[c] ?? [newLeaf('text')]);
+    if (want < count) setKept([...block.columns.slice(want), ...kept]);
+    const columns = Array.from({ length: want }, (_, c) => block.columns[c] ?? kept[c - count] ?? [newLeaf('text')]);
     onChange({ ...block, columns });
   };
   return (
@@ -134,10 +151,11 @@ function Columns({
             </h5>
             {list.map((leaf, i) => (
               <Card
-                key={i}
+                key={`${i}-${leaf.type}`}
                 title={BLOCK_NAMES[leaf.type]}
                 controls={
                   <Controls
+                    title={`${BLOCK_NAMES[leaf.type]} ${i + 1}`}
                     index={i}
                     count={list.length}
                     onMove={(to) => setColumn(c, move(list, i, to))}
@@ -187,10 +205,11 @@ export default function BlocksEditor({
       )}
       {blocks.map((block, i) => (
         <Card
-          key={i}
+          key={`${i}-${block.type}`}
           title={BLOCK_NAMES[block.type]}
           controls={
             <Controls
+              title={`${BLOCK_NAMES[block.type]} ${i + 1}`}
               index={i}
               count={blocks.length}
               onMove={(to) => onChange(move(blocks, i, to))}

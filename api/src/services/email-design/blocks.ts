@@ -107,49 +107,12 @@ export function blockImageAddresses(blocks: Block[]): string[] {
   return urls;
 }
 
-type Reader = { rows: string[][]; cell: string; quoted: boolean };
-
-function endCell(r: Reader) {
-  r.rows[r.rows.length - 1]!.push(r.cell.trim());
-  r.cell = '';
-}
-
-function readChar(r: Reader, ch: string, next: string | undefined, separator: string): number {
-  if (r.quoted) {
-    if (ch !== '"') r.cell += ch;
-    else if (next === '"') {
-      r.cell += '"';
-      return 2;
-    } else r.quoted = false;
-    return 1;
-  }
-  if (ch === '"' && r.cell.trim() === '') r.quoted = true;
-  else if (ch === separator) endCell(r);
-  else if (ch === '\n') {
-    endCell(r);
-    r.rows.push([]);
-  } else r.cell += ch;
-  return 1;
-}
-
-/** Splits text pasted from a spreadsheet (tabs) or read from a CSV file (commas, quotes) into rows of cells. */
-export function parseTable(input: string): string[][] {
-  const text = input.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-  if (!text.trim()) return [];
-  const reader: Reader = { rows: [[]], cell: '', quoted: false };
-  const separator = text.split('\n', 1)[0]!.includes('\t') ? '\t' : ',';
-  for (let i = 0; i < text.length;) i += readChar(reader, text[i]!, text[i + 1], separator);
-  endCell(reader);
-  const width = reader.rows.reduce((most, r) => Math.max(most, r.length), 0);
-  return reader.rows.map((r) => [...r, ...Array<string>(width - r.length).fill('')]);
-}
-
 /** A table as lines of text with the columns lined up, for every platform that cannot show a table. */
 export function tableAsText(table: Pick<TableBlock, 'rows' | 'aligns' | 'header'>): string {
-  const widths = table.aligns.map((_, c) => Math.max(...table.rows.map((r) => (r[c] ?? '').length)));
+  const widths = table.aligns.map((_, c) => Math.max(...table.rows.map((r) => Array.from(r[c] ?? '').length)));
   const pad = (value: string, c: number) => {
     const align = table.aligns[c];
-    const room = widths[c]! - value.length;
+    const room = widths[c]! - Array.from(value).length;
     if (align === 'right') return ' '.repeat(room) + value;
     if (align === 'center') return ' '.repeat(Math.floor(room / 2)) + value + ' '.repeat(Math.ceil(room / 2));
     return value + ' '.repeat(room);
@@ -159,30 +122,43 @@ export function tableAsText(table: Pick<TableBlock, 'rows' | 'aligns' | 'header'
   return lines.join('\n');
 }
 
-/** The plain-text copy and the text for platforms that show no layout. */
+const leafText = (b: LeafBlock): string => {
+  if (b.type === 'text') return b.text.trim();
+  if (b.type === 'button') return `${b.label}: ${b.url}`;
+  return b.decorative ? '' : [b.alt, b.url, b.link ? `(${b.link})` : ''].filter(Boolean).join(' ');
+};
+
+/** What one block says in plain words; the message block says nothing of its own. */
+function blockText(block: Block): string {
+  if (block.type === 'table') return tableAsText(block);
+  if (block.type === 'columns') return block.columns.flat().map(leafText).filter(Boolean).join('\n\n');
+  if (block.type === 'text' || block.type === 'button' || block.type === 'image') return leafText(block);
+  return '';
+}
+
+/** The plain-text copy of the email: the blocks in order, with the message where its block sits (first when none does). */
 export function blocksAsText(blocks: Block[], messageText: string): string {
-  const parts: string[] = [];
-  const hasMessage = blocks.some((b) => b.type === 'message');
-  if (!hasMessage) parts.push(messageText.trim());
-  const leaf = (b: LeafBlock): string => {
-    if (b.type === 'text') return b.text.trim();
-    if (b.type === 'button') return `${b.label}: ${b.url}`;
-    return b.decorative ? '' : [b.alt, b.url, b.link ? `(${b.link})` : ''].filter(Boolean).join(' ');
-  };
-  for (const block of blocks) {
-    if (block.type === 'message') parts.push(messageText.trim());
-    else if (block.type === 'table') parts.push(tableAsText(block));
-    else if (block.type === 'columns') parts.push(...block.columns.flat().map(leaf));
-    else if (block.type === 'text' || block.type === 'button' || block.type === 'image') parts.push(leaf(block));
-  }
+  const placed = blocks.some((b) => b.type === 'message') ? blocks : [{ type: 'message' as const } as Block, ...blocks];
+  const parts = placed.map((b) => (b.type === 'message' ? messageText.trim() : blockText(b)));
   return parts.filter(Boolean).join('\n\n');
 }
 
-/** What the blocks add for platforms that show no layout: the message is theirs already, and a table keeps its columns in a code block. */
-export function blocksForOtherPlatforms(blocks: Block[]): string {
-  const withoutMessage = blocks.filter((b) => b.type !== 'message');
-  const parts = withoutMessage.map((b) =>
-    b.type === 'table' ? `\`\`\`\n${tableAsText(b)}\n\`\`\`` : blocksAsText([b], ''),
-  );
-  return parts.filter(Boolean).join('\n\n');
+const fenced = (text: string) => {
+  const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}\n${text}\n${fence}`;
+};
+
+/**
+ * The message for platforms that show no layout: the blocks in their order with the message where its block sits (first
+ * when none does). A table keeps its columns in a code block.
+ */
+export function messageWithBlocksAsText(blocks: Block[], message: string): string {
+  if (blocks.length === 0) return message;
+  const part = (b: Block) => {
+    if (b.type === 'message') return message;
+    return b.type === 'table' ? fenced(tableAsText(b)) : blockText(b);
+  };
+  const placed = blocks.some((b) => b.type === 'message') ? blocks : [{ type: 'message' as const } as Block, ...blocks];
+  return placed.map(part).filter(Boolean).join('\n\n');
 }

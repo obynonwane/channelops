@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../database.js';
 import { announcements, emailDesigns, variants } from '../db/index.js';
@@ -123,7 +123,7 @@ describe('choosing a design for an announcement', () => {
     expect(removed.text).toBe('Hello team');
   });
 
-  it('adds a table to the other platforms’ messages as aligned text in a code block, and leaves the email text alone', async () => {
+  it('gives the other platforms a table as text, and takes it away again, while the email text stays as written', async () => {
     const res = await org.call('POST', '/api/email-designs', {
       spaceId: org.spaceId,
       name: `Table look ${Date.now()}-${n++}`,
@@ -142,14 +142,24 @@ describe('choosing a design for an announcement', () => {
       },
     });
     const withTable = ((await res.json()) as { design: { id: string } }).design.id;
-    const made = (await draft({ emailDesignId: withTable })).body.announcement!;
-    const { formatFixed } = await import('../services/format-fixed.js');
-    const { blocksForOtherPlatforms } = await import('../services/email-design/blocks.js');
-    const extra = blocksForOtherPlatforms((made.emailDesign!.design as { blocks: never[] }).blocks);
-    expect(extra).toBe('```\nName  Score\n----  -----\nAda       9\n```');
-    expect(formatFixed(`Hello team\n\n${extra}`, 'slack', 'T').payload).toMatchObject({
-      text: expect.stringContaining('Ada       9'),
-    });
+    const made = (await draft()).body.announcement!;
+    await giveEmailPreview(made.id);
+    await db
+      .insert(variants)
+      .values({ announcementId: made.id, platform: 'slack', payload: { title: 'T', text: 'Hello team' } });
+    const slackText = async () =>
+      (
+        (await db.query.variants.findFirst({
+          where: and(eq(variants.announcementId, made.id), eq(variants.platform, 'slack')),
+        }))!.payload as { text: string }
+      ).text;
+
+    await org.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: withTable });
+    expect(await slackText()).toContain('Ada       9');
+    expect((await emailPayload(made.id)).text).toBe('Hello team');
+
+    await org.call('PATCH', `/api/announcements/${made.id}`, { emailDesignId: null });
+    expect(await slackText()).not.toContain('Ada');
   });
 
   it('does not send the stored layout to the screens', async () => {

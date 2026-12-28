@@ -50,6 +50,24 @@ describe('the blocks editor', () => {
     ).toBe(true);
   });
 
+  it('names each block’s buttons so they can be told apart', () => {
+    render(<Harness start={[newBlock('text'), newBlock('text')]} />);
+    expect(screen.getByRole('button', { name: 'Move Text 2 up' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove Text 1' })).toBeTruthy();
+  });
+
+  it('brings back a column that was dropped by switching to two columns and back', () => {
+    const seen = vi.fn();
+    render(<Harness start={[newBlock('columns')]} onChange={seen} />);
+    const group = () => within(screen.getByRole('group', { name: 'How many columns' }));
+    fireEvent.click(group().getByText('Three'));
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Text' })[2]!, { target: { value: 'Third' } });
+    fireEvent.click(group().getByText('Two'));
+    fireEvent.click(group().getByText('Three'));
+    const cols = (seen.mock.calls.at(-1)![0] as Extract<Block, { type: 'columns' }>[])[0]!.columns;
+    expect(cols[2]![0]).toMatchObject({ text: 'Third' });
+  });
+
   it('lets the message be placed once only', () => {
     render(<Harness />);
     add('Your message');

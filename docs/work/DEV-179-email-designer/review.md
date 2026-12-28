@@ -87,3 +87,19 @@
 | 7 | No test on the stored layout path | Nit | Fixed: a shells test and a PATCH case with a picture in columns |
 | 8 | Comments that restate the code | Nit | Fixed |
 
+## PR 757: block editor
+
+`/code-review high 757`, fixed in the second commit.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Other platforms' Previews kept an old table when the design changed | Important | Fixed: a design change rebuilds them when the blocks as text changed; test through the PATCH route |
+| 2 | The test for other platforms did not call the real code | Important | Fixed: it goes through the route with a Slack Preview and checks the email text is unchanged |
+| 3 | A table cell with backticks ended the code block early | Nit | Fixed: the fence is longer than any run in the cell |
+| 4 | Other platforms ignored block order | Nit | Fixed: the message sits where its block sits |
+| 5 | Blocks keyed by position kept paste text and the fold open on the wrong block after a move | Nit | Accepted: the state is only an unsent paste box and an open fold; keys now include the type |
+| 6 | Three to two columns lost the third column | Nit | Fixed: the dropped column comes back |
+| 7 | Table columns lined up by code units | Nit | Fixed: by letters (wide East Asian characters can still drift in a code block) |
+| 8 | A second CSV parser in the api | Nit | Fixed: the api copy and its tests were removed |
+| 9 | Move and Remove buttons had no per-block names | Nit | Fixed: each says which block it is for |
+
