@@ -4,7 +4,7 @@ Sets up Amazon SES for sending, bounces and complaints, and received replies. Ev
 account, by the owner. Nothing in this folder is applied by the pipeline. The commands use the AWS CLI; every step has an
 equivalent in the AWS console.
 
-Region: **us-east-1**. The api and worker read it from `SES_REGION`.
+Region: **us-east-1** is what the commands assume; they use the `AWS_REGION` variable below, and the api and worker read the region from `SES_REGION`. Receiving mail works only in some regions, so check the SES documentation before using another.
 
 **Resend stays the active email provider until the last section says to switch.** Setting this up changes nothing for
 customers.
@@ -19,7 +19,8 @@ customers.
 
 ## 1. What you need
 
-- The SES account page in us-east-1 shows the **À la carte** pricing plan (tenant management needs it) and tenant management is on.
+- Tenant management is on for the SES account in your region (SES console, Tenant management). It was enabled together with
+  the **À la carte** pricing plan; if the console words this differently, what matters is that tenants can be created.
 - The api reachable over HTTPS at `https://api.<your domain>` (SNS only delivers to HTTPS addresses with a valid certificate).
 - The AWS CLI, signed in as someone who can manage SES, SNS and S3 in the account.
 
@@ -30,7 +31,7 @@ export AWS_REGION=us-east-1
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 BUCKET=channelops-ses-inbound-$ACCOUNT_ID
 cd deploy/ses
-fill() { sed "s/ACCOUNT_ID/$ACCOUNT_ID/g; s/BUCKET_NAME/$BUCKET/g; s#THIS_TOPIC_ARN#${TOPIC_ARN:-}#g; s#INBOUND_TOPIC_ARN#${INBOUND_ARN:-}#g" "$1"; }
+fill() { sed "s/ACCOUNT_ID/$ACCOUNT_ID/g; s/BUCKET_NAME/$BUCKET/g; s/REGION/$AWS_REGION/g; s#THIS_TOPIC_ARN#${TOPIC_ARN:-}#g; s#INBOUND_TOPIC_ARN#${INBOUND_ARN:-}#g" "$1"; }
 ```
 
 ## 2. Credentials for the containers
@@ -42,10 +43,11 @@ server's credentials. Choose one:
 - **Recommended: an access key for a dedicated IAM user.** No change to the server's protection. Create a user
   `channelops-ses`, attach the policy below, create one access key, and put it in the Ansible vault (section 6).
   Rotate it when someone with access leaves.
-- **Instance role.** Attach the same policy to the server's role and set `http_put_response_hop_limit = 2` in
-  `deploy/terraform/main.tf`. That lets every container on the server read the server's credentials, so it is a
-  decision to make deliberately. Do not attach a role by hand and run `terraform apply` afterwards without adding the role
-  to the Terraform files first: Terraform would take it off again.
+- **Instance role.** The server has no role today. This route needs an IAM role, an instance profile and an
+  `iam_instance_profile` on the instance added to `deploy/terraform`, the same policy attached to the role, and
+  `http_put_response_hop_limit = 2` in `deploy/terraform/main.tf`. That last change lets every container on the server read
+  the server's credentials, so it is a decision to make deliberately. That work is not done here. Do not attach a role by hand and
+  run `terraform apply` afterwards: Terraform would take it off again.
 
 ```bash
 fill iam-policy.json > /tmp/channelops-ses-policy.json
@@ -144,6 +146,19 @@ aws sns list-subscriptions-by-topic --topic-arn $EVENTS_ARN
 The api confirms each subscription itself. The list must show a subscription ARN, not `PendingConfirmation`. If it stays
 pending, check the api log for `email-webhook` lines, and that the topic is in `ses_sns_topic_arns`.
 
+SNS gives up on a delivery after about three tries a minute apart. Give both subscriptions a longer retry, so a redeploy or an
+outage of the api does not lose a reply (the stored copy expires after two days and nothing takes it in again by itself):
+
+```bash
+for ARN in $EVENTS_ARN $INBOUND_ARN; do
+  SUB=$(aws sns list-subscriptions-by-topic --topic-arn $ARN --query 'Subscriptions[0].SubscriptionArn' --output text)
+  aws sns set-subscription-attributes --subscription-arn $SUB --attribute-name DeliveryPolicy --attribute-value file://delivery-policy.json
+done
+```
+
+There is no tool yet to take in a reply SNS gave up on; one that was never delivered stays in the bucket for two days and is
+then gone.
+
 ## 8. Ask for production access
 
 A new SES account is in the **sandbox**: 200 messages a day, one a second, and only to addresses you verified. Ask for
@@ -175,7 +190,7 @@ through SES after you switch back.
 
 Do these in order. Stop at the first one that fails.
 
-1. Production access is granted (section 8) and the SES account page still shows **À la carte**.
+1. Production access is granted (section 8) and tenant management is still on for the account.
 2. Sections 3 to 7 are done and the subscriptions are confirmed.
 3. The mailbox-simulator test in section 9 passed, including the bounce blocking an address.
 4. With SES active, a test sign-up (an invitation or confirmation email to your verified address, or to anyone once production access is granted) arrived.

@@ -21,7 +21,7 @@
         "ses:ListResourceTenants"
       ],
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-1" } }
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "REGION" } }
     },
     {
       "Sid": "ReadReceivedMail",

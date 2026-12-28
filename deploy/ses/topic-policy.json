@@ -9,7 +9,7 @@
       "Resource": "THIS_TOPIC_ARN",
       "Condition": {
         "StringEquals": { "AWS:SourceAccount": "ACCOUNT_ID" },
-        "StringLike": { "AWS:SourceArn": "arn:aws:ses:us-east-1:ACCOUNT_ID:*" }
+        "StringLike": { "AWS:SourceArn": "arn:aws:ses:REGION:ACCOUNT_ID:*" }
       }
     }
   ]

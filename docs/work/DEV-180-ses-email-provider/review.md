@@ -53,3 +53,16 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 | 5 | `ses-inbound.ts` | One cached message pinned memory and was shared by concurrent requests | Nit | **fix**: up to three messages for 60 seconds; a test with two interleaved messages |
 | 6 | `resend.ts` | Any Resend 404 became a permanent rejection | Nit | **fix**: the Resend change is removed; it was outside the plan and #743 stays open for Resend |
 | 7 | `ses-inbound.ts` | A notice with no S3 action was dropped quietly; the prefix comment named a path not yet in the repo | Nit | **fix**: refused loudly with the message id; comment reworded |
+
+## PR #768: setup files and documents (2026-12-28)
+
+`/code-review high 768`
+
+| # | Where | Finding | Severity | Disposition |
+|---|-------|---------|----------|-------------|
+| 1 | ADR 0039 | A "Later changes" note changed an accepted decision (instance role to an access key) | Important | **fix**: new ADR 0040 (Proposed, owner to accept) records it; 0039 only points to it; both are in the index |
+| 2 | `.env.example` files, `ses-client.ts` | Still said credentials come from the instance's role | Nit | **fix**: reworded in the api, worker and deploy example files and in both `ses-client.ts` comments |
+| 3 | `deploy/ses/README.md` | SNS gives up after about a minute, so an api outage could lose a reply | Nit | **fix**: a longer retry policy (`delivery-policy.json`) applied to both subscriptions; the guide says there is no tool yet to take in a reply SNS gave up on |
+| 4 | `deploy/ses/*.json` | `us-east-1` was written into the policies | Nit | **fix**: a `REGION` placeholder filled from `AWS_REGION` |
+| 5 | `deploy/ses/README.md` | The instance-role option said "attach the policy to the server's role" though Terraform has none | Nit | **fix**: says what Terraform needs first and that it is not done here |
+| 6 | `deploy/ses/README.md` | "À la carte" stated as a hard prerequisite | Nit | **fix**: reworded to "tenant management is on"; the plan name is mentioned only as how it was enabled |

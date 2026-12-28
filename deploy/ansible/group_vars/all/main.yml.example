@@ -40,7 +40,7 @@ channelops_api_env:
 channelops_worker_env:
   EMAIL_FROM: "ChannelOps <noreply@example.com>"
 # Amazon SES (optional; set up first with deploy/ses/README.md). Leave empty to keep SES off.
-# ses_region: us-east-1
+# ses_region: us-east-1       # the commands in deploy/ses/README.md assume this region
 # ses_sns_topic_arns: "arn:aws:sns:us-east-1:<account>:channelops-ses-events,arn:aws:sns:us-east-1:<account>:channelops-ses-inbound"
 # ses_events_topic_arn: "arn:aws:sns:us-east-1:<account>:channelops-ses-events"
 # ses_inbound_bucket: "channelops-ses-inbound-<account>"

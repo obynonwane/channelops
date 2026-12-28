@@ -41,7 +41,4 @@ SNS message whose signature is checked with a certificate fetched from AWS, so t
 - **Mail Manager relay to our own mail server:** rejected: it would make us run an email server.
 
 ## Later changes
-- 2026-12-28: the decision says the api and worker use the server's own AWS role. The server sets the metadata hop limit to 1
-  (`deploy/terraform/main.tf`), so a container cannot read that role. The deploy guide (`deploy/ses/README.md`) therefore uses an
-  access key for a dedicated, narrowly scoped IAM user, kept in the Ansible vault, and names the instance role as the option that
-  needs the hop limit raised to 2. The adapter is the same either way: it uses the AWS SDK's default credentials.
+- 2026-12-28: the credentials sentence in the Decision (the instance's own role) cannot work for the containers as deployed; ADR 0040 proposes what to use instead.
