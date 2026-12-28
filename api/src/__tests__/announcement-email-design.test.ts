@@ -226,4 +226,19 @@ describe('an email too large to arrive whole', () => {
       assertDesignedEmailFits(db, { ...announcement(''), id: made.id, emailDesign: made.emailDesign }),
     ).rejects.toThrow(TOO_LARGE_MESSAGE);
   });
+
+  it('refuses to save a language version that is too large for a designed email', async () => {
+    const made = (await draft({ emailDesignId: designId })).body.announcement!;
+    const big = await org.call('POST', `/api/announcements/${made.id}/lang-variants`, {
+      language: 'de',
+      source: 'Wort '.repeat(30_000),
+    });
+    expect(big.status).toBe(400);
+    expect(((await big.json()) as { error: string }).error).toBe(TOO_LARGE_MESSAGE);
+    const small = await org.call('POST', `/api/announcements/${made.id}/lang-variants`, {
+      language: 'de',
+      source: 'Hallo',
+    });
+    expect(small.status).toBe(200);
+  });
 });
