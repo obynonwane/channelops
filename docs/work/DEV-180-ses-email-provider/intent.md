@@ -23,10 +23,12 @@ domain cannot be set up on it, and nothing reads its bounce and complaint report
 - A customer who adds a sending domain while SES is active gets the DNS records to add, sees the domain become verified in plain
   language, and can then send announcement and platform email from it through SES, with attachments and the designed emails from
   DEV-179 arriving intact.
+- A partner's email reply to a customer's domain arrives through SES and becomes a conversation, as it does with Resend today
+  (DEV-178, ADR 0037): the same attribution, scanning and limits, whichever company delivered it.
 - A bounce or complaint reported by SES blocks the address in the same way as one from Resend, and the same delivery screens show it.
 - A customer cannot tell which company sends. A message from a domain uses the company that holds that domain; other mail uses
   the active provider.
-- Setup of the SES account (production access, region, credentials) is written down in `deploy/` so it can be done without help,
+- Setup of the SES account (production access, region, permissions, receiving) is written down in `deploy/` so it can be done without help,
   and a wrong or missing setting shows a plain message rather than failing silently.
 - One shared contract test suite passes for the SES adapter, as it does for the others, with no live AWS call in any test.
 
@@ -35,21 +37,23 @@ domain cannot be set up on it, and nothing reads its bounce and complaint report
   see bounces), partners (receive mail from the customer's domain).
 - Systems:
   - api: a new SES adapter in `services/email-providers/` (send, domain register/read/verify/remove, bounce and complaint
-    parsing), the registry, the webhook route for events, the domain routes and services (provider-neutral already, to be checked).
+    parsing, and the receiving part: a notice that mail arrived, fetch of the stored message, its attachments), the registry, the webhook route for events, the domain routes and services (provider-neutral already, to be checked).
   - worker: its own copy of the adapter and registry (the two are kept in step by shared test cases) so scheduled sends can use SES.
   - admin: the Email providers setting lists SES as a choice.
   - web: probably nothing; the domain screens already speak plain language and take records from the provider.
   - database: probably nothing (a domain already records its provider and the provider's id); to be confirmed in the spec.
-  - env and AWS: new variables in each app's `.env.example` (credentials, region, and the secret or address for AWS's event
-    notices); the AWS side (verified sending, production access, an event destination for bounces and complaints) is described
-    in `deploy/`.
+  - env and AWS: new variables in each app's `.env.example` (region, the names of the AWS pieces, and an access key only as a
+    fallback); the AWS side (verified sending, production access, an event destination for bounces and complaints, receiving
+    rules that store mail in S3 and announce it) is described in `deploy/`. The apps run as Docker images on an AWS instance, so
+    they use the instance's own AWS role.
   - docs: `CLAUDE.md` email row, `SAAS_PRD.md` email sections, the `deploy/` notes.
 - Governing ADRs: 0036 (provider interface; this unit carries it out and needs no change to it), 0017 (layers), 0037 (receiving
-  is a provider part; whether SES receives is an open question below).
+  is a provider part; this unit adds SES's). Deploy docs and `CLAUDE.md` still say Railway; the deployment is Docker images on an
+  AWS instance, so those lines are corrected here.
 
 ## Constraints
 - Nothing outside the adapter folders imports the AWS library, calls an AWS address or names SES; the existing test enforces it.
-- Secrets only from environment variables; tests never call AWS; every new variable is in `.env.example`.
+- AWS access is by the instance's role where possible; secrets only from environment variables; tests never call AWS; every new variable is in `.env.example`.
 - An event from AWS is verified (AWS's signature on the notice) before it blocks an address, and one organisation's event can never
   block another's address (the same rule as Resend's).
 - Plain language everywhere a customer sees it; no mention of SES, DKIM or SNS in the customer's main flow.
@@ -58,15 +62,20 @@ domain cannot be set up on it, and nothing reads its bounce and complaint report
 - Release rule: api, worker and admin together. No release or deploy without the owner's approval.
 
 ## Open questions
-- [ ] Is there an AWS account with SES set up, in which region, and has production access been requested? Owner: owner
-- [ ] Are replies by email (receiving through SES) in this unit, or a second unit after sending works? Proposed: second unit. Owner: owner
-- [ ] Credentials: an access key kept in the environment (simplest on Railway), or a role? Proposed: access key. Owner: owner
-- [ ] Does a customer ever bring their own SES key, as the interface allows for their own Resend key? Proposed: no. Owner: owner
-- [ ] One AWS account for all customers' domains. Does the owner want each customer's sending reputation kept apart (a separate
-      sending setup per customer), or is one shared setup enough at the start? Owner: owner
+Answered by the owner on 2026-12-28:
+- AWS is available but SES is not set up. The unit includes writing the setup steps; production access must be requested early
+  because AWS can take days, and until then sending is limited to verified addresses.
+- Replies received through SES are in this unit.
+- Deployment is Docker images on an AWS instance, not Railway. Access by the instance role is the default; a key is a fallback.
+- No customer brings their own SES key.
+- [ ] Sending reputation: keep each customer's bounce and complaint numbers apart from the start (proposed), so one customer's bad
+      list can be paused without stopping everyone, or share one setup at first. Owner: owner
+- [ ] Which AWS region? Receiving through SES exists only in some regions, so the choice must suit both sending and receiving.
+      Owner: owner
 
 ## Acceptance
 - With SES made the active provider, a test domain is registered, verified and used to send a designed email with an attachment
   to a verified address in the AWS sandbox, and the email arrives intact.
+- A reply sent to the customer's domain arrives as a conversation, scanned and attributed as a Resend reply is.
 - A simulated bounce and a simulated complaint from AWS block the address and show in delivery tracking.
 - Switching the active provider back to Resend changes nothing for domains already on Resend.
