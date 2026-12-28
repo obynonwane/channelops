@@ -1,3 +1,4 @@
+import { S3Client } from '@aws-sdk/client-s3';
 import { SESv2Client } from '@aws-sdk/client-sesv2';
 import { NotConfiguredError } from './provider.js';
 
@@ -11,6 +12,18 @@ export function sesClient(): SesClient {
   if (!region) throw new NotConfiguredError('SES_REGION is not configured');
   if (cached?.region !== region) cached = { region, client: new SESv2Client({ region }) };
   return cached.client;
+}
+
+export type S3Reader = Pick<S3Client, 'send'>;
+
+let cachedS3: { region: string; client: S3Client } | null = null;
+
+/** Reads received mail from the bucket SES stores it in, in SES's own region. */
+export function inboundBucketClient(): S3Reader {
+  const region = process.env['SES_REGION']?.trim();
+  if (!region) throw new NotConfiguredError('SES_REGION is not configured');
+  if (cachedS3?.region !== region) cachedS3 = { region, client: new S3Client({ region }) };
+  return cachedS3.client;
 }
 
 export const sesRegion = (): string => process.env['SES_REGION']?.trim() ?? '';
