@@ -380,8 +380,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     let note: string | undefined;
     let messageIds: string[] | undefined;
 
-    // WhatsApp and SMS pay later: some of their branches end the send without calling the provider.
-    if (channel.platform !== 'whatsapp' && channel.platform !== 'sms') charge = await pay();
+    // WhatsApp, SMS and email pay later: some of their branches end the send without calling the provider.
+    if (channel.platform !== 'whatsapp' && channel.platform !== 'sms' && channel.platform !== 'email')
+      charge = await pay();
 
     if (channel.platform === 'slack') {
       ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding, {
@@ -549,8 +550,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         monitor: channel.monitor,
         fromEmail,
       });
-      ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, () =>
-        sendEmailMessage(
+      ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, async () => {
+        charge = await pay();
+        return sendEmailMessage(
           fromEmail,
           fromName,
           channel.externalId,
@@ -564,8 +566,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
             provider,
             replyTo,
           },
-        ),
-      ));
+        );
+      }));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {

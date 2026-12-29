@@ -110,6 +110,22 @@ describe('processHeldSends', () => {
     expect(h.notify.mock.calls[0]![4]).toEqual({ mandatory: true, alsoUserIds: ['payer-1'] });
   });
 
+  it('says the sending limit held it, when that is why an old send was held', async () => {
+    h.rows
+      .mockResolvedValueOnce([
+        {
+          ...row('old'),
+          error: 'Held: this sending domain reached its daily email limit. It will go out automatically tomorrow.',
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    await processHeldSends();
+    expect(h.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/daily email limit.*7 days/i) }),
+    );
+    expect(h.notify.mock.calls[0]![1]).toMatch(/daily email limit/i);
+  });
+
   it('says a payment was overdue, not that credits ran out, when the send was held for payment', async () => {
     h.rows.mockResolvedValueOnce([{ ...row('old'), error: READ_ONLY_REASON }]).mockResolvedValueOnce([]);
     await processHeldSends();

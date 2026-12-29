@@ -4,12 +4,16 @@ import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { adminAuditLog, systemSettings } from '../db/index.js';
 import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
+import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 const SUPER = adminSessionToken('superadmin');
 const SUPPORT = adminSessionToken('admin');
 const ACTOR = 'ops@deliverability-settings.test';
-const ORG = '3f0c1a52-6b1e-4c53-9d57-0a0a0a0a0a01';
-const OTHER_ORG = '3f0c1a52-6b1e-4c53-9d57-0a0a0a0a0a02';
+const MISSING_ORG = '3f0c1a52-6b1e-4c53-9d57-0a0a0a0a0a09';
+let first: TestOrg;
+let second: TestOrg;
+let ORG = '';
+let OTHER_ORG = '';
 const db = getDb();
 
 const call = (method: string, path: string, key: string, body?: unknown) =>
@@ -39,12 +43,18 @@ const auditFor = async (action: string, targetId: string) =>
 
 beforeAll(async () => {
   vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
+  first = await signUpTestOrg('limits-one');
+  second = await signUpTestOrg('limits-two');
+  ORG = first.orgId;
+  OTHER_ORG = second.orgId;
   saved = (await db.select().from(systemSettings)).filter((s) => KEYS.includes(s.key));
 });
 
 afterAll(async () => {
   for (const s of saved) await db.update(systemSettings).set({ value: s.value }).where(eq(systemSettings.key, s.key));
-  await db.delete(systemSettings).where(like(systemSettings.key, 'email_limit_org_3f0c1a52%'));
+  await db.delete(systemSettings).where(like(systemSettings.key, 'email_limit_org_%'));
+  await removeTestOrg(first);
+  await removeTestOrg(second);
   await db.delete(adminAuditLog).where(eq(adminAuditLog.actorEmail, ACTOR));
   vi.unstubAllEnvs();
 });
@@ -119,6 +129,15 @@ describe('a limit for one organisation', () => {
       404,
     );
     expect(await auditFor('email_limits.org.remove', ORG)).toHaveLength(1);
+  });
+
+  it('answers 404 for an organisation that does not exist, and saves nothing', async () => {
+    const res = await asSuper('PUT', `/admin/deliverability-settings/orgs/${MISSING_ORG}`, { perDay: 5, reason: 'x' });
+    expect(res.status).toBe(404);
+    const read = (await (await asSuper('GET', '/admin/deliverability-settings')).json()) as {
+      orgLimits: { orgId: string }[];
+    };
+    expect(read.orgLimits.map((l) => l.orgId)).not.toContain(MISSING_ORG);
   });
 
   it('answers 404 for an id that is not an organisation id', async () => {

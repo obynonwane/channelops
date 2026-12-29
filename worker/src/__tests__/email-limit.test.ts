@@ -4,6 +4,7 @@ vi.unmock('../lib/email-limit.js');
 
 const h = vi.hoisted(() => ({
   settings: {} as Record<string, string>,
+  reads: 0,
   earlierDays: 0,
   claimRows: [{ sent: 1 }] as { sent: number }[],
   claimed: vi.fn(),
@@ -11,9 +12,18 @@ const h = vi.hoisted(() => ({
   held: vi.fn(),
 }));
 
-vi.mock('../db/lib/system-settings.js', () => ({ getSystemSetting: async (key: string) => h.settings[key] ?? '' }));
+// dailyLimit reads the organisation's number first, then start, growth and the most.
+const READ_ORDER = ['org', 'start', 'growth', 'max'];
 
 const fakeDb = {
+  query: {
+    systemSettings: {
+      findFirst: async () => {
+        const value = h.settings[READ_ORDER[h.reads++ % 4]!];
+        return value === undefined ? undefined : { value };
+      },
+    },
+  },
   select: () => ({ from: () => ({ where: async () => [{ n: h.earlierDays }] }) }),
   insert: () => ({
     values: (v: unknown) => ({
@@ -41,6 +51,7 @@ const db = fakeDb as unknown as Db;
 
 beforeEach(() => {
   h.settings = {};
+  h.reads = 0;
   h.earlierDays = 0;
   h.claimRows = [{ sent: 1 }];
   vi.clearAllMocks();
@@ -49,9 +60,9 @@ beforeEach(() => {
 describe('the daily limit of a sending domain', () => {
   it('starts at the staff number and grows by the factor for each earlier day it sent', async () => {
     h.settings = {
-      email_limit_start_per_day: '100',
-      email_limit_growth_factor: '2',
-      email_limit_max_per_day: '100000',
+      start: '100',
+      growth: '2',
+      max: '100000',
     };
     expect(await dailyLimit(db, 'org-1', 'mail.acme.example')).toBe(100);
     h.earlierDays = 3;
@@ -59,7 +70,7 @@ describe('the daily limit of a sending domain', () => {
   });
 
   it('never passes the staff maximum', async () => {
-    h.settings = { email_limit_start_per_day: '100', email_limit_growth_factor: '2', email_limit_max_per_day: '500' };
+    h.settings = { start: '100', growth: '2', max: '500' };
     h.earlierDays = 10;
     expect(await dailyLimit(db, 'org-1', 'mail.acme.example')).toBe(500);
   });
@@ -69,9 +80,11 @@ describe('the daily limit of a sending domain', () => {
   });
 
   it('uses the number staff set for the organisation, whatever the ramp says', async () => {
-    h.settings = { 'email_limit_org_org-1': '50' };
+    h.settings = { org: '50', start: '200', growth: '2', max: '100000' };
     h.earlierDays = 5;
     expect(await dailyLimit(db, 'org-1', 'mail.acme.example')).toBe(50);
+    delete h.settings['org'];
+    h.reads = 0;
     expect(await dailyLimit(db, 'org-2', 'mail.acme.example')).toBe(6400);
   });
 });

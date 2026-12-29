@@ -351,7 +351,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       let messageIds: string[] | undefined;
 
       // WhatsApp pays after its session check, because an expired session ends the send without calling the provider.
-      if (channel.platform !== 'whatsapp') charge = await pay();
+      if (channel.platform !== 'whatsapp' && channel.platform !== 'email') charge = await pay();
 
       if (channel.platform === 'slack') {
         ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, look, {
@@ -439,8 +439,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           monitor: channel.monitor,
           fromEmail,
         });
-        ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, () =>
-          sendEmailMessage(
+        ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, async () => {
+          charge = await pay();
+          return sendEmailMessage(
             fromEmail,
             fromName,
             channel.externalId,
@@ -449,8 +450,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
               ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
             },
             { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider, replyTo },
-          ),
-        ));
+          );
+        }));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));
       } else if (channel.platform === 'viber') {

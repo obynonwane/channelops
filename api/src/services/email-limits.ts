@@ -7,6 +7,7 @@ import {
   upsertSetting,
 } from '../repositories/admin/email-limit-settings.js';
 import { writeSettingValues } from '../repositories/admin/credit-settings.js';
+import { getOrg } from '../repositories/orgs.js';
 import { audited, type StaffActor } from './staff-settings.js';
 
 export const LIMIT_SETTING_KEYS = {
@@ -65,7 +66,12 @@ export async function updateLimitSettings(db: Db, actor: StaffActor, input: Limi
   );
 }
 
-export async function setOrgLimit(db: Db, actor: StaffActor, input: { orgId: string; perDay: number; reason: string }) {
+export async function setOrgLimit(
+  db: Db,
+  actor: StaffActor,
+  input: { orgId: string; perDay: number; reason: string },
+): Promise<boolean> {
+  if (!(await getOrg(db, input.orgId))) return false;
   const key = `${ORG_LIMIT_PREFIX}${input.orgId}`;
   const was = await findSettingValue(db, key);
   await audited(
@@ -86,6 +92,7 @@ export async function setOrgLimit(db: Db, actor: StaffActor, input: { orgId: str
         actor.email ?? actor.role,
       ),
   );
+  return true;
 }
 
 export async function removeOrgLimit(db: Db, actor: StaffActor, input: { orgId: string; reason: string }) {

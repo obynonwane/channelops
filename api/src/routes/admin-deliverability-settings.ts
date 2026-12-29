@@ -54,8 +54,8 @@ deliverabilitySettingsRoute.put(
   async (c) => {
     const orgId = z.string().uuid().safeParse(c.req.param('orgId'));
     if (!orgId.success) return c.json({ error: 'Organisation not found' }, 404);
-    await setOrgLimit(getDb(), actorOf(c), { orgId: orgId.data, ...c.req.valid('json') });
-    return c.json({ ok: true });
+    const saved = await setOrgLimit(getDb(), actorOf(c), { orgId: orgId.data, ...c.req.valid('json') });
+    return saved ? c.json({ ok: true }) : c.json({ error: 'Organisation not found' }, 404);
   },
 );
 

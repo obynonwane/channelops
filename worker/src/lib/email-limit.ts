@@ -1,6 +1,5 @@
-import { and, eq, lt, sql } from 'drizzle-orm';
-import { createDb, deliveryLog, emailDailySends } from '../db/index.js';
-import { getSystemSetting } from '../db/lib/system-settings.js';
+import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { createDb, deliveryLog, emailDailySends, systemSettings } from '../db/index.js';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -13,34 +12,40 @@ const MAX_DOUBLINGS = 60;
 const today = () => new Date().toISOString().slice(0, 10);
 const domainOf = (fromEmail: string) => (fromEmail.split('@')[1] ?? fromEmail).trim().toLowerCase();
 
-async function numberSetting(key: string, fallback: number): Promise<number> {
-  const n = Number(await getSystemSetting(key));
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+// A failed read throws, so the send is retried; falling back to the defaults would let a throttled organisation send past its cap.
+async function numberSetting(db: Db, key: string, fallback: number | null): Promise<number | null> {
+  const row = await db.query.systemSettings.findFirst({ where: eq(systemSettings.key, key), columns: { value: true } });
+  const n = Number(row?.value);
+  return row && Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** Days before today on which this domain sent mail for this organisation. */
 async function earlierSendingDays(db: Db, orgId: string, domain: string): Promise<number> {
   const rows = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(emailDailySends)
-    .where(and(eq(emailDailySends.orgId, orgId), eq(emailDailySends.domain, domain), lt(emailDailySends.day, today())));
+    .where(
+      and(
+        eq(emailDailySends.orgId, orgId),
+        eq(emailDailySends.domain, domain),
+        lt(emailDailySends.day, today()),
+        gt(emailDailySends.sent, 0),
+      ),
+    );
   return Number(rows[0]?.n ?? 0);
 }
 
-/** The emails a sending domain may send today: staff's number for the organisation, or the start number grown for each earlier day it sent. */
 export async function dailyLimit(db: Db, orgId: string, domain: string): Promise<number> {
-  const own = Number(await getSystemSetting(`email_limit_org_${orgId}`));
-  if (Number.isFinite(own) && own > 0) return Math.floor(own);
+  const own = await numberSetting(db, `email_limit_org_${orgId}`, null);
+  if (own !== null) return Math.floor(own);
   const [start, growth, max] = await Promise.all([
-    numberSetting('email_limit_start_per_day', DEFAULTS.start),
-    numberSetting('email_limit_growth_factor', DEFAULTS.growth),
-    numberSetting('email_limit_max_per_day', DEFAULTS.max),
+    numberSetting(db, 'email_limit_start_per_day', DEFAULTS.start),
+    numberSetting(db, 'email_limit_growth_factor', DEFAULTS.growth),
+    numberSetting(db, 'email_limit_max_per_day', DEFAULTS.max),
   ]);
   const days = Math.min(await earlierSendingDays(db, orgId, domain), MAX_DOUBLINGS);
-  return Math.max(1, Math.min(max, Math.floor(start * growth ** days)));
+  return Math.max(1, Math.min(max!, Math.floor(start! * growth! ** days)));
 }
 
-/** One conditional update takes a place under today's limit, so workers running at once cannot pass it. */
 async function claim(db: Db, orgId: string, domain: string, limit: number): Promise<boolean> {
   const rows = await db
     .insert(emailDailySends)
@@ -74,10 +79,7 @@ export class EmailLimitReached extends Error {
   }
 }
 
-/**
- * Runs an email send under the sending domain's daily limit. Over the limit the send does not run and the error tells the
- * caller to hold the delivery; a send that throws gives its place back. A test send is never limited.
- */
+// The place is taken before any credit is charged, so a held delivery costs nothing to try again.
 export async function withEmailLimit<T>(
   db: Db,
   who: { orgId: string; fromEmail: string; env: string },
