@@ -12,6 +12,7 @@ import {
   channelDispatchQueue,
   ackPollQueue,
   heldSendsQueue,
+  emailDeliverabilityQueue,
   allowanceResetQueue,
   billingRunQueue,
 } from './queues/index.js';
@@ -29,6 +30,7 @@ import { processApprovalEscalations } from './processors/approval-escalation.js'
 import { processChannelDispatch, type ChannelDispatchJob } from './processors/channel-dispatch.js';
 import { processAckPoll } from './processors/ack-poll.js';
 import { processHeldSends } from './processors/held-sends.js';
+import { processEmailDeliverability } from './processors/email-deliverability.js';
 import { processAllowanceReset } from './processors/allowance-reset.js';
 import { processBillingRun } from './processors/billing-run.js';
 import { processRetry, type RetryJob } from './processors/retry.js';
@@ -233,6 +235,18 @@ heldSendsWorker.on('failed', (job, err) => {
   console.error(`[held-sends] failed ${job?.id}:`, err.message);
 });
 
+const emailDeliverabilityWorker = new Worker(
+  emailDeliverabilityQueue.name,
+  async () => {
+    await processEmailDeliverability();
+  },
+  { connection, concurrency: 1 },
+);
+
+emailDeliverabilityWorker.on('failed', (job, err) => {
+  console.error(`[email-deliverability] failed ${job?.id}:`, err.message);
+});
+
 const billingRunWorker = new Worker(
   billingRunQueue.name,
   async () => {
@@ -294,6 +308,10 @@ billingRunQueue
 allowanceResetQueue
   .add('reset', {}, { repeat: { every: 60 * 60_000 }, jobId: 'allowance-reset-repeatable' })
   .catch((err) => console.error('[allowance-reset] failed to schedule repeatable job:', err));
+
+emailDeliverabilityQueue
+  .add('check', {}, { repeat: { every: 60 * 60_000 }, jobId: 'email-deliverability-repeatable' })
+  .catch((err) => console.error('[email-deliverability] failed to schedule repeatable job:', err));
 
 heldSendsQueue
   .add('sweep', {}, { repeat: { every: 15 * 60_000 }, jobId: 'held-sends-repeatable' })

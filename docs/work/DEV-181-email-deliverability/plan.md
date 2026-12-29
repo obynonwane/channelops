@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -104,3 +104,8 @@ PR 6, monitoring, alerts and pause (closes the unit):
 - PR 5: the limit is claimed in `worker/src/lib/email-limit.ts` around the provider call in both send paths (`channel-dispatch.ts` and `announcement.ts`); over the limit the send throws `EmailLimitReached`, `settleFailedSend` refunds any credit charge and holds the delivery, and a send that fails after the claim gives its place back. A test send is never limited. The worker tests get a shared setup (`src/__tests__/setup.ts`) that lets every send through, so existing tests did not change; `email-limit.test.ts` and `email-limit-db.test.ts` use the real code (the database test runs only against a local database).
 - PR 5: not checked in a browser: the admin page needs a staff sign-in that the local setup lacks; the route is covered by `admin-deliverability-settings.test.ts` (roles, validation, audit) and the page follows the existing credit-settings sections.
 - PR 5 (after review): email pays after its place under the daily limit is taken, so a held delivery charges nothing; a delivery held for the limit now gives up after 7 days like the others (the notice names the limit); the limit settings are read strictly so a failed read retries the send.
+- PR 6: the alert thresholds, the automatic-pause switch and the alert recipients sit with the limits on the Email sending limits page (flat keys `email_alert_warn_bounce_rate`, `email_alert_warn_complaint_rate`, `email_alert_pause_bounce_rate`, `email_alert_pause_complaint_rate`, `email_alert_min_sends`, `email_alert_auto_pause`, `email_alert_recipients`). A bounce rate counts hard bounces; soft bounces already block an address after three in the window.
+- PR 6: a paused organisation's email goes through the same hold as the daily limit (`EmailHeld`); the held-sends sweep sends it within 15 minutes of a resume, and gives up after 7 days with a notice that names the pause. The organisation's page in the admin app is not changed (it is 1,500 lines and at its lint ceiling); the pause state and the buttons are on the Email deliverability page instead, and any staff login may pause or resume (settings stay super admin).
+- PR 6: the alert email to staff is one message per hourly run, sent through the platform mail path; the admin banner and the page read the open alerts. No Slack, as the spec says.
+- PR 6: not checked in a browser: the Email deliverability page, the banner and the new settings section need a staff sign-in the local setup lacks. The routes are covered by `admin-deliverability.test.ts`, the job by `email-deliverability-db.test.ts` against a local database (it skips when the database is not local), the rules by `email-deliverability-rules.test.ts`.
+- PR 6 (after review): a manual resume leaves the pause alert open (it clears when the rate recovers), so the next hourly run does not undo it; the alert and the pause are stored in one transaction.

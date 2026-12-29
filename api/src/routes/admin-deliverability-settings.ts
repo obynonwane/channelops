@@ -12,6 +12,7 @@ type AdminContext = Context<{ Variables: AdminVars }>;
 export const deliverabilitySettingsRoute = new Hono<{ Variables: AdminVars }>();
 
 const reason = z.string().trim().min(1).max(500);
+const percentage = z.number().gt(0).max(100);
 const wholeNumber = z.number().int().min(1).max(1_000_000_000);
 
 const settingsSchema = z
@@ -21,6 +22,13 @@ const settingsSchema = z
     maxPerDay: wholeNumber.optional(),
     softBounceCount: z.number().int().min(1).max(20).optional(),
     softBounceDays: z.number().int().min(1).max(90).optional(),
+    warnBounceRate: percentage.optional(),
+    warnComplaintRate: percentage.optional(),
+    pauseBounceRate: percentage.optional(),
+    pauseComplaintRate: percentage.optional(),
+    minSends: wholeNumber.optional(),
+    autoPause: z.boolean().optional(),
+    recipients: z.array(z.string().trim().email()).max(20).optional(),
     reason,
   })
   .refine((v) => Object.keys(v).length > 1, { message: 'Nothing to change' });
