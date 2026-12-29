@@ -10,7 +10,7 @@ import { escapeLike, type PageCursor } from '../lib/paging.js';
 export async function addUnsubscribeBlock(db: Db, orgId: string, email: string) {
   await db
     .insert(blockList)
-    .values({ orgId, identifier: email, platform: 'email', reason: 'unsubscribe' })
+    .values({ orgId, identifier: email.toLowerCase(), platform: 'email', reason: 'unsubscribe' })
     .onConflictDoNothing();
 }
 
@@ -74,7 +74,7 @@ export async function addBlockedIdentifier(
     .insert(blockList)
     .values({
       orgId,
-      identifier: data.identifier,
+      identifier: data.platform === 'email' ? data.identifier.toLowerCase() : data.identifier,
       ...(data.platform !== undefined && { platform: data.platform }),
       ...(data.reason !== undefined && { reason: data.reason }),
     })

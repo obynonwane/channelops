@@ -41,6 +41,7 @@ import { sendEmailMessage } from '../senders/email.js';
 import { readStoredDesign } from '../lib/email-design.js';
 import { replyAddressFor } from '../lib/reply-address.js';
 import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
+import { blockedEntry, recordSuppressed } from '../lib/suppression.js';
 import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
 import { sendViberMessage } from '../senders/viber.js';
@@ -470,19 +471,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const accountSid = String(meta?.['accountSid'] ?? '');
       const fromNumber = String(meta?.['fromNumber'] ?? '');
 
-      // Suppression check (shared by both paths)
-      const suppressed = await db.query.blockList.findFirst({
-        where: and(
-          eq(blockList.orgId, announcement.orgId),
-          eq(blockList.identifier, channel.externalId),
-          or(eq(blockList.platform, 'sms'), isNull(blockList.platform)),
-        ),
-      });
+      const suppressed = await blockedEntry(db, announcement.orgId, channel.externalId, 'sms');
       if (suppressed) {
-        await db
-          .update(deliveryLog)
-          .set({ status: 'skipped', error: `Suppressed: ${suppressed.reason ?? 'manual'}` })
-          .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+        await recordSuppressed(db, { announcementId, channelId }, suppressed.reason);
         return;
       }
 
@@ -534,6 +525,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         messageId = String(smsData['sid'] ?? '');
       }
     } else if (channel.platform === 'email') {
+      const suppressed = await blockedEntry(db, announcement.orgId, channel.externalId, 'email');
+      if (suppressed) {
+        await recordSuppressed(db, { announcementId, channelId }, suppressed.reason);
+        return;
+      }
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const { fromEmail, fromName, provider } = await senderForAnnouncement(db, announcement, {
