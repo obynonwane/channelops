@@ -128,7 +128,7 @@ aws sesv2 create-configuration-set-event-destination --configuration-set-name pl
   --event-destination-name events --event-destination '{"Enabled":true,"MatchingEventTypes":["BOUNCE","COMPLAINT"],"SnsDestination":{"TopicArn":"<events topic arn>"}}'
 ```
 
-Leave it empty and platform mail goes out with no configuration set, as before. Platform mail is not attributed to an organisation; its events reach the webhook and find no organisation that owns the address.
+Create the set before you put its name in the setting: SES refuses a send that names a set that does not exist, and that would stop sign-in and invite mail. Leave it empty and platform mail goes out with no configuration set, as before. Platform mail is not attributed to an organisation; its events reach the webhook and find no organisation that owns the address.
 
 In `deploy/ansible/group_vars/all/vault.yml` (secret), the access key from section 2, in both lists:
 

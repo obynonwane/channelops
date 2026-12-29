@@ -74,7 +74,7 @@ check myip = curl -s https://checkip.amazonaws.com
 > "The application is already built. This is only about getting it running."
 
 ### 2. Create the infrastructure (about 2 min)
-
+ 
 ```bash
 cd deploy/terraform
 terraform plan

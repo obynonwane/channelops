@@ -41,3 +41,15 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 
 ### Process
 - Existing tests changed in their own commit; reasons in the plan's Deviations log.
+
+## PR #774: replies by sending domain, DMARC policy, platform configuration set (2026-12-29)
+
+`/code-review high 774`
+
+| # | Where | Finding | Severity | Disposition |
+|---|-------|---------|----------|-------------|
+| 1 | `ses-client.ts` (api and worker) | The new function was inserted between a doc comment and its function | Nit | **fix**: each comment sits above its own function |
+| 2 | `ses.ts` (api and worker) | A configuration set name that does not exist would make SES refuse all platform mail | Nit | **accept**: the variable is optional and empty by default; `deploy/ses/README.md` now says to create the set before naming it |
+| 3 | `inbound-email.ts` | A reply with an unconfirmed sender flows through sorting and charging like any other, and the warning shows only in the email details | Nit | **accept**: the spec asks for the reply to be kept with a note, which it is; the note is on the reply's details where the sender is read. Holding such replies out of sorting is a product choice for the owner, not made here |
+| 4 | `sending-identity.ts` | An address saved with a name or spaces would miss its domain | Nit | **fix**: the bare address is read first; test |
+| 5 | `ses-adapter.test.ts` | Inline `unstubAllEnvs` calls repeat the `afterEach` | Nit | **fix**: removed |

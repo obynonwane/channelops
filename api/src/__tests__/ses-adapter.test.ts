@@ -97,7 +97,6 @@ describe('ses send', () => {
     await createSesProvider({ client }).send(message);
     expect(named('SendEmail')[0]!.input).toMatchObject({ ConfigurationSetName: 'platform-mail' });
     expect(named('SendEmail')[0]!.input).not.toHaveProperty('TenantName');
-    vi.unstubAllEnvs();
   });
 
   it("keeps an organisation's own configuration set when a platform one is set", async () => {
@@ -105,7 +104,6 @@ describe('ses send', () => {
     const { client, named } = aws({ SendEmail: { MessageId: 'ses-5' } });
     await createSesProvider({ client }).send(message, { tenant: 'acme' });
     expect(named('SendEmail')[0]!.input).toMatchObject({ ConfigurationSetName: 'org-acme' });
-    vi.unstubAllEnvs();
   });
 
   it('sends platform mail without a tenant', async () => {
