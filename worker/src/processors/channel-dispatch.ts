@@ -474,6 +474,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const suppressed = await blockedEntry(db, announcement.orgId, channel.externalId, 'sms');
       if (suppressed) {
         await recordSuppressed(db, { announcementId, channelId }, suppressed.reason);
+        await completeIfDone(db, data, announcement);
         return;
       }
 
@@ -528,6 +529,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const suppressed = await blockedEntry(db, announcement.orgId, channel.externalId, 'email');
       if (suppressed) {
         await recordSuppressed(db, { announcementId, channelId }, suppressed.reason);
+        await completeIfDone(db, data, announcement);
         return;
       }
       const connFromEmail = String(meta?.['fromEmail'] ?? '');

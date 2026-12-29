@@ -46,6 +46,7 @@ import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { orgLookFor, withTelegramNameLine } from '../lib/own-identity.js';
 import { lookOrOrg } from '../lib/via-connection.js';
 import { failUnsendable } from '../lib/fail-unsendable.js';
+import { blockedEntry, recordSuppressed } from '../lib/suppression.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { ackTokenFor } from '../lib/ack-token.js';
@@ -266,6 +267,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         .set({ status: 'skipped' })
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
       continue;
+    }
+
+    if (channel.platform === 'email' || channel.platform === 'sms') {
+      const suppressed = await blockedEntry(db, announcement.orgId, channel.externalId, channel.platform);
+      if (suppressed) {
+        await recordSuppressed(db, { announcementId, channelId: channel.id }, suppressed.reason);
+        continue;
+      }
     }
 
     // Get the platform connection for the token.

@@ -85,3 +85,5 @@ PR 6, monitoring, alerts and pause (closes the unit):
 - Manual: browser checks in PRs 4 to 6 as above. Not verified: real mailbox-provider behaviour, real SES rates, and the owner's AWS and DNS steps.
 
 ## Deviations log
+
+- PR 1: the plan named the dispatcher's email path. The main send in `worker/src/processors/announcement.ts` also sends email and SMS directly, so the block-list check sits there too, and a suppressed delivery in the dispatcher now completes the announcement when it was the last one waiting. Four existing announcement tests got a `blockList` read in their fake database (own commit).
