@@ -1,0 +1,10 @@
+# Remote state for the SES stack, apart from the server stack in ../terraform. Use the same private, versioned state bucket
+# (see "Terraform state bucket (once)" in ../README.md) under a different key.
+# Copy to backend.hcl (git-ignored), then:  terraform init -backend-config=backend.hcl
+
+bucket       = "<your-unique-bucket-name>-channelops-tfstate"
+key          = "channelops/ses/terraform.tfstate"
+region       = "ap-south-1"      # the state bucket's region, not the SES region
+encrypt      = true
+use_lockfile = true
+# profile    = "channelops"      # optional: AWS CLI profile

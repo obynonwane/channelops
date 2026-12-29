@@ -23,6 +23,7 @@ terraform/                 creates the AWS server, network and firewall
 ansible/                   installs Docker and nginx, writes secrets, starts the release
 REFERENCE.md               cost, secrets, migrations, Redis, rollback
 ses/                       Amazon SES setup: topics, bucket, receipt rule, permissions, production access
+terraform-ses/             creates the SES topics, received-mail bucket and receipt rule (its own state)
 RUNBOOK.md                 the script for the demo video
 EVALUATION.md              trial timings, pipeline data and the failure log
 DECISIONS.md               pointer to docs/adr/, where the decisions now live (one ADR each)
