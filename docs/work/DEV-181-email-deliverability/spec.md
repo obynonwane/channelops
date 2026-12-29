@@ -104,30 +104,65 @@ workers cannot pass it. A held delivery is retried by a delayed job at 00:05 UTC
 - Queue: a repeatable `email-deliverability` job (hourly) and delayed retry jobs for held deliveries.
 
 ### Role and route matrix
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| `GET /api/email-domains/:id/dns` (checks added) | as today | 404 | as today | as today | as today | as today | as today |
-| `POST /api/unsubscribe/one-click/:token` | valid signed token | allowed (public) | n/a | n/a | n/a | n/a | n/a |
-| email channel create / import with `consentConfirmed` | as today (operator and up) | 404 | refused | refused | allowed | allowed | allowed |
-| `GET /admin/deliverability*` | any staff login | 401 | n/a | n/a | n/a | n/a | n/a |
-| `PUT /admin/deliverability-settings*`, `POST /admin/orgs/:orgId/email-pause`, `.../email-resume` | super admin | 401 | n/a | n/a | n/a | n/a | n/a |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
+| Route                                    | Needs          | No membership  | Viewer   | Drafter  | Operator | Space Admin | Org Admin |
++==========================================+================+================+==========+==========+==========+=============+===========+
+| `GET /api/email-domains/:id/dns` (checks | as today       | 404            | as today | as today | as today | as today    | as today  |
+| added)                                   |                |                |          |          |          |             |           |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
+| `POST /api/unsubscribe/one-click/:token` | valid signed   | allowed        | n/a      | n/a      | n/a      | n/a         | n/a       |
+|                                          | token          | (public)       |          |          |          |             |           |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
+| email channel create / import with       | as today       | 404            | refused  | refused  | allowed  | allowed     | allowed   |
+| `consentConfirmed`                       | (operator and  |                |          |          |          |             |           |
+|                                          | up)            |                |          |          |          |             |           |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
+| `GET /admin/deliverability*`             | any staff      | 401            | n/a      | n/a      | n/a      | n/a         | n/a       |
+|                                          | login          |                |          |          |          |             |           |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
+| `PUT /admin/deliverability-settings*`,   | super admin    | 401            | n/a      | n/a      | n/a      | n/a         | n/a       |
+| `POST /admin/orgs/:orgId/email-pause`,   |                |                |          |          |          |             |           |
+| `.../email-resume`                       |                |                |          |          |          |             |           |
++------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
 
 Each is proven by a test that calls it as a role below (refused) and at the needed role (succeeds).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | email sections updated in this unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | carries out 0036 and 0039; ADR 0041 records limits, pause and consent |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | UTC days for limits; test channels are not limited (`env=test` sends stay immediate) |
-| Layering: routes HTTP only, services logic, repositories queries | pass | |
-| Migrations have a working DOWN and replay on an empty database | pass | several, each with DOWN |
-| Tenant isolation: no query can return another org's rows | pass | org-scoped repositories; tested with two organisations |
-| Access: a role-by-route table names the role every changing route needs | pass | table above |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | one optional variable |
-| API contract change: api and web released together | flag | consent field and `checks` change the contract: release api, worker, web and admin together |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD email sections, `deploy/ses/`, CLAUDE.md data model |
-| Decision made or changed (write the ADR now) | yes | ADR 0041 |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Policy                                             | Result | Note                                                   |
++====================================================+========+========================================================+
+| Consistent with SAAS_PRD.md (or the departure is   | pass   | email sections updated in this unit                    |
+| stated)                                            |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Locked stack and accepted ADRs not contradicted,   | pass   | carries out 0036 and 0039; ADR 0041 records limits,    |
+| or a new ADR                                       |        | pause and consent                                      |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env  | pass   | UTC days for limits; test channels are not limited     |
+| gate, UTC, one variant per platform)               |        | (`env=test` sends stay immediate)                      |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Layering: routes HTTP only, services logic,        | pass   |                                                        |
+| repositories queries                               |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Migrations have a working DOWN and replay on an    | pass   | several, each with DOWN                                |
+| empty database                                     |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Tenant isolation: no query can return another      | pass   | org-scoped repositories; tested with two organisations |
+| org's rows                                         |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Access: a role-by-route table names the role every | pass   | table above                                            |
+| changing route needs                               |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; | pass   | one optional variable                                  |
+| new env vars in .env.example                       |        |                                                        |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| API contract change: api and web released together | flag   | consent field and `checks` change the contract:        |
+|                                                    |        | release api, worker, web and admin together            |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this | pass   | PRD email sections, `deploy/ses/`, CLAUDE.md data      |
+| unit                                               |        | model                                                  |
++----------------------------------------------------+--------+--------------------------------------------------------+
+| Decision made or changed (write the ADR now)       | yes    | ADR 0041                                               |
++----------------------------------------------------+--------+--------------------------------------------------------+
 
 ## Flagged concerns
 1. **Rates over 7 days, not the last 1,000 sends.** Daily counts make the 7-day window cheap and need no per-send log. Accepted intent

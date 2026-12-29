@@ -103,30 +103,62 @@ channels it already inserts.
 - No new env var, queue or job.
 
 ### Role and route matrix
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| `GET /api/announcements/:id/fields` | see the announcement's Space | 404 | allowed | allowed | allowed | allowed | allowed |
-| `PATCH /api/announcements/:id` with `mergeFields` | same as editing a draft today | 404 | refused | allowed | allowed | allowed | allowed |
-| email and phone channel CSV imports | same as today | 404 | refused | refused | allowed | allowed | allowed |
++-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| Route                               | Needs          | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
++=====================================+================+===============+=========+=========+==========+=============+===========+
+| `GET /api/announcements/:id/fields` | see the        | 404           | allowed | allowed | allowed  | allowed     | allowed   |
+|                                     | announcement's |               |         |         |          |             |           |
+|                                     | Space          |               |         |         |          |             |           |
++-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| `PATCH /api/announcements/:id` with | same as        | 404           | refused | allowed | allowed  | allowed     | allowed   |
+| `mergeFields`                       | editing a      |               |         |         |          |             |           |
+|                                     | draft today    |               |         |         |          |             |           |
++-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| email and phone channel CSV imports | same as today  | 404           | refused | refused | allowed  | allowed     | allowed   |
++-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
 
 The first row is added to `announcement-routes-unseen-space.test.ts` (it fails when a route under `/api/announcements/:id` is missing
 from its list) and a role test; the second is an existing route with a new optional field, covered by `announcement-patch-unseen-space.test.ts`
 and a new case; the third by `role-route-matrix-import.test.ts`. Each is proven both ways (refused below the role, succeeds at it).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §28 is rewritten in this unit; it departs from the PRD's fixed variable list on purpose (owner, 2026-12-27) |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0028 (Space scoping) and 0032 are respected |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | one variant per platform kept: fill after rendering; plain words in the UI |
-| Layering: routes HTTP only, services hold logic, repositories queries | pass | the receiver-value read is a repository function with `orgId`; the route calls a service |
-| Migrations have a working DOWN and replay on an empty database | pass | 0124, additive, with DEFAULT |
-| Tenant isolation: no query can return another org's rows | pass | every read takes `orgId` and the Space; test with two orgs |
-| Access: a role-by-route table names the role every changing route needs | pass | table above |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | none added; values are not logged |
-| API contract change: api and web released together | flag | new field and new route: api, web and worker deploy together (worker reads the new column) |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD §28 and HTML; CLAUDE.md data-model line for `announcements` if it lists columns |
-| Decision made or changed (write the ADR now) | no | a new column and a rule, not an architectural lock-in |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Policy                                     | Result | Note                                                           |
++============================================+========+================================================================+
+| Consistent with SAAS_PRD.md (or the        | pass   | §28 is rewritten in this unit; it departs from the PRD's fixed |
+| departure is stated)                       |        | variable list on purpose (owner, 2026-12-27)                   |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Locked stack and accepted ADRs not         | pass   | 0028 (Space scoping) and 0032 are respected                    |
+| contradicted, or a new ADR                 |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain        | pass   | one variant per platform kept: fill after rendering; plain     |
+| language, env gate, UTC, one variant per   |        | words in the UI                                                |
+| platform)                                  |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Layering: routes HTTP only, services hold  | pass   | the receiver-value read is a repository function with `orgId`; |
+| logic, repositories queries                |        | the route calls a service                                      |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Migrations have a working DOWN and replay  | pass   | 0124, additive, with DEFAULT                                   |
+| on an empty database                       |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Tenant isolation: no query can return      | pass   | every read takes `orgId` and the Space; test with two orgs     |
+| another org's rows                         |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Access: a role-by-route table names the    | pass   | table above                                                    |
+| role every changing route needs            |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Secrets stay out of code, logs, images,    | pass   | none added; values are not logged                              |
+| telemetry; new env vars in .env.example    |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| API contract change: api and web released  | flag   | new field and new route: api, web and worker deploy together   |
+| together                                   |        | (worker reads the new column)                                  |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated | pass   | PRD §28 and HTML; CLAUDE.md data-model line for                |
+| in this unit                               |        | `announcements` if it lists columns                            |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Decision made or changed (write the ADR    | no     | a new column and a rule, not an architectural lock-in          |
+| now)                                       |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
 
 ## Flagged concerns
 - **Release order.** The worker reads `announcements.merge_fields`, so the migration must run before the worker is deployed. The

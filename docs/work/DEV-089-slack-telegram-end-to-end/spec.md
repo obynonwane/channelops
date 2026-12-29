@@ -46,18 +46,73 @@ A channel's state now comes from a check of the channel itself, not only of the 
 - Web: one message in `integrations/page.tsx` for `tokenRevoked: false`; no new page.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Channel health section gets one paragraph on the per-channel check and events. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | No new tool. 0016 and 0017 followed. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | New texts are plain. Health checks only touch `live` channels, as today. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Events logic in a service; queries in repositories. |
-| Migrations have a working DOWN and replay on an empty database | pass | One additive migration; replay checked in the round trip in CI or a throwaway local Postgres. |
-| Tenant isolation: no query can return another org's rows | pass | Slack events are cross-org by nature (a team id), like the existing Telegram lookups `...AcrossOrgs`; they only set state and enqueue checks, they read and return no org data. Named as such in the repository. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None added. Tokens are used for one call each and not logged. |
-| API contract change: api and web released together | flag | The Slack disconnect response gains `tokenRevoked`. Additive, but the web message needs it: release api and web together (same tag). |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD paragraph; RUNBOOK note for the Slack event subscriptions (owner step). |
-| Decision made or changed (write the ADR now) | no | Uses the queue and checks already chosen. |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | Channel health section gets one paragraph on the per-channel check and events.             |
+| with           |        |                                                                                            |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | No new tool. 0016 and 0017 followed.                                                       |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | New texts are plain. Health checks only touch `live` channels, as today.                   |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | Events logic in a service; queries in repositories.                                        |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | pass   | One additive migration; replay checked in the round trip in CI or a throwaway local        |
+| have a working |        | Postgres.                                                                                  |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Slack events are cross-org by nature (a team id), like the existing Telegram lookups       |
+| isolation: no  |        | `...AcrossOrgs`; they only set state and enqueue checks, they read and return no org data. |
+| query can      |        | Named as such in the repository.                                                           |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | None added. Tokens are used for one call each and not logged.                              |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | flag   | The Slack disconnect response gains `tokenRevoked`. Additive, but the web message needs    |
+| change: api    |        | it: release api and web together (same tag).                                               |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | PRD paragraph; RUNBOOK note for the Slack event subscriptions (owner step).                |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | Uses the queue and checks already chosen.                                                  |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Release rule.** Api and web must go out together because of `tokenRevoked`. Old web with new api still works (it ignores the field).

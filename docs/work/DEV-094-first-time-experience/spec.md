@@ -59,18 +59,73 @@ No migration. `platform_connections.meta` (jsonb) gains an optional `homeSpaceId
 - No new environment variables.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | This applies the PRD's own onboarding design; section 7 text is updated where it names tiers the product no longer has. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0017 followed; ADR 0020 is why the tier wording is removed. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | The word "Space" appears only once an organisation has two spaces, or on the Settings entry that creates the second. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | The home-space rule is in a service; counting and assignment queries are in repositories. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration. |
-| Tenant isolation: no query can return another org's rows | pass | New queries take `orgId`; a `spaceId` from the web is checked against the organisation before use. The existing org-scope test covers the repository. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables or secrets. The OAuth state stays signed. |
-| API contract change: api and web released together | flag | Additive fields and parameters, but the web depends on `activeSpaceCount` and `hasChannels`: release api and web together (same tag). |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD sections 7 to 7.0.3 and `SAAS_PRD.html` (requirement 13). The runbook sections on connecting Slack and Telegram get a line if they mention spaces; checked in the plan. |
-| Decision made or changed (write the ADR now) | no | A product rule from the PRD, not an architectural decision. |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | This applies the PRD's own onboarding design; section 7 text is updated where it names     |
+| with           |        | tiers the product no longer has.                                                           |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | ADR 0017 followed; ADR 0020 is why the tier wording is removed.                            |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | The word "Space" appears only once an organisation has two spaces, or on the Settings      |
+| product rules  |        | entry that creates the second.                                                             |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | The home-space rule is in a service; counting and assignment queries are in repositories.  |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | No migration.                                                                              |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | New queries take `orgId`; a `spaceId` from the web is checked against the organisation     |
+| isolation: no  |        | before use. The existing org-scope test covers the repository.                             |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | No new variables or secrets. The OAuth state stays signed.                                 |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | flag   | Additive fields and parameters, but the web depends on `activeSpaceCount` and              |
+| change: api    |        | `hasChannels`: release api and web together (same tag).                                    |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | PRD sections 7 to 7.0.3 and `SAAS_PRD.html` (requirement 13). The runbook sections on      |
+| deploy docs    |        | connecting Slack and Telegram get a line if they mention spaces; checked in the plan.      |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | A product rule from the PRD, not an architectural decision.                                |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **A way to create the second space (requirement 2).** Hiding Spaces needs somewhere to create the second one. The PRD's answer is a nudge when a second team signs up, which is a larger feature. I propose only an admin link in Settings → Organisation for now. Please confirm.

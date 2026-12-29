@@ -44,19 +44,37 @@ No migration. The own-app connection already stores `grantedScopes`, `teamName`,
 The interactions route has no role: like `/events` it is called by Slack and trusts only the app's own signing secret. It is added to `connector-access-rules.test.ts` as a public signed route, and `setup` to the role matrix.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD 5.1 gets a "Moving a Slack app" subsection in the same unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0033/0034 (own app keeps its name and picture) unchanged |
-| CLAUDE.md product rules hold | pass | live channels need an audience (ADR 0032); plain language |
-| Layering | pass | routes HTTP only; lists and manifest built in a service |
-| Migrations | n/a | none |
-| Tenant isolation | pass | `setup` loads the app through the caller's organisation; another organisation's app is a 404 |
-| Access: role-by-route table | pass | see above |
-| Secrets stay out of code, logs, images, telemetry | pass | the signing secret is read only to check a signature; no secret is returned |
-| API contract change: api and web released together | pass | two new routes; web and api ship together |
-| CLAUDE.md, deploy docs and the PRD updated | pass | PRD 5.1; `deploy/RUNBOOK.md` stays the shared-app guide |
-| Decision made or changed (ADR) | no | |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Policy                                | Result | Note                                                                |
++=======================================+========+=====================================================================+
+| Consistent with SAAS_PRD.md (or the   | pass   | PRD 5.1 gets a "Moving a Slack app" subsection in the same unit     |
+| departure is stated)                  |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Locked stack and accepted ADRs not    | pass   | 0033/0034 (own app keeps its name and picture) unchanged            |
+| contradicted, or a new ADR            |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| CLAUDE.md product rules hold          | pass   | live channels need an audience (ADR 0032); plain language           |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Layering                              | pass   | routes HTTP only; lists and manifest built in a service             |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Migrations                            | n/a    | none                                                                |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Tenant isolation                      | pass   | `setup` loads the app through the caller's organisation; another    |
+|                                       |        | organisation's app is a 404                                         |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Access: role-by-route table           | pass   | see above                                                           |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Secrets stay out of code, logs,       | pass   | the signing secret is read only to check a signature; no secret is  |
+| images, telemetry                     |        | returned                                                            |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| API contract change: api and web      | pass   | two new routes; web and api ship together                           |
+| released together                     |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD    | pass   | PRD 5.1; `deploy/RUNBOOK.md` stays the shared-app guide             |
+| updated                               |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Decision made or changed (ADR)        | no     |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
 
 ## Flagged concerns
 - We cannot preview or undo the move: pointing the app's addresses at ChannelOps is done by the person in Slack. The warning in step 1 is the only guard, so its wording matters and the owner should read it in the browser walk.

@@ -46,18 +46,73 @@ No schema change. `variants.payload` (`{ title, text }`) is unchanged. Nothing i
 - PRD: the sections named in requirement 12.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD already calls "Improve ✦" an optional assist with side-by-side original and suggestion and says AI is "never a blocker". This makes the code match it; other PRD lines that say formatting is automatic AI are updated. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | The AI layer stays `@anthropic-ai/sdk` with `aiModel(tier)`; no new dependency. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | One Preview per platform, fanned out to that platform's channels. The `env` gate in the sender path is untouched. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Routes call `formatAnnouncement`, `improveAnnouncement`, `setPreviewText`; the converter is a pure service-layer function; Preview writes use the existing repository. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration. |
-| Tenant isolation: no query can return another org's rows | pass | Every new service call starts from `getAnnouncement(db, id, orgId)`. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables; the improved text is returned to the caller only and not logged. |
-| API contract change: api and web released together | pass | Two new routes and a changed meaning for `/format`; release api and web together. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD updated; `CLAUDE.md` says nothing about when AI formats. |
-| Decision made or changed (write the ADR now) | no | Choosing AI formatting as opt-in changes a product default, not the architecture. AI credit prices are unchanged (ADR 0020 and 0029 untouched). |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | The PRD already calls "Improve ✦" an optional assist with side-by-side original and        |
+| with           |        | suggestion and says AI is "never a blocker". This makes the code match it; other PRD lines |
+| SAAS_PRD.md    |        | that say formatting is automatic AI are updated.                                           |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | The AI layer stays `@anthropic-ai/sdk` with `aiModel(tier)`; no new dependency.            |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | One Preview per platform, fanned out to that platform's channels. The `env` gate in the    |
+| product rules  |        | sender path is untouched.                                                                  |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | Routes call `formatAnnouncement`, `improveAnnouncement`, `setPreviewText`; the converter   |
+| routes HTTP    |        | is a pure service-layer function; Preview writes use the existing repository.              |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | No migration.                                                                              |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Every new service call starts from `getAnnouncement(db, id, orgId)`.                       |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | No new variables; the improved text is returned to the caller only and not logged.         |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | Two new routes and a changed meaning for `/format`; release api and web together.          |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | PRD updated; `CLAUDE.md` says nothing about when AI formats.                               |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | Choosing AI formatting as opt-in changes a product default, not the architecture. AI       |
+| or changed     |        | credit prices are unchanged (ADR 0020 and 0029 untouched).                                 |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **A customer used to the automatic AI polish will stop getting it.** That is the owner's request. Mitigation: the "Improve ✦" button is on the Preview step and says what it does. The owner can still turn the default back later by changing one call.

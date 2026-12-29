@@ -99,30 +99,76 @@ optional "Sign-off" box. UI words: "Designs", "Preview", "Save changes to this d
 Env: none new. `mjml` is a new dependency of the api only.
 
 ### Role and route matrix
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| GET /email-designs, GET /:id | see the Space | 404 | allowed | allowed | allowed | allowed | allowed |
-| POST /email-designs, POST /:id/copy | Drafter in the Space | 404 | refused | allowed | allowed | allowed | allowed |
-| PATCH, DELETE /email-designs/:id | maker, or Space Admin | 404 | refused | own only | own only | allowed | allowed |
-| POST /email-designs/preview | Drafter in the Space | 404 | refused | allowed | allowed | allowed | allowed |
-| POST /email-designs/images | Drafter in the Space | 404 | refused | allowed | allowed | allowed | allowed |
-| PATCH /announcements/:id (design fields) | as the announcement today | 404 | refused | allowed | allowed | allowed | allowed |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| Route                     | Needs          | No membership | Viewer  | Drafter  | Operator | Space Admin | Org Admin |
++===========================+================+===============+=========+==========+==========+=============+===========+
+| GET /email-designs, GET   | see the Space  | 404           | allowed | allowed  | allowed  | allowed     | allowed   |
+| /:id                      |                |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| POST /email-designs, POST | Drafter in the | 404           | refused | allowed  | allowed  | allowed     | allowed   |
+| /:id/copy                 | Space          |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| PATCH, DELETE             | maker, or      | 404           | refused | own only | own only | allowed     | allowed   |
+| /email-designs/:id        | Space Admin    |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| POST                      | Drafter in the | 404           | refused | allowed  | allowed  | allowed     | allowed   |
+| /email-designs/preview    | Space          |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| POST                      | Drafter in the | 404           | refused | allowed  | allowed  | allowed     | allowed   |
+| /email-designs/images     | Space          |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
+| PATCH /announcements/:id  | as the         | 404           | refused | allowed  | allowed  | allowed     | allowed   |
+| (design fields)           | announcement   |               |         |          |          |             |           |
+|                           | today          |               |         |          |          |             |           |
++---------------------------+----------------+---------------+---------+----------+----------+-------------+-----------+
 The matrix becomes a test that calls each route as each role before the first PR.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The composer section (8) and Branded Reach (47.12) are updated; a design replaces that logo and footer for the email it is chosen on |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | New dependency `mjml` in the api; ADR 0038 records it. ADR 0036 is carried out, not changed |
-| CLAUDE.md product rules hold | pass | Plain language; one variant per platform rendered once; the designer is the email variant only; test sends stay immediate |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Routes call `services/email-design/`; queries in `repositories/email-designs.ts` |
-| Migrations have a working DOWN and replay on an empty database | pass | Additive; round trip in a throwaway database |
-| Tenant isolation: no query can return another org's rows | pass | `orgId` on every query; images checked with `isOrgStorageUrl` |
-| Access: a role-by-route table names the role every changing route needs | pass | Table above |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None new |
-| API contract change: api and web released together | pass | New routes and fields; release api, worker, web, admin together |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD composer and 47.12, `CLAUDE.md` data model; no deploy change unless the Node version changes |
-| Decision made or changed (write the ADR now) | yes | ADR 0038 (Proposed) |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Policy                     | Result | Note                                                                           |
++============================+========+================================================================================+
+| Consistent with            | pass   | The composer section (8) and Branded Reach (47.12) are updated; a design       |
+| SAAS_PRD.md (or the        |        | replaces that logo and footer for the email it is chosen on                    |
+| departure is stated)       |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Locked stack and accepted  | pass   | New dependency `mjml` in the api; ADR 0038 records it. ADR 0036 is carried     |
+| ADRs not contradicted, or  |        | out, not changed                                                               |
+| a new ADR                  |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| CLAUDE.md product rules    | pass   | Plain language; one variant per platform rendered once; the designer is the    |
+| hold                       |        | email variant only; test sends stay immediate                                  |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Layering: routes HTTP      | pass   | Routes call `services/email-design/`; queries in                               |
+| only, services logic,      |        | `repositories/email-designs.ts`                                                |
+| repositories queries       |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Migrations have a working  | pass   | Additive; round trip in a throwaway database                                   |
+| DOWN and replay on an      |        |                                                                                |
+| empty database             |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Tenant isolation: no query | pass   | `orgId` on every query; images checked with `isOrgStorageUrl`                  |
+| can return another org's   |        |                                                                                |
+| rows                       |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Access: a role-by-route    | pass   | Table above                                                                    |
+| table names the role every |        |                                                                                |
+| changing route needs       |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Secrets stay out of code,  | pass   | None new                                                                       |
+| logs, images, telemetry;   |        |                                                                                |
+| new env vars in            |        |                                                                                |
+| .env.example               |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| API contract change: api   | pass   | New routes and fields; release api, worker, web, admin together                |
+| and web released together  |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and | pass   | PRD composer and 47.12, `CLAUDE.md` data model; no deploy change unless the    |
+| the PRD updated in this    |        | Node version changes                                                           |
+| unit                       |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
+| Decision made or changed   | yes    | ADR 0038 (Proposed)                                                            |
+| (write the ADR now)        |        |                                                                                |
++----------------------------+--------+--------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Image safety depends on a scanner.** The owner's intent says images get a virus scan. The only scanner in the code is the ClamAV

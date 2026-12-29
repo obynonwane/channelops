@@ -56,18 +56,41 @@ No table, column or migration change. `announcements.email_domain_id` and `attac
 - Wording: "Continue", "That draft is no longer available.", "Back to announcements".
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Adds a short note to the announcements section on continuing a draft |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0027 holds: recipients stay changeable until approval; a draft is not yet approved |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | No send path changes; the env gate is applied at send as before |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Two optional fields added through the existing route, service and repository |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration |
-| Tenant isolation: no query can return another org's rows | pass | The existing org-scoped `getAnnouncement` and `canDraftInSpace` checks are reused; a test covers another organisation |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None |
-| API contract change: api and web released together | pass | The PATCH gains two optional fields; release api and web in one tag |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD note; no CLAUDE.md or deploy change |
-| Decision made or changed (write the ADR now) | no | |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Policy                                | Result | Note                                                                |
++=======================================+========+=====================================================================+
+| Consistent with SAAS_PRD.md (or the   | pass   | Adds a short note to the announcements section on continuing a      |
+| departure is stated)                  |        | draft                                                               |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Locked stack and accepted ADRs not    | pass   | ADR 0027 holds: recipients stay changeable until approval; a draft  |
+| contradicted, or a new ADR            |        | is not yet approved                                                 |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain   | pass   | No send path changes; the env gate is applied at send as before     |
+| language, env gate, UTC, one variant  |        |                                                                     |
+| per platform)                         |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Layering: routes HTTP only, services  | pass   | Two optional fields added through the existing route, service and   |
+| logic, repositories queries           |        | repository                                                          |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Migrations have a working DOWN and    | n/a    | No migration                                                        |
+| replay on an empty database           |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Tenant isolation: no query can return | pass   | The existing org-scoped `getAnnouncement` and `canDraftInSpace`     |
+| another org's rows                    |        | checks are reused; a test covers another organisation               |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Secrets stay out of code, logs,       | pass   | None                                                                |
+| images, telemetry; new env vars in    |        |                                                                     |
+| .env.example                          |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| API contract change: api and web      | pass   | The PATCH gains two optional fields; release api and web in one tag |
+| released together                     |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD    | pass   | PRD note; no CLAUDE.md or deploy change                             |
+| updated in this unit                  |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
+| Decision made or changed (write the   | no     |                                                                     |
+| ADR now)                              |        |                                                                     |
++---------------------------------------+--------+---------------------------------------------------------------------+
 
 ## Flagged concerns
 None. One thing to know: drafts already left behind by earlier format attempts stay as they are; "Continue" lets the owner finish or

@@ -44,18 +44,36 @@ ALTER TABLE users DROP COLUMN tour_seen_at;
 - Wording (plain): "Welcome to ChannelOps, {name}"; steps: "Compose: write your message once. We format it for every platform." / "Channels: the groups and workspaces your messages go to." / "Announcements: see where each message landed and who confirmed." / "Conversations: replies from your partners come back here." / "Your first steps: connect a channel, send a test, invite a teammate." / "Help: take this tour again whenever you like."
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | First-time experience section gets a paragraph |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | No library; Next.js, Hono, Drizzle as is |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Plain wording above; timestamp is `timestamptz` |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Route in `routes/me.ts`, queries in the users repository |
-| Migrations have a working DOWN and replay on an empty database | pass | 0098 up, down, up checked locally |
-| Tenant isolation: no query can return another org's rows | pass | Update keyed by the signed-in user's id and org |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variable |
-| API contract change: api and web released together | pass | Additive; same tag as usual, migration first |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD only |
-| Decision made or changed (write the ADR now) | no | |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Policy                                                              | Result | Note                                  |
++=====================================================================+========+=======================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)            | pass   | First-time experience section gets a  |
+|                                                                     |        | paragraph                             |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new ADR       | pass   | No library; Next.js, Hono, Drizzle as |
+|                                                                     |        | is                                    |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one    | pass   | Plain wording above; timestamp is     |
+| variant per platform)                                               |        | `timestamptz`                         |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Layering: routes HTTP only, services logic, repositories queries    | pass   | Route in `routes/me.ts`, queries in   |
+|                                                                     |        | the users repository                  |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Migrations have a working DOWN and replay on an empty database      | pass   | 0098 up, down, up checked locally     |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Tenant isolation: no query can return another org's rows            | pass   | Update keyed by the signed-in user's  |
+|                                                                     |        | id and org                            |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env vars in  | pass   | No new variable                       |
+| .env.example                                                        |        |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| API contract change: api and web released together                  | pass   | Additive; same tag as usual,          |
+|                                                                     |        | migration first                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit             | pass   | PRD only                              |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Decision made or changed (write the ADR now)                        | no     |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
 
 ## Flagged concerns
 None.

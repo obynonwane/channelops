@@ -40,18 +40,36 @@ No migration. `channel_health` already exists. The channels repository joins it.
 - Wording (plain language): "Disconnected", "Needs attention", "Reconnect", "Confirmed", "Waiting for confirmation", "Sent to 3 of 4 channels".
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Shows state the PRD's channel health section already describes |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | No stack change; ADR 0016 ceilings respected |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Requirement 12 removes jargon |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Health join in the repository, counts in the repository |
-| Migrations have a working DOWN and replay on an empty database | n/a | None |
-| Tenant isolation: no query can return another org's rows | pass | The health join is on channels already filtered by `orgId` |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None added |
-| API contract change: api and web released together | pass | Additive fields; PR 1 changes both |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Requirement 14 |
-| Decision made or changed (write the ADR now) | no | Light-only is the current state, recorded in CLAUDE.md |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Policy                                                           | Result | Note                                     |
++==================================================================+========+==========================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)         | pass   | Shows state the PRD's channel health     |
+|                                                                  |        | section already describes                |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new ADR    | pass   | No stack change; ADR 0016 ceilings       |
+|                                                                  |        | respected                                |
++------------------------------------------------------------------+--------+------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one | pass   | Requirement 12 removes jargon            |
+| variant per platform)                                            |        |                                          |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Layering: routes HTTP only, services logic, repositories queries | pass   | Health join in the repository, counts in |
+|                                                                  |        | the repository                           |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Migrations have a working DOWN and replay on an empty database   | n/a    | None                                     |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Tenant isolation: no query can return another org's rows         | pass   | The health join is on channels already   |
+|                                                                  |        | filtered by `orgId`                      |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env vars  | pass   | None added                               |
+| in .env.example                                                  |        |                                          |
++------------------------------------------------------------------+--------+------------------------------------------+
+| API contract change: api and web released together               | pass   | Additive fields; PR 1 changes both       |
++------------------------------------------------------------------+--------+------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit          | pass   | Requirement 14                           |
++------------------------------------------------------------------+--------+------------------------------------------+
+| Decision made or changed (write the ADR now)                     | no     | Light-only is the current state,         |
+|                                                                  |        | recorded in CLAUDE.md                    |
++------------------------------------------------------------------+--------+------------------------------------------+
 
 ## Flagged concerns
 - A Retry button on a failed delivery has no route today except for SMS. It needs a new endpoint, role rules and tests, so it is out of scope and goes to a follow-up issue. The page links to the channel instead.

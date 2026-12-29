@@ -50,12 +50,42 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 
 **Results (trial 2, 2026-11-28, live server, no database touched):**
 
-| Test | Detected by | Time | Human steps | Outcome |
-| ---- | ----------- | ---- | ----------- | ------- |
-| 1. Stop the `api` container (09:25:10) | The outside probe: `/health/ready` gave 502 within 4 s. Web and admin stayed up (200 and 307) | The recovery command itself takes 12 s. The outage was 5 min 18 s (09:25:10 to 09:30:28) because the first recovery command failed | 2 commands. The first (`docker compose up -d`) failed: `permission denied` on `/opt/channelops/env/api.env`, which is root-only. The second used `sudo` | Recovered, `SMOKE PASSED` |
-| 2. Deploy a tag that does not exist (`v9.9.9`, 09:38:44) | Ansible failed at "Pull the release images" after 1.1 s: `manifest ... not found` | The run stopped after 1 min 47 s | 0 to keep the site up. 1 to restore the tag | The running release was untouched: containers still v0.1.1, no restart, site 200. But the host `.env` was left pointing at `v9.9.9` (incident 20) |
-| 2b. Same test repeated with the DEV-060 fix (trial 3, 12:29:57) | Ansible failed at the pull after 1.1 s (the whole run took 1 min 49 s) | 6 s for the recovery check `sudo docker compose up -d --wait` | 0 to restore the settings (done by the run); 1 command, the recovery check | The settings file was restored to `v0.1.1` by the run and the containers were untouched. This verifies the **failure-before-start** case on a real server; the failure-after-start case (where `.env` must be left alone) is covered only by the localhost tests |
-| 3. Smoke failure then roll back | Not run | n/a | n/a | Needs DEV-031 (rollback script), which is not built |
++----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
+| Test           | Detected by              | Time                               | Human steps                    | Outcome                  |
++================+==========================+====================================+================================+==========================+
+| 1. Stop the    | The outside probe:       | The recovery command itself takes  | 2 commands. The first (`docker | Recovered,               |
+| `api`          | `/health/ready` gave 502 | 12 s. The outage was 5 min 18 s    | compose up -d`) failed:        | `SMOKE PASSED`           |
+| container      | within 4 s. Web and      | (09:25:10 to 09:30:28) because the | `permission denied` on         |                          |
+| (09:25:10)     | admin stayed up (200 and | first recovery command failed      | `/opt/channelops/env/api.env`, |                          |
+|                | 307)                     |                                    | which is root-only. The second |                          |
+|                |                          |                                    | used `sudo`                    |                          |
++----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
+| 2. Deploy a    | Ansible failed at "Pull  | The run stopped after 1 min 47 s   | 0 to keep the site up. 1 to    | The running release was  |
+| tag that does  | the release images"      |                                    | restore the tag                | untouched: containers    |
+| not exist      | after 1.1 s:             |                                    |                                | still v0.1.1, no         |
+| (`v9.9.9`,     | `manifest ... not found` |                                    |                                | restart, site 200. But   |
+| 09:38:44)      |                          |                                    |                                | the host `.env` was left |
+|                |                          |                                    |                                | pointing at `v9.9.9`     |
+|                |                          |                                    |                                | (incident 20)            |
++----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
+| 2b. Same test  | Ansible failed at the    | 6 s for the recovery check         | 0 to restore the settings      | The settings file was    |
+| repeated with  | pull after 1.1 s (the    | `sudo docker compose up -d --wait` | (done by the run); 1 command,  | restored to `v0.1.1` by  |
+| the DEV-060    | whole run took 1 min 49  |                                    | the recovery check             | the run and the          |
+| fix (trial 3,  | s)                       |                                    |                                | containers were          |
+| 12:29:57)      |                          |                                    |                                | untouched. This verifies |
+|                |                          |                                    |                                | the                      |
+|                |                          |                                    |                                | **failure-before-start** |
+|                |                          |                                    |                                | case on a real server;   |
+|                |                          |                                    |                                | the failure-after-start  |
+|                |                          |                                    |                                | case (where `.env` must  |
+|                |                          |                                    |                                | be left alone) is        |
+|                |                          |                                    |                                | covered only by the      |
+|                |                          |                                    |                                | localhost tests          |
++----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
+| 3. Smoke       | Not run                  | n/a                                | n/a                            | Needs DEV-031 (rollback  |
+| failure then   |                          |                                    |                                | script), which is not    |
+| roll back      |                          |                                    |                                | built                    |
++----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
 
 ---
 
@@ -95,12 +125,30 @@ State these in the report. Do not generalise from a few trials.
 
 ## Results: manual deployments
 
-| Trial          | Date       | Release | Infra | DNS wait | Config | Verify | Total | Outcome | Manual steps |
-| -------------- | ---------- | ------- | ----- | -------- | ------ | ------ | ----- | ------- | ------------ |
-| 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
-| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents (incident 18, not idempotent, fixed afterwards in PR 14) | 3 planned, 2 unplanned |
-| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
-| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s | 16 min 13 s* | Success after one failed attempt; second run `changed=0` | 2 planned, 1 unplanned (host key) |
++----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
+| Trial          | Date       | Release | Infra | DNS wait   | Config     | Verify | Total        | Outcome        | Manual steps   |
++================+============+=========+=======+============+============+========+==============+================+================+
+| 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r        | n/r        | n/r    | n/r          | Success        | 3              |
++----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
+| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min     | 5 min 19 s | 5 s    | 1 h 51 min   | Success; 5     | 3 planned, 2   |
+|                |            |         |       |            |            |        |              | incidents      | unplanned      |
+|                |            |         |       |            |            |        |              | (incident 18,  |                |
+|                |            |         |       |            |            |        |              | not            |                |
+|                |            |         |       |            |            |        |              | idempotent,    |                |
+|                |            |         |       |            |            |        |              | fixed          |                |
+|                |            |         |       |            |            |        |              | afterwards in  |                |
+|                |            |         |       |            |            |        |              | PR 14)         |                |
++----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
+| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s    | 10 min 25 s  | Success,       | 2 (Namecheap,  |
+|                |            |         |       |            |            |        |              | second run     | vault          |
+|                |            |         |       |            |            |        |              | `changed=0`    | password)      |
++----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
+| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s    | 16 min 13 s* | Success after  | 2 planned, 1   |
+|                |            |         |       |            |            |        |              | one failed     | unplanned      |
+|                |            |         |       |            |            |        |              | attempt;       | (host key)     |
+|                |            |         |       |            |            |        |              | second run     |                |
+|                |            |         |       |            |            |        |              | `changed=0`    |                |
++----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
 Elastic IP 3 s), cloud-init finished at 14:15:25, Ansible ended with `ok=43 changed=27 failed=0`, and the
@@ -219,35 +267,100 @@ terminal output and from the server.
 
 Source: GitHub Actions, workflow `docker` (`gh run list --workflow docker`). Four images, amd64 and arm64 each.
 
-| Run         | Started (UTC)    | Trigger           | Branch or tag           | Result    | Wall time | Note                                            |
-| ----------- | ---------------- | ----------------- | ----------------------- | --------- | --------- | ----------------------------------------------- |
-| 45194648939 | 2026-11-23 14:28 | push              | main                    | failure   | 5m12s     | First publish run. Cause not recorded           |
-| 45196458513 | 2026-11-23 14:38 | push              | main                    | success   | 8m09s     | After the web build hang fix                    |
-| 45203116694 | 2026-11-23 15:15 | push              | main                    | success   | 2m26s     | Warm cache                                      |
-| 45223619672 | 2026-11-23 17:04 | push              | main                    | success   | 2m14s     | Warm cache                                      |
-| 45225632712 | 2026-11-23 17:15 | workflow_dispatch | main                    | success   | 3m03s     | Manual run                                      |
-| 45828811603 | 2026-11-26 13:24 | push              | main                    | failure   | 14m51s    | Web: font download failed twice                 |
-| 45832497541 | 2026-11-26 13:47 | push              | main                    | success   | 20m38s    | First full build after the font fix             |
-| 45836387719 | 2026-11-26 14:10 | push              | v0.1.0                  | success   | 0m49s     | Release tag, cached layers                      |
-| 45894795647 | 2026-11-26 20:58 | push              | main                    | success   | 0m53s     | Deployment code only                            |
-| 45898043755 | 2026-11-26 21:25 | pull_request      | fix/failing-tests       | success   | 14m21s    | Web changed, so web rebuilt                     |
-| 45899682249 | 2026-11-26 21:39 | pull_request      | fix/failing-tests       | success   | 12m16s    | Second commit on the PR                         |
-| 45903402670 | 2026-11-26 22:13 | push              | main                    | success   | 0m48s     | PR 2 merged (docs only)                         |
-| 45903436651 | 2026-11-26 22:13 | push              | main                    | success   | 10m46s    | PR 1 merged                                     |
-| 45905069837 | 2026-11-26 22:29 | push              | main                    | success   | 0m43s     | PR 3 merged (docs only)                         |
-| 45905096858 | 2026-11-26 22:29 | push              | main                    | success   | 0m42s     | PR 4 merged (docs only)                         |
-| 45906307751 | 2026-11-26 22:40 | push              | main                    | success   | 0m44s     | PR 5 merged (docs only)                         |
-| 45906726208 | 2026-11-26 22:44 | push              | main                    | success   | 0m43s     | PR 6 merged (docs only)                         |
-| 45907602122 | 2026-11-26 22:53 | pull_request      | fix/admin-next-security | success   | 20m01s    | PR 7: admin and web rebuilt                     |
-| 45911110797 | 2026-11-26 23:28 | push              | main                    | success   | 18m31s    | PR 7 merged                                     |
-| 45912504858 | 2026-11-26 23:42 | push              | main                    | success   | 21m56s    | PR 8 merged (CI added)                          |
-| 45912585715 | 2026-11-26 23:43 | pull_request      | ci/demo-failing-test    | cancelled | 3m43s     | Demo PR 9: build cancelled by us                |
-| 45913239471 | 2026-11-26 23:50 | pull_request      | ci/gate-publishing      | success   | 0m43s     | PR 10: checks skipped on PRs by design          |
-| 45913273491 | 2026-11-26 23:50 | workflow_dispatch | ci/demo-gate-blocks     | failure   | 2m49s     | Gate demo 1: planted test failed, build skipped |
-| 45913792055 | 2026-11-26 23:56 | pull_request      | ci/gate-publishing      | success   | 0m38s     | PR 10 after review fixes                        |
-| 45914041004 | 2026-11-26 23:58 | workflow_dispatch | ci/demo-gate-blocks-2   | failure   | 2m26s     | Gate demo 2 (final gate): build skipped         |
-| 45958900707 | 2026-11-27 07:30 | push              | main                    | success   | 3m22s     | PR 10 merged: first gated publish               |
-| 45959817704 | 2026-11-27 07:38 | push              | v0.1.1                  | success   | 3m30s     | First gated tag: release v0.1.1                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| Run         | Started (UTC)  | Trigger           | Branch or tag           | Result    | Wall time | Note            |
++=============+================+===================+=========================+===========+===========+=================+
+| 45194648939 | 2026-11-23     | push              | main                    | failure   | 5m12s     | First publish   |
+|             | 14:28          |                   |                         |           |           | run. Cause not  |
+|             |                |                   |                         |           |           | recorded        |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45196458513 | 2026-11-23     | push              | main                    | success   | 8m09s     | After the web   |
+|             | 14:38          |                   |                         |           |           | build hang fix  |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45203116694 | 2026-11-23     | push              | main                    | success   | 2m26s     | Warm cache      |
+|             | 15:15          |                   |                         |           |           |                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45223619672 | 2026-11-23     | push              | main                    | success   | 2m14s     | Warm cache      |
+|             | 17:04          |                   |                         |           |           |                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45225632712 | 2026-11-23     | workflow_dispatch | main                    | success   | 3m03s     | Manual run      |
+|             | 17:15          |                   |                         |           |           |                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45828811603 | 2026-11-26     | push              | main                    | failure   | 14m51s    | Web: font       |
+|             | 13:24          |                   |                         |           |           | download failed |
+|             |                |                   |                         |           |           | twice           |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45832497541 | 2026-11-26     | push              | main                    | success   | 20m38s    | First full      |
+|             | 13:47          |                   |                         |           |           | build after the |
+|             |                |                   |                         |           |           | font fix        |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45836387719 | 2026-11-26     | push              | v0.1.0                  | success   | 0m49s     | Release tag,    |
+|             | 14:10          |                   |                         |           |           | cached layers   |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45894795647 | 2026-11-26     | push              | main                    | success   | 0m53s     | Deployment code |
+|             | 20:58          |                   |                         |           |           | only            |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45898043755 | 2026-11-26     | pull_request      | fix/failing-tests       | success   | 14m21s    | Web changed, so |
+|             | 21:25          |                   |                         |           |           | web rebuilt     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45899682249 | 2026-11-26     | pull_request      | fix/failing-tests       | success   | 12m16s    | Second commit   |
+|             | 21:39          |                   |                         |           |           | on the PR       |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45903402670 | 2026-11-26     | push              | main                    | success   | 0m48s     | PR 2 merged     |
+|             | 22:13          |                   |                         |           |           | (docs only)     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45903436651 | 2026-11-26     | push              | main                    | success   | 10m46s    | PR 1 merged     |
+|             | 22:13          |                   |                         |           |           |                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45905069837 | 2026-11-26     | push              | main                    | success   | 0m43s     | PR 3 merged     |
+|             | 22:29          |                   |                         |           |           | (docs only)     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45905096858 | 2026-11-26     | push              | main                    | success   | 0m42s     | PR 4 merged     |
+|             | 22:29          |                   |                         |           |           | (docs only)     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45906307751 | 2026-11-26     | push              | main                    | success   | 0m44s     | PR 5 merged     |
+|             | 22:40          |                   |                         |           |           | (docs only)     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45906726208 | 2026-11-26     | push              | main                    | success   | 0m43s     | PR 6 merged     |
+|             | 22:44          |                   |                         |           |           | (docs only)     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45907602122 | 2026-11-26     | pull_request      | fix/admin-next-security | success   | 20m01s    | PR 7: admin and |
+|             | 22:53          |                   |                         |           |           | web rebuilt     |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45911110797 | 2026-11-26     | push              | main                    | success   | 18m31s    | PR 7 merged     |
+|             | 23:28          |                   |                         |           |           |                 |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45912504858 | 2026-11-26     | push              | main                    | success   | 21m56s    | PR 8 merged (CI |
+|             | 23:42          |                   |                         |           |           | added)          |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45912585715 | 2026-11-26     | pull_request      | ci/demo-failing-test    | cancelled | 3m43s     | Demo PR 9:      |
+|             | 23:43          |                   |                         |           |           | build cancelled |
+|             |                |                   |                         |           |           | by us           |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45913239471 | 2026-11-26     | pull_request      | ci/gate-publishing      | success   | 0m43s     | PR 10: checks   |
+|             | 23:50          |                   |                         |           |           | skipped on PRs  |
+|             |                |                   |                         |           |           | by design       |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45913273491 | 2026-11-26     | workflow_dispatch | ci/demo-gate-blocks     | failure   | 2m49s     | Gate demo 1:    |
+|             | 23:50          |                   |                         |           |           | planted test    |
+|             |                |                   |                         |           |           | failed, build   |
+|             |                |                   |                         |           |           | skipped         |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45913792055 | 2026-11-26     | pull_request      | ci/gate-publishing      | success   | 0m38s     | PR 10 after     |
+|             | 23:56          |                   |                         |           |           | review fixes    |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45914041004 | 2026-11-26     | workflow_dispatch | ci/demo-gate-blocks-2   | failure   | 2m26s     | Gate demo 2     |
+|             | 23:58          |                   |                         |           |           | (final gate):   |
+|             |                |                   |                         |           |           | build skipped   |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45958900707 | 2026-11-27     | push              | main                    | success   | 3m22s     | PR 10 merged:   |
+|             | 07:30          |                   |                         |           |           | first gated     |
+|             |                |                   |                         |           |           | publish         |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
+| 45959817704 | 2026-11-27     | push              | v0.1.1                  | success   | 3m30s     | First gated     |
+|             | 07:38          |                   |                         |           |           | tag: release    |
+|             |                |                   |                         |           |           | v0.1.1          |
++-------------+----------------+-------------------+-------------------------+-----------+-----------+-----------------+
 
 What this shows so far: of 27 runs, 22 succeeded, 4 failed and 1 was cancelled by us. Two failures were real build
 failures (2026-11-23, cause not recorded; 2026-11-26, the font download in the web build). Two were the deliberate
@@ -259,18 +372,57 @@ first runs the `ci` checks, and a full tag release (checks plus cached builds) t
 
 ### Other measurements
 
-| Measurement                         | Value                          | Context                       |
-| ----------------------------------- | ------------------------------ | ----------------------------- |
-| API tests, throwaway local Postgres | 19.5 s (90 files, 1,399 tests) | Run locally, then green in CI |
-| API tests, hosted Supabase          | about 99 s (1,393 tests)       | Earlier local run, 6 failing  |
-| `ci` workflow runs on pull requests | 9 (6 success, 3 failure)       | See below                     |
-| First Trivy scan of the repository  | 4 critical and 20 high         | All had a fix; 0 after PR 7   |
-| Review findings across 3 PRs        | 16 (9 fixed)                   | See the review table below    |
-| Cost of the readiness check (database, migrations and Redis checks, Mumbai to Paris) | about 228 ms | `/health/ready` median 228 ms against `/health` 2 ms, measured on the server. Not a per-query figure: it runs more than one check |
-| Landing page, on the server | 252 ms median | 30 requests, p95 281 ms |
-| Landing page, from a laptop in Europe over HTTPS | about 1.7 s | 293 ms to connect and 592 ms to finish TLS, 211 KB: mostly distance |
-| Memory and CPU at rest | 866 of 1834 MB used, CPU near 0 % | Swap unused, disk 18 % of 38 GB |
-| Light load (2026-11-28, laptop, 300 requests at 10 parallel to `/health`) | 120 returned 200 and 180 returned 429 | **Invalid as a capacity test:** the API's own rate limiter answered most requests (nginx limits only `/api/auth/`). Shows the limiter works. A real load test must stay under its threshold |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Measurement    | Value          | Context                                                                            |
++================+================+====================================================================================+
+| API tests,     | 19.5 s (90     | Run locally, then green in CI                                                      |
+| throwaway      | files, 1,399   |                                                                                    |
+| local Postgres | tests)         |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| API tests,     | about 99 s     | Earlier local run, 6 failing                                                       |
+| hosted         | (1,393 tests)  |                                                                                    |
+| Supabase       |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| `ci` workflow  | 9 (6 success,  | See below                                                                          |
+| runs on pull   | 3 failure)     |                                                                                    |
+| requests       |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| First Trivy    | 4 critical and | All had a fix; 0 after PR 7                                                        |
+| scan of the    | 20 high        |                                                                                    |
+| repository     |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Review         | 16 (9 fixed)   | See the review table below                                                         |
+| findings       |                |                                                                                    |
+| across 3 PRs   |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Cost of the    | about 228 ms   | `/health/ready` median 228 ms against `/health` 2 ms, measured on the server. Not  |
+| readiness      |                | a per-query figure: it runs more than one check                                    |
+| check          |                |                                                                                    |
+| (database,     |                |                                                                                    |
+| migrations and |                |                                                                                    |
+| Redis checks,  |                |                                                                                    |
+| Mumbai to      |                |                                                                                    |
+| Paris)         |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Landing page,  | 252 ms median  | 30 requests, p95 281 ms                                                            |
+| on the server  |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Landing page,  | about 1.7 s    | 293 ms to connect and 592 ms to finish TLS, 211 KB: mostly distance                |
+| from a laptop  |                |                                                                                    |
+| in Europe over |                |                                                                                    |
+| HTTPS          |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Memory and CPU | 866 of 1834 MB | Swap unused, disk 18 % of 38 GB                                                    |
+| at rest        | used, CPU near |                                                                                    |
+|                | 0 %            |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
+| Light load     | 120 returned   | **Invalid as a capacity test:** the API's own rate limiter answered most requests  |
+| (2026-11-28,   | 200 and 180    | (nginx limits only `/api/auth/`). Shows the limiter works. A real load test must   |
+| laptop, 300    | returned 429   | stay under its threshold                                                           |
+| requests at 10 |                |                                                                                    |
+| parallel to    |                |                                                                                    |
+| `/health`)     |                |                                                                                    |
++----------------+----------------+------------------------------------------------------------------------------------+
 
 The 3 failed `ci` runs were all findings the check exists to find: Trivy on PR 8 before the admin fix, the admin
 typecheck on PR 8 (`next typegen` on Next 15.3.3), and the planted failing test on demo PR 9.
@@ -446,11 +598,16 @@ Most defects were found by a check, not by luck. Each row is a safety net doing 
 
 Code review (`/code-review`, high effort) on three pull requests:
 
-| Pull request | Findings | Fixed | Other outcomes                                                                       |
-| ------------ | -------- | ----- | ------------------------------------------------------------------------------------ |
-| PR 1         | 4        | 2     | 1 accepted, 1 declined                                                               |
-| PR 8         | 7        | 3     | 2 deferred (DEV-055, DEV-056), 1 declined (disproved by the CI run), 1 already known |
-| PR 10        | 5        | 4     | 1 handled in the documentation                                                       |
++--------------+----------+-------+------------------------------------------------------------------------------------+
+| Pull request | Findings | Fixed | Other outcomes                                                                     |
++==============+==========+=======+====================================================================================+
+| PR 1         | 4        | 2     | 1 accepted, 1 declined                                                             |
++--------------+----------+-------+------------------------------------------------------------------------------------+
+| PR 8         | 7        | 3     | 2 deferred (DEV-055, DEV-056), 1 declined (disproved by the CI run), 1 already     |
+|              |          |       | known                                                                              |
++--------------+----------+-------+------------------------------------------------------------------------------------+
+| PR 10        | 5        | 4     | 1 handled in the documentation                                                     |
++--------------+----------+-------+------------------------------------------------------------------------------------+
 
 Process data to keep adding: how long each incident took to notice and to fix, and whether a test would
 have caught it.
@@ -470,10 +627,20 @@ Complete after the recorded demo. Keep it short and specific.
 
 ## Evidence index
 
-| Learning goal                       | Evidence in this repo and backlog                                                   |
-| ----------------------------------- | ----------------------------------------------------------------------------------- |
-| LG1 Software engineering discipline | `deploy/DECISIONS.md`, `CLAUDE.md` rules, tests, review table above                 |
-| LG2 Planning and running projects   | Project board, DEV-007 risks, cost in `deploy/REFERENCE.md`, DEV-045 (closed as not planned) |
-| LG3 Connected SDLC phases           | Issue, branch, PR, CI, tag, deploy, smoke test; `CONTRIBUTING.md`, PR template      |
-| LG4 Methods and quality standards   | Acceptance criteria, `/code-review`, CI checks and publish gate (DEV-024, 025, 027) |
-| LG5 Learning from process data      | This file: timings, pipeline table, failure log, retrospective                      |
++------------------------------+---------------------------------------------------------------------------------------+
+| Learning goal                | Evidence in this repo and backlog                                                     |
++==============================+=======================================================================================+
+| LG1 Software engineering     | `deploy/DECISIONS.md`, `CLAUDE.md` rules, tests, review table above                   |
+| discipline                   |                                                                                       |
++------------------------------+---------------------------------------------------------------------------------------+
+| LG2 Planning and running     | Project board, DEV-007 risks, cost in `deploy/REFERENCE.md`, DEV-045 (closed as not   |
+| projects                     | planned)                                                                              |
++------------------------------+---------------------------------------------------------------------------------------+
+| LG3 Connected SDLC phases    | Issue, branch, PR, CI, tag, deploy, smoke test; `CONTRIBUTING.md`, PR template        |
++------------------------------+---------------------------------------------------------------------------------------+
+| LG4 Methods and quality      | Acceptance criteria, `/code-review`, CI checks and publish gate (DEV-024, 025, 027)   |
+| standards                    |                                                                                       |
++------------------------------+---------------------------------------------------------------------------------------+
+| LG5 Learning from process    | This file: timings, pipeline table, failure log, retrospective                        |
+| data                         |                                                                                       |
++------------------------------+---------------------------------------------------------------------------------------+

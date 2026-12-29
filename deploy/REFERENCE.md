@@ -42,14 +42,25 @@ For about 5 USD a month more, set `region = "eu-west-3"` in `terraform.tfvars` t
 
 ## Image, size and limits
 
-| Item | Value |
-| ---- | ----- |
-| Operating system | Ubuntu 24.04 LTS, arm64, looked up from Canonical's public SSM parameter (`ubuntu_version` in `terraform/variables.tf`) |
-| Server | `t4g.small`: 2 vCPU Graviton, 2 GB memory (measured use at rest about 0.9 GB with swap unused) |
-| Disk | 40 GB gp3, encrypted (root volume; holds images, logs and the Redis volume; no database runs here) |
-| Arm compatibility | All four images are built for amd64 and arm64 and run on the Graviton server |
-| Account limit | Checked 2026-11-28: *Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances* is **16 vCPU** in `ap-south-1`; the stack uses 2 |
-| Capacity fallback | Another availability zone (`availability_zone_index`), then another region (`eu-west-3`); see the runbook for the capacity error |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Item           | Value                                                                                               |
++================+=====================================================================================================+
+| Operating      | Ubuntu 24.04 LTS, arm64, looked up from Canonical's public SSM parameter (`ubuntu_version` in       |
+| system         | `terraform/variables.tf`)                                                                           |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Server         | `t4g.small`: 2 vCPU Graviton, 2 GB memory (measured use at rest about 0.9 GB with swap unused)      |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Disk           | 40 GB gp3, encrypted (root volume; holds images, logs and the Redis volume; no database runs here)  |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Arm            | All four images are built for amd64 and arm64 and run on the Graviton server                        |
+| compatibility  |                                                                                                     |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Account limit  | Checked 2026-11-28: *Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances* is **16      |
+|                | vCPU** in `ap-south-1`; the stack uses 2                                                            |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Capacity       | Another availability zone (`availability_zone_index`), then another region (`eu-west-3`); see the   |
+| fallback       | runbook for the capacity error                                                                      |
++----------------+-----------------------------------------------------------------------------------------------------+
 
 Spending above the agreed budget is a separate decision (see "Cost and sizing" above and DECISIONS.md, decision 1).
 
@@ -211,12 +222,35 @@ RedisInsight lets you see and delete queued jobs. It has no login of its own.
 
 ## Data and backups
 
-| Data | Where it lives | Backup and restore | Survives a destroy? |
-| ---- | -------------- | ------------------ | ------------------- |
-| Application data (users, organisations, announcements, confirmations) | Supabase Postgres in Paris, managed by Supabase | Backups depend on the Supabase plan: **check the dashboard (Database, Backups) before the first deploy**, and if there are none take your own with `pg_dump` against the session pooler URL (`pg_dump "<session pooler URL>" -Fc -f channelops.dump`). The first deploy applies migrations to this database. Owner: the repository owner | Yes, it is outside the stack |
-| Queued jobs, including sends scheduled for a later time and retries (BullMQ delayed jobs) | Redis volume on the server disk (`redis-data`) | **Lost on a destroy or a lost server.** Snapshot the disk or back up the Redis volume if queued jobs matter. Whether the worker rebuilds them from the database on startup was not checked | No |
-| Terraform state | Versioned, encrypted S3 bucket | S3 object versions let an earlier state be restored | Yes, until the final clean-up |
-| Certificates, secrets files, release record (`.env`) | The server disk | Rebuilt by Ansible from the vault and the release settings | No, by design |
++----------------+----------------+-------------------------------------------------------------------+----------------+
+| Data           | Where it lives | Backup and restore                                                | Survives a     |
+|                |                |                                                                   | destroy?       |
++================+================+===================================================================+================+
+| Application    | Supabase       | Backups depend on the Supabase plan: **check the dashboard        | Yes, it is     |
+| data (users,   | Postgres in    | (Database, Backups) before the first deploy**, and if there are   | outside the    |
+| organisations, | Paris, managed | none take your own with `pg_dump` against the session pooler URL  | stack          |
+| announcements, | by Supabase    | (`pg_dump "<session pooler URL>" -Fc -f channelops.dump`). The    |                |
+| confirmations) |                | first deploy applies migrations to this database. Owner: the      |                |
+|                |                | repository owner                                                  |                |
++----------------+----------------+-------------------------------------------------------------------+----------------+
+| Queued jobs,   | Redis volume   | **Lost on a destroy or a lost server.** Snapshot the disk or back | No             |
+| including      | on the server  | up the Redis volume if queued jobs matter. Whether the worker     |                |
+| sends          | disk           | rebuilds them from the database on startup was not checked        |                |
+| scheduled for  | (`redis-data`) |                                                                   |                |
+| a later time   |                |                                                                   |                |
+| and retries    |                |                                                                   |                |
+| (BullMQ        |                |                                                                   |                |
+| delayed jobs)  |                |                                                                   |                |
++----------------+----------------+-------------------------------------------------------------------+----------------+
+| Terraform      | Versioned,     | S3 object versions let an earlier state be restored               | Yes, until the |
+| state          | encrypted S3   |                                                                   | final clean-up |
+|                | bucket         |                                                                   |                |
++----------------+----------------+-------------------------------------------------------------------+----------------+
+| Certificates,  | The server     | Rebuilt by Ansible from the vault and the release settings        | No, by design  |
+| secrets files, | disk           |                                                                   |                |
+| release record |                |                                                                   |                |
+| (`.env`)       |                |                                                                   |                |
++----------------+----------------+-------------------------------------------------------------------+----------------+
 
 **Limits.** Restoring the database means restoring a Supabase backup; no restore test into an isolated local database has been run
 (DEV-039 criterion 2 is still open). Migrations have a DOWN, but a code rollback does not roll data back (see "Migrations and

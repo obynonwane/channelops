@@ -47,18 +47,42 @@ Web: the composer's inline editor (toolbar, textarea, AI Write button hidden for
 - PRD: update `SAAS_PRD.md` §21.9 (time zone, edit, attachments, plain wording) and regenerate the HTML.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §21.9 says per-platform formatting is automatic; this makes it true. "Start time: future date" is not built (out of scope). |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Hono, Drizzle, BullMQ unchanged. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Deadline stored in UTC. One rendering per platform, fanned out to that platform's channels. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | New `reminder-update` service; repository functions take `orgId`. |
-| Migrations have a working DOWN and replay on an empty database | pass | Two additive columns with defaults. |
-| Tenant isolation: no query can return another org's rows | pass | Every new repository function filters by `orgId`; recipients are checked against the reminder's Space. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables. Activity log records field names only. |
-| API contract change: api and web released together | pass | Release api, web and worker together; migrations first. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD §21.9 and its HTML. |
-| Decision made or changed (write the ADR now) | no | Formatting at send reuses the existing per-platform rule; no new architectural decision. |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Policy                             | Result | Note                                                                   |
++====================================+========+========================================================================+
+| Consistent with SAAS_PRD.md (or    | pass   | §21.9 says per-platform formatting is automatic; this makes it true.   |
+| the departure is stated)           |        | "Start time: future date" is not built (out of scope).                 |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Locked stack and accepted ADRs not | pass   | Hono, Drizzle, BullMQ unchanged.                                       |
+| contradicted, or a new ADR         |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| CLAUDE.md product rules hold       | pass   | Deadline stored in UTC. One rendering per platform, fanned out to that |
+| (plain language, env gate, UTC,    |        | platform's channels.                                                   |
+| one variant per platform)          |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Layering: routes HTTP only,        | pass   | New `reminder-update` service; repository functions take `orgId`.      |
+| services logic, repositories       |        |                                                                        |
+| queries                            |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Migrations have a working DOWN and | pass   | Two additive columns with defaults.                                    |
+| replay on an empty database        |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Tenant isolation: no query can     | pass   | Every new repository function filters by `orgId`; recipients are       |
+| return another org's rows          |        | checked against the reminder's Space.                                  |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Secrets stay out of code, logs,    | pass   | No new variables. Activity log records field names only.               |
+| images, telemetry; new env vars in |        |                                                                        |
+| .env.example                       |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| API contract change: api and web   | pass   | Release api, web and worker together; migrations first.                |
+| released together                  |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD | pass   | PRD §21.9 and its HTML.                                                |
+| updated in this unit               |        |                                                                        |
++------------------------------------+--------+------------------------------------------------------------------------+
+| Decision made or changed (write    | no     | Formatting at send reuses the existing per-platform rule; no new       |
+| the ADR now)                       |        | architectural decision.                                                |
++------------------------------------+--------+------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Formatting happens in the worker, not by AI.** Announcements are formatted by an AI step (`formatForPlatform`) and stored as variants. A reminder repeats many times, so calling AI each round would cost credits and give different text each time. This spec converts Markdown deterministically at send. Unit E (optional AI formatting) can later offer AI for reminders too. Decision for the owner if they want AI formatting on reminders now.

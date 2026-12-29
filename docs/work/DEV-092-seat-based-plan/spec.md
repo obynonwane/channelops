@@ -103,18 +103,73 @@ Routes are HTTP only, services hold the logic, repositories hold the queries.
 - Release: the api contract changes, so api and web are released together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | flag | Departs from §14.1 and §16.4 (tiers, caps, flat included seats), §43.7 (tier volumes) and §47.7 (one credit account per org). The unit updates all four and `CLAUDE.md` in the PR that lands the change. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | flag | `CLAUDE.md` names Stripe as the locked payment choice. New ADR 0021 changes it to a provider interface with Stripe as one adapter, and `CLAUDE.md` is updated in this unit. Postgres, Drizzle and BullMQ are as locked. ADR 0020 records the pricing decision. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Requirement 34 keeps the UI plain; `env` is kept on every send; all times are UTC. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Requirement design above. |
-| Migrations have a working DOWN and replay on an empty database | pass | 0077 to 0081, each tested up, down and up on a throwaway Postgres, never on the shared test database. |
-| Tenant isolation: no query can return another org's rows | pass | Every new table has `org_id` and every repository function requires it. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Stripe secrets stay in the environment; no prices or card data are logged. |
-| API contract change: api and web released together | pass | Stated above. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Listed in the plan. |
-| Decision made or changed (write the ADR now) | yes | `docs/adr/0020-seat-based-plan-with-per-seat-credit-wallets.md` and `docs/adr/0021-payments-go-through-a-provider-interface.md`, both Proposed. |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | flag   | Departs from §14.1 and §16.4 (tiers, caps, flat included seats), §43.7 (tier volumes) and  |
+| with           |        | §47.7 (one credit account per org). The unit updates all four and `CLAUDE.md` in the PR    |
+| SAAS_PRD.md    |        | that lands the change.                                                                     |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | flag   | `CLAUDE.md` names Stripe as the locked payment choice. New ADR 0021 changes it to a        |
+| and accepted   |        | provider interface with Stripe as one adapter, and `CLAUDE.md` is updated in this unit.    |
+| ADRs not       |        | Postgres, Drizzle and BullMQ are as locked. ADR 0020 records the pricing decision.         |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | Requirement 34 keeps the UI plain; `env` is kept on every send; all times are UTC.         |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | Requirement design above.                                                                  |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | pass   | 0077 to 0081, each tested up, down and up on a throwaway Postgres, never on the shared     |
+| have a working |        | test database.                                                                             |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Every new table has `org_id` and every repository function requires it.                    |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | Stripe secrets stay in the environment; no prices or card data are logged.                 |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | Stated above.                                                                              |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | Listed in the plan.                                                                        |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | yes    | `docs/adr/0020-seat-based-plan-with-per-seat-credit-wallets.md` and                        |
+| or changed     |        | `docs/adr/0021-payments-go-through-a-provider-interface.md`, both Proposed.                |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 Accepted by the owner on 2026-12-10. The owner answered concerns 1 and the currency question directly (the first adapter is Flutterwave, and prices are USD only). The owner accepted the spec without changing the proposed default for concerns 2 to 8, so those defaults stand: 2 trial orgs get a small trial allowance and cannot buy until a card is added; 3 test sends spend credits; 4 AI is charged per call by model tier, with the call-site list first and the AI wallet last if large; 5 set-aside credits are a later PR; 6 top-ups cannot be taken back; 7 removal takes effect on the last day of the paid period; 8 Enterprise billing is out of scope. Concerns 9 to 11 are checks to make before the Flutterwave adapter PR starts.

@@ -88,18 +88,46 @@ a choice per picker, remembered in the browser).
   send it again when it is ready."), "Time zone".
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD 8.x scheduling is extended; CLAUDE.md's "cancellation applies to scheduled announcements" is what the code does, the page was wrong |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | One front-end library is added with the owner's yes; no stack layer changes |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `send_at` stays UTC; the browser converts before the request; test sends skip the guard |
-| Layering: routes HTTP only, services logic, repositories queries | pass | New logic in the service; delivery and confirmation row deletes are repository functions that take `orgId` |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration |
-| Tenant isolation: no query can return another org's rows | pass | The announcement is read with `orgId` first; row deletes are by that announcement id after that check |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variable |
-| API contract change: api and web released together | pass | New route; the page calls it, so api, web and worker are released together (the worker guard) |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD updated; no deploy doc change |
-| Decision made or changed (write the ADR now) | no | A library choice is not an architecture decision |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Policy                       | Result | Note                                                                         |
++==============================+========+==============================================================================+
+| Consistent with SAAS_PRD.md  | pass   | PRD 8.x scheduling is extended; CLAUDE.md's "cancellation applies to         |
+| (or the departure is stated) |        | scheduled announcements" is what the code does, the page was wrong           |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Locked stack and accepted    | pass   | One front-end library is added with the owner's yes; no stack layer changes  |
+| ADRs not contradicted, or a  |        |                                                                              |
+| new ADR                      |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| CLAUDE.md product rules hold | pass   | `send_at` stays UTC; the browser converts before the request; test sends     |
+| (plain language, env gate,   |        | skip the guard                                                               |
+| UTC, one variant per         |        |                                                                              |
+| platform)                    |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Layering: routes HTTP only,  | pass   | New logic in the service; delivery and confirmation row deletes are          |
+| services logic, repositories |        | repository functions that take `orgId`                                       |
+| queries                      |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Migrations have a working    | n/a    | No migration                                                                 |
+| DOWN and replay on an empty  |        |                                                                              |
+| database                     |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Tenant isolation: no query   | pass   | The announcement is read with `orgId` first; row deletes are by that         |
+| can return another org's     |        | announcement id after that check                                             |
+| rows                         |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Secrets stay out of code,    | pass   | No new variable                                                              |
+| logs, images, telemetry; new |        |                                                                              |
+| env vars in .env.example     |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| API contract change: api and | pass   | New route; the page calls it, so api, web and worker are released together   |
+| web released together        |        | (the worker guard)                                                           |
++------------------------------+--------+------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and   | pass   | PRD updated; no deploy doc change                                            |
+| the PRD updated in this unit |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Decision made or changed     | no     | A library choice is not an architecture decision                             |
+| (write the ADR now)          |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - A local-time send (`localTimeSend`) fans out per channel when its time comes and the status becomes `sending`. From then on it cannot

@@ -46,18 +46,36 @@ Migration `0097_channel_is_shared.sql`: `ALTER TABLE channels ADD COLUMN is_shar
 - No new env vars. API contract changes: api, worker and web released together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Connector sections get a short paragraph on shared channels |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Plain wording above; no new rendering per channel |
-| Layering: routes HTTP only, services logic, repositories queries | pass | |
-| Migrations have a working DOWN and replay on an empty database | pass | 0097, additive |
-| Tenant isolation: no query can return another org's rows | pass | Cross-organisation steps use the owner connection and expose only a boolean |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None added |
-| API contract change: api and web released together | pass | Stated |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD connector sections |
-| Decision made or changed (write the ADR now) | no | A flag and a fallback name |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Policy                                                     | Result | Note                                           |
++============================================================+========+================================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)   | pass   | Connector sections get a short paragraph on    |
+|                                                            |        | shared channels                                |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new  | pass   |                                                |
+| ADR                                                        |        |                                                |
++------------------------------------------------------------+--------+------------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate,    | pass   | Plain wording above; no new rendering per      |
+| UTC, one variant per platform)                             |        | channel                                        |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Layering: routes HTTP only, services logic, repositories   | pass   |                                                |
+| queries                                                    |        |                                                |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Migrations have a working DOWN and replay on an empty      | pass   | 0097, additive                                 |
+| database                                                   |        |                                                |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Tenant isolation: no query can return another org's rows   | pass   | Cross-organisation steps use the owner         |
+|                                                            |        | connection and expose only a boolean           |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env | pass   | None added                                     |
+| vars in .env.example                                       |        |                                                |
++------------------------------------------------------------+--------+------------------------------------------------+
+| API contract change: api and web released together         | pass   | Stated                                         |
++------------------------------------------------------------+--------+------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit    | pass   | PRD connector sections                         |
++------------------------------------------------------------+--------+------------------------------------------------+
+| Decision made or changed (write the ADR now)               | no     | A flag and a fallback name                     |
++------------------------------------------------------------+--------+------------------------------------------------+
 
 ## Flagged concerns
 1. **Departure from the accepted intent: no per-channel switch for the sender name.** The intent said an org admin can turn the sender name off per channel. I left it out: it needs a second column and a settings control, and hiding who a message is from in a channel another company reads is the opposite of what a shared channel needs. A company that does not want its name shown can leave the channel unshared. Please confirm this, or ask for the switch.

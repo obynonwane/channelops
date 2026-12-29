@@ -60,18 +60,36 @@ No routes, UI, env vars or queue jobs change. New npm scripts (`lint`, `format`,
 new CI job. No API contract change.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Not a product change; PRD unaffected |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Adds dev tooling only; ADR 0016 written (Proposed) |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | No behavior change |
-| Layering: routes HTTP only, services logic, repositories queries | pass | The unit enforces it as a ceiling; fixing the 84 routes is out of scope |
-| Migrations have a working DOWN and replay on an empty database | n/a | No schema change |
-| Tenant isolation: no query can return another org's rows | n/a | No query changes except the cycle fix, an import path only |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new env vars |
-| API contract change: api and web released together | n/a | None |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | CLAUDE.md, CONTRIBUTING.md, REVIEW.md in requirement 11 |
-| Decision made or changed (write the ADR now) | yes | ADR 0016, status Proposed |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Policy                                                       | Result | Note                                         |
++==============================================================+========+==============================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)     | pass   | Not a product change; PRD unaffected         |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new    | pass   | Adds dev tooling only; ADR 0016 written      |
+| ADR                                                          |        | (Proposed)                                   |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, | pass   | No behavior change                           |
+| one variant per platform)                                    |        |                                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Layering: routes HTTP only, services logic, repositories     | pass   | The unit enforces it as a ceiling; fixing    |
+| queries                                                      |        | the 84 routes is out of scope                |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Migrations have a working DOWN and replay on an empty        | n/a    | No schema change                             |
+| database                                                     |        |                                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Tenant isolation: no query can return another org's rows     | n/a    | No query changes except the cycle fix, an    |
+|                                                              |        | import path only                             |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env   | pass   | No new env vars                              |
+| vars in .env.example                                         |        |                                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| API contract change: api and web released together           | n/a    | None                                         |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit      | pass   | CLAUDE.md, CONTRIBUTING.md, REVIEW.md in     |
+|                                                              |        | requirement 11                               |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Decision made or changed (write the ADR now)                 | yes    | ADR 0016, status Proposed                    |
++--------------------------------------------------------------+--------+----------------------------------------------+
 
 ## Flagged concerns
 None that block. Two for the owner to know:

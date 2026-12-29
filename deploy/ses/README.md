@@ -250,14 +250,28 @@ Not covered: what Gmail, Yahoo or Outlook do with the mail once it is accepted. 
 
 ## Troubleshooting
 
-| Sign | Likely cause |
-| ---- | ------------ |
-| Webhook answers 503 | `ses_sns_topic_arns` empty, or a received-mail announcement names a bucket or prefix other than `ses_inbound_bucket` and `inbound/` (the api log says which) |
-| Subscription stays `PendingConfirmation` | The api is not reachable over HTTPS from AWS, or the topic is not in `ses_sns_topic_arns` |
-| Replies never appear | The domain's MX record does not point at `inbound-smtp.us-east-1.amazonaws.com`, the receipt rule set is not active, or the rule has no S3 action |
-| "Sending is switched off for this organisation" | The tenant is paused (see above) or the account is suspended |
-| "still in its start-up stage" | The account is still in the sandbox: section 8 |
-| A read fails with "forbidden" | The access key's policy does not match the bucket name: recreate it from `iam-policy.json` |
++-----------------------+----------------------------------------------------------------------------------------------+
+| Sign                  | Likely cause                                                                                 |
++=======================+==============================================================================================+
+| Webhook answers 503   | `ses_sns_topic_arns` empty, or a received-mail announcement names a bucket or prefix other   |
+|                       | than `ses_inbound_bucket` and `inbound/` (the api log says which)                            |
++-----------------------+----------------------------------------------------------------------------------------------+
+| Subscription stays    | The api is not reachable over HTTPS from AWS, or the topic is not in `ses_sns_topic_arns`    |
+| `PendingConfirmation` |                                                                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
+| Replies never appear  | The domain's MX record does not point at `inbound-smtp.us-east-1.amazonaws.com`, the receipt |
+|                       | rule set is not active, or the rule has no S3 action                                         |
++-----------------------+----------------------------------------------------------------------------------------------+
+| "Sending is switched  | The tenant is paused (see above) or the account is suspended                                 |
+| off for this          |                                                                                              |
+| organisation"         |                                                                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
+| "still in its         | The account is still in the sandbox: section 8                                               |
+| start-up stage"       |                                                                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
+| A read fails with     | The access key's policy does not match the bucket name: recreate it from `iam-policy.json`   |
+| "forbidden"           |                                                                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
 
 Not verified by tests: the policy files and commands here were written against the AWS documentation and have not been run in
 an account. If AWS rejects one, fix the file and tell the owner of the repository.

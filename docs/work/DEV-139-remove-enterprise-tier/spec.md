@@ -47,18 +47,36 @@ I never run either against the live database. The throwaway test database has no
 - API contract: the admin plan list changes. The admin app and the api release together (same tag).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD is updated in this unit to say the same. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Carries out ADR 0020; ADR 0029 records the removal. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Copy says "every feature is included", no tier words. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Deletions only. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration; the data step is run by the owner. |
-| Tenant isolation: no query can return another org's rows | n/a | No query added. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No env vars. |
-| API contract change: api and web released together | pass | The admin plan list narrows; the api, web and admin release in one tag. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Requirement 7. |
-| Decision made or changed (write the ADR now) | yes | ADR 0029, Proposed. |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Policy                                                       | Result | Note                                         |
++==============================================================+========+==============================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)     | pass   | The PRD is updated in this unit to say the   |
+|                                                              |        | same.                                        |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new    | pass   | Carries out ADR 0020; ADR 0029 records the   |
+| ADR                                                          |        | removal.                                     |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, | pass   | Copy says "every feature is included", no    |
+| one variant per platform)                                    |        | tier words.                                  |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Layering: routes HTTP only, services logic, repositories     | pass   | Deletions only.                              |
+| queries                                                      |        |                                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Migrations have a working DOWN and replay on an empty        | n/a    | No migration; the data step is run by the    |
+| database                                                     |        | owner.                                       |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Tenant isolation: no query can return another org's rows     | n/a    | No query added.                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env   | pass   | No env vars.                                 |
+| vars in .env.example                                         |        |                                              |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| API contract change: api and web released together           | pass   | The admin plan list narrows; the api, web    |
+|                                                              |        | and admin release in one tag.                |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit      | pass   | Requirement 7.                               |
++--------------------------------------------------------------+--------+----------------------------------------------+
+| Decision made or changed (write the ADR now)                 | yes    | ADR 0029, Proposed.                          |
++--------------------------------------------------------------+--------+----------------------------------------------+
 
 ## Flagged concerns
 - The owner must answer the four open questions from the intent before the plan is approved. The spec carries a recommendation for each (below); none is built on an unconfirmed answer.

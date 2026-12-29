@@ -89,18 +89,40 @@ Routes (api, Zod on every input, repositories with `orgId`, paged lists per ADR 
 - API contract changes: api and web release together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD 5.5.8 and the branded-bot rows say "not built yet"; this builds them and the PRD is updated in this unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0033 is new; 0017, 0028, 0029, 0030, 0031 hold |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `env` gate is unchanged; one variant per platform stays: the look is applied at dispatch, not by rendering again |
-| Layering: routes HTTP only, services logic, repositories queries | pass | membership checks and look resolution in services |
-| Migrations have a working DOWN and replay on an empty database | pass | 0115 additive |
-| Tenant isolation: no query can return another org's rows | pass | every new table has `org_id`; repositories require it; a connection id from another org is refused |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | encrypted in `meta`, never returned by any route; no new env var |
-| API contract change: api and web released together | pass | named above |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | CLAUDE.md data model line, PRD 5.5.8, 7, 9 |
-| Decision made or changed (write the ADR now) | yes | ADR 0033 (Proposed) |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Policy                                  | Result | Note                                                              |
++=========================================+========+===================================================================+
+| Consistent with SAAS_PRD.md (or the     | pass   | PRD 5.5.8 and the branded-bot rows say "not built yet"; this      |
+| departure is stated)                    |        | builds them and the PRD is updated in this unit                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Locked stack and accepted ADRs not      | pass   | ADR 0033 is new; 0017, 0028, 0029, 0030, 0031 hold                |
+| contradicted, or a new ADR              |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain     | pass   | `env` gate is unchanged; one variant per platform stays: the look |
+| language, env gate, UTC, one variant    |        | is applied at dispatch, not by rendering again                    |
+| per platform)                           |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Layering: routes HTTP only, services    | pass   | membership checks and look resolution in services                 |
+| logic, repositories queries             |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Migrations have a working DOWN and      | pass   | 0115 additive                                                     |
+| replay on an empty database             |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Tenant isolation: no query can return   | pass   | every new table has `org_id`; repositories require it; a          |
+| another org's rows                      |        | connection id from another org is refused                         |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Secrets stay out of code, logs, images, | pass   | encrypted in `meta`, never returned by any route; no new env var  |
+| telemetry; new env vars in .env.example |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| API contract change: api and web        | pass   | named above                                                       |
+| released together                       |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD      | pass   | CLAUDE.md data model line, PRD 5.5.8, 7, 9                        |
+| updated in this unit                    |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
+| Decision made or changed (write the ADR | yes    | ADR 0033 (Proposed)                                               |
+| now)                                    |        |                                                                   |
++-----------------------------------------+--------+-------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Inbound routing for several apps.** Slack events and Telegram updates arrive per app and per bot. Telegram own bots already have their own webhook per connection; Slack needs a lookup by app id and verification with that app's signing secret. This is the riskiest part; it is built and tested before any Slack own-app UI.

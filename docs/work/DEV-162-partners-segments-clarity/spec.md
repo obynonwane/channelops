@@ -61,18 +61,40 @@ No migration. Tags stay in `partners.meta.tags`; email in `meta.contactEmail`. A
 API and web released together (new route and role check). No worker change, no migration, no new variable.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §29.3 and §29.4 are marked "Not built" instead of left as if they worked; §7.0, §7.1 and §47.15 text updated in this unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | A send still targets channels (ADR 0027); roles per ADR 0028; no plan gate (ADR 0029); the tags read is bounded (ADR 0030) |
-| CLAUDE.md product rules hold | pass | Plain wording; test and live stay separate, now with a way to set it; "Space" wording kept |
-| Layering | pass | New repository query takes `orgId`; the role check is in a service; routes only validate and answer |
-| Migrations | n/a | None |
-| Tenant isolation | pass | Tags read and link both scoped by `orgId` (and the link checks the partner and channel are the org's) |
-| Secrets and env vars | pass | None involved |
-| API contract change: released together | pass | Stated |
-| CLAUDE.md, deploy docs and the PRD updated | pass | PRD updated and HTML regenerated; no deploy doc affected |
-| Decision made or changed (ADR) | no | Making segments a send target would be one; it is not part of this unit |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Policy                 | Result | Note                                                                               |
++========================+========+====================================================================================+
+| Consistent with        | pass   | §29.3 and §29.4 are marked "Not built" instead of left as if they worked; §7.0,    |
+| SAAS_PRD.md (or the    |        | §7.1 and §47.15 text updated in this unit                                          |
+| departure is stated)   |        |                                                                                    |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Locked stack and       | pass   | A send still targets channels (ADR 0027); roles per ADR 0028; no plan gate (ADR    |
+| accepted ADRs not      |        | 0029); the tags read is bounded (ADR 0030)                                         |
+| contradicted, or a new |        |                                                                                    |
+| ADR                    |        |                                                                                    |
++------------------------+--------+------------------------------------------------------------------------------------+
+| CLAUDE.md product      | pass   | Plain wording; test and live stay separate, now with a way to set it; "Space"      |
+| rules hold             |        | wording kept                                                                       |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Layering               | pass   | New repository query takes `orgId`; the role check is in a service; routes only    |
+|                        |        | validate and answer                                                                |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Migrations             | n/a    | None                                                                               |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Tenant isolation       | pass   | Tags read and link both scoped by `orgId` (and the link checks the partner and     |
+|                        |        | channel are the org's)                                                             |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Secrets and env vars   | pass   | None involved                                                                      |
++------------------------+--------+------------------------------------------------------------------------------------+
+| API contract change:   | pass   | Stated                                                                             |
+| released together      |        |                                                                                    |
++------------------------+--------+------------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs | pass   | PRD updated and HTML regenerated; no deploy doc affected                           |
+| and the PRD updated    |        |                                                                                    |
++------------------------+--------+------------------------------------------------------------------------------------+
+| Decision made or       | no     | Making segments a send target would be one; it is not part of this unit            |
+| changed (ADR)          |        |                                                                                    |
++------------------------+--------+------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **This goes beyond "no new setting".** You accepted explaining test channels in place with no new setting. The code shows there is no way to make a channel a test channel in the web app, so an explanation alone would describe something a customer cannot do. Requirement 11 adds the Live or Test control, using the route that already exists. I recommend keeping it. If you prefer not to, I drop requirements 11 to 14 and file the missing control as a backlog issue.

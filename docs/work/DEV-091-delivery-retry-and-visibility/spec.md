@@ -43,18 +43,73 @@ No migration. Uses `delivery_log.status`, `error`, `attempt_count`. Time fields 
 - Integrations page: Slack channel rows use `ChannelStatus` and the existing `getChannelsByConnection` health fields.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Section 10.6 manual retry resets the counter; section 16.3 send permission. PRD says the operator is also given a retry option in the failure notice: out of scope here. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0017 followed. A markdown dependency, if added, is not a stack change. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | env carried to the job; worker gate stays. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | New service and repository function. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration. |
-| Tenant isolation: no query can return another org's rows | pass | Every query takes `orgId`; tested with another org's id. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None added. |
-| API contract change: api and web released together | pass | New route and a new `canRetry` field; the web ignores a missing field safely (no button), so an old api is harmless. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | RUNBOOK gets one line on retry; no PRD change. |
-| Decision made or changed (write the ADR now) | no | |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | Section 10.6 manual retry resets the counter; section 16.3 send permission. PRD says the   |
+| with           |        | operator is also given a retry option in the failure notice: out of scope here.            |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | ADR 0017 followed. A markdown dependency, if added, is not a stack change.                 |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | env carried to the job; worker gate stays.                                                 |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | New service and repository function.                                                       |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | No migration.                                                                              |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Every query takes `orgId`; tested with another org's id.                                   |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | None added.                                                                                |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | New route and a new `canRetry` field; the web ignores a missing field safely (no button),  |
+| change: api    |        | so an old api is harmless.                                                                 |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | RUNBOOK gets one line on retry; no PRD change.                                             |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     |                                                                                            |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - The existing send, correction and SMS-retry routes do not check the Space role either. This unit adds the check only to the new route. Fixing the others is a separate issue (to be opened).
