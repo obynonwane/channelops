@@ -47,7 +47,7 @@ const NAV_COLS = [
     links: [
       ['Privacy policy', '/privacy'],
       ['Terms of service', '/terms'],
-      ['Contact', 'mailto:hello@channelops.io'],
+      ['Contact', '/contact'],
     ],
   },
 ];
@@ -300,6 +300,7 @@ export function PublicFooter() {
               [
                 ['Privacy policy', '/privacy'],
                 ['Terms of service', '/terms'],
+                ['Contact', '/contact'],
               ] as [string, string][]
             ).map(([label, href]) => (
               <a key={label} href={href} style={{ fontSize: 13, color: SUB, textDecoration: 'none' }}>
