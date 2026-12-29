@@ -479,6 +479,8 @@ export async function insertChannelIfNew(
     platform: 'email' | 'sms';
     externalId: string;
     name: string;
+    /** Who confirmed that the recipient expects the mail, stored with an email channel. */
+    consentBy?: string;
   },
   audienceIds: string[],
 ) {
@@ -498,6 +500,7 @@ export async function insertChannelIfNew(
         externalId: data.externalId,
         name: data.name,
         env: 'live',
+        ...(data.consentBy ? { consentConfirmedBy: data.consentBy, consentConfirmedAt: new Date() } : {}),
       })
       .onConflictDoNothing()
       .returning({ id: channels.id });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { emailDomains as api, type EmailDomain, type DnsRecord } from '../../../../lib/api';
+import { DomainChecks } from '../../../../components/DomainChecks';
 
 const BRAND = '#C84000';
 const INPUT_STYLE = {
@@ -45,7 +46,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function DnsRecordsPanel({ id, onClose }: { id: string; onClose: () => void }) {
-  const [data, setData] = useState<{ status: string; verified: boolean; records: DnsRecord[] } | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.dns>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const [msg, setMsg] = useState('');
@@ -170,6 +171,8 @@ function DnsRecordsPanel({ id, onClose }: { id: string; onClose: () => void }) {
                 </span>
               </div>
             ))}
+
+            <DomainChecks checks={data.checks} />
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8 }}>
               <button onClick={verify} disabled={verifying} style={BTN(true)}>

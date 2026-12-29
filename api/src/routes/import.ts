@@ -14,6 +14,8 @@ import { audiencesField, resolveAudiences } from '../services/audiences.js';
 import { matchImportColumns, saveRowFields } from '../services/import-fields.js';
 import type { HonoEnv } from '../hono-types.js';
 
+const CONSENT_MESSAGE = 'Confirm that the people you are adding expect to hear from your organisation by email.';
+
 export const importRoute = new Hono<HonoEnv>();
 importRoute.use(orgContext);
 
@@ -31,6 +33,11 @@ async function batchAudienceIds(where: { orgId: string; spaceId: string }, userI
 /** The audiences a CSV upload names in its repeated "audiences" form field. */
 function csvAudiences(formData: FormData) {
   return audiencesField.safeParse(formData.getAll('audiences').filter((v): v is string => typeof v === 'string'));
+}
+
+function csvEmailRefusal(formData: FormData, audiencesPicked: boolean): string | null {
+  if (!audiencesPicked) return PICK_AUDIENCE;
+  return formData.get('consentConfirmed') === 'true' ? null : CONSENT_MESSAGE;
 }
 
 /** Parse a simple CSV. Returns header array + rows as string arrays. */
@@ -140,7 +147,8 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
 
   const picked = csvAudiences(formData);
-  if (!picked.success) return c.json({ error: PICK_AUDIENCE }, 400);
+  const refusal = csvEmailRefusal(formData, picked.success);
+  if (refusal || !picked.success) return c.json({ error: refusal ?? PICK_AUDIENCE }, 400);
 
   const text = await (file as File).text();
   const { headers, rows } = parseCsv(text);
@@ -184,6 +192,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
           platform: 'email',
           externalId: email,
           name,
+          consentBy: c.get('userId'),
         },
         audienceIds,
       );
@@ -280,6 +289,7 @@ const emailContactsSchema = z.object({
     .min(1, 'At least one contact is required')
     .max(500, 'Maximum 500 contacts per request'),
   audiences: audiencesField,
+  consentConfirmed: z.literal(true, { error: CONSENT_MESSAGE }),
 });
 
 importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json', emailContactsSchema), async (c) => {
@@ -316,6 +326,7 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
           platform: 'email',
           externalId: email,
           name,
+          consentBy: c.get('userId'),
         },
         audienceIds,
       );

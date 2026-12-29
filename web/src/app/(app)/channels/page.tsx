@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import AudiencePicker from '@/components/AudiencePicker';
+import { EmailConsent } from '@/components/EmailConsent';
 import ChannelFilters, { type ChannelFilterValues } from '@/components/ChannelFilters';
 import ShowMore from '@/components/ShowMore';
 import { usePagedList } from '@/lib/use-paged-list';
@@ -111,6 +112,8 @@ function AddContactsModal({
   const noAudience = audienceNames.length === 0;
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailErr, setEmailErr] = useState('');
+  const [emailConsent, setEmailConsent] = useState(false);
+  const [csvConsent, setCsvConsent] = useState(false);
 
   // phone tab
   const [phoneRows, setPhoneRows] = useState<PhoneRow[]>([{ phone: '', name: '', partnerName: '' }]);
@@ -421,6 +424,7 @@ function AddContactsModal({
                 + Add row
               </button>
             </div>
+            <EmailConsent checked={emailConsent} onChange={setEmailConsent} />
             {emailErr && <p style={{ fontSize: 13, color: '#f87171', margin: '10px 0 0' }}>{emailErr}</p>}
             <div
               style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 20, alignItems: 'center' }}
@@ -445,7 +449,7 @@ function AddContactsModal({
                 </button>
                 <button
                   onClick={submitEmails}
-                  disabled={emailBusy || noAudience}
+                  disabled={emailBusy || noAudience || !emailConsent}
                   style={{
                     padding: '8px 18px',
                     borderRadius: 7,
@@ -683,6 +687,7 @@ function AddContactsModal({
                 </>
               )}
             </div>
+            {csvType === 'email-channels' && <EmailConsent checked={csvConsent} onChange={setCsvConsent} />}
             {csvErr && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{csvErr}</p>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button
@@ -701,7 +706,7 @@ function AddContactsModal({
               </button>
               <button
                 onClick={submitCsv}
-                disabled={csvBusy || !csvFile || noAudience}
+                disabled={csvBusy || !csvFile || noAudience || (csvType === 'email-channels' && !csvConsent)}
                 style={{
                   padding: '8px 18px',
                   borderRadius: 7,

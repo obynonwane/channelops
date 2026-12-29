@@ -299,7 +299,7 @@ roleMatrix({
     m.add('POST /import/:spaceId/email-contacts', 'operator', false, async () => ({
       method: 'POST',
       path: `/api/import/${m.spaceA}/email-contacts`,
-      body: { contacts: [{ email: `c${Math.random().toString(36).slice(2, 8)}@example.com` }] },
+      body: { contacts: [{ email: `c${Math.random().toString(36).slice(2, 8)}@example.com` }], consentConfirmed: true },
     }));
   },
 });

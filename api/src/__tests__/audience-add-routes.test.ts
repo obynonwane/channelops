@@ -19,7 +19,7 @@ afterAll(async () => {
 
 const withoutAudience: Array<[string, string, object]> = [
   ...addChannelRoutes,
-  ['email contacts', '/api/import/:space/email-contacts', { contacts: [{ email: 'a@b.com' }] }],
+  ['email contacts', '/api/import/:space/email-contacts', { contacts: [{ email: 'a@b.com' }], consentConfirmed: true }],
   ['SMS contacts', '/api/import/:space/sms-contacts', { contacts: [{ phone: '4155550100' }] }],
 ];
 
@@ -44,6 +44,7 @@ describe('importing contacts with an audience', () => {
       .values({ orgId: org.orgId, platform: 'email', name: 'Email', status: 'active', meta: {} });
     const res = await org.call('POST', `/api/import/${org.spaceId}/email-contacts`, {
       contacts: [{ email: 'a@acme.com' }, { email: 'b@acme.com' }],
+      consentConfirmed: true,
       audiences: ['Exchanges'],
     });
     expect(await res.json()).toMatchObject({ imported: 2, skipped: 0 });

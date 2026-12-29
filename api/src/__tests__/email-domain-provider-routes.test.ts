@@ -112,6 +112,18 @@ describe('email domain routes go through the provider that holds the domain', ()
     expect(json.records).toHaveLength(1);
   });
 
+  it('adds the plain-language checks to the answer', async () => {
+    const { getEmailProvider } = await import('../services/email-providers/registry.js');
+    const held = await getEmailProvider('fake').domains!.register('news.acme.example');
+    db.query.orgEmailDomains.findFirst.mockResolvedValue(row({ providerDomainId: held.providerDomainId }));
+    const app = await buildApp();
+    const json = (await (await app.request('/api/email-domains/domain-1/dns')).json()) as {
+      checks: { key: string; state: string }[];
+    };
+    expect(json.checks.map((c) => c.key)).toEqual(['signing', 'returnAddress', 'spf', 'dmarc']);
+    expect(json.checks.find((c) => c.key === 'dmarc')?.state).toBe('warning');
+  });
+
   it('keeps using the provider a domain was registered with, whatever EMAIL_PROVIDER says now', async () => {
     const { getEmailProvider } = await import('../services/email-providers/registry.js');
     const held = await getEmailProvider('fake').domains!.register('news.acme.example');

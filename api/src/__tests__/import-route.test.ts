@@ -58,13 +58,14 @@ function upload(path: string, csv: string | null) {
   const form = new FormData();
   if (csv !== null) form.append('file', new File([csv], 'x.csv', { type: 'text/csv' }));
   form.append('audiences', 'Partners');
+  form.append('consentConfirmed', 'true');
   return app.request(`/api/import/s-1${path}`, { method: 'POST', body: form });
 }
 const json = (path: string, body: unknown) =>
   app.request(`/api/import/s-1${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ audiences: ['Partners'], ...(body as object) }),
+    body: JSON.stringify({ audiences: ['Partners'], consentConfirmed: true, ...(body as object) }),
   });
 const connection = (platform: string) => select.mockReturnValueOnce(chain([{ id: `conn-${platform}` }]).builder);
 const noConnection = () => select.mockReturnValueOnce(chain([]).builder);
@@ -151,6 +152,7 @@ describe('email and SMS channel CSV', () => {
       env: 'live',
       spaceId: 's-1',
       assignedBy: 'user-1',
+      consentBy: 'user-1',
     });
     expect(inserts[2]?.values).toMatchObject({ name: 'Sam' }); // partner name defaults to the channel name
   });

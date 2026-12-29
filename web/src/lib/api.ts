@@ -2168,6 +2168,14 @@ export const smsNumber = {
 
 export type ImportResult = { imported: number; skipped: number; errors: string[]; unusedColumns?: string[] };
 
+export type DomainCheck = {
+  key: 'signing' | 'returnAddress' | 'spf' | 'dmarc';
+  state: 'ready' | 'warning' | 'pending' | 'unknown';
+  title: string;
+  detail: string;
+  record?: { type: string; name: string; value: string };
+};
+
 export const csvImport = {
   partners: (spaceId: string, file: File) => {
     const fd = new FormData();
@@ -2178,6 +2186,7 @@ export const csvImport = {
     const fd = new FormData();
     fd.append('file', file);
     for (const name of audiences) fd.append('audiences', name);
+    fd.append('consentConfirmed', 'true');
     return req<ImportResult>(`/api/import/${spaceId}/email-channels`, { method: 'POST', body: fd });
   },
   smsChannels: (spaceId: string, file: File, audiences: string[]) => {
@@ -2194,7 +2203,7 @@ export const csvImport = {
     req<ImportResult>(`/api/import/${spaceId}/email-contacts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts, audiences }),
+      body: JSON.stringify({ contacts, audiences, consentConfirmed: true }),
     }),
   addSmsContacts: (
     spaceId: string,
@@ -2341,9 +2350,14 @@ export const emailDomains = {
       body: JSON.stringify(body),
     }),
   dns: (id: string) =>
-    req<{ id: string; domain: string; status: string; verified: boolean; records: DnsRecord[] }>(
-      `/api/email-domains/${id}/dns`,
-    ),
+    req<{
+      id: string;
+      domain: string;
+      status: string;
+      verified: boolean;
+      records: DnsRecord[];
+      checks?: DomainCheck[];
+    }>(`/api/email-domains/${id}/dns`),
   verify: (id: string) =>
     req<{ id: string; domain: string; status: string; verified: boolean }>(`/api/email-domains/${id}/verify`, {
       method: 'POST',

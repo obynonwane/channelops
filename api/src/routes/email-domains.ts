@@ -15,6 +15,7 @@ import {
   updateEmailDomain,
 } from '../repositories/org-email-domains.js';
 import type { EmailDomainChanges } from '../repositories/org-email-domains.js';
+import { domainChecks } from '../services/email-domain-checks.js';
 import { orgContext } from '../middleware/org-context.js';
 import { isOrgAdmin } from '../lib/space-access.js';
 import {
@@ -139,6 +140,7 @@ emailDomainsRoute.get('/:id/dns', async (c) => {
     status: found.status,
     verified: isVerified,
     records: found.records,
+    checks: await domainChecks(row.domain, found.records),
   });
 });
 

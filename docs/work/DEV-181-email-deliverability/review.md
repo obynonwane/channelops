@@ -53,3 +53,17 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 | 3 | `inbound-email.ts` | A reply with an unconfirmed sender flows through sorting and charging like any other, and the warning shows only in the email details | Nit | **accept**: the spec asks for the reply to be kept with a note, which it is; the note is on the reply's details where the sender is read. Holding such replies out of sorting is a product choice for the owner, not made here |
 | 4 | `sending-identity.ts` | An address saved with a name or spaces would miss its domain | Nit | **fix**: the bare address is read first; test |
 | 5 | `ses-adapter.test.ts` | Inline `unstubAllEnvs` calls repeat the `afterEach` | Nit | **fix**: removed |
+
+## PR #775: domain checks and consent
+
+`/code-review high 775`, fixed in the commit after 9301f105.
+
+| # | File | Finding | Severity | Disposition |
+|---|---|---|---|---|
+| 1 | `repositories/channels.ts` | A contact that already exists keeps no consent record when re-imported with the box ticked | Nit | **accept**: re-importing never changes an existing contact (the plan leaves earlier lists unchanged); the record belongs to the import that created the contact |
+| 2 | `email-domain-checks.ts` | SPF was looked up only on the sending domain, but the provider's SPF record sits on the return-address name | Nit | **fix**: SPF is read on the sending domain and on each name the provider lists for SPF; test |
+| 3 | `email-domain-checks.ts` | DMARC looked up only one label up | Nit | **fix**: walks up the labels until a record is found; test |
+| 4 | `routes/email-domains.ts` | Up to three DNS lookups run before the answer, each with a 3 second limit | Nit | **accept**: SPF and DMARC run in parallel, a failure shows "could not check", and the panel is opened by hand |
+| 5 | `web/src/lib/api.ts` | The helpers always send `consentConfirmed: true` | Nit | **accept**: both buttons are disabled until the box is ticked and the api refuses a missing field; the helpers have one caller each |
+| 6 | `DomainChecks.tsx` | Crashes if the api answers without `checks` | Nit | **fix**: `checks` is optional and the list is hidden when missing |
+| 7 | `dns-lookup.ts` | No test of its own | Nit | **fix**: `dns-lookup.test.ts` |
