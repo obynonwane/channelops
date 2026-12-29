@@ -271,21 +271,59 @@ costs only a server hour and does not touch the weekly limit.
 
 ## If something goes wrong on camera
 
-| What you see | What it means and what to do |
-| ------------ | ---------------------------- |
-| Ansible: `UNREACHABLE ... Operation timed out` | Your IP changed or a VPN is on. Check `curl -s https://checkip.amazonaws.com` against `terraform.tfvars`. Fix with the `-var` command in README (Your IP address), or turn off the VPN. Then re-run. Nothing changed on the server yet, and Ansible is safe to repeat |
-| Certificate step fails | The DNS records are missing or have not spread. Wait for `dig` to show the new IP, then re-run Ansible |
-| Certificate step fails with `too many certificates` or `rate limit` | The weekly Let's Encrypt limit (5 identical certificates) is reached. Do not retry. Use the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run) and continue |
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The IP was reused by a different server. Run `ssh-keygen -R <ip>` and retry |
-| `pull access denied` | The GitHub token in the vault is wrong or lacks `read:packages` |
-| `/health/ready` returns 503 | The JSON names which of `database`, `migrations`, `redis` failed |
-| Sign-in goes nowhere in the browser | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub variable, tag a new release, set the tag, deploy again |
-| `docker compose up -d` on the host says `permission denied` on `env/api.env` | The env files are root-only. Run `sudo docker compose ...` from `/opt/channelops` (a recovery after stopping a container takes about 12 s) |
-| Ansible fails at "Pull the release images" with `not found` | The tag in `group_vars/all/main.yml` does not exist (or the digest is wrong). The running release is untouched, and the run puts the host `.env` back to the previous release (DEV-060). Fix the tag and run Ansible again |
-| `terraform apply` runs for minutes and creates no server | AWS has no capacity for the server type in that zone (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then `terraform apply -var availability_zone_index=1` (or `2`) |
-| SSH or the website times out only from your laptop, `route -n get <ip>` shows `utun0` | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, run `curl -s https://checkip.amazonaws.com`, put that address in `admin_cidr_blocks`, keep the tunnel off for the rest of the run, and `terraform apply` with the same `-var availability_zone_index=N` as before |
-| `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is only caching. Set the TTL to 1 minute next time |
-| `terraform apply` shows a replacement or destroy you did not expect | **Stop and do not type yes.** Read the plan first |
++------------------------------------------+---------------------------------------------------------------------------+
+| What you see                             | What it means and what to do                                              |
++==========================================+===========================================================================+
+| Ansible:                                 | Your IP changed or a VPN is on. Check                                     |
+| `UNREACHABLE ... Operation timed out`    | `curl -s https://checkip.amazonaws.com` against `terraform.tfvars`. Fix   |
+|                                          | with the `-var` command in README (Your IP address), or turn off the VPN. |
+|                                          | Then re-run. Nothing changed on the server yet, and Ansible is safe to    |
+|                                          | repeat                                                                    |
++------------------------------------------+---------------------------------------------------------------------------+
+| Certificate step fails                   | The DNS records are missing or have not spread. Wait for `dig` to show    |
+|                                          | the new IP, then re-run Ansible                                           |
++------------------------------------------+---------------------------------------------------------------------------+
+| Certificate step fails with              | The weekly Let's Encrypt limit (5 identical certificates) is reached. Do  |
+| `too many certificates` or `rate limit`  | not retry. Use the [HTTP-only                                             |
+|                                          | fallback](#if-the-certificate-limit-is-reached-http-only-run) and         |
+|                                          | continue                                                                  |
++------------------------------------------+---------------------------------------------------------------------------+
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The IP was reused by a different server. Run `ssh-keygen -R <ip>` and     |
+|                                          | retry                                                                     |
++------------------------------------------+---------------------------------------------------------------------------+
+| `pull access denied`                     | The GitHub token in the vault is wrong or lacks `read:packages`           |
++------------------------------------------+---------------------------------------------------------------------------+
+| `/health/ready` returns 503              | The JSON names which of `database`, `migrations`, `redis` failed          |
++------------------------------------------+---------------------------------------------------------------------------+
+| Sign-in goes nowhere in the browser      | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub   |
+|                                          | variable, tag a new release, set the tag, deploy again                    |
++------------------------------------------+---------------------------------------------------------------------------+
+| `docker compose up -d` on the host says  | The env files are root-only. Run `sudo docker compose ...` from           |
+| `permission denied` on `env/api.env`     | `/opt/channelops` (a recovery after stopping a container takes about 12   |
+|                                          | s)                                                                        |
++------------------------------------------+---------------------------------------------------------------------------+
+| Ansible fails at "Pull the release       | The tag in `group_vars/all/main.yml` does not exist (or the digest is     |
+| images" with `not found`                 | wrong). The running release is untouched, and the run puts the host       |
+|                                          | `.env` back to the previous release (DEV-060). Fix the tag and run        |
+|                                          | Ansible again                                                             |
++------------------------------------------+---------------------------------------------------------------------------+
+| `terraform apply` runs for minutes and   | AWS has no capacity for the server type in that zone                      |
+| creates no server                        | (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then       |
+|                                          | `terraform apply -var availability_zone_index=1` (or `2`)                 |
++------------------------------------------+---------------------------------------------------------------------------+
+| SSH or the website times out only from   | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, |
+| your laptop, `route -n get <ip>` shows   | run `curl -s https://checkip.amazonaws.com`, put that address in          |
+| `utun0`                                  | `admin_cidr_blocks`, keep the tunnel off for the rest of the run, and     |
+|                                          | `terraform apply` with the same `-var availability_zone_index=N` as       |
+|                                          | before                                                                    |
++------------------------------------------+---------------------------------------------------------------------------+
+| `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig             |
+|                                          | @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is   |
+|                                          | only caching. Set the TTL to 1 minute next time                           |
++------------------------------------------+---------------------------------------------------------------------------+
+| `terraform apply` shows a replacement or | **Stop and do not type yes.** Read the plan first                         |
+| destroy you did not expect               |                                                                           |
++------------------------------------------+---------------------------------------------------------------------------+
 
 Re-running Ansible is safe to do after a failure: each run continues from where the last one stopped. A run on an unchanged server changes nothing (trial 2: second run `changed=0`, nginx not reloaded, PR 14), so repeating it is safe.
 
@@ -413,12 +451,21 @@ Run the commands from `deploy/ansible`. Secrets go in the vault (`ansible-vault 
 file or an image. After a change, run `ansible-playbook site.yml --ask-vault-pass --tags app` so the containers restart with the
 new values.
 
-| Variable | Used by | Vault block | Needed for |
-|---|---|---|---|
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | api | `vault_api_extra_env` | Slack |
-| `SLACK_SIGNING_SECRET` | api | `vault_api_extra_env` | Slack (the events address answers 503 without it) |
-| `TELEGRAM_BOT_TOKEN` | api and worker | `vault_api_extra_env` and `vault_worker_extra_env` | the shared Telegram bot only |
-| `TELEGRAM_WEBHOOK_SECRET` | api | `vault_api_extra_env` | the shared Telegram bot only (the webhook answers 503 without it) |
++---------------------------+----------------+-----------------------------+-------------------------------------------+
+| Variable                  | Used by        | Vault block                 | Needed for                                |
++===========================+================+=============================+===========================================+
+| `SLACK_CLIENT_ID`,        | api            | `vault_api_extra_env`       | Slack                                     |
+| `SLACK_CLIENT_SECRET`     |                |                             |                                           |
++---------------------------+----------------+-----------------------------+-------------------------------------------+
+| `SLACK_SIGNING_SECRET`    | api            | `vault_api_extra_env`       | Slack (the events address answers 503     |
+|                           |                |                             | without it)                               |
++---------------------------+----------------+-----------------------------+-------------------------------------------+
+| `TELEGRAM_BOT_TOKEN`      | api and worker | `vault_api_extra_env` and   | the shared Telegram bot only              |
+|                           |                | `vault_worker_extra_env`    |                                           |
++---------------------------+----------------+-----------------------------+-------------------------------------------+
+| `TELEGRAM_WEBHOOK_SECRET` | api            | `vault_api_extra_env`       | the shared Telegram bot only (the webhook |
+|                           |                |                             | answers 503 without it)                   |
++---------------------------+----------------+-----------------------------+-------------------------------------------+
 
 A customer's own Telegram bot needs none of the Telegram variables: its token is stored for that customer when they connect it.
 

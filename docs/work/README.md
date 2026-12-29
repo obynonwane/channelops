@@ -4,6 +4,10 @@ One folder per piece of multi-PR product work, named `DEV-NNN-<slug>` after its 
 `intent.md`, `spec.md`, `plan.md`, `review.md` and `notes/`. The procedure and templates are in
 `.claude/skills/ai-sdlc/` (ADR 0015). A change that fits one PR does not get a folder.
 
+A table with a long row is a grid table here: a long cell continues on the next lines under its own column, so the
+file reads as raw text. To add one, write it as a pipe table and run `python3 tools/docs/grid-tables.py <file>`. To
+change one, edit the cells and keep the borders aligned. `SAAS_PRD.md` and `docs/adr/` stay pipe tables.
+
 Units:
 
 - [DEV-073 Mobile-responsive dashboard](DEV-073-mobile-responsive-dashboard/): approve, view and reply on a phone (#117)
