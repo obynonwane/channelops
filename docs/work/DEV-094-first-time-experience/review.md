@@ -32,14 +32,46 @@ Documentation only; see the PR comment.
 
 ## PR 5 (unit record, #371): `/code-review high 371`
 
-| # | Finding | Disposition |
-|---|---|---|
-| 1 | `/format` returns `err.message` | Later: already filed as #374 (existing behaviour, not made worse here) |
-| 2 | Spec implies Telegram uses `homeSpaceId` | Fixed: spec now says Telegram keeps its invite session that carries the space |
-| 3 | Archived or removed home space still used by sync | Invalid: `placeConnectionChannelsInHomeSpace` uses `getActiveSpace` and falls back to the only-active-space rule. Rights are checked when the install starts; connector routes are org-admin only |
-| 4 | Plan `done` although first-value timing and 2,576 px were not checked | Accepted: `done` means every plan step shipped; the unchecked items are listed under "Not verified" in the PR and `notes/verification.md` for the owner to check |
-| 5 | Spec differs from shipped behaviour | Accepted: the plan's Deviations log records each difference |
-| 6 | Open question about this PR's merge order | Fixed in plan.md |
-| 7 | PRD line numbers in spec | Accepted: historical, PRD edit is merged |
-| 8 | Intent misses 7.0.3 | Fixed |
-| 9 | Lint ceilings copied into plan | Accepted: they are the measured values at the time of the plan |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| # | Finding        | Disposition                                                                                     |
++===+================+=================================================================================================+
+| 1 | `/format`      | Later: already filed as #374 (existing behaviour, not made worse here)                          |
+|   | returns        |                                                                                                 |
+|   | `err.message`  |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 2 | Spec implies   | Fixed: spec now says Telegram keeps its invite session that carries the space                   |
+|   | Telegram uses  |                                                                                                 |
+|   | `homeSpaceId`  |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 3 | Archived or    | Invalid: `placeConnectionChannelsInHomeSpace` uses `getActiveSpace` and falls back to the       |
+|   | removed home   | only-active-space rule. Rights are checked when the install starts; connector routes are        |
+|   | space still    | org-admin only                                                                                  |
+|   | used by sync   |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 4 | Plan `done`    | Accepted: `done` means every plan step shipped; the unchecked items are listed under "Not       |
+|   | although       | verified" in the PR and `notes/verification.md` for the owner to check                          |
+|   | first-value    |                                                                                                 |
+|   | timing and     |                                                                                                 |
+|   | 2,576 px were  |                                                                                                 |
+|   | not checked    |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 5 | Spec differs   | Accepted: the plan's Deviations log records each difference                                     |
+|   | from shipped   |                                                                                                 |
+|   | behaviour      |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 6 | Open question  | Fixed in plan.md                                                                                |
+|   | about this     |                                                                                                 |
+|   | PR's merge     |                                                                                                 |
+|   | order          |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 7 | PRD line       | Accepted: historical, PRD edit is merged                                                        |
+|   | numbers in     |                                                                                                 |
+|   | spec           |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 8 | Intent misses  | Fixed                                                                                           |
+|   | 7.0.3          |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+
+| 9 | Lint ceilings  | Accepted: they are the measured values at the time of the plan                                  |
+|   | copied into    |                                                                                                 |
+|   | plan           |                                                                                                 |
++---+----------------+-------------------------------------------------------------------------------------------------+

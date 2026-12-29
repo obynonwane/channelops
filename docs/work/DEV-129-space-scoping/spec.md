@@ -53,18 +53,73 @@ Migration numbers are the next free from 0102, one per PR, each with UP and DOWN
 7. Email sender per Space for Space Admins, then the unit record (PRD §47, CLAUDE.md data model, ADR to Accepted).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD sections on Spaces, conversations, analytics, audiences (§47.15), webhooks and monitors are updated in PR 7; §47.15 says audiences are organisation-wide today and is changed |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0017 extended by ADR 0028; 0027 holds (audiences inside one Space) |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | no send path changes |
-| Layering: routes HTTP only, services logic, repositories queries | pass | access helper in `lib`, queries in repositories |
-| Migrations have a working DOWN and replay on an empty database | pass | 0102 and 0104 DOWN are lossy by design and say so; replay is tested in CI |
-| Tenant isolation: no query can return another org's rows | pass | `orgId` stays on every query; the Space check is extra |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | webhook secrets are copied inside the database only; no new variable |
-| API contract change: api and web released together | pass | one tag, as always |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | in PR 7 |
-| Decision made or changed (write the ADR now) | yes | ADR 0028, Accepted with the plan (the plan gate flips it) |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | PRD sections on Spaces, conversations, analytics, audiences (§47.15), webhooks and         |
+| with           |        | monitors are updated in PR 7; §47.15 says audiences are organisation-wide today and is     |
+| SAAS_PRD.md    |        | changed                                                                                    |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | 0017 extended by ADR 0028; 0027 holds (audiences inside one Space)                         |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | no send path changes                                                                       |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | access helper in `lib`, queries in repositories                                            |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | pass   | 0102 and 0104 DOWN are lossy by design and say so; replay is tested in CI                  |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | `orgId` stays on every query; the Space check is extra                                     |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | webhook secrets are copied inside the database only; no new variable                       |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | one tag, as always                                                                         |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | in PR 7                                                                                    |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | yes    | ADR 0028, Accepted with the plan (the plan gate flips it)                                  |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 1. **No database guard.** Row-level security does not know Spaces. A missed check leaks across Spaces. Mitigation: one helper, and a test per route that a member of another Space gets "not found". Space-level security in the database is out of scope.
@@ -114,24 +169,85 @@ Rule the table checks: a caller who cannot see the Space gets 404 or 403 and not
 
 Two things are proven separately. **Refusals**: callers below the needed role were refused. **Allowed**: a caller at the needed role got through the check (a 2xx, or a 400 about the body after the role check). Only a row with both is "pass".
 
-| Route | Needs | Refusals | Allowed | Result |
-|---|---|---|---|---|
-| POST /announcements, PATCH, DELETE /announcements/:id | Drafter | Viewer, outsider | Drafter, Operator, Admin 2xx | pass |
-| POST /announcements/:id/acks/remind, /retry-sms-failed | Operator | Viewer, Drafter, outsider | Operator, Admin 200 | pass |
-| POST /announcements/:id/test, /submit, /approve, /reject, /cancel | Operator (approve: approver of the Space) | Viewer, Drafter, outsider | Operator and Admin got 400 on a draft, so the success path was not reached | refusals proven, allowed **not proven** (approve: whether an Operator may approve is not shown) |
-| POST /announcements/:id/improve | Drafter | Viewer, outsider | Drafter and above got 400 (no AI key locally) | refusals proven, allowed not proven |
-| PUT /announcements/:id/variants/:platform | Drafter | Viewer, outsider | everyone above got 404 (no such preview) | refusals proven, allowed not proven |
-| POST /announcements/:id/versions | Drafter | none: 201 for everyone, outsider included | 201 | **defect** (#635) |
-| POST /announcements/:id/format, /correct | Drafter, Operator | refused callers got 400, not 403 | 400 | **not proven** (#635) |
-| POST, PUT, DELETE /campaigns | Operator | Viewer, Drafter, outsider | Operator, Admin 2xx | pass |
-| POST /reminders | Operator | Viewer, Drafter, outsider | Operator and Admin got 400 (no recipients in the probe) | refusals proven, allowed not proven |
-| POST /reminders/:id/pause | Operator | Viewer, Drafter, outsider | Operator, Admin 200 | pass |
-| PATCH /reminders/:id | Operator | Viewer, Drafter, outsider | Operator and Admin got no answer in 6 seconds | refusals proven, allowed **not proven**, possible stall (#637) |
-| POST, PATCH, DELETE /audiences | Operator | Viewer, Drafter, outsider | Operator, Admin 2xx | pass |
-| POST, PATCH /announcement-templates | Drafter | Viewer, outsider | Drafter, Operator, Admin 2xx | pass |
-| DELETE /announcement-templates/:id | creator, or Space Admin | Viewer, Drafter, Operator, outsider (none was the creator) | Admin 200 | refusals proven; the creator half is **not proven** |
-| POST, DELETE /webhooks, POST /endpoint-monitors | Space Admin | Viewer, Drafter, Operator, outsider | Admin 201/200 | pass |
-| POST, PATCH, DELETE /partners | Operator | none: allowed for everyone, outsider included | 2xx | **defect** (#634) |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| Route                                 | Needs          | Refusals       | Allowed        | Result                    |
++=======================================+================+================+================+===========================+
+| POST /announcements, PATCH, DELETE    | Drafter        | Viewer,        | Drafter,       | pass                      |
+| /announcements/:id                    |                | outsider       | Operator,      |                           |
+|                                       |                |                | Admin 2xx      |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /announcements/:id/acks/remind,  | Operator       | Viewer,        | Operator,      | pass                      |
+| /retry-sms-failed                     |                | Drafter,       | Admin 200      |                           |
+|                                       |                | outsider       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /announcements/:id/test,         | Operator       | Viewer,        | Operator and   | refusals proven, allowed  |
+| /submit, /approve, /reject, /cancel   | (approve:      | Drafter,       | Admin got 400  | **not proven** (approve:  |
+|                                       | approver of    | outsider       | on a draft, so | whether an Operator may   |
+|                                       | the Space)     |                | the success    | approve is not shown)     |
+|                                       |                |                | path was not   |                           |
+|                                       |                |                | reached        |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /announcements/:id/improve       | Drafter        | Viewer,        | Drafter and    | refusals proven, allowed  |
+|                                       |                | outsider       | above got 400  | not proven                |
+|                                       |                |                | (no AI key     |                           |
+|                                       |                |                | locally)       |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| PUT                                   | Drafter        | Viewer,        | everyone above | refusals proven, allowed  |
+| /announcements/:id/variants/:platform |                | outsider       | got 404 (no    | not proven                |
+|                                       |                |                | such preview)  |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /announcements/:id/versions      | Drafter        | none: 201 for  | 201            | **defect** (#635)         |
+|                                       |                | everyone,      |                |                           |
+|                                       |                | outsider       |                |                           |
+|                                       |                | included       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /announcements/:id/format,       | Drafter,       | refused        | 400            | **not proven** (#635)     |
+| /correct                              | Operator       | callers got    |                |                           |
+|                                       |                | 400, not 403   |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST, PUT, DELETE /campaigns          | Operator       | Viewer,        | Operator,      | pass                      |
+|                                       |                | Drafter,       | Admin 2xx      |                           |
+|                                       |                | outsider       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /reminders                       | Operator       | Viewer,        | Operator and   | refusals proven, allowed  |
+|                                       |                | Drafter,       | Admin got 400  | not proven                |
+|                                       |                | outsider       | (no recipients |                           |
+|                                       |                |                | in the probe)  |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST /reminders/:id/pause             | Operator       | Viewer,        | Operator,      | pass                      |
+|                                       |                | Drafter,       | Admin 200      |                           |
+|                                       |                | outsider       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| PATCH /reminders/:id                  | Operator       | Viewer,        | Operator and   | refusals proven, allowed  |
+|                                       |                | Drafter,       | Admin got no   | **not proven**, possible  |
+|                                       |                | outsider       | answer in 6    | stall (#637)              |
+|                                       |                |                | seconds        |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST, PATCH, DELETE /audiences        | Operator       | Viewer,        | Operator,      | pass                      |
+|                                       |                | Drafter,       | Admin 2xx      |                           |
+|                                       |                | outsider       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST, PATCH /announcement-templates   | Drafter        | Viewer,        | Drafter,       | pass                      |
+|                                       |                | outsider       | Operator,      |                           |
+|                                       |                |                | Admin 2xx      |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| DELETE /announcement-templates/:id    | creator, or    | Viewer,        | Admin 200      | refusals proven; the      |
+|                                       | Space Admin    | Drafter,       |                | creator half is **not     |
+|                                       |                | Operator,      |                | proven**                  |
+|                                       |                | outsider (none |                |                           |
+|                                       |                | was the        |                |                           |
+|                                       |                | creator)       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST, DELETE /webhooks, POST          | Space Admin    | Viewer,        | Admin 201/200  | pass                      |
+| /endpoint-monitors                    |                | Drafter,       |                |                           |
+|                                       |                | Operator,      |                |                           |
+|                                       |                | outsider       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
+| POST, PATCH, DELETE /partners         | Operator       | none: allowed  | 2xx            | **defect** (#634)         |
+|                                       |                | for everyone,  |                |                           |
+|                                       |                | outsider       |                |                           |
+|                                       |                | included       |                |                           |
++---------------------------------------+----------------+----------------+----------------+---------------------------+
 
 Not probed at all: PATCH and DELETE /endpoint-monitors/:id and their pause, resume, maintenance and test routes; PATCH /webhooks/:id and its test and resend routes; PATCH /announcements versions restore; routes outside this unit (channels, connectors, team, billing); every GET.
 

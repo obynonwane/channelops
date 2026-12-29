@@ -41,14 +41,52 @@ before it is merged; the board is reviewed at the end of each working session, w
 
 ## Risk register
 
-| Risk | Mitigation | Status and outcome |
-| ---- | ---------- | ------------------ |
-| Cloud capacity | A zone setting with a fallback zone and a fallback region | **Happened** on 2026-11-27: no capacity for the server type in zone a. Fixed in 30 s with the fallback; found through the audit log |
-| Credential exposure | Encrypted vault, one secrets file per service, secret scanning in CI and in the pull request scan | The scanner flagged a password-shaped string in the CI config; removed before merge. No secret has been committed |
-| Arm support | Multi-architecture images, an Arm server, builds for both CPU types | No problem on the server; arm64 builds are slow when web and admin rebuild. Fixed 2026-12-01: the Dockerfiles compile and install on the runner's own CPU and only copy files into the Arm image, so no Arm code runs during the build |
-| Single-VM failure | A fast, tested rebuild; recovery tested | A stopped service recovers in 12 s with the right command. The server itself is a single point of failure by design |
-| Time lost to waiting and mistakes | A 1-minute DNS TTL, preflight checks, a runbook | **Happened** in trial 1 (about 70 minutes of DNS wait, about 30 minutes of setup mistakes); reduced from trial 2 |
-| Cost | Destroy after every run, termination protection, a documented daily cost (see "Cost and sizing" in REFERENCE.md) | About 0.50 USD a day while running. An optional Terraform budget alert exists but `budget_alert_email` is not set, **by the owner's decision (2026-11-28)**, so nothing alerts on spending; the control is destroying after every run (DEV-045 closed as not planned) |
-| Data loss or a failed migration on the only database copy | The README advises a backup before the first deploy against a database (a `pg_dump` works on any plan); migrations run before any container is replaced and each has a DOWN. Checking the plan's own backup features and a restore test are not required | Has not happened. No restore test has been run (DEV-039), and the Supabase plan's backup features were not checked: **that check was declined by the owner (2026-11-28) and the risk accepted** |
-| Docker socket access for the log collector (Alloy) | None beyond the `:ro` mount, which does not limit the Docker API; a read-only socket proxy would remove it | **Accepted** (2026-11-28 design): whoever takes over the Alloy container can start containers on the host, which is root on the server. The server holds no customer data of its own (the database is hosted) |
-| Certificate limit | Count certificates; an HTTP-only fallback | Five identical certificates a week; the limit is now used up until about 2026-12-03, so rebuilds before then use the fallback |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Risk           | Mitigation                                 | Status and outcome                                     |
++================+============================================+========================================================+
+| Cloud capacity | A zone setting with a fallback zone and a  | **Happened** on 2026-11-27: no capacity for the server |
+|                | fallback region                            | type in zone a. Fixed in 30 s with the fallback; found |
+|                |                                            | through the audit log                                  |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Credential     | Encrypted vault, one secrets file per      | The scanner flagged a password-shaped string in the CI |
+| exposure       | service, secret scanning in CI and in the  | config; removed before merge. No secret has been       |
+|                | pull request scan                          | committed                                              |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Arm support    | Multi-architecture images, an Arm server,  | No problem on the server; arm64 builds are slow when   |
+|                | builds for both CPU types                  | web and admin rebuild. Fixed 2026-12-01: the           |
+|                |                                            | Dockerfiles compile and install on the runner's own    |
+|                |                                            | CPU and only copy files into the Arm image, so no Arm  |
+|                |                                            | code runs during the build                             |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Single-VM      | A fast, tested rebuild; recovery tested    | A stopped service recovers in 12 s with the right      |
+| failure        |                                            | command. The server itself is a single point of        |
+|                |                                            | failure by design                                      |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Time lost to   | A 1-minute DNS TTL, preflight checks, a    | **Happened** in trial 1 (about 70 minutes of DNS wait, |
+| waiting and    | runbook                                    | about 30 minutes of setup mistakes); reduced from      |
+| mistakes       |                                            | trial 2                                                |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Cost           | Destroy after every run, termination       | About 0.50 USD a day while running. An optional        |
+|                | protection, a documented daily cost (see   | Terraform budget alert exists but `budget_alert_email` |
+|                | "Cost and sizing" in REFERENCE.md)         | is not set, **by the owner's decision (2026-11-28)**,  |
+|                |                                            | so nothing alerts on spending; the control is          |
+|                |                                            | destroying after every run (DEV-045 closed as not      |
+|                |                                            | planned)                                               |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Data loss or a | The README advises a backup before the     | Has not happened. No restore test has been run         |
+| failed         | first deploy against a database (a         | (DEV-039), and the Supabase plan's backup features     |
+| migration on   | `pg_dump` works on any plan); migrations   | were not checked: **that check was declined by the     |
+| the only       | run before any container is replaced and   | owner (2026-11-28) and the risk accepted**             |
+| database copy  | each has a DOWN. Checking the plan's own   |                                                        |
+|                | backup features and a restore test are not |                                                        |
+|                | required                                   |                                                        |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Docker socket  | None beyond the `:ro` mount, which does    | **Accepted** (2026-11-28 design): whoever takes over   |
+| access for the | not limit the Docker API; a read-only      | the Alloy container can start containers on the host,  |
+| log collector  | socket proxy would remove it               | which is root on the server. The server holds no       |
+| (Alloy)        |                                            | customer data of its own (the database is hosted)      |
++----------------+--------------------------------------------+--------------------------------------------------------+
+| Certificate    | Count certificates; an HTTP-only fallback  | Five identical certificates a week; the limit is now   |
+| limit          |                                            | used up until about 2026-12-03, so rebuilds before     |
+|                |                                            | then use the fallback                                  |
++----------------+--------------------------------------------+--------------------------------------------------------+

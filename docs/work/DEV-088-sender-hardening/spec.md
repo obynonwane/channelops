@@ -32,18 +32,51 @@ None. No migration. The note uses the existing `delivery_log.error` text column 
 No routes, no env vars, no queue changes. Sender return type gains an optional `note`. One web change: `row.error` on a `sent` delivery renders amber (`web/src/app/(app)/announcements/[id]/page.tsx`).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD section 10.6 retry schedule is kept; non-retryable handling is extended to two typed cases |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0016 (ceilings) respected; no new decision |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Splitting happens at send time, once per channel's message, not per-channel rendering; all notes are plain English; the `env` gate is untouched |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Worker only; no route change. The shared disconnect function uses the worker's existing db access pattern |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration |
-| Tenant isolation: no query can return another org's rows | pass | Every query keys on the delivery's own `channelId` and `announcementId` |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Requirement 10; file names only in notes |
-| API contract change: api and web released together | n/a | The delivery endpoint already returns `error`; web only restyles it |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD delivery-tracking text gets one line on partial delivery notes |
-| Decision made or changed (write the ADR now) | no | |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Policy                   | Result | Note                                                                             |
++==========================+========+==================================================================================+
+| Consistent with          | pass   | PRD section 10.6 retry schedule is kept; non-retryable handling is extended to   |
+| SAAS_PRD.md (or the      |        | two typed cases                                                                  |
+| departure is stated)     |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Locked stack and         | pass   | 0016 (ceilings) respected; no new decision                                       |
+| accepted ADRs not        |        |                                                                                  |
+| contradicted, or a new   |        |                                                                                  |
+| ADR                      |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| CLAUDE.md product rules  | pass   | Splitting happens at send time, once per channel's message, not per-channel      |
+| hold (plain language,    |        | rendering; all notes are plain English; the `env` gate is untouched              |
+| env gate, UTC, one       |        |                                                                                  |
+| variant per platform)    |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Layering: routes HTTP    | pass   | Worker only; no route change. The shared disconnect function uses the worker's   |
+| only, services logic,    |        | existing db access pattern                                                       |
+| repositories queries     |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Migrations have a        | n/a    | No migration                                                                     |
+| working DOWN and replay  |        |                                                                                  |
+| on an empty database     |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Tenant isolation: no     | pass   | Every query keys on the delivery's own `channelId` and `announcementId`          |
+| query can return another |        |                                                                                  |
+| org's rows               |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Secrets stay out of      | pass   | Requirement 10; file names only in notes                                         |
+| code, logs, images,      |        |                                                                                  |
+| telemetry; new env vars  |        |                                                                                  |
+| in .env.example          |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| API contract change: api | n/a    | The delivery endpoint already returns `error`; web only restyles it              |
+| and web released         |        |                                                                                  |
+| together                 |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs   | pass   | PRD delivery-tracking text gets one line on partial delivery notes               |
+| and the PRD updated in   |        |                                                                                  |
+| this unit                |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
+| Decision made or changed | no     |                                                                                  |
+| (write the ADR now)      |        |                                                                                  |
++--------------------------+--------+----------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Slack event subscriptions are out of scope.** Slack can push `app_uninstalled`, `channel_archived` and `tokens_revoked` events. Listening for them needs a change to the Slack app configuration, which only the owner can make. This unit detects the same problems at send time instead. Say if you want events as a later unit.

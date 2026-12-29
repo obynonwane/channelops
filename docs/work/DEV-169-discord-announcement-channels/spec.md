@@ -38,19 +38,40 @@ No route, schema, env var or queue change. The UI is unchanged: the channel appe
 Not applicable. No route changes who may see or change anything.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §5.8 line "lists all text channels" is updated to say text and announcement channels |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | no UI wording added; `env` handling unchanged |
-| Layering: routes HTTP only, services logic, repositories queries | pass | change is in a service |
-| Migrations have a working DOWN and replay on an empty database | n/a | |
-| Tenant isolation: no query can return another org's rows | n/a | |
-| Access: a role-by-route table names the role every changing route needs | n/a | |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | none added |
-| API contract change: api and web released together | n/a | response shape unchanged |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD §5.8 and its HTML |
-| Decision made or changed (write the ADR now) | no | |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Policy                                                | Result | Note                                                |
++=======================================================+========+=====================================================+
+| Consistent with SAAS_PRD.md (or the departure is      | pass   | §5.8 line "lists all text channels" is updated to   |
+| stated)                                               |        | say text and announcement channels                  |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a | pass   |                                                     |
+| new ADR                                               |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| CLAUDE.md product rules hold (plain language, env     | pass   | no UI wording added; `env` handling unchanged       |
+| gate, UTC, one variant per platform)                  |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Layering: routes HTTP only, services logic,           | pass   | change is in a service                              |
+| repositories queries                                  |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Migrations have a working DOWN and replay on an empty | n/a    |                                                     |
+| database                                              |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Tenant isolation: no query can return another org's   | n/a    |                                                     |
+| rows                                                  |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Access: a role-by-route table names the role every    | n/a    |                                                     |
+| changing route needs                                  |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Secrets stay out of code, logs, images, telemetry;    | pass   | none added                                          |
+| new env vars in .env.example                          |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| API contract change: api and web released together    | n/a    | response shape unchanged                            |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this    | pass   | PRD §5.8 and its HTML                               |
+| unit                                                  |        |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
+| Decision made or changed (write the ADR now)          | no     |                                                     |
++-------------------------------------------------------+--------+-----------------------------------------------------+
 
 ## Flagged concerns
 - Not tried against a real Discord server. A bot that cannot view an announcement channel will not see it in the list, the same

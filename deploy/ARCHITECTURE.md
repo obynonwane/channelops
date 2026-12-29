@@ -97,29 +97,69 @@ flowchart LR
 
 ## The parts
 
-| Part | What it does | Where it runs |
-| ---- | ------------ | ------------- |
-| GitHub Actions | Runs the checks (tests, typecheck, Trivy, secret scan). Builds four images and publishes them only if the checks pass | GitHub |
-| GHCR | Stores the images (web, admin, api, worker), by release tag and digest | GitHub |
-| Terraform | Creates the network, firewall, key pair, server and an Elastic IP (optional, and a new address on every rebuild), and destroys them | Your laptop, state in S3 |
-| Ansible | Installs Docker and nginx, gets certificates, writes secrets, runs migrations, starts the release, smoke-tests it | Your laptop, over SSH |
-| nginx | The only public listener. Terminates HTTPS, routes by hostname, rate-limits `/api/auth/` | The server |
-| Monitoring (optional) | Prometheus, Alertmanager, Node Exporter, blackbox probes, Loki, Alloy and Grafana. Grafana is published over HTTPS with its own login; the rest listens on `127.0.0.1` | The server, in a separate Compose project |
-| Docker Compose | Runs web, admin, api, worker and Redis, in a fixed start order, with health checks | The server |
-| Supabase Postgres | The database. Not managed by this project | Paris (`eu-west-3`) |
-| Namecheap | DNS for `app.`, `admin.` and `api.channelops.gatrevo.com` (and `grafana.` when monitoring is on). Records are copied in by hand | Registrar |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Part           | What it does                                                                       | Where it runs  |
++================+====================================================================================+================+
+| GitHub Actions | Runs the checks (tests, typecheck, Trivy, secret scan). Builds four images and     | GitHub         |
+|                | publishes them only if the checks pass                                             |                |
++----------------+------------------------------------------------------------------------------------+----------------+
+| GHCR           | Stores the images (web, admin, api, worker), by release tag and digest             | GitHub         |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Terraform      | Creates the network, firewall, key pair, server and an Elastic IP (optional, and a | Your laptop,   |
+|                | new address on every rebuild), and destroys them                                   | state in S3    |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Ansible        | Installs Docker and nginx, gets certificates, writes secrets, runs migrations,     | Your laptop,   |
+|                | starts the release, smoke-tests it                                                 | over SSH       |
++----------------+------------------------------------------------------------------------------------+----------------+
+| nginx          | The only public listener. Terminates HTTPS, routes by hostname, rate-limits        | The server     |
+|                | `/api/auth/`                                                                       |                |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Monitoring     | Prometheus, Alertmanager, Node Exporter, blackbox probes, Loki, Alloy and Grafana. | The server, in |
+| (optional)     | Grafana is published over HTTPS with its own login; the rest listens on            | a separate     |
+|                | `127.0.0.1`                                                                        | Compose        |
+|                |                                                                                    | project        |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Docker Compose | Runs web, admin, api, worker and Redis, in a fixed start order, with health checks | The server     |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Supabase       | The database. Not managed by this project                                          | Paris          |
+| Postgres       |                                                                                    | (`eu-west-3`)  |
++----------------+------------------------------------------------------------------------------------+----------------+
+| Namecheap      | DNS for `app.`, `admin.` and `api.channelops.gatrevo.com` (and `grafana.` when     | Registrar      |
+|                | monitoring is on). Records are copied in by hand                                   |                |
++----------------+------------------------------------------------------------------------------------+----------------+
 
 ## Public versus private
 
-| What | Who can reach it | How it is enforced |
-| ---- | ---------------- | ------------------ |
-| nginx on 80 and 443 | Anyone | Security group allows `0.0.0.0/0` on these two ports. Port 80 only answers the certificate challenge and redirects to HTTPS |
-| SSH on 22 | Only the admin IP (`admin_cidr_blocks`), key login | Security group rule per address. A VPN or tunnel changes that address |
-| web 3000, admin 3002, api 3001 | Only nginx on the same machine | Containers publish on `127.0.0.1` only, and the security group has no rule for these ports |
-| Grafana (when monitoring is on) | Anyone who can sign in, over HTTPS only | nginx publishes it on 443 with a rate limit; over plain HTTP it answers 404. No anonymous access, no sign-up |
-| Prometheus, Alertmanager, Loki, Alloy | Only the server itself (use an SSH tunnel) | Bound to `127.0.0.1` |
-| Redis | Only the containers on the Compose network | Not published at all (the optional Redis UI is behind HTTPS, a password and an allowlist, and is off by default) |
-| Database | The api and worker, and the migration step, from the server | Two Supabase addresses in the vault: the transaction pooler (port 6543) for the running services, and the session pooler (port 5432) used only by the migrate step. The app turns off prepared statements for the transaction pooler (decision 8). Traffic leaves the server over TLS |
++----------------+------------------------+----------------------------------------------------------------------------+
+| What           | Who can reach it       | How it is enforced                                                         |
++================+========================+============================================================================+
+| nginx on 80    | Anyone                 | Security group allows `0.0.0.0/0` on these two ports. Port 80 only answers |
+| and 443        |                        | the certificate challenge and redirects to HTTPS                           |
++----------------+------------------------+----------------------------------------------------------------------------+
+| SSH on 22      | Only the admin IP      | Security group rule per address. A VPN or tunnel changes that address      |
+|                | (`admin_cidr_blocks`), |                                                                            |
+|                | key login              |                                                                            |
++----------------+------------------------+----------------------------------------------------------------------------+
+| web 3000,      | Only nginx on the same | Containers publish on `127.0.0.1` only, and the security group has no rule |
+| admin 3002,    | machine                | for these ports                                                            |
+| api 3001       |                        |                                                                            |
++----------------+------------------------+----------------------------------------------------------------------------+
+| Grafana (when  | Anyone who can sign    | nginx publishes it on 443 with a rate limit; over plain HTTP it answers    |
+| monitoring is  | in, over HTTPS only    | 404. No anonymous access, no sign-up                                       |
+| on)            |                        |                                                                            |
++----------------+------------------------+----------------------------------------------------------------------------+
+| Prometheus,    | Only the server itself | Bound to `127.0.0.1`                                                       |
+| Alertmanager,  | (use an SSH tunnel)    |                                                                            |
+| Loki, Alloy    |                        |                                                                            |
++----------------+------------------------+----------------------------------------------------------------------------+
+| Redis          | Only the containers on | Not published at all (the optional Redis UI is behind HTTPS, a password    |
+|                | the Compose network    | and an allowlist, and is off by default)                                   |
++----------------+------------------------+----------------------------------------------------------------------------+
+| Database       | The api and worker,    | Two Supabase addresses in the vault: the transaction pooler (port 6543)    |
+|                | and the migration      | for the running services, and the session pooler (port 5432) used only by  |
+|                | step, from the server  | the migrate step. The app turns off prepared statements for the            |
+|                |                        | transaction pooler (decision 8). Traffic leaves the server over TLS        |
++----------------+------------------------+----------------------------------------------------------------------------+
 
 The server (Mumbai) and the database (Paris) are in different regions, so every database call crosses continents. The
 readiness check, which makes several, was measured at about 228 ms (an upper bound for a few queries). Customer data lives
@@ -141,14 +181,35 @@ This is the one accepted Trivy exception, reviewed on 2026-12-17 and valid to 20
 
 ## Data and state
 
-| What | Where | Survives a destroy? |
-| ---- | ----- | ------------------- |
-| Application data (users, announcements) | Supabase Postgres, Paris | Yes, it is outside the stack |
-| Queued jobs | Redis volume `redis-data` on the server disk | No, deleted with the server (they are only job queues) |
-| Terraform state and lock | Private, versioned, encrypted S3 bucket, created by hand | Yes. It is removed only at the end of the course |
-| Certificates | On the server disk | No. Each rebuild issues new ones. Let's Encrypt allows 5 identical certificates (the same names) a week: see its [rate limits](https://letsencrypt.org/docs/rate-limits/) |
-| Images | GHCR | Yes |
-| The release record (`.env`, `.env.previous`) | On the server disk | No |
++------------------+----------------+----------------------------------------------------------------------------------+
+| What             | Where          | Survives a destroy?                                                              |
++==================+================+==================================================================================+
+| Application data | Supabase       | Yes, it is outside the stack                                                     |
+| (users,          | Postgres,      |                                                                                  |
+| announcements)   | Paris          |                                                                                  |
++------------------+----------------+----------------------------------------------------------------------------------+
+| Queued jobs      | Redis volume   | No, deleted with the server (they are only job queues)                           |
+|                  | `redis-data`   |                                                                                  |
+|                  | on the server  |                                                                                  |
+|                  | disk           |                                                                                  |
++------------------+----------------+----------------------------------------------------------------------------------+
+| Terraform state  | Private,       | Yes. It is removed only at the end of the course                                 |
+| and lock         | versioned,     |                                                                                  |
+|                  | encrypted S3   |                                                                                  |
+|                  | bucket,        |                                                                                  |
+|                  | created by     |                                                                                  |
+|                  | hand           |                                                                                  |
++------------------+----------------+----------------------------------------------------------------------------------+
+| Certificates     | On the server  | No. Each rebuild issues new ones. Let's Encrypt allows 5 identical certificates  |
+|                  | disk           | (the same names) a week: see its [rate                                           |
+|                  |                | limits](https://letsencrypt.org/docs/rate-limits/)                               |
++------------------+----------------+----------------------------------------------------------------------------------+
+| Images           | GHCR           | Yes                                                                              |
++------------------+----------------+----------------------------------------------------------------------------------+
+| The release      | On the server  | No                                                                               |
+| record (`.env`,  | disk           |                                                                                  |
+| `.env.previous`) |                |                                                                                  |
++------------------+----------------+----------------------------------------------------------------------------------+
 
 ## Why three tools
 

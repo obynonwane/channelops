@@ -106,19 +106,43 @@ signature-checked like `/webhooks/resend`. Existing role-matrix tests keep passi
 (refused with a bad signature, accepted with a good one).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD email-domain section updated in this unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | flag | The locked stack names Resend for email. A new ADR makes it "one adapter", as ADR 0021 did for payments |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | No new customer wording except the admin setting label |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Provider calls leave the routes for services and adapters |
-| Migrations have a working DOWN and replay on an empty database | pass | 0125 additive; backfill is in the migration |
-| Tenant isolation: no query can return another org's rows | pass | Domain reads keep `orgId`. The webhook attributes a bounce only when exactly one org owns the address, as today |
-| Access: a role-by-route table names the role every changing route needs | pass | Unchanged; new webhook route added to the matrix |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new secret. Errors from a provider are logged without keys |
-| API contract change: api and web released together | pass | Release rule stated |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Stack row, env notes, PRD domain section |
-| Decision made or changed (write the ADR now) | yes | ADR 0036 (Proposed), to be Accepted with the plan |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Policy                                   | Result | Note                                                             |
++==========================================+========+==================================================================+
+| Consistent with SAAS_PRD.md (or the      | pass   | PRD email-domain section updated in this unit                    |
+| departure is stated)                     |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Locked stack and accepted ADRs not       | flag   | The locked stack names Resend for email. A new ADR makes it "one |
+| contradicted, or a new ADR               |        | adapter", as ADR 0021 did for payments                           |
++------------------------------------------+--------+------------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain      | pass   | No new customer wording except the admin setting label           |
+| language, env gate, UTC, one variant per |        |                                                                  |
+| platform)                                |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Layering: routes HTTP only, services     | pass   | Provider calls leave the routes for services and adapters        |
+| logic, repositories queries              |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Migrations have a working DOWN and       | pass   | 0125 additive; backfill is in the migration                      |
+| replay on an empty database              |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Tenant isolation: no query can return    | pass   | Domain reads keep `orgId`. The webhook attributes a bounce only  |
+| another org's rows                       |        | when exactly one org owns the address, as today                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Access: a role-by-route table names the  | pass   | Unchanged; new webhook route added to the matrix                 |
+| role every changing route needs          |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Secrets stay out of code, logs, images,  | pass   | No new secret. Errors from a provider are logged without keys    |
+| telemetry; new env vars in .env.example  |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| API contract change: api and web         | pass   | Release rule stated                                              |
+| released together                        |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD       | pass   | Stack row, env notes, PRD domain section                         |
+| updated in this unit                     |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
+| Decision made or changed (write the ADR  | yes    | ADR 0036 (Proposed), to be Accepted with the plan                |
+| now)                                     |        |                                                                  |
++------------------------------------------+--------+------------------------------------------------------------------+
 
 ## Flagged concerns
 - **The provider can differ per domain.** One organisation can have domains at two providers once SES exists. A message uses the

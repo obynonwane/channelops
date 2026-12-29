@@ -45,18 +45,35 @@ No migration. `orgs.logo_url` already exists and stays the single source for eve
 API and web ship together (new routes and fields). No worker change.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §5.5.8 updated in this unit to remove "Growth+" and add the upload and picture rules |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | R2 is the locked object store; ADR 0029 respected (no plan gate) |
-| CLAUDE.md product rules hold | pass | Plain wording above; no env or time handling involved |
-| Layering | pass | Storage in a service and lib, no drizzle in routes |
-| Migrations | n/a | None |
-| Tenant isolation | pass | Key prefix `logos/<orgId>/`; delete only inside that prefix; org id from context |
-| Secrets and env vars | pass | Own bot token read server side only, never returned or logged; no new variable |
-| API contract change: released together | pass | Stated above |
-| CLAUDE.md, deploy docs and PRD updated | pass | PRD §5.5.8 and Telegram branding text, HTML regenerated; deploy docs unchanged (no new variable) |
-| Decision made or changed (ADR) | no | |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Policy                              | Result | Note                                                                  |
++=====================================+========+=======================================================================+
+| Consistent with SAAS_PRD.md (or the | pass   | §5.5.8 updated in this unit to remove "Growth+" and add the upload    |
+| departure is stated)                |        | and picture rules                                                     |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Locked stack and accepted ADRs not  | pass   | R2 is the locked object store; ADR 0029 respected (no plan gate)      |
+| contradicted, or a new ADR          |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| CLAUDE.md product rules hold        | pass   | Plain wording above; no env or time handling involved                 |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Layering                            | pass   | Storage in a service and lib, no drizzle in routes                    |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Migrations                          | n/a    | None                                                                  |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Tenant isolation                    | pass   | Key prefix `logos/<orgId>/`; delete only inside that prefix; org id   |
+|                                     |        | from context                                                          |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Secrets and env vars                | pass   | Own bot token read server side only, never returned or logged; no new |
+|                                     |        | variable                                                              |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| API contract change: released       | pass   | Stated above                                                          |
+| together                            |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and PRD      | pass   | PRD §5.5.8 and Telegram branding text, HTML regenerated; deploy docs  |
+| updated                             |        | unchanged (no new variable)                                           |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Decision made or changed (ADR)      | no     |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
 
 ## Flagged concerns
 - **JPG only for the Telegram picture.** Telegram accepts a JPG for a bot picture, and the API has no image library to convert a PNG. I recommend no new dependency: the button works with a JPG logo and says so for a PNG. Alternative: add an image library (`sharp`) to convert; it adds a native dependency to the API image.

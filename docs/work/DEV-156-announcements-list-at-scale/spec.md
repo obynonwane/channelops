@@ -52,18 +52,42 @@ Guard
 - admin: orgs and users pages use the same contract.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | A list-paging paragraph is added to the PRD with the API contract. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | New ADR 0030 records the paging contract and the guard. No accepted ADR changes. |
-| CLAUDE.md product rules hold | pass | Plain wording; no env or send change. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | The paging helper holds cursors only; queries stay in repositories. |
-| Migrations have a working DOWN and replay on an empty database | pass | Index-only migration 0106. |
-| Tenant isolation | pass | Every new query takes `orgId`; the Space check uses `resolveSpaceScope`. The staff reads are the existing cross-org staff reads. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables. |
-| API contract change: api and web released together | flag | See below. Release api and web together. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD updated; CLAUDE.md gets one line on the paging rule. |
-| Decision made or changed (write the ADR now) | yes | ADR 0030, Proposed until the plan is approved. |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Policy                       | Result | Note                                                                         |
++==============================+========+==============================================================================+
+| Consistent with SAAS_PRD.md  | pass   | A list-paging paragraph is added to the PRD with the API contract.           |
+| (or the departure is stated) |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Locked stack and accepted    | pass   | New ADR 0030 records the paging contract and the guard. No accepted ADR      |
+| ADRs not contradicted, or a  |        | changes.                                                                     |
+| new ADR                      |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| CLAUDE.md product rules hold | pass   | Plain wording; no env or send change.                                        |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Layering: routes HTTP only,  | pass   | The paging helper holds cursors only; queries stay in repositories.          |
+| services logic, repositories |        |                                                                              |
+| queries                      |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Migrations have a working    | pass   | Index-only migration 0106.                                                   |
+| DOWN and replay on an empty  |        |                                                                              |
+| database                     |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Tenant isolation             | pass   | Every new query takes `orgId`; the Space check uses `resolveSpaceScope`. The |
+|                              |        | staff reads are the existing cross-org staff reads.                          |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Secrets stay out of code,    | pass   | No new variables.                                                            |
+| logs, images, telemetry; new |        |                                                                              |
+| env vars in .env.example     |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| API contract change: api and | flag   | See below. Release api and web together.                                     |
+| web released together        |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and   | pass   | PRD updated; CLAUDE.md gets one line on the paging rule.                     |
+| the PRD updated in this unit |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
+| Decision made or changed     | yes    | ADR 0030, Proposed until the plan is approved.                               |
+| (write the ADR now)          |        |                                                                              |
++------------------------------+--------+------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Contract change for outside callers.** A read with no `limit` used to return every row; it now returns the first 50 and a `nextCursor`. The web, admin and MCP callers are updated here. A customer using an API key would see only the first page until they follow `nextCursor`. Recommendation: accept this and say so in the release notes and the PRD API section, since an unbounded read is the defect. The alternative (keep "no limit means all" for API keys) leaves the problem in place for them.

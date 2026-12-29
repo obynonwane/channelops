@@ -15,13 +15,31 @@ What they do not say is listed under "Not stated" and is checked in the sandbox 
 
 ## Endpoints used
 
-| Need | Call | Source |
-|---|---|---|
-| Hosted checkout | `POST /v3/payments` with `tx_ref`, `amount`, `currency` (defaults to NGN, so send `USD`), `redirect_url`, `customer.email`, `payment_options: "card"` (only cards can be tokenised). Answer: `data.link`. | developer.flutterwave.com/api/charge/standard |
-| Charge a saved card | `POST /v3/tokenized-charges` with `token`, `email` (must equal the email of the first payment), `currency`, `country` (the **merchant's** country), `amount`, `tx_ref`. | /api/tokenized-charges/charge-with-token-1 |
-| Look up by our reference | `GET /v3/transactions/verify_by_reference?tx_ref=…`. `data.status` is `successful` when paid; `data.card.token` is the saved card. | /api/transactions/verify-transaction-with-tx-ref |
-| Look up by Flutterwave id | `GET /v3/transactions/{id}/verify` | /api/transactions/verify-transaction |
-| Refund | `POST /v3/transactions/{id}/refund`, optional `amount` for a partial refund. Answer `data.status` `completed`. | /api/transactions/transaction-refund |
++----------------+------------------------------------------------------+--------------------------------------------------+
+| Need           | Call                                                 | Source                                           |
++================+======================================================+==================================================+
+| Hosted         | `POST /v3/payments` with `tx_ref`, `amount`,         | developer.flutterwave.com/api/charge/standard    |
+| checkout       | `currency` (defaults to NGN, so send `USD`),         |                                                  |
+|                | `redirect_url`, `customer.email`,                    |                                                  |
+|                | `payment_options: "card"` (only cards can be         |                                                  |
+|                | tokenised). Answer: `data.link`.                     |                                                  |
++----------------+------------------------------------------------------+--------------------------------------------------+
+| Charge a saved | `POST /v3/tokenized-charges` with `token`, `email`   | /api/tokenized-charges/charge-with-token-1       |
+| card           | (must equal the email of the first payment),         |                                                  |
+|                | `currency`, `country` (the **merchant's** country),  |                                                  |
+|                | `amount`, `tx_ref`.                                  |                                                  |
++----------------+------------------------------------------------------+--------------------------------------------------+
+| Look up by our | `GET /v3/transactions/verify_by_reference?tx_ref=…`. | /api/transactions/verify-transaction-with-tx-ref |
+| reference      | `data.status` is `successful` when paid;             |                                                  |
+|                | `data.card.token` is the saved card.                 |                                                  |
++----------------+------------------------------------------------------+--------------------------------------------------+
+| Look up by     | `GET /v3/transactions/{id}/verify`                   | /api/transactions/verify-transaction             |
+| Flutterwave id |                                                      |                                                  |
++----------------+------------------------------------------------------+--------------------------------------------------+
+| Refund         | `POST /v3/transactions/{id}/refund`, optional        | /api/transactions/transaction-refund             |
+|                | `amount` for a partial refund. Answer `data.status`  |                                                  |
+|                | `completed`.                                         |                                                  |
++----------------+------------------------------------------------------+--------------------------------------------------+
 
 - Authentication: `Authorization: Bearer <secret key>` (/docs/authentication). Test keys carry `_TEST`; there is no separate base URL.
 - Amounts are in major units (dollars), not cents.

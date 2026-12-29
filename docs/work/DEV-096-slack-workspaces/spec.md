@@ -50,18 +50,40 @@ Repository changes: a `findSlackConnectionByTeam(db, orgId, teamId)` query, `upd
 - No new environment variables. API contract changes (`added`, `already`, the remove route): api and web are released together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD Slack section is checked in the plan; a line is added if it describes sync as importing everything |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Drizzle migration, Hono route |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `removed_at` is a UTC timestamp; env gate untouched |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Routes call the service; queries in repositories |
-| Migrations have a working DOWN and replay on an empty database | pass | 0096, additive; the migration round trip runs in CI or a throwaway local Postgres |
-| Tenant isolation: no query can return another org's rows | pass | New queries take `orgId`; the duplicate check is per organisation |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Tokens stay encrypted; no new variable |
-| API contract change: api and web released together | pass | Stated above |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD Slack section if needed |
-| Decision made or changed (write the ADR now) | no | Soft removal of one table's rows is a local choice, not a stack decision |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Policy                                     | Result | Note                                                           |
++============================================+========+================================================================+
+| Consistent with SAAS_PRD.md (or the        | pass   | The PRD Slack section is checked in the plan; a line is added  |
+| departure is stated)                       |        | if it describes sync as importing everything                   |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Locked stack and accepted ADRs not         | pass   | Drizzle migration, Hono route                                  |
+| contradicted, or a new ADR                 |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain        | pass   | `removed_at` is a UTC timestamp; env gate untouched            |
+| language, env gate, UTC, one variant per   |        |                                                                |
+| platform)                                  |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Layering: routes HTTP only, services       | pass   | Routes call the service; queries in repositories               |
+| logic, repositories queries                |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Migrations have a working DOWN and replay  | pass   | 0096, additive; the migration round trip runs in CI or a       |
+| on an empty database                       |        | throwaway local Postgres                                       |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Tenant isolation: no query can return      | pass   | New queries take `orgId`; the duplicate check is per           |
+| another org's rows                         |        | organisation                                                   |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Secrets stay out of code, logs, images,    | pass   | Tokens stay encrypted; no new variable                         |
+| telemetry; new env vars in .env.example    |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| API contract change: api and web released  | pass   | Stated above                                                   |
+| together                                   |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated | pass   | PRD Slack section if needed                                    |
+| in this unit                               |        |                                                                |
++--------------------------------------------+--------+----------------------------------------------------------------+
+| Decision made or changed (write the ADR    | no     | Soft removal of one table's rows is a local choice, not a      |
+| now)                                       |        | stack decision                                                 |
++--------------------------------------------+--------+----------------------------------------------------------------+
 
 ## Flagged concerns
 1. **Reach of `removed_at`.** About 22 non-test files read the channels table. Each query that lists or sends must skip removed channels, or a removed channel could still receive a message. The plan lists them one by one and a test checks the dispatcher refuses a removed channel. Alternative I rejected: reuse a different existing field (no field means "removed" cleanly).

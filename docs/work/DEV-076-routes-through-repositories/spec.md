@@ -55,18 +55,73 @@ None. No tables, migrations or enums.
 No routes, UI, env vars or queue jobs change. No API contract change, so api and web need no joint release.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Not a product change |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Carries out ADR 0016's layering goal; ADR 0017 records the conventions (Proposed) |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | No behavior change; the `env` gate and `send_at` handling move unchanged |
-| Layering: routes HTTP only, services logic, repositories queries | pass | This unit is the enforcement of it |
-| Migrations have a working DOWN and replay on an empty database | n/a | No schema change |
-| Tenant isolation: no query can return another org's rows | flag | The risk of the unit. Mitigation: `orgId` required in every tenant repository function (requirement 3), the condition copied unchanged, and a per-query check in each review (requirement 10) |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new env vars |
-| API contract change: api and web released together | n/a | None |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | CLAUDE.md and REVIEW.md in requirements 1 and 9 |
-| Decision made or changed (write the ADR now) | yes | ADR 0017, status Proposed |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | Not a product change                                                                       |
+| with           |        |                                                                                            |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | Carries out ADR 0016's layering goal; ADR 0017 records the conventions (Proposed)          |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | No behavior change; the `env` gate and `send_at` handling move unchanged                   |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | This unit is the enforcement of it                                                         |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | No schema change                                                                           |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | flag   | The risk of the unit. Mitigation: `orgId` required in every tenant repository function     |
+| isolation: no  |        | (requirement 3), the condition copied unchanged, and a per-query check in each review      |
+| query can      |        | (requirement 10)                                                                           |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | No new env vars                                                                            |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | n/a    | None                                                                                       |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | CLAUDE.md and REVIEW.md in requirements 1 and 9                                            |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | yes    | ADR 0017, status Proposed                                                                  |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Tenant isolation** (above): a missed or loosened `orgId` condition in a copied query would leak rows between organisations.

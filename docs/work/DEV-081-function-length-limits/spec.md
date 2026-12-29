@@ -47,18 +47,34 @@ No routes, UI, env vars or queue jobs change. New dev dependencies (the sonarjs 
 No API contract change.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | No product behavior. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Extends 0016 with ADR 0018; 0016 is not changed. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Not touched. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Long route handlers are one of the things this surfaces. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No schema change. |
-| Tenant isolation: no query can return another org's rows | n/a | |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No env vars. |
-| API contract change: api and web released together | n/a | |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | `CLAUDE.md`, `REVIEW.md`, ai-sdlc skill (requirement 9). |
-| Decision made or changed (write the ADR now) | yes | ADR 0018, Proposed. |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Policy                                                              | Result | Note                                  |
++=====================================================================+========+=======================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)            | pass   | No product behavior.                  |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new ADR       | pass   | Extends 0016 with ADR 0018; 0016 is   |
+|                                                                     |        | not changed.                          |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one    | pass   | Not touched.                          |
+| variant per platform)                                               |        |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Layering: routes HTTP only, services logic, repositories queries    | pass   | Long route handlers are one of the    |
+|                                                                     |        | things this surfaces.                 |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Migrations have a working DOWN and replay on an empty database      | n/a    | No schema change.                     |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Tenant isolation: no query can return another org's rows            | n/a    |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env vars in  | pass   | No env vars.                          |
+| .env.example                                                        |        |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| API contract change: api and web released together                  | n/a    |                                       |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit             | pass   | `CLAUDE.md`, `REVIEW.md`, ai-sdlc     |
+|                                                                     |        | skill (requirement 9).                |
++---------------------------------------------------------------------+--------+---------------------------------------+
+| Decision made or changed (write the ADR now)                        | yes    | ADR 0018, Proposed.                   |
++---------------------------------------------------------------------+--------+---------------------------------------+
 
 ## Flagged concerns
 These need the owner's answer before Stage 3:

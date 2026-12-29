@@ -17,28 +17,73 @@ Range reviewed: `origin/main..chore/combined-fixes` (`/code-review medium`).
 
 ### Important
 
-| # | Where | Finding | Disposition |
-|---|-------|---------|-------------|
-| 1 | `repositories/announcements.ts` | The new doc comment said `listRecentAckTimes` returns the most recent rows, but the query has no `orderBy` (as in the route it came from). | **fix**: comment corrected; the query is unchanged because this PR moves queries, it does not change them |
-| 2 | `web/src/app/not-found.tsx` | A comment claimed a `<title>` was hoisted that no longer existed, and the tab title lost the organisation name (a white-label regression). | **fix**: `generateMetadata` now returns `Page not found — <name>`; checked in dev (title `Page not found — ChannelOps`); comment corrected |
-| 3 | `web/src/middleware.ts` | One shared outage guard turned the custom-domain lookup off for every tenant for 30 s after a single failure. | **fix**: one guard per hostname, with the map capped at 500 entries (Host headers are caller-controlled) |
++---+---------------------------------+----------------------------------------+---------------------------------------+
+| # | Where                           | Finding                                | Disposition                           |
++===+=================================+========================================+=======================================+
+| 1 | `repositories/announcements.ts` | The new doc comment said               | **fix**: comment corrected; the query |
+|   |                                 | `listRecentAckTimes` returns the most  | is unchanged because this PR moves    |
+|   |                                 | recent rows, but the query has no      | queries, it does not change them      |
+|   |                                 | `orderBy` (as in the route it came     |                                       |
+|   |                                 | from).                                 |                                       |
++---+---------------------------------+----------------------------------------+---------------------------------------+
+| 2 | `web/src/app/not-found.tsx`     | A comment claimed a `<title>` was      | **fix**: `generateMetadata` now       |
+|   |                                 | hoisted that no longer existed, and    | returns `Page not found — <name>`;    |
+|   |                                 | the tab title lost the organisation    | checked in dev (title                 |
+|   |                                 | name (a white-label regression).       | `Page not found — ChannelOps`);       |
+|   |                                 |                                        | comment corrected                     |
++---+---------------------------------+----------------------------------------+---------------------------------------+
+| 3 | `web/src/middleware.ts`         | One shared outage guard turned the     | **fix**: one guard per hostname, with |
+|   |                                 | custom-domain lookup off for every     | the map capped at 500 entries (Host   |
+|   |                                 | tenant for 30 s after a single         | headers are caller-controlled)        |
+|   |                                 | failure.                               |                                       |
++---+---------------------------------+----------------------------------------+---------------------------------------+
 
 ### Nits
 
-| # | Where | Finding | Disposition |
-|---|-------|---------|-------------|
-| 1 | `web/src/lib/app-name.ts` | The 1 s timeout could bake the fallback name into pages pre-rendered during `next build`. | **fix**: 3 s timeout when `NEXT_PHASE` is the production build, 1 s otherwise |
-| 2 | ADR 0016 | A "Later changes" section was appended to an Accepted ADR, and it quotes 264 where the file now says 239. | **accept**: the ADR README allows a Later-changes section, and 264 is the value at the moment of that change (the rule narrowing); 239 is after batch A |
-| 3 | `routes/push.ts` | Unsubscribe now also filters by `orgId`; the subscribe upsert does not update `orgId` or `userId` on conflict, so a device re-subscribed under another org keeps its old owner. | **later**: pre-existing behaviour; changing the upsert changes who owns a device, which needs a decision of its own |
-| 4 | `ci.yml` | The rollback check only looks at tables and enum types. | **later**: #136 (compare schema dumps) |
-| 5 | `routes/whatsapp-profile.ts` | Still imports `decryptSecret` from `db/index.js`. | **accept**: crypto helper, not a query; the helpers get a home outside `db/` in a later step (noted in `notes/baseline.md`) |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
+| # | Where                        | Finding                                             | Disposition                 |
++===+==============================+=====================================================+=============================+
+| 1 | `web/src/lib/app-name.ts`    | The 1 s timeout could bake the fallback name into   | **fix**: 3 s timeout when   |
+|   |                              | pages pre-rendered during `next build`.             | `NEXT_PHASE` is the         |
+|   |                              |                                                     | production build, 1 s       |
+|   |                              |                                                     | otherwise                   |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
+| 2 | ADR 0016                     | A "Later changes" section was appended to an        | **accept**: the ADR README  |
+|   |                              | Accepted ADR, and it quotes 264 where the file now  | allows a Later-changes      |
+|   |                              | says 239.                                           | section, and 264 is the     |
+|   |                              |                                                     | value at the moment of that |
+|   |                              |                                                     | change (the rule            |
+|   |                              |                                                     | narrowing); 239 is after    |
+|   |                              |                                                     | batch A                     |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
+| 3 | `routes/push.ts`             | Unsubscribe now also filters by `orgId`; the        | **later**: pre-existing     |
+|   |                              | subscribe upsert does not update `orgId` or         | behaviour; changing the     |
+|   |                              | `userId` on conflict, so a device re-subscribed     | upsert changes who owns a   |
+|   |                              | under another org keeps its old owner.              | device, which needs a       |
+|   |                              |                                                     | decision of its own         |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
+| 4 | `ci.yml`                     | The rollback check only looks at tables and enum    | **later**: #136 (compare    |
+|   |                              | types.                                              | schema dumps)               |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
+| 5 | `routes/whatsapp-profile.ts` | Still imports `decryptSecret` from `db/index.js`.   | **accept**: crypto helper,  |
+|   |                              |                                                     | not a query; the helpers    |
+|   |                              |                                                     | get a home outside `db/` in |
+|   |                              |                                                     | a later step (noted in      |
+|   |                              |                                                     | `notes/baseline.md`)        |
++---+------------------------------+-----------------------------------------------------+-----------------------------+
 
 ### Pre-existing findings raised by the review (not caused by this PR)
 
-| # | Where | Finding | Disposition |
-|---|-------|---------|-------------|
-| 1 | `connectors/mattermost.ts`, `connectors/rocketchat.ts` | Inbound webhooks pick the first organisation's connection, so a message can be stored under the wrong tenant. | **later**: #134 (priority p1) |
-| 2 | `repositories/block-list.ts` | Unsubscribe sets a session-level RLS setting on a pooled connection and swallows errors. | **later**: #135 |
++---+------------------------------+------------------------------------------------------------------+----------------+
+| # | Where                        | Finding                                                          | Disposition    |
++===+==============================+==================================================================+================+
+| 1 | `connectors/mattermost.ts`,  | Inbound webhooks pick the first organisation's connection, so a  | **later**:     |
+|   | `connectors/rocketchat.ts`   | message can be stored under the wrong tenant.                    | #134 (priority |
+|   |                              |                                                                  | p1)            |
++---+------------------------------+------------------------------------------------------------------+----------------+
+| 2 | `repositories/block-list.ts` | Unsubscribe sets a session-level RLS setting on a pooled         | **later**:     |
+|   |                              | connection and swallows errors.                                  | #135           |
++---+------------------------------+------------------------------------------------------------------+----------------+
 
 ### Process
 

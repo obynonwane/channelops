@@ -41,18 +41,42 @@ No migration. `orgs.mfa_required`, `two_factor` and `user.two_factor_enabled` al
 - New wording on the Security page (requirement 8) and the setup page: "Set up two-factor sign-in", "Scan this code with an authenticator app such as Google Authenticator, 1Password or Authy", "Enter the 6-digit code", "Save these backup codes. Each one works once. You will not see them again."
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD says Owner enforces MFA org-wide; this builds it. Docs page claim of space-level enforcement is removed (requirement 10) |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Better Auth two-factor plugin, per CLAUDE.md |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | "MFA", "TOTP" dropped from the UI |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Reset in service, queries in `repositories/` |
-| Migrations have a working DOWN and replay on an empty database | n/a | none |
-| Tenant isolation: no query can return another org's rows | pass | Reset checks the target belongs to the caller's org before any change; tested |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Secrets stay in Better Auth's table; no new variable; nothing logged |
-| API contract change: api and web released together | pass | `/api/me` field and the 403 code: release together |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD and docs page (requirement 10) |
-| Decision made or changed (write the ADR now) | no | Enforcement point and no-grace rule are recorded in this spec |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Policy                            | Result | Note                                                                    |
++===================================+========+=========================================================================+
+| Consistent with SAAS_PRD.md (or   | pass   | PRD says Owner enforces MFA org-wide; this builds it. Docs page claim   |
+| the departure is stated)          |        | of space-level enforcement is removed (requirement 10)                  |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Locked stack and accepted ADRs    | pass   | Better Auth two-factor plugin, per CLAUDE.md                            |
+| not contradicted, or a new ADR    |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| CLAUDE.md product rules hold      | pass   | "MFA", "TOTP" dropped from the UI                                       |
+| (plain language, env gate, UTC,   |        |                                                                         |
+| one variant per platform)         |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Layering: routes HTTP only,       | pass   | Reset in service, queries in `repositories/`                            |
+| services logic, repositories      |        |                                                                         |
+| queries                           |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Migrations have a working DOWN    | n/a    | none                                                                    |
+| and replay on an empty database   |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Tenant isolation: no query can    | pass   | Reset checks the target belongs to the caller's org before any change;  |
+| return another org's rows         |        | tested                                                                  |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Secrets stay out of code, logs,   | pass   | Secrets stay in Better Auth's table; no new variable; nothing logged    |
+| images, telemetry; new env vars   |        |                                                                         |
+| in .env.example                   |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| API contract change: api and web  | pass   | `/api/me` field and the 403 code: release together                      |
+| released together                 |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the    | pass   | PRD and docs page (requirement 10)                                      |
+| PRD updated in this unit          |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Decision made or changed (write   | no     | Enforcement point and no-grace rule are recorded in this spec           |
+| the ADR now)                      |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **No grace period.** Switching the switch on stops members without two-factor at their next page load, including the person who turned it on. Safer for the owner to finish their own setup first; the page tells them so before the switch can be turned on if they have no two-factor themselves (the switch refuses with "Set up your own two-factor first.").

@@ -28,18 +28,35 @@ Space Admins keep the settings, removal of people, and (with Org Admins) archivi
 `POST /api/announcements/:id/submit` accepts `forApproval: true` from an Operator when approval is off. New plain refusals (403): "Only a Space Admin can change this." for requirement 4. No new environment variable; api and web released together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD matrix is changed in this unit (requirement 8). |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | No ADR governs Space roles. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Plain text; no send path changes its env gate. |
-| Layering: routes HTTP only, services hold logic, repositories hold queries | pass | Rules in `lib/`, guards in `middleware/`. |
-| Migrations have a working DOWN and replay on an empty database | pass | No migration. |
-| Tenant isolation: no query can return another org's rows | pass | Reads the caller's own membership. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None. |
-| API contract change: api and web released together | pass | Same tag. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD in requirement 8; `CLAUDE.md` names roles only. |
-| Decision made or changed (write the ADR now) | no | A permission change inside the existing six roles. |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Policy                                                               | Result | Note                                 |
++======================================================================+========+======================================+
+| Consistent with SAAS_PRD.md (or the departure is stated)             | pass   | The PRD matrix is changed in this    |
+|                                                                      |        | unit (requirement 8).                |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new ADR        | pass   | No ADR governs Space roles.          |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one     | pass   | Plain text; no send path changes its |
+| variant per platform)                                                |        | env gate.                            |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Layering: routes HTTP only, services hold logic, repositories hold   | pass   | Rules in `lib/`, guards in           |
+| queries                                                              |        | `middleware/`.                       |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Migrations have a working DOWN and replay on an empty database       | pass   | No migration.                        |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Tenant isolation: no query can return another org's rows             | pass   | Reads the caller's own membership.   |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env vars in   | pass   | None.                                |
+| .env.example                                                         |        |                                      |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| API contract change: api and web released together                   | pass   | Same tag.                            |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit              | pass   | PRD in requirement 8; `CLAUDE.md`    |
+|                                                                      |        | names roles only.                    |
++----------------------------------------------------------------------+--------+--------------------------------------+
+| Decision made or changed (write the ADR now)                         | no     | A permission change inside the       |
+|                                                                      |        | existing six roles.                  |
++----------------------------------------------------------------------+--------+--------------------------------------+
 
 ## Flagged concerns
 - **Operators approve what Operators send.** With approval on, an Operator's announcement can be approved by another Operator. This weakens approval a little: a second Operator is enough. Admins can name approvers to prevent it.

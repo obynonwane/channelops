@@ -35,18 +35,38 @@ No schema change. No migration.
 - Web: `components/SpaceSwitcher.tsx`, `components/SpaceTile.tsx`, `components/SpaceStrip.tsx`, the Dashboard page, `app/(app)/spaces/page.tsx`, `SidebarNav.tsx`, compose and Channels pages, `globals.css` tile colours.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Departs from 7.0.2 (hidden until two Spaces) and 16.2 (Org Admin creates); this unit edits both in the same PR |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | |
-| CLAUDE.md product rules hold | pass | Plain language kept; the rule "Space hidden during onboarding until a second team joins" is replaced in the same PR |
-| Layering | pass | Counts go in a repository function, the rule in the service, routes stay HTTP only |
-| Migrations | n/a | No schema change |
-| Tenant isolation | pass | Counts and lists are by the caller's own memberships and organisation |
-| Secrets and env vars | pass | None |
-| API contract change: released together | pass | Create permission and leave refusal change: api and web ship in one tag |
-| CLAUDE.md, deploy docs, PRD updated | pass | PRD 7.0.2, 7.0.3, 16.2 and `SAAS_PRD.html`; `CLAUDE.md` rule |
-| Decision made or changed (ADR) | no | A product rule changes, not the architecture |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Policy                    | Result | Note                                                                            |
++===========================+========+=================================================================================+
+| Consistent with           | pass   | Departs from 7.0.2 (hidden until two Spaces) and 16.2 (Org Admin creates); this |
+| SAAS_PRD.md (or the       |        | unit edits both in the same PR                                                  |
+| departure is stated)      |        |                                                                                 |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Locked stack and accepted | pass   |                                                                                 |
+| ADRs not contradicted, or |        |                                                                                 |
+| a new ADR                 |        |                                                                                 |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| CLAUDE.md product rules   | pass   | Plain language kept; the rule "Space hidden during onboarding until a second    |
+| hold                      |        | team joins" is replaced in the same PR                                          |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Layering                  | pass   | Counts go in a repository function, the rule in the service, routes stay HTTP   |
+|                           |        | only                                                                            |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Migrations                | n/a    | No schema change                                                                |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Tenant isolation          | pass   | Counts and lists are by the caller's own memberships and organisation           |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Secrets and env vars      | pass   | None                                                                            |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| API contract change:      | pass   | Create permission and leave refusal change: api and web ship in one tag         |
+| released together         |        |                                                                                 |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs,   | pass   | PRD 7.0.2, 7.0.3, 16.2 and `SAAS_PRD.html`; `CLAUDE.md` rule                    |
+| PRD updated               |        |                                                                                 |
++---------------------------+--------+---------------------------------------------------------------------------------+
+| Decision made or changed  | no     | A product rule changes, not the architecture                                    |
+| (ADR)                     |        |                                                                                 |
++---------------------------+--------+---------------------------------------------------------------------------------+
 
 ## Flagged concerns
 None. One note: first value in under 3 minutes is kept because the switcher only shows a name; nothing is asked of a new account.

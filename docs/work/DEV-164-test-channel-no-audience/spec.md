@@ -39,18 +39,49 @@ No migration: there is no database rule to remove (`channel_audiences` has no mi
 - Email and SMS contact imports keep `env: 'live'` and require audiences (bulk lists).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Departs from 47.15 "every channel has at least one" for test channels; PRD 47.15 and the test-channel paragraph are updated in this unit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | New ADR 0032; ADR 0027 does not state the rule (the intent's citation of it was wrong), 0028 unaffected |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `env` gate is unchanged and is what makes the exemption safe; wording is plain |
-| Layering: routes HTTP only, services logic, repositories queries | pass | The rule moves into `upsertChannel` and the shared field schema |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration |
-| Tenant isolation: no query can return another org's rows | pass | No new queries without `orgId` |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | None |
-| API contract change: api and web released together | pass | Release rule: api and web from the same tag; the api change is backward compatible (`env` defaults to live) |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD 47.15 and the test-channel paragraph; CLAUDE.md data-model line "at least one per channel" updated |
-| Decision made or changed (write the ADR now) | yes | `../../adr/0032-a-test-channel-needs-no-audience.md` |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Policy                      | Result | Note                                                                          |
++=============================+========+===============================================================================+
+| Consistent with SAAS_PRD.md | pass   | Departs from 47.15 "every channel has at least one" for test channels; PRD    |
+| (or the departure is        |        | 47.15 and the test-channel paragraph are updated in this unit                 |
+| stated)                     |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Locked stack and accepted   | pass   | New ADR 0032; ADR 0027 does not state the rule (the intent's citation of it   |
+| ADRs not contradicted, or a |        | was wrong), 0028 unaffected                                                   |
+| new ADR                     |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| CLAUDE.md product rules     | pass   | `env` gate is unchanged and is what makes the exemption safe; wording is      |
+| hold (plain language, env   |        | plain                                                                         |
+| gate, UTC, one variant per  |        |                                                                               |
+| platform)                   |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Layering: routes HTTP only, | pass   | The rule moves into `upsertChannel` and the shared field schema               |
+| services logic,             |        |                                                                               |
+| repositories queries        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Migrations have a working   | n/a    | No migration                                                                  |
+| DOWN and replay on an empty |        |                                                                               |
+| database                    |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Tenant isolation: no query  | pass   | No new queries without `orgId`                                                |
+| can return another org's    |        |                                                                               |
+| rows                        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Secrets stay out of code,   | pass   | None                                                                          |
+| logs, images, telemetry;    |        |                                                                               |
+| new env vars in             |        |                                                                               |
+| .env.example                |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| API contract change: api    | pass   | Release rule: api and web from the same tag; the api change is backward       |
+| and web released together   |        | compatible (`env` defaults to live)                                           |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and  | pass   | PRD 47.15 and the test-channel paragraph; CLAUDE.md data-model line "at least |
+| the PRD updated in this     |        | one per channel" updated                                                      |
+| unit                        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Decision made or changed    | yes    | `../../adr/0032-a-test-channel-needs-no-audience.md`                          |
+| (write the ADR now)         |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Email and SMS contact imports stay live-only.** They are bulk lists (a CSV makes many channels). A contact channel can be made a test channel on the Channels page. Say if you want the Live/Test choice on those imports too.

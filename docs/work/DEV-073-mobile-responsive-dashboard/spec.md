@@ -76,18 +76,73 @@ None new.
   the intent).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Sections 37.2 and 45.8. Departure: push notifications (37.3), PWA install and biometric re-confirm (37.4) are out of this unit. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Next.js 15 and Tailwind already in use. No ADR needed. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Wording listed above. No send logic changes. |
-| Layering: routes HTTP only, services logic, repositories queries | n/a | No api change expected. |
-| Migrations have a working DOWN and replay on an empty database | n/a | No migration. |
-| Tenant isolation: no query can return another org's rows | pass | Only existing org-scoped routes are called. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new env var. |
-| API contract change: api and web released together | pass | No contract change unless the list filter is added; if so, release together. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | flag | PRD Phase 2 box "Mobile-responsive dashboard" should be ticked and section 37 amended to say push and biometrics are deferred; regenerate `SAAS_PRD.html` (CI gate). |
-| Decision made or changed (write the ADR now) | no | Choosing Tailwind responsive classes is within the locked stack. |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | Sections 37.2 and 45.8. Departure: push notifications (37.3), PWA install and biometric    |
+| with           |        | re-confirm (37.4) are out of this unit.                                                    |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | Next.js 15 and Tailwind already in use. No ADR needed.                                     |
+| and accepted   |        |                                                                                            |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | Wording listed above. No send logic changes.                                               |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | n/a    | No api change expected.                                                                    |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | No migration.                                                                              |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Only existing org-scoped routes are called.                                                |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | No new env var.                                                                            |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | No contract change unless the list filter is added; if so, release together.               |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | flag   | PRD Phase 2 box "Mobile-responsive dashboard" should be ticked and section 37 amended to   |
+| deploy docs    |        | say push and biometrics are deferred; regenerate `SAAS_PRD.html` (CI gate).                |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | Choosing Tailwind responsive classes is within the locked stack.                           |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **Approval card scope.** The PRD shows the approval card on the dashboard, but only the detail page has approval UI today. The

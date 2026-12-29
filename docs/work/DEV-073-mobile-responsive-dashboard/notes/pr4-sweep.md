@@ -4,11 +4,23 @@ Chrome against a local dev web and api (hosted test database), pages loaded in a
 
 ## Sweep findings (plan step 7)
 
-| Page | Before the fix | After |
-|---|---|---|
-| Every `/settings/*` page (Auto-pilot is `/settings/agent-triggers`, Developer API is `/settings/api-keys`, API health is `/settings/endpoint-monitors`) | A 200px settings menu sat beside the content, leaving a column of about 100px: headings wrapped one word per line and the primary button was cut off. No page crashed. | The menu is one 44px bar, "Settings: <page>", that opens the list; the content uses the full width. Agent triggers shows its heading and Add trigger button; API keys shows Create API key. |
-| `/channels` | Opened, heading shown, no sideways scroll. | unchanged |
-| `/settings/endpoint-monitors` | Opened, heading shown, no sideways scroll. | no sideways scroll |
++--------------------------------+--------------------------------+----------------------------------------------------+
+| Page                           | Before the fix                 | After                                              |
++================================+================================+====================================================+
+| Every `/settings/*` page       | A 200px settings menu sat      | The menu is one 44px bar, "Settings: <page>", that |
+| (Auto-pilot is                 | beside the content, leaving a  | opens the list; the content uses the full width.   |
+| `/settings/agent-triggers`,    | column of about 100px:         | Agent triggers shows its heading and Add trigger   |
+| Developer API is               | headings wrapped one word per  | button; API keys shows Create API key.             |
+| `/settings/api-keys`, API      | line and the primary button    |                                                    |
+| health is                      | was cut off. No page crashed.  |                                                    |
+| `/settings/endpoint-monitors`) |                                |                                                    |
++--------------------------------+--------------------------------+----------------------------------------------------+
+| `/channels`                    | Opened, heading shown, no      | unchanged                                          |
+|                                | sideways scroll.               |                                                    |
++--------------------------------+--------------------------------+----------------------------------------------------+
+| `/settings/endpoint-monitors`  | Opened, heading shown, no      | no sideways scroll                                 |
+|                                | sideways scroll.               |                                                    |
++--------------------------------+--------------------------------+----------------------------------------------------+
 
 No page showed an error screen, and none scrolled sideways at 375px once loaded.
 

@@ -143,18 +143,54 @@ Space). The campaign list is read through the existing paged route.
 - Release: api, web and worker together (same tag), and the deploy defaults change.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Campaigns keep the join table, not `announcements.campaign_id` of PRD 27.5; timeline and templates (27.2, 27.4) stay out of this unit and are said so |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Slack interactivity follows the existing `/events` pattern in Hono |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | "Confirmation", "See partner replies"; the confirm line is added to the one rendered variant, not per channel. Test sends keep the `env` gate |
-| Layering: routes HTTP only, services logic, repositories queries | pass | Totals and the move are repository functions with `orgId`; the Slack route calls a service |
-| Migrations have a working DOWN and replay on an empty database | pass | 0111 and 0112 |
-| Tenant isolation: no query can return another org's rows | pass | Every new read takes `orgId`; the Slack click is matched by token then channel; the bulk switch takes `spaceId` and checks it |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | `APP_URL` is not a secret; the signing secret is read from the environment and never logged |
-| API contract change: api and web released together | pass | Stated above; worker too |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD, `worker/.env.example`, `deploy/` defaults and README note |
-| Decision made or changed (write the ADR now) | no | Nullable partner on a confirmation and one campaign per announcement are data rules, recorded here, not architecture |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Policy                | Result | Note                                                                                |
++=======================+========+=====================================================================================+
+| Consistent with       | pass   | Campaigns keep the join table, not `announcements.campaign_id` of PRD 27.5;         |
+| SAAS_PRD.md (or the   |        | timeline and templates (27.2, 27.4) stay out of this unit and are said so           |
+| departure is stated)  |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Locked stack and      | pass   | Slack interactivity follows the existing `/events` pattern in Hono                  |
+| accepted ADRs not     |        |                                                                                     |
+| contradicted, or a    |        |                                                                                     |
+| new ADR               |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| CLAUDE.md product     | pass   | "Confirmation", "See partner replies"; the confirm line is added to the one         |
+| rules hold (plain     |        | rendered variant, not per channel. Test sends keep the `env` gate                   |
+| language, env gate,   |        |                                                                                     |
+| UTC, one variant per  |        |                                                                                     |
+| platform)             |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Layering: routes HTTP | pass   | Totals and the move are repository functions with `orgId`; the Slack route calls a  |
+| only, services logic, |        | service                                                                             |
+| repositories queries  |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Migrations have a     | pass   | 0111 and 0112                                                                       |
+| working DOWN and      |        |                                                                                     |
+| replay on an empty    |        |                                                                                     |
+| database              |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Tenant isolation: no  | pass   | Every new read takes `orgId`; the Slack click is matched by token then channel; the |
+| query can return      |        | bulk switch takes `spaceId` and checks it                                           |
+| another org's rows    |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Secrets stay out of   | pass   | `APP_URL` is not a secret; the signing secret is read from the environment and      |
+| code, logs, images,   |        | never logged                                                                        |
+| telemetry; new env    |        |                                                                                     |
+| vars in .env.example  |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| API contract change:  | pass   | Stated above; worker too                                                            |
+| api and web released  |        |                                                                                     |
+| together              |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| CLAUDE.md, deploy     | pass   | PRD, `worker/.env.example`, `deploy/` defaults and README note                      |
+| docs and the PRD      |        |                                                                                     |
+| updated in this unit  |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
+| Decision made or      | no     | Nullable partner on a confirmation and one campaign per announcement are data       |
+| changed (write the    |        | rules, recorded here, not architecture                                              |
+| ADR now)              |        |                                                                                     |
++-----------------------+--------+-------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 All accepted by the owner on 2026-12-23 ("accepted with your recommendations"): the link line for platforms without a button, the partner replies design, and one campaign per announcement.

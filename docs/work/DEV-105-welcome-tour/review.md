@@ -14,13 +14,22 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 
 `/code-review high 394`.
 
-| # | Finding | Disposition |
-|---|---|---|
-| 1 | The backfill `UPDATE` rewrites every `users` row under a lock | **fix**: `ADD COLUMN ... DEFAULT now()` then drop the default |
-| 2 | Staff impersonation can mark a customer's tour as seen | **accept**: an impersonation session is a real session; rare, and Help replays it |
-| 3 | The backfill marks pending invitees | **accept as invalid**: a `users` row is created when an invite is accepted |
-| 4 | `getUserOrgRole` widened | **fix**: separate `getUserTourSeen` |
-| 5 | The second test depends on the first | **fix** |
++---+-----------------------------------------------+------------------------------------------------------------------+
+| # | Finding                                       | Disposition                                                      |
++===+===============================================+==================================================================+
+| 1 | The backfill `UPDATE` rewrites every `users`  | **fix**: `ADD COLUMN ... DEFAULT now()` then drop the default    |
+|   | row under a lock                              |                                                                  |
++---+-----------------------------------------------+------------------------------------------------------------------+
+| 2 | Staff impersonation can mark a customer's     | **accept**: an impersonation session is a real session; rare,    |
+|   | tour as seen                                  | and Help replays it                                              |
++---+-----------------------------------------------+------------------------------------------------------------------+
+| 3 | The backfill marks pending invitees           | **accept as invalid**: a `users` row is created when an invite   |
+|   |                                               | is accepted                                                      |
++---+-----------------------------------------------+------------------------------------------------------------------+
+| 4 | `getUserOrgRole` widened                      | **fix**: separate `getUserTourSeen`                              |
++---+-----------------------------------------------+------------------------------------------------------------------+
+| 5 | The second test depends on the first          | **fix**                                                          |
++---+-----------------------------------------------+------------------------------------------------------------------+
 
 ## PR #395: a welcome window and a guided tour (2026-12-20)
 
@@ -39,13 +48,28 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 
 ## PR #396: this unit record (2026-12-20)
 
-| # | Finding | Disposition |
-|---|---|---|
-| 1 | Spec requirement 6 contradicts the replay change | **fix**: spec As built |
-| 2 | Spec shows the old migration SQL | **fix**: spec As built |
-| 3 | Spec names `getUserOrgRole` | **fix**: spec As built |
-| 4 | Plan `done` and review `closed` while owner checks are open | **accept**: the owner checks are listed in `notes/verification.md` and #393 stays open, as in DEV-096 and DEV-099 |
-| 5 | No review recorded for this PR | **fix**: this section |
-| 6 | Impersonation limit not recorded | **fix**: spec Known limits |
-| 7 | Intent questions unticked | **fix** |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| # | Finding                      | Disposition                                                                       |
++===+==============================+===================================================================================+
+| 1 | Spec requirement 6           | **fix**: spec As built                                                            |
+|   | contradicts the replay       |                                                                                   |
+|   | change                       |                                                                                   |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 2 | Spec shows the old migration | **fix**: spec As built                                                            |
+|   | SQL                          |                                                                                   |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 3 | Spec names `getUserOrgRole`  | **fix**: spec As built                                                            |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 4 | Plan `done` and review       | **accept**: the owner checks are listed in `notes/verification.md` and #393 stays |
+|   | `closed` while owner checks  | open, as in DEV-096 and DEV-099                                                   |
+|   | are open                     |                                                                                   |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 5 | No review recorded for this  | **fix**: this section                                                             |
+|   | PR                           |                                                                                   |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 6 | Impersonation limit not      | **fix**: spec Known limits                                                        |
+|   | recorded                     |                                                                                   |
++---+------------------------------+-----------------------------------------------------------------------------------+
+| 7 | Intent questions unticked    | **fix**                                                                           |
++---+------------------------------+-----------------------------------------------------------------------------------+
 

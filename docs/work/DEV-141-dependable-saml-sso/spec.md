@@ -49,18 +49,73 @@ DEV-129's remaining Space-scoping migrations move to 0105 and later; its plan is
 - No new environment variables. The api and web release together.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD is updated; IdP-started sign-in was never specified. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | flag | Two development-only packages are added for the test (an identity provider library and a test certificate maker): not runtime, not a stack change, but the owner confirms. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Timestamps are `timestamptz` in UTC; wording defined in requirement 8. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | The cache and the certificate reader are a service and a repository; the routes stay thin. |
-| Migrations have a working DOWN and replay on an empty database | pass | 0104 adds a table and a nullable column; the DOWN drops both. |
-| Tenant isolation: no query can return another org's rows | pass | Keys carry the organisation id; the unauthenticated lookups are by id in the signed reply, as `sso_configs` is today. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Test keys are made at test time and never saved; the test packages are dev-only and not in the image. |
-| API contract change: api and web released together | pass | Same tag. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Requirement 11; a note in the deploy docs that `BETTER_AUTH_URL` must be the https api address. |
-| Decision made or changed (write the ADR now) | no | No architectural decision: the library features already exist; IdP-started sign-in is dropped by a constraint of using them, recorded in the PRD. |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | The PRD is updated; IdP-started sign-in was never specified.                               |
+| with           |        |                                                                                            |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | flag   | Two development-only packages are added for the test (an identity provider library and a   |
+| and accepted   |        | test certificate maker): not runtime, not a stack change, but the owner confirms.          |
+| ADRs not       |        |                                                                                            |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | Timestamps are `timestamptz` in UTC; wording defined in requirement 8.                     |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | The cache and the certificate reader are a service and a repository; the routes stay thin. |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | pass   | 0104 adds a table and a nullable column; the DOWN drops both.                              |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | Keys carry the organisation id; the unauthenticated lookups are by id in the signed reply, |
+| isolation: no  |        | as `sso_configs` is today.                                                                 |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | Test keys are made at test time and never saved; the test packages are dev-only and not in |
+| out of code,   |        | the image.                                                                                 |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | Same tag.                                                                                  |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | Requirement 11; a note in the deploy docs that `BETTER_AUTH_URL` must be the https api     |
+| deploy docs    |        | address.                                                                                   |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | No architectural decision: the library features already exist; IdP-started sign-in is      |
+| or changed     |        | dropped by a constraint of using them, recorded in the PRD.                                |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **IdP-started sign-in stops working.** Some customers click the ChannelOps tile in their provider's app list. After this change that does nothing useful; they must start from ChannelOps. Supporting both would mean accepting replies that answer no request, which is the replay gap this unit closes. The owner confirms.

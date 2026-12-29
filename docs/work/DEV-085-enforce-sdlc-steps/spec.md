@@ -85,18 +85,45 @@ None. No tables, migrations, or env vars in any app.
 - Check names that branch protection will require: `process / issue link` and `process / fix has test first`.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | No product behavior changes. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Extends ADR 0016's idea (gates in CI); contradicts nothing. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | No UI or product change. |
-| Layering: routes HTTP only, services logic, repositories queries | n/a | No app code. |
-| Migrations have a working DOWN and replay on an empty database | n/a | None. |
-| Tenant isolation: no query can return another org's rows | n/a | None. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | The workflow uses only the built-in `GITHUB_TOKEN`; the PR body is passed through an env var, not interpolated. No new app env vars. |
-| API contract change: api and web released together | n/a | None. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | Requirement 11 and 12. No PRD section. |
-| Decision made or changed (write the ADR now) | no | No architectural decision. A CI gate and a checklist. Owner may overrule. |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Policy                        | Result | Note                                                                        |
++===============================+========+=============================================================================+
+| Consistent with SAAS_PRD.md   | pass   | No product behavior changes.                                                |
+| (or the departure is stated)  |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Locked stack and accepted     | pass   | Extends ADR 0016's idea (gates in CI); contradicts nothing.                 |
+| ADRs not contradicted, or a   |        |                                                                             |
+| new ADR                       |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| CLAUDE.md product rules hold  | pass   | No UI or product change.                                                    |
+| (plain language, env gate,    |        |                                                                             |
+| UTC, one variant per          |        |                                                                             |
+| platform)                     |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Layering: routes HTTP only,   | n/a    | No app code.                                                                |
+| services logic, repositories  |        |                                                                             |
+| queries                       |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Migrations have a working     | n/a    | None.                                                                       |
+| DOWN and replay on an empty   |        |                                                                             |
+| database                      |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Tenant isolation: no query    | n/a    | None.                                                                       |
+| can return another org's rows |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Secrets stay out of code,     | pass   | The workflow uses only the built-in `GITHUB_TOKEN`; the PR body is passed   |
+| logs, images, telemetry; new  |        | through an env var, not interpolated. No new app env vars.                  |
+| env vars in .env.example      |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| API contract change: api and  | n/a    | None.                                                                       |
+| web released together         |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and    | pass   | Requirement 11 and 12. No PRD section.                                      |
+| the PRD updated in this unit  |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
+| Decision made or changed      | no     | No architectural decision. A CI gate and a checklist. Owner may overrule.   |
+| (write the ADR now)           |        |                                                                             |
++-------------------------------+--------+-----------------------------------------------------------------------------+
 
 ## Flagged concerns
 1. **The assistant and the owner share one GitHub identity.** The assistant runs `gh` with the owner's login. So a

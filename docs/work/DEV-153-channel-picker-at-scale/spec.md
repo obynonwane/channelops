@@ -87,18 +87,41 @@ No migration. Read-only queries over `channels`, `channel_space_assignments`, `c
   reminder pages. Wording as in requirement 12.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | §47.15 says "Specific channels" and "One from each audience"; it gets a short note on search, paging and the picked row |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0027 (recipients fixed at approval) is untouched; ADR 0028 followed (Space check, "not found") |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `env=live` default; plain wording |
-| Layering: routes HTTP only, services logic, repositories queries | pass | |
-| Migrations have a working DOWN and replay on an empty database | n/a | no migration |
-| Tenant isolation: no query can return another org's rows | pass | every query takes `orgId` and the Space; tests with a second org and a second Space |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | no new variables |
-| API contract change: api and web released together | pass | new endpoints only; the web needs them, so one tag |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD §47.15 and its HTML |
-| Decision made or changed (write the ADR now) | no | |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Policy                               | Result | Note                                                                 |
++======================================+========+======================================================================+
+| Consistent with SAAS_PRD.md (or the  | pass   | §47.15 says "Specific channels" and "One from each audience"; it     |
+| departure is stated)                 |        | gets a short note on search, paging and the picked row               |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Locked stack and accepted ADRs not   | pass   | ADR 0027 (recipients fixed at approval) is untouched; ADR 0028       |
+| contradicted, or a new ADR           |        | followed (Space check, "not found")                                  |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain  | pass   | `env=live` default; plain wording                                    |
+| language, env gate, UTC, one variant |        |                                                                      |
+| per platform)                        |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Layering: routes HTTP only, services | pass   |                                                                      |
+| logic, repositories queries          |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Migrations have a working DOWN and   | n/a    | no migration                                                         |
+| replay on an empty database          |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Tenant isolation: no query can       | pass   | every query takes `orgId` and the Space; tests with a second org and |
+| return another org's rows            |        | a second Space                                                       |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Secrets stay out of code, logs,      | pass   | no new variables                                                     |
+| images, telemetry; new env vars in   |        |                                                                      |
+| .env.example                         |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| API contract change: api and web     | pass   | new endpoints only; the web needs them, so one tag                   |
+| released together                    |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD   | pass   | PRD §47.15 and its HTML                                              |
+| updated in this unit                 |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
+| Decision made or changed (write the  | no     |                                                                      |
+| ADR now)                             |        |                                                                      |
++--------------------------------------+--------+----------------------------------------------------------------------+
 
 ## Flagged concerns
 - None. "Recently used" is in this unit, per Space (the owner's answer): 8 channels, 30 days, anyone's sends in the Space.

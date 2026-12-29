@@ -69,18 +69,42 @@ Web (plain language; light screens, CSS variables only):
 - Wording: "Audience" everywhere; error messages in plain English. `SAAS_PRD.md` gets a new section on audiences and sending, §29 gets a pointer saying segments group partners and audiences group channels, `CLAUDE.md`'s data-model list gets the two tables.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | Adds a section; §29 stays and gains a pointer |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | New ADR 0027; no stack change |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | `env` filter kept in resolution; one variant per platform kept; no jargon ("Audience") |
-| Layering: routes HTTP only, services logic, repositories queries | pass | New service and repository; routes call the service |
-| Migrations have a working DOWN and replay on an empty database | pass | 0099 and 0100 each reverse fully; CI round trip checks it |
-| Tenant isolation: no query can return another org's rows | pass | `orgId` on every repository function; policies and grants on all new tables; tenant-isolation suite sweeps the new routes |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables |
-| API contract change: api and web released together | pass | One release tag for api, web and worker |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD section, §29 pointer, data-model list |
-| Decision made or changed (write the ADR now) | yes | ADR 0027, Accepted with the plan |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Policy                              | Result | Note                                                                  |
++=====================================+========+=======================================================================+
+| Consistent with SAAS_PRD.md (or the | pass   | Adds a section; §29 stays and gains a pointer                         |
+| departure is stated)                |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Locked stack and accepted ADRs not  | pass   | New ADR 0027; no stack change                                         |
+| contradicted, or a new ADR          |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| CLAUDE.md product rules hold (plain | pass   | `env` filter kept in resolution; one variant per platform kept; no    |
+| language, env gate, UTC, one        |        | jargon ("Audience")                                                   |
+| variant per platform)               |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Layering: routes HTTP only,         | pass   | New service and repository; routes call the service                   |
+| services logic, repositories        |        |                                                                       |
+| queries                             |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Migrations have a working DOWN and  | pass   | 0099 and 0100 each reverse fully; CI round trip checks it             |
+| replay on an empty database         |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Tenant isolation: no query can      | pass   | `orgId` on every repository function; policies and grants on all new  |
+| return another org's rows           |        | tables; tenant-isolation suite sweeps the new routes                  |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Secrets stay out of code, logs,     | pass   | No new variables                                                      |
+| images, telemetry; new env vars in  |        |                                                                       |
+| .env.example                        |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| API contract change: api and web    | pass   | One release tag for api, web and worker                               |
+| released together                   |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD  | pass   | PRD section, §29 pointer, data-model list                             |
+| updated in this unit                |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
+| Decision made or changed (write the | yes    | ADR 0027, Accepted with the plan                                      |
+| ADR now)                            |        |                                                                       |
++-------------------------------------+--------+-----------------------------------------------------------------------+
 
 ## Flagged concerns
 - The accepted intent said an unattached group would be "held as Waiting for an audience". Reading the code shows the bot never creates a channel by itself (`handleMyChatMember` only confirms known groups); a group is connected only by an invite code or a manual add, and both can carry audiences. So nothing needs holding and requirement 5 refuses an invite that has none. This is simpler and keeps "no channel without an audience" true; flagged because it departs from the intent's wording.

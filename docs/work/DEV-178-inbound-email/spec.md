@@ -142,19 +142,39 @@ Migration `0127_inbound_email.sql`, with DOWN:
 Becomes a test that calls each route as each role, run before the first PR.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD §11.3 describes this; the unit updates it to the shared inbound domain and token form |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | flag | Adds a receiving part to the interface ADR 0036 defines: new ADR 0037 (extends, does not contradict) |
-| CLAUDE.md product rules hold | pass | Plain wording above; test sends keep `env` |
-| Layering | pass | Routes verify and enqueue; services attribute and parse; repositories hold queries |
-| Migrations have a working DOWN and replay on an empty database | pass | 0127 |
-| Tenant isolation | pass | Req. 8 and 10; a test with two orgs and a forged token |
-| Access: role-by-route table | pass | Above |
-| Secrets stay out of code, logs, images, telemetry | pass | Tokens are not logged in full; bodies are never logged |
-| API contract change: api and web released together | pass | Release api, worker, web and admin together |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD §11.3, `deploy/` DNS note, env examples |
-| Decision made or changed (write the ADR now) | yes | ADR 0037, written when the owner accepts this spec |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Policy                            | Result | Note                                                                    |
++===================================+========+=========================================================================+
+| Consistent with SAAS_PRD.md (or   | pass   | PRD §11.3 describes this; the unit updates it to the shared inbound     |
+| the departure is stated)          |        | domain and token form                                                   |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Locked stack and accepted ADRs    | flag   | Adds a receiving part to the interface ADR 0036 defines: new ADR 0037   |
+| not contradicted, or a new ADR    |        | (extends, does not contradict)                                          |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| CLAUDE.md product rules hold      | pass   | Plain wording above; test sends keep `env`                              |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Layering                          | pass   | Routes verify and enqueue; services attribute and parse; repositories   |
+|                                   |        | hold queries                                                            |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Migrations have a working DOWN    | pass   | 0127                                                                    |
+| and replay on an empty database   |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Tenant isolation                  | pass   | Req. 8 and 10; a test with two orgs and a forged token                  |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Access: role-by-route table       | pass   | Above                                                                   |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Secrets stay out of code, logs,   | pass   | Tokens are not logged in full; bodies are never logged                  |
+| images, telemetry                 |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| API contract change: api and web  | pass   | Release api, worker, web and admin together                             |
+| released together                 |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and the    | pass   | PRD §11.3, `deploy/` DNS note, env examples                             |
+| PRD updated in this unit          |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
+| Decision made or changed (write   | yes    | ADR 0037, written when the owner accepts this spec                      |
+| the ADR now)                      |        |                                                                         |
++-----------------------------------+--------+-------------------------------------------------------------------------+
 
 ## Flagged concerns
 - Real mail on our shared domain needs `INBOUND_EMAIL_DOMAIN` with a verified receiving record at the receiving provider. That

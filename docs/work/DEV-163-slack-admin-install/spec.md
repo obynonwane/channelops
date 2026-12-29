@@ -81,18 +81,49 @@ An index on `(org_id, created_at desc)`. `connectedVia` is a key in the existing
 - No new environment variable. Slack app settings are unchanged.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD section 7 already promises an admin without a ChannelOps account; this delivers it. The PRD gets the copy-link option and the 7 days. |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | New ADR 0031 for the link as proof. No stack change. |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | Plain wording; `expires_at` is UTC; no send or env logic touched. |
-| Layering: routes HTTP only, services logic, repositories queries | pass | As in Design. |
-| Migrations have a working DOWN and replay on an empty database | pass | 0114; checked in the plan. |
-| Tenant isolation: no query can return another org's rows | pass | Every read and write takes `orgId`; the claim by hash is the single named exception. |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | Hash only at rest; secret never logged; no new variable. |
-| API contract change: api and web released together | pass | New routes and a changed `install-request` answer: api, web and migration 0114 together. |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD section 7 and the work-folder notes; RUNBOOK mentions the Slack steps only if the redirect changes, which it does not. |
-| Decision made or changed (write the ADR now) | yes | ADR 0031, status Proposed. |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Policy                      | Result | Note                                                                          |
++=============================+========+===============================================================================+
+| Consistent with SAAS_PRD.md | pass   | PRD section 7 already promises an admin without a ChannelOps account; this    |
+| (or the departure is        |        | delivers it. The PRD gets the copy-link option and the 7 days.                |
+| stated)                     |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Locked stack and accepted   | pass   | New ADR 0031 for the link as proof. No stack change.                          |
+| ADRs not contradicted, or a |        |                                                                               |
+| new ADR                     |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| CLAUDE.md product rules     | pass   | Plain wording; `expires_at` is UTC; no send or env logic touched.             |
+| hold (plain language, env   |        |                                                                               |
+| gate, UTC, one variant per  |        |                                                                               |
+| platform)                   |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Layering: routes HTTP only, | pass   | As in Design.                                                                 |
+| services logic,             |        |                                                                               |
+| repositories queries        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Migrations have a working   | pass   | 0114; checked in the plan.                                                    |
+| DOWN and replay on an empty |        |                                                                               |
+| database                    |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Tenant isolation: no query  | pass   | Every read and write takes `orgId`; the claim by hash is the single named     |
+| can return another org's    |        | exception.                                                                    |
+| rows                        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Secrets stay out of code,   | pass   | Hash only at rest; secret never logged; no new variable.                      |
+| logs, images, telemetry;    |        |                                                                               |
+| new env vars in             |        |                                                                               |
+| .env.example                |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| API contract change: api    | pass   | New routes and a changed `install-request` answer: api, web and migration     |
+| and web released together   |        | 0114 together.                                                                |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| CLAUDE.md, deploy docs and  | pass   | PRD section 7 and the work-folder notes; RUNBOOK mentions the Slack steps     |
+| the PRD updated in this     |        | only if the redirect changes, which it does not.                              |
+| unit                        |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
+| Decision made or changed    | yes    | ADR 0031, status Proposed.                                                    |
+| (write the ADR now)         |        |                                                                               |
++-----------------------------+--------+-------------------------------------------------------------------------------+
 
 ## Changes after review of PR 1
 Found by `/code-review` on PR 1 and recorded here and in the plan's Deviations log; none changes a requirement, and each serves one.

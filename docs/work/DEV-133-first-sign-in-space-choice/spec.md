@@ -71,18 +71,73 @@ Layering: routes handle HTTP only; a `services/space-join-requests.ts` holds the
 2. **web:** `/choose-space` page, guard, People panel, request list and badge, tour step, switcher change; browser check on a computer and a phone with screenshots; PRD §7.0.2 and §Spaces updated, `CLAUDE.md` data model lines, unit record (review, verification notes, plan done).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | flag | PRD §7.0.2 says setup "does not ask about Spaces" and "the operator never learns a new concept". This unit reverses that on purpose (owner decision, 2026-12-21); the PRD section is rewritten in PR 2. Sidebar text in §7.0.2 ("Spaces are always visible", a strip on the Dashboard) is already out of date (the strip was removed); corrected in the same edit |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | Hono, Drizzle, Better Auth unchanged; ADR 0017 holds; ADR 0028 (a Space you cannot see is "not found") is not touched: every Space in the organisation is listed on this page by design |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | plain wording as in requirement 3; no send path changes; `last_notified_at` and `decided_at` in UTC |
-| Layering: routes HTTP only, services logic, repositories queries | pass | as under Interfaces |
-| Migrations have a working DOWN and replay on an empty database | pass | 0102 backfills existing users; both have a DOWN |
-| Tenant isolation: no query can return another org's rows | pass | `orgId` on every query and in the table's policy |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | no new variable |
-| API contract change: api and web released together | pass | one tag |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PR 2 |
-| Decision made or changed (write the ADR now) | no | a product flow on top of the existing Space model; no new architecture |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | flag   | PRD §7.0.2 says setup "does not ask about Spaces" and "the operator never learns a new     |
+| with           |        | concept". This unit reverses that on purpose (owner decision, 2026-12-21); the PRD section |
+| SAAS_PRD.md    |        | is rewritten in PR 2. Sidebar text in §7.0.2 ("Spaces are always visible", a strip on the  |
+| (or the        |        | Dashboard) is already out of date (the strip was removed); corrected in the same edit      |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | Hono, Drizzle, Better Auth unchanged; ADR 0017 holds; ADR 0028 (a Space you cannot see is  |
+| and accepted   |        | "not found") is not touched: every Space in the organisation is listed on this page by     |
+| ADRs not       |        | design                                                                                     |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | pass   | plain wording as in requirement 3; no send path changes; `last_notified_at` and            |
+| product rules  |        | `decided_at` in UTC                                                                        |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | pass   | as under Interfaces                                                                        |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | pass   | 0102 backfills existing users; both have a DOWN                                            |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | pass   | `orgId` on every query and in the table's policy                                           |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | no new variable                                                                            |
+| out of code,   |        |                                                                                            |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | pass   | one tag                                                                                    |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | PR 2                                                                                       |
+| deploy docs    |        |                                                                                            |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     | a product flow on top of the existing Space model; no new architecture                     |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 1. **PRD departure (§7.0.2).** The PRD promised a setup with no mention of Spaces. This unit does the opposite on purpose. The section is rewritten in PR 2. No action needed unless you disagree.
