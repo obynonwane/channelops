@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bareAddress, type EmailEvent, type EmailProvider } from './provider.js';
+import { bareAddress, domainOf, type EmailEvent, type EmailProvider } from './provider.js';
 import { confirmSubscription, readEnvelope, verifySns, type SnsMessage } from './ses-sns.js';
 
 const recipient = z.object({
@@ -10,6 +10,7 @@ const recipient = z.object({
 
 const notice = z.object({
   eventType: z.string().optional(),
+  mail: z.object({ source: z.string().optional() }).optional(),
   notificationType: z.string().optional(),
   bounce: z
     .object({
@@ -38,6 +39,8 @@ function toEvents(message: string, snsId: string): EmailEvent[] {
   if (!parsed.success) return [];
   const kind = parsed.data.eventType ?? parsed.data.notificationType;
   const { bounce, complaint } = parsed.data;
+  const domain = domainOf(parsed.data.mail?.source);
+  const from = domain ? { domain } : {};
   if (kind === 'Bounce' && bounce) {
     const hard = bounce.bounceType === 'Permanent';
     return bounce.bouncedRecipients.map((r) => {
@@ -48,13 +51,14 @@ function toEvents(message: string, snsId: string): EmailEvent[] {
         address,
         hard,
         ...(r.status && { code: r.status }),
+        ...from,
       };
     });
   }
   if (kind === 'Complaint' && complaint) {
     return complaint.complainedRecipients.map((r) => {
       const address = bareAddress(r.emailAddress);
-      return { type: 'complained', eventId: `${complaint.feedbackId ?? snsId}:${address}`, address };
+      return { type: 'complained', eventId: `${complaint.feedbackId ?? snsId}:${address}`, address, ...from };
     });
   }
   return [];

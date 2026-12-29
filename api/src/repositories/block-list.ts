@@ -1,6 +1,6 @@
 import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { blockList } from '../db/index.js';
-import type { Db } from '../db/index.js';
+import type { Db, DbOrTx } from '../db/index.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
 
 /**
@@ -66,7 +66,7 @@ export async function listBlockedPage(
 
 /** Returns the new row, or undefined when the identifier is already blocked on that platform. */
 export async function addBlockedIdentifier(
-  db: Db,
+  db: DbOrTx,
   orgId: string,
   data: { identifier: string; platform?: string; reason?: 'unsubscribe' | 'bounce' | 'complaint' | 'manual' | 'stop' },
 ) {

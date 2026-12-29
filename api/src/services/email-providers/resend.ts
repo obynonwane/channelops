@@ -11,6 +11,7 @@ import {
   type DnsRecord,
   type EmailEvent,
   type AuthResult,
+  domainOf,
   type EmailProvider,
   type InboundMessage,
   type InboundNotice,
@@ -198,13 +199,24 @@ function toEvents(eventId: string, payload: Record<string, unknown>): EmailEvent
   const to = data['to'];
   const addresses = (Array.isArray(to) ? to : [to]).filter((a): a is string => typeof a === 'string' && a !== '');
   // A complaint names every recipient of the message, not who complained, so it counts only when there was one.
+  const domain = domainOf(data['from']);
+  const from = domain ? { domain } : {};
   if (type === 'email.complained')
-    return addresses.length !== 1 ? [] : addresses.map((address) => ({ type: 'complained', eventId, address }));
+    return addresses.length !== 1
+      ? []
+      : addresses.map((address) => ({ type: 'complained', eventId: `${eventId}:${address}`, address, ...from }));
   if (type !== 'email.bounced') return [];
   const bounce = data['bounce'] as Record<string, unknown> | undefined;
   const code = bounce?.['code'] as string | undefined;
   const hard = (bounce?.['type'] as string | undefined)?.toLowerCase() === 'permanent';
-  return addresses.map((address) => ({ type: 'bounced', eventId, address, hard, ...(code && { code }) }));
+  return addresses.map((address) => ({
+    type: 'bounced',
+    eventId: `${eventId}:${address}`,
+    address,
+    hard,
+    ...(code && { code }),
+    ...from,
+  }));
 }
 
 function checkedDownload(url: unknown, size: unknown): string {

@@ -5,6 +5,7 @@ import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
 import { textToHtml, wrapEmail } from '../services/email-templates.js';
 import { fillDesignedEmail, type StoredDesign } from '../lib/email-design.js';
+import { signUnsubscribeToken } from '../lib/unsubscribe-token.js';
 
 function htmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -76,6 +77,12 @@ async function fetchAttachments(urls: string[]): Promise<{ attachments: ResendAt
   return { attachments, failed };
 }
 
+/** The page a person opens, and the address a mail client posts to for one-click unsubscribe; both carry the same signed token. */
+function unsubscribeLinks(email: string, orgId: string): { unsubUrl: string; oneClickUrl: string } {
+  const token = signUnsubscribeToken(email, orgId);
+  return { unsubUrl: `${webAppUrl()}/unsubscribe/${token}`, oneClickUrl: `${apiPublicUrl()}/api/unsubscribe/${token}` };
+}
+
 export async function sendEmailMessage(
   fromEmail: string,
   fromName: string,
@@ -102,10 +109,8 @@ export async function sendEmailMessage(
   const subject = payload.subject || payload.title || '(no subject)';
   const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
 
-  const unsubToken = Buffer.from(`${toEmail}:${orgId}`).toString('base64url');
-  const appUrl = webAppUrl();
+  const { unsubUrl, oneClickUrl } = unsubscribeLinks(toEmail, orgId);
   const ackUrl = apiPublicUrl();
-  const unsubUrl = `${appUrl}/unsubscribe/${unsubToken}`;
 
   const confirmUrl = ackToken ? `${ackUrl}/ack/${ackToken}` : undefined;
   const extendUrl = ackToken ? `${ackUrl}/ack/extend?token=${ackToken}` : undefined;
@@ -152,7 +157,7 @@ export async function sendEmailMessage(
       ...(effectiveFromName && { fromName: effectiveFromName }),
       ...(replyTo && { replyTo }),
       headers: {
-        'List-Unsubscribe': `<${unsubUrl}>`,
+        'List-Unsubscribe': `<${oneClickUrl}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       },
       ...(attachments.length > 0 && { attachments }),

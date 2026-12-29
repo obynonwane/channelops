@@ -1,22 +1,18 @@
 import { Hono } from 'hono';
-import { zValidator } from '@hono/zod-validator';
-import { z } from 'zod';
 import { getDb } from '../database.js';
 import { addUnsubscribeBlock } from '../repositories/block-list.js';
+import { readUnsubscribeToken } from '../services/unsubscribe-token.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const unsubscribeRoute = new Hono<HonoEnv>();
 
-const unsubSchema = z.object({
-  email: z.string().email(),
-  orgId: z.string().uuid(),
-});
-
-// POST /api/unsubscribe — public, no auth; org_id comes from validated body
-unsubscribeRoute.post('/', zValidator('json', unsubSchema), async (c) => {
-  const { email, orgId } = c.req.valid('json');
-  const db = getDb();
-  await addUnsubscribeBlock(db, orgId, email);
-
-  return c.json({ ok: true });
+/**
+ * POST /api/unsubscribe/:token: public, no auth. The signed token names the address and the organisation. Both the page's
+ * click and a mail client's one-click request (`List-Unsubscribe=One-Click`) land here; the body is not read.
+ */
+unsubscribeRoute.post('/:token', async (c) => {
+  const link = readUnsubscribeToken(c.req.param('token'));
+  if (!link) return c.json({ error: 'This unsubscribe link is not valid.' }, 400);
+  await addUnsubscribeBlock(getDb(), link.orgId, link.email);
+  return c.json({ ok: true, email: link.email });
 });
