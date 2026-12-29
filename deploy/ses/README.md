@@ -63,7 +63,52 @@ aws iam create-access-key --user-name channelops-messaging     # shows the key o
 The policy lets the api and worker send, manage sending domains and their tenants, and read received mail from the bucket.
 It lists the bucket too, because without that S3 answers "forbidden" for a message that is simply gone.
 
+## Sections 3 to 5 with Terraform (recommended)
+
+`deploy/terraform-ses` creates what sections 3, 4 and 5 create by hand: the two topics with their policy, the private bucket with
+its two-day expiry and policy, and the receipt rule set and rule, made active. It keeps its own state, apart from the server's, and
+reads the policy files in this folder. Use this route or the commands in sections 3 to 5, not both: the same names would clash.
+
+The login you use needs rights over SNS topics, S3 buckets and SES receipt rules, and over the state bucket.
+
+1. An account has one active receipt rule set per region, and applying this makes `channelops` the active one. Check first:
+
+   ```bash
+   aws ses describe-active-receipt-rule-set --region us-east-1
+   ```
+
+   An empty answer (no `Metadata` name) means none is active and it is safe to go on. If a name comes back, stop: add the rule to
+   that set by hand with section 5, and do not apply.
+
+2. Point Terraform at its state and apply:
+
+   ```bash
+   cd deploy/terraform-ses
+   cp backend.hcl.example backend.hcl            # set your state bucket; the key is already channelops/ses/terraform.tfstate
+   cp terraform.tfvars.example terraform.tfvars  # optional: every value is a default
+   terraform init -backend-config=backend.hcl
+   terraform plan
+   ```
+
+   The plan should show 12 to add and nothing to change or destroy. Read it before you go on, then `terraform apply`.
+
+3. Read the values section 6 needs, and keep the two ARNs for section 7:
+
+   ```bash
+   terraform output
+   EVENTS_ARN=$(terraform output -raw events_topic_arn)
+   INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
+   ```
+
+   `ses_sns_topic_arns`, `events_topic_arn` and `inbound_bucket` are the values for `ses_sns_topic_arns`, `ses_events_topic_arn`
+   and `ses_inbound_bucket` in `main.yml`.
+
+The topics, the bucket and the rule set cannot be destroyed by a plan: they carry `prevent_destroy`, because removing a topic would
+orphan its subscriptions and the ARNs in `main.yml`. Take the guard out in `main.tf` on purpose if you ever need to.
+
 ## 3. The two topics
+
+The commands for the manual route (skip sections 3 to 5 if you used Terraform above).
 
 One topic carries bounces and complaints, the other announces received mail. Both deliver to the api.
 
