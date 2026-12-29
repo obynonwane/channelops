@@ -44,7 +44,8 @@ server's credentials. Choose one:
 - **Recommended: an access key for a dedicated IAM user.** No change to the server's protection. Create a user
   `channelops-messaging`, attach the policy below, create one access key, and put it in the Ansible vault (section 6).
   Rotate it when someone with access leaves. The name says messaging, not SES, so a later SMS permission can join the
-  same policy (an IAM policy cannot be renamed).
+  same policy (an IAM policy cannot be renamed). Today the policy allows only SES and reading received mail from the
+  bucket; it has no SMS or SNS statement. The topics and the bucket keep their `channelops-ses-*` names.
 - **Instance role.** The server has no role today. This route needs an IAM role, an instance profile and an
   `iam_instance_profile` on the instance added to `deploy/terraform`, the same policy attached to the role, and
   `http_put_response_hop_limit = 2` in `deploy/terraform/main.tf`. That last change lets every container on the server read
