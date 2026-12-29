@@ -77,7 +77,7 @@ async function readOrReason(
   if (notice.rejectAs) return { reason: notice.rejectAs };
   try {
     const message = await inbound.fetch(notice.providerMessageId);
-    return message.authentication?.dmarc === 'fail' ? { reason: 'spam' } : { message };
+    return message.authentication?.dmarc === 'fail' && !notice.senderUnverified ? { reason: 'spam' } : { message };
   } catch (err) {
     if (err instanceof MessageTooLargeError) return { reason: 'too_large' };
     if (err instanceof UnreadableMessageError) return { reason: 'unreadable' };
@@ -109,6 +109,7 @@ async function storeReply(
     fromAddress: from,
     fromMatchesRecipient: from === thread.recipientAddress,
     automatic,
+    senderUnverified: notice.senderUnverified === true,
     subject: message.subject,
     bodyText: visible,
     quotedText: quoted,

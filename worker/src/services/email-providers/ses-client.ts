@@ -14,6 +14,11 @@ export function sesClient(): SesClient {
 }
 
 /** A tenant is named from the organisation, so one organisation always maps to the same tenant. */
+/** The configuration set for mail that belongs to no organisation, so its bounces show in the account's own figures. */
+export function platformConfigurationSet(): string | null {
+  return process.env['SES_PLATFORM_CONFIGURATION_SET']?.trim() || null;
+}
+
 export function tenantNameFor(key: string): string {
   return `org-${key}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
 }

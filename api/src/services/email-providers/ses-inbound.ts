@@ -44,6 +44,7 @@ const received = z.object({
     recipients: z.array(z.string()).optional(),
     virusVerdict: verdict,
     dmarcVerdict: verdict,
+    dmarcPolicy: z.string().optional(),
     action: z
       .object({ type: z.string(), bucketName: z.string().optional(), objectKey: z.string().optional() })
       .optional(),
@@ -65,7 +66,10 @@ const failed = (v: z.infer<typeof verdict>): boolean => v?.status === 'FAIL';
 
 function noticeFrom({ mail, receipt }: Received): InboundNotice {
   const headers = mail.commonHeaders;
-  const spam = failed(receipt.virusVerdict) || failed(receipt.dmarcVerdict);
+  const dmarcFailed = failed(receipt.dmarcVerdict);
+  const policyAsksForAction = receipt.dmarcPolicy?.toLowerCase() !== 'none';
+  const spam = failed(receipt.virusVerdict) || (dmarcFailed && policyAsksForAction);
+  const senderUnverified = dmarcFailed && !spam;
   return {
     providerMessageId: mail.messageId,
     from: bareAddress(headers.from[0] ?? mail.source),
@@ -74,6 +78,7 @@ function noticeFrom({ mail, receipt }: Received): InboundNotice {
     messageId: headers.messageId,
     receivedAt: receipt.timestamp ?? mail.timestamp,
     ...(spam && { rejectAs: 'spam' as const }),
+    ...(senderUnverified && { senderUnverified }),
   };
 }
 

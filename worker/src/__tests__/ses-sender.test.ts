@@ -65,6 +65,17 @@ describe('ses sender', () => {
     expect(inputs[1]).not.toHaveProperty('TenantName');
   });
 
+  it('puts platform mail in the platform configuration set, and keeps an organisation its own', async () => {
+    vi.stubEnv('SES_PLATFORM_CONFIGURATION_SET', 'platform-mail');
+    const { client, inputs } = aws();
+    const provider = createSesProvider({ client });
+    await provider.send(message);
+    await provider.send(message, { tenant: 'acme' });
+    expect(inputs[0]).toMatchObject({ ConfigurationSetName: 'platform-mail' });
+    expect(inputs[0]).not.toHaveProperty('TenantName');
+    expect(inputs[1]).toMatchObject({ ConfigurationSetName: 'org-acme' });
+  });
+
   it('asks for the setting when there is no region and no client', async () => {
     vi.stubEnv('SES_REGION', '');
     await expect(createSesProvider().send(message)).rejects.toBeInstanceOf(NotConfiguredError);

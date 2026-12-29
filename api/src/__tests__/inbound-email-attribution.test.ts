@@ -249,6 +249,19 @@ describe('mail that is not a reply to one of our emails', () => {
     expect((await rejected(m.providerMessageId))?.reason).toBe('spam');
   });
 
+  it('is kept and marked as not confirmed when the provider says the sender check failed but its policy takes no action', async () => {
+    const m = message({ to: [addressOf(a)], authentication: { spf: 'fail', dkim: 'fail', dmarc: 'fail' } });
+    rejectedIds.push(m.providerMessageId);
+    const hook = fake.receive(m);
+    const flagged = JSON.stringify({ inbound: [{ ...JSON.parse(hook.rawBody).inbound[0], senderUnverified: true }] });
+    const res = await app.fetch(
+      new Request('http://localhost/webhooks/email/fake', { method: 'POST', headers: hook.headers, body: flagged }),
+    );
+    expect(res.status).toBe(200);
+    expect((await stored(m.providerMessageId))?.senderUnverified).toBe(true);
+    expect(await rejected(m.providerMessageId)).toBeUndefined();
+  });
+
   it('is rejected as spam without being read when the provider already judged it so', async () => {
     const m = message({ to: [addressOf(a)] });
     rejectedIds.push(m.providerMessageId);

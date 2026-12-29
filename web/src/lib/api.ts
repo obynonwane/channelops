@@ -769,6 +769,7 @@ export type EmailReply = {
   earlierMessages: string;
   automatic: boolean;
   fromOtherAddress: boolean;
+  senderUnverified: boolean;
   attachments: EmailReplyFile[];
 };
 

@@ -1,6 +1,6 @@
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { NotConfiguredError, type EmailProvider } from './provider.js';
-import { sesClient, tenantNameFor, type SesClient } from './ses-client.js';
+import { platformConfigurationSet, sesClient, tenantNameFor, type SesClient } from './ses-client.js';
 import { buildRawMessage, sendFailure } from './ses-message.js';
 
 /** Amazon SES, sending only (ADR 0039); domains and webhooks live in the api. The client is passed in by tests. */
@@ -13,12 +13,15 @@ export function createSesProvider(deps: { client?: SesClient } = {}): EmailProvi
       const raw = await buildRawMessage(message);
       const to = Array.isArray(message.to) ? message.to : [message.to];
       const tenantName = options?.tenant ? tenantNameFor(options.tenant) : null;
+      const platformSet = platformConfigurationSet();
       try {
         const sent = await (deps.client ?? sesClient()).send(
           new SendEmailCommand({
             Content: { Raw: { Data: raw } },
             Destination: { ToAddresses: to },
-            ...(tenantName && { TenantName: tenantName, ConfigurationSetName: tenantName }),
+            ...(tenantName
+              ? { TenantName: tenantName, ConfigurationSetName: tenantName }
+              : platformSet && { ConfigurationSetName: platformSet }),
           }),
         );
         return { messageId: sent.MessageId ?? '' };

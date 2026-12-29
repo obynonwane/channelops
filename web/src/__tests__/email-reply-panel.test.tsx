@@ -8,11 +8,19 @@ const reply = (over: Partial<EmailReply> = {}): EmailReply => ({
   earlierMessages: 'On Monday Ada wrote:\n> please confirm',
   automatic: false,
   fromOtherAddress: false,
+  senderUnverified: false,
   attachments: [],
   ...over,
 });
 
 describe('the email details of a reply', () => {
+  it('says when we could not confirm who sent it, and says nothing otherwise', () => {
+    const { rerender } = render(<EmailReplyPanel conversationId="c1" reply={reply({ senderUnverified: true })} />);
+    expect(screen.getByText('We could not confirm who sent this')).toBeTruthy();
+    rerender(<EmailReplyPanel conversationId="c1" reply={reply()} />);
+    expect(screen.queryByText('We could not confirm who sent this')).toBeNull();
+  });
+
   it('keeps the earlier messages folded until asked, and folds them again', () => {
     render(<EmailReplyPanel conversationId="c1" reply={reply()} />);
     expect(screen.queryByText(/please confirm/)).toBeNull();

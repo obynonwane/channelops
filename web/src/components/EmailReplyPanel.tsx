@@ -58,6 +58,7 @@ export function EmailReplyPanel({ conversationId, reply }: { conversationId: str
         </span>
         {reply.automatic && <Tag tone="neutral">Automatic reply</Tag>}
         {reply.fromOtherAddress && <Tag tone="warning">Sent from a different address than we wrote to</Tag>}
+        {reply.senderUnverified && <Tag tone="warning">We could not confirm who sent this</Tag>}
       </div>
 
       {reply.attachments.length > 0 && (

@@ -10,6 +10,7 @@ import { eq, and } from 'drizzle-orm';
 import { channels, platformConnections, monitoredMessages } from '../db/index.js';
 import { assertCanSend } from './can-send.js';
 import { sendEmail } from './mailer.js';
+import { sendingFor } from './sending-identity.js';
 import { isEmailBlocked } from '../repositories/block-list.js';
 import { findReplyContext } from '../repositories/inbound-emails.js';
 import type { Db } from '../db/index.js';
@@ -227,18 +228,21 @@ export async function dispatchReply(
         );
       }
       const thread = await findReplyContext(db, orgId, msg.id);
-      await sendEmail({
-        to: channel.externalId,
-        subject: thread ? answerSubject(thread.subject) : 'Reply',
-        text: replyText,
-        plain: true,
-        from: fromEmail,
-        ...(fromName && { fromName }),
-        ...(thread && {
-          replyTo: `r+${thread.token}@${thread.replyDomain}`,
-          ...(thread.messageId && { headers: { 'In-Reply-To': thread.messageId, References: thread.messageId } }),
-        }),
-      });
+      await sendEmail(
+        {
+          to: channel.externalId,
+          subject: thread ? answerSubject(thread.subject) : 'Reply',
+          text: replyText,
+          plain: true,
+          from: fromEmail,
+          ...(fromName && { fromName }),
+          ...(thread && {
+            replyTo: `r+${thread.token}@${thread.replyDomain}`,
+            ...(thread.messageId && { headers: { 'In-Reply-To': thread.messageId, References: thread.messageId } }),
+          }),
+        },
+        await sendingFor(db, orgId, fromEmail),
+      );
       break;
     }
 

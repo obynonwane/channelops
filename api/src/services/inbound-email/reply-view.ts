@@ -9,6 +9,7 @@ export type EmailReplyView = {
   earlierMessages: string;
   automatic: boolean;
   fromOtherAddress: boolean;
+  senderUnverified: boolean;
   attachments: {
     id: string;
     filename: string;
@@ -30,6 +31,7 @@ export async function emailReplyOf(db: Db, orgId: string, conversationId: string
     earlierMessages: found.email.quotedText,
     automatic: found.email.automatic,
     fromOtherAddress: !found.email.fromMatchesRecipient,
+    senderUnverified: found.email.senderUnverified,
     attachments: found.attachments.map((a) => ({
       id: a.id,
       filename: a.filename,
