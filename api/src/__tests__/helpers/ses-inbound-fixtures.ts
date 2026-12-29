@@ -63,7 +63,14 @@ export function fakeBucket() {
   };
 }
 
-type Verdicts = { virus?: string; dmarc?: string; action?: string | null; bucketName?: string; objectKey?: string };
+type Verdicts = {
+  virus?: string;
+  dmarc?: string;
+  dmarcPolicy?: string;
+  action?: string | null;
+  bucketName?: string;
+  objectKey?: string;
+};
 
 /** The SNS message SES sends when it has stored a received message in the bucket. */
 export function receivedNotice(message: InboundMessage, verdicts: Verdicts = {}): string {
@@ -86,6 +93,7 @@ export function receivedNotice(message: InboundMessage, verdicts: Verdicts = {})
       recipients: message.to,
       virusVerdict: { status: verdicts.virus ?? 'PASS' },
       dmarcVerdict: { status: verdicts.dmarc ?? 'PASS' },
+      ...(verdicts.dmarcPolicy && { dmarcPolicy: verdicts.dmarcPolicy }),
       ...(action && {
         action: {
           type: action,

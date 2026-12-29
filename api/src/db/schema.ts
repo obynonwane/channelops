@@ -2613,6 +2613,7 @@ export const inboundEmails = pgTable(
     fromAddress: text('from_address').notNull(),
     fromMatchesRecipient: boolean('from_matches_recipient').notNull(),
     automatic: boolean('automatic').notNull(),
+    senderUnverified: boolean('sender_unverified').notNull().default(false),
     subject: text('subject').notNull().default(''),
     bodyText: text('body_text').notNull().default(''),
     quotedText: text('quoted_text').notNull().default(''),

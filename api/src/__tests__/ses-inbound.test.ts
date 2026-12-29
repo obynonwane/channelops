@@ -54,6 +54,39 @@ describe('SES received mail: the notice', () => {
     expect(bucket.calls).toEqual([]);
   });
 
+  it.each([['quarantine'], ['reject']])(
+    'is marked as spam for a failed sender check when the sender policy is %s',
+    async (dmarcPolicy) => {
+      const { inbound, bucket } = make();
+      const [notice] = await inbound.parse({
+        rawBody: receivedNotice(message, { dmarc: 'FAIL', dmarcPolicy }),
+        headers: {},
+      });
+      expect(notice?.rejectAs).toBe('spam');
+      expect(notice?.senderUnverified).toBeUndefined();
+      expect(bucket.calls).toEqual([]);
+    },
+  );
+
+  it('is kept, and marked as not confirmed, for a failed sender check when the sender policy is none', async () => {
+    const { inbound } = make();
+    const [notice] = await inbound.parse({
+      rawBody: receivedNotice(message, { dmarc: 'FAIL', dmarcPolicy: 'none' }),
+      headers: {},
+    });
+    expect(notice?.rejectAs).toBeUndefined();
+    expect(notice?.senderUnverified).toBe(true);
+  });
+
+  it('is still marked as spam for a virus when the sender policy is none', async () => {
+    const { inbound } = make();
+    const [notice] = await inbound.parse({
+      rawBody: receivedNotice(message, { virus: 'FAIL', dmarc: 'FAIL', dmarcPolicy: 'none' }),
+      headers: {},
+    });
+    expect(notice?.rejectAs).toBe('spam');
+  });
+
   it.each([
     ['a gray result', { dmarc: 'GRAY' }],
     ['no sender check', { dmarc: 'DISABLED' }],

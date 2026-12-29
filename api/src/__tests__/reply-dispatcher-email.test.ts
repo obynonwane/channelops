@@ -6,7 +6,9 @@ const sendEmail = vi.fn().mockResolvedValue('sent-1');
 const isEmailBlocked = vi.fn();
 const findReplyContext = vi.fn();
 
+const sendingFor = vi.fn();
 vi.mock('../services/mailer.js', () => ({ sendEmail }));
+vi.mock('../services/sending-identity.js', () => ({ sendingFor }));
 vi.mock('../repositories/block-list.js', () => ({ isEmailBlocked }));
 vi.mock('../repositories/inbound-emails.js', () => ({ findReplyContext }));
 vi.mock('../services/can-send.js', () => ({
@@ -37,6 +39,7 @@ const db = {
 
 beforeEach(() => {
   sendEmail.mockClear();
+  sendingFor.mockReset().mockResolvedValue({});
   isEmailBlocked.mockReset().mockResolvedValue(false);
   findReplyContext.mockReset();
 });
@@ -58,6 +61,7 @@ describe('answering an email conversation', () => {
         replyTo: 'r+abcdefghijklmnopqrstuv@inbound.acme.test',
         headers: { 'In-Reply-To': '<partner-1@example.com>', References: '<partner-1@example.com>' },
       }),
+      {},
     );
     expect(findReplyContext).toHaveBeenCalledWith(expect.anything(), 'org-1', 'm1');
   });
@@ -75,6 +79,21 @@ describe('answering an email conversation', () => {
     isEmailBlocked.mockResolvedValue(true);
     await expect(dispatchReply(db, 'm1', 'org-1', 'Hello')).rejects.toThrow(/cannot receive email/);
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends through the provider that holds the sending domain and names the organisation', async () => {
+    sendingFor.mockResolvedValue({ provider: 'ses', tenant: 'org-1' });
+    await dispatchReply(db, 'm1', 'org-1', 'Hello');
+    expect(sendingFor).toHaveBeenCalledWith(db, 'org-1', 'news@acme.example');
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'ada@example.com' }), {
+      provider: 'ses',
+      tenant: 'org-1',
+    });
+  });
+
+  it('sends as platform mail when the address is not on a verified domain of the organisation', async () => {
+    await dispatchReply(db, 'm1', 'org-1', 'Hello');
+    expect(sendEmail.mock.calls[0]![1]).toEqual({});
   });
 
   it('puts Re: on the subject once', () => {

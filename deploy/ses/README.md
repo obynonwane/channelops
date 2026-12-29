@@ -117,7 +117,18 @@ ses_region: us-east-1
 ses_sns_topic_arns: "<events topic arn>,<inbound topic arn>"   # every topic the webhook accepts
 ses_events_topic_arn: "<events topic arn>"                      # must also be in the list above
 ses_inbound_bucket: "channelops-ses-inbound-<account id>"
+ses_platform_configuration_set: "platform-mail"                 # optional, see below
 ```
+
+**Platform mail (optional).** Mail that belongs to no organisation (sign-in, invites, billing notices, and replies sent from an address that is not on an organisation's verified domain) names no tenant. To see its bounces and complaints in SES's own account figures, create a configuration set with event publishing to the events topic, and name it in `ses_platform_configuration_set`:
+
+```sh
+aws sesv2 create-configuration-set --configuration-set-name platform-mail --region "$AWS_REGION"
+aws sesv2 create-configuration-set-event-destination --configuration-set-name platform-mail --region "$AWS_REGION" \
+  --event-destination-name events --event-destination '{"Enabled":true,"MatchingEventTypes":["BOUNCE","COMPLAINT"],"SnsDestination":{"TopicArn":"<events topic arn>"}}'
+```
+
+Create the set before you put its name in the setting: SES refuses a send that names a set that does not exist, and that would stop sign-in and invite mail. Leave it empty and platform mail goes out with no configuration set, as before. Platform mail is not attributed to an organisation; its events reach the webhook and find no organisation that owns the address.
 
 In `deploy/ansible/group_vars/all/vault.yml` (secret), the access key from section 2, in both lists:
 

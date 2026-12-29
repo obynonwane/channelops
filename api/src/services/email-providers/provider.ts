@@ -50,6 +50,8 @@ export type InboundNotice = {
   receivedAt: string;
   /** Set when the provider already judged the message unacceptable (a virus, a failed sender check); it is kept as a rejection without being read. */
   rejectAs?: 'spam';
+  /** Set when the sender's own check failed but its policy says to take no action, so the message is kept and shown with a note. */
+  senderUnverified?: boolean;
 };
 
 export type InboundAttachmentInfo = { id: string; filename: string; contentType: string; size: number | null };

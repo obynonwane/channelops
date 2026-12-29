@@ -1,7 +1,14 @@
 import { resolveMx } from 'node:dns/promises';
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { NotConfiguredError, type EmailProvider } from './provider.js';
-import { inboundBucketClient, sesClient, tenantNameFor, type S3Reader, type SesClient } from './ses-client.js';
+import {
+  inboundBucketClient,
+  platformConfigurationSet,
+  sesClient,
+  tenantNameFor,
+  type S3Reader,
+  type SesClient,
+} from './ses-client.js';
 import { sesDomains, type ResolveMx } from './ses-domains.js';
 import { sesEvents } from './ses-events.js';
 import { sesInbound } from './ses-inbound.js';
@@ -28,12 +35,15 @@ export function createSesProvider(
       const raw = await buildRawMessage(message);
       const to = Array.isArray(message.to) ? message.to : [message.to];
       const tenantName = options?.tenant ? tenantNameFor(options.tenant) : null;
+      const platformSet = platformConfigurationSet();
       try {
         const sent = await client().send(
           new SendEmailCommand({
             Content: { Raw: { Data: raw } },
             Destination: { ToAddresses: to },
-            ...(tenantName && { TenantName: tenantName, ConfigurationSetName: tenantName }),
+            ...(tenantName
+              ? { TenantName: tenantName, ConfigurationSetName: tenantName }
+              : platformSet && { ConfigurationSetName: platformSet }),
           }),
         );
         return { messageId: sent.MessageId ?? '' };
