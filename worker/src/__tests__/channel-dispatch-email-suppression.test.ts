@@ -55,6 +55,7 @@ vi.mock('../db/index.js', () => ({
       },
       update: mockUpdate,
       insert: mockInsert,
+      select: () => ({ from: () => ({ where: () => Promise.resolve([{ cnt: 0 }]) }) }),
       execute: vi.fn().mockResolvedValue([]),
       transaction: (fn: (tx: unknown) => unknown) => fn(db),
     };
@@ -163,5 +164,14 @@ describe('an email announcement and the block list', () => {
     blockFind.mockResolvedValue(undefined);
     await processChannelDispatch(job);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes the announcement when the blocked address was the last delivery waiting', async () => {
+    arrange({});
+    blockFind.mockResolvedValue({ id: 'b-1', reason: 'bounce' });
+    const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+    mockUpdate.mockReturnValue({ set });
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
+    expect(set).toHaveBeenCalledWith({ status: 'sent', updatedAt: expect.any(Date) });
   });
 });
