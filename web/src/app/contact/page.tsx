@@ -17,7 +17,7 @@ const TOPICS = [
   },
   {
     title: 'A message you do not want',
-    body: 'Every email sent through ChannelOps has an Unsubscribe link at the bottom. Use it and that sender will not email you again. If a message looks like spam or abuse, write to us and attach it.',
+    body: 'Every announcement email sent through ChannelOps has an Unsubscribe link at the bottom. Use it and that sender will not email you again. If a message looks like spam or abuse, write to us and attach it.',
   },
   {
     title: 'Your account or data',
