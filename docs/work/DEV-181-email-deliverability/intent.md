@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-29
 branch: feat/dev-181-email-deliverability
@@ -43,13 +43,14 @@ announcements, which is the product. Operators and the owner feel it; partners m
 - Several PRs; each has tests. No change to what a customer's recipients are sent without the customer's action.
 
 ## Open questions
-- [ ] Soft bounce rule: suppress after how many soft bounces in how many days? Proposal: 3 in 7 days. Owner: owner
-- [ ] Starting daily volume and growth for a new domain? Proposal: 200 a day, doubling each day with no trouble, up to the account limit. Owner: owner
-- [ ] Alert thresholds? Proposal: warn at 2% bounce or 0.1% complaints, pause at 5% bounce or 0.3% complaints, over the last 1,000 sends. Owner: owner
-- [ ] Alert how: admin banner and email to staff, or also Slack? Owner: owner
-- [ ] Should a customer be able to override a limit, or only staff? Proposal: only staff. Owner: owner
-- [ ] Consent: a tick box when importing or adding contacts, stored with who and when? Owner: owner
-- [ ] Is this one unit with about five PRs (domain readiness, suppression and events, volume limits, monitoring and alerts, unsubscribe and consent)? Owner: owner
+All accepted by the owner on 2026-12-29 with the proposals as written. Every number is a staff setting in the admin app (audited), seeded by migration; the figures are starting values.
+- [x] Soft bounce rule: suppress after how many soft bounces in how many days? Proposal: 3 in 7 days. Owner: owner
+- [x] Starting daily volume and growth for a new domain? Proposal: 200 a day, doubling each day with no trouble, up to the account limit. Owner: owner
+- [x] Alert thresholds? Proposal: warn at 2% bounce or 0.1% complaints, pause at 5% bounce or 0.3% complaints, over the last 1,000 sends. Owner: owner
+- [x] Alert how: admin banner and email to staff, or also Slack? Decided: admin banner and email to staff (owner accepted the intent without naming Slack). Owner: owner
+- [x] Should a customer be able to override a limit, or only staff? Proposal: only staff. Owner: owner
+- [x] Consent: a tick box when importing or adding contacts, stored with who and when? Owner: owner
+- [x] Is this one unit with about five PRs (domain readiness, suppression and events, volume limits, monitoring and alerts, unsubscribe and consent)? Owner: owner
 
 ## Acceptance
 - Each outcome above is true and tested; the new settings are in the admin app; the guide in `deploy/ses/` says what remains for the owner to do in AWS, DNS and Postmaster Tools.
