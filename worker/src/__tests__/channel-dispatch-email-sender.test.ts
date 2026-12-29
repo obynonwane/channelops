@@ -39,6 +39,7 @@ vi.mock('../db/index.js', () => ({
   createDb: vi.fn(() => {
     const db: Record<string, unknown> = {
       query: {
+        blockList: { findFirst: vi.fn().mockResolvedValue(undefined) },
         announcements: { findFirst: mockFindFirst },
         orgs: { findFirst: mockFindFirst },
         channels: { findFirst: mockFindFirst },

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
+import { blockList } from '../db/index.js';
 import { addBlockedIdentifier, addUnsubscribeBlock, isEmailBlocked } from '../repositories/block-list.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
@@ -10,6 +12,7 @@ beforeAll(async () => {
   org = await signUpTestOrg('block-case');
 });
 afterAll(async () => {
+  await db.delete(blockList).where(eq(blockList.orgId, org.orgId));
   await removeTestOrg(org);
 });
 
