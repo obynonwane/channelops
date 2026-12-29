@@ -1938,7 +1938,7 @@ One customer's bad list can damage the sending domain every customer shares, so 
 - **Watching and pausing.** A job runs hourly. Over the last 7 days, once at least 100 emails went out, a bounce rate of 2%
   or a spam-report rate of 0.1% raises an alert (admin banner, the Email deliverability page, an email to staff addresses). At
   5% or 0.3% the organisation's email is paused automatically; its mail is held with a plain note until staff resume it.
-  Staff can pause and resume by hand. Every number, the automatic-pause switch and the alert recipients are staff settings
+  Staff can pause and resume by hand; a resumed organisation is not paused again while its alert is open, and the alert clears when the rate recovers. Every number, the automatic-pause switch and the alert recipients are staff settings
   (audited), seeded by migration.
 - **Consent.** Adding email contacts, typed or imported, needs a tick that the people expect to hear from the organisation;
   who ticked and when is kept on the contact.

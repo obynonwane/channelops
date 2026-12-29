@@ -19,6 +19,7 @@ import {
 import { sendEmail } from '../services/mailer.js';
 
 type Db = ReturnType<typeof createDb>;
+type Q = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const WINDOW_DAYS = 7;
 const KINDS: AlertKind[] = ['bounce', 'complaint'];
@@ -53,7 +54,7 @@ async function eventsByOrg(db: Db, since: Date): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [`${r.orgId}:${r.type}`, Number(r.n)]));
 }
 
-async function openAlerts(db: Db, orgId: string, kind: AlertKind) {
+async function openAlerts(db: Q, orgId: string, kind: AlertKind) {
   return db
     .select({ id: emailDeliverabilityAlerts.id, level: emailDeliverabilityAlerts.level })
     .from(emailDeliverabilityAlerts)
@@ -66,9 +67,9 @@ async function openAlerts(db: Db, orgId: string, kind: AlertKind) {
     );
 }
 
-async function settleAlerts(db: Db, found: Found, since: Date): Promise<boolean> {
+async function settleAlerts(db: Q, found: Found, since: Date): Promise<boolean> {
   const open = await openAlerts(db, found.orgId, found.kind);
-  const stale = open.filter((a) => rankOf(a.level as AlertLevel) > rankOf(found.level)).map((a) => a.id);
+  const stale = open.filter((a) => rankOf(a.level as AlertLevel) !== rankOf(found.level)).map((a) => a.id);
   if (stale.length > 0) {
     await db
       .update(emailDeliverabilityAlerts)
@@ -87,7 +88,7 @@ async function settleAlerts(db: Db, found: Found, since: Date): Promise<boolean>
   return true;
 }
 
-async function pauseOrg(db: Db, found: Found): Promise<void> {
+async function pauseOrg(db: Q, found: Found): Promise<void> {
   const reason = `Paused automatically: ${found.rate.toFixed(2)}% of the last ${found.sends} emails ${
     found.kind === 'bounce' ? 'bounced' : 'were reported as spam'
   }.`;
@@ -123,16 +124,27 @@ async function tellStaff(db: Db, recipients: string[], raised: Raised[]): Promis
 export async function processEmailDeliverability(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const t = await readThresholds(db);
-  const since = new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000);
+  const since = new Date(
+    `${new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00Z`,
+  );
   const [sends, events] = await Promise.all([sendsByOrg(db, since), eventsByOrg(db, since)]);
   const raised: Raised[] = [];
-  for (const [orgId, total] of sends) {
+  const open = await db
+    .selectDistinct({ orgId: emailDeliverabilityAlerts.orgId })
+    .from(emailDeliverabilityAlerts)
+    .where(isNull(emailDeliverabilityAlerts.resolvedAt));
+  const orgIds = new Set([...sends.keys(), ...open.map((o) => o.orgId)]);
+  for (const orgId of orgIds) {
     for (const kind of KINDS) {
+      const total = sends.get(orgId) ?? 0;
       const rate = ratePercent(events.get(`${orgId}:${BOUNCE_TYPE[kind]}`) ?? 0, total);
       const found: Found = { orgId, kind, rate, sends: total, level: levelFor(kind, rate, total, t) };
-      if (!(await settleAlerts(db, found, since))) continue;
-      raised.push(found as Raised);
-      if (found.level === 'pause' && t.autoPause) await pauseOrg(db, found);
+      const isNew = await db.transaction(async (tx) => {
+        const created = await settleAlerts(tx, found, since);
+        if (created && found.level === 'pause' && t.autoPause) await pauseOrg(tx, found);
+        return created;
+      });
+      if (isNew) raised.push(found as Raised);
     }
   }
   await tellStaff(db, t.recipients, raised);

@@ -51,16 +51,3 @@ export async function setOrgPause(tx: Tx, orgId: string, pause: { at: Date; reas
     .set({ emailPausedAt: pause?.at ?? null, emailPausedReason: pause?.reason ?? null })
     .where(eq(orgs.id, orgId));
 }
-
-export async function resolveOrgPauseAlerts(tx: Tx, orgId: string) {
-  await tx
-    .update(emailDeliverabilityAlerts)
-    .set({ resolvedAt: new Date() })
-    .where(
-      and(
-        eq(emailDeliverabilityAlerts.orgId, orgId),
-        eq(emailDeliverabilityAlerts.level, 'pause'),
-        isNull(emailDeliverabilityAlerts.resolvedAt),
-      ),
-    );
-}

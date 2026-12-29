@@ -5,7 +5,6 @@ import {
   openAlerts,
   orgNames,
   pausedOrgs,
-  resolveOrgPauseAlerts,
   sendsSince,
   setOrgPause,
 } from '../repositories/admin/email-deliverability.js';
@@ -17,7 +16,9 @@ const percent = (count: number, sends: number) => (sends > 0 ? Math.round((count
 
 /** Sends, bounces and complaints over the last 7 days for every organisation that sent, with its pause and open alerts. */
 export async function deliverabilityOverview(db: Db) {
-  const since = new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000);
+  const since = new Date(
+    `${new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00Z`,
+  );
   const [sends, events, alerts, paused] = await Promise.all([
     sendsSince(db, since.toISOString().slice(0, 10)),
     eventsSince(db, since),
@@ -69,7 +70,6 @@ export async function setEmailPause(
     },
     async (tx) => {
       await setOrgPause(tx, input.orgId, input.pause ? { at: new Date(), reason: note! } : null);
-      if (!input.pause) await resolveOrgPauseAlerts(tx, input.orgId);
     },
   );
   return true;

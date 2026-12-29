@@ -82,3 +82,17 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 | 6 | `email-limit.ts` | The count is per organisation and domain, not per domain | Nit | **accept**: sending domains belong to one organisation (ADR 0036); platform mail has its own set |
 | 7 | `email-limits.ts` | A limit could be saved for an id that is not an organisation | Nit | **fix**: 404 when the organisation does not exist; test |
 | 8 | `email-limit.ts` | Fallback numbers repeated from the migration; restating comments | Nit | **accept** the fallbacks (the migration seeds the same numbers and the page edits them); the restating comments are removed |
+
+## PR #777: monitoring, alerts, pause and docs
+
+`/code-review high 777`, fixed in the commit after a2f91fcf.
+
+| # | File | Finding | Severity | Disposition |
+|---|---|---|---|---|
+| 1 | `admin/email-deliverability.ts` | A manual resume was undone by the next hourly run while the rate was still high | Important | **fix**: resume leaves the pause alert open, so the job does not pause again; the alert clears when the rate recovers; test |
+| 2 | `processors/email-deliverability.ts` | Alerts of an organisation that stopped sending stayed open forever | Important | **fix**: organisations with an open alert are judged too (zero sends clears it); test |
+| 3 | `processors/email-deliverability.ts` | The alert was stored before the pause in separate statements, so a failed pause was never retried | Important | **fix**: the alert and the pause are one transaction |
+| 4 | `processors/email-deliverability.ts` | A warning that grew into a pause left two open alerts | Nit | **fix**: opening an alert resolves the open alerts of the other level; test |
+| 5 | job and `email-deliverability.ts` | Sends counted whole UTC days, bounces an exact 7 x 24 hours | Nit | **fix**: both start at the beginning of the same UTC day |
+| 6 | `services/email-deliverability.ts` | The overview is not paged and the banner reads all of it | Nit | **accept**: staff-only, one row per organisation that sent this week; a paged list and a count endpoint are worth doing when the number of organisations makes it slow |
+| 7 | `processors/email-deliverability.ts` | A failed staff email is not retried | Nit | **accept**: the banner and the page show every open alert; the failure is logged |

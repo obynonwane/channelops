@@ -108,12 +108,12 @@ describe('pausing and resuming an organisation by hand', () => {
     expect(audit[0]?.reason).toBe('spam complaint');
   });
 
-  it('resumes, clears the pause alert, and audits it', async () => {
+  it('resumes, keeps the open alert until the rate recovers, and audits it', async () => {
     const res = await call('POST', `/admin/orgs/${one.orgId}/email-resume`, SUPER, { reason: 'fixed the list' });
     expect(res.status).toBe(200);
     const after = row(await overview(), one.orgId);
     expect(after?.pausedAt).toBeNull();
-    expect(after?.openAlerts).toEqual([]);
+    expect(after?.openAlerts).toEqual([{ level: 'pause', kind: 'bounce', rate: 2 }]);
     const audit = (await db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, one.orgId))).filter(
       (a) => a.action === 'email_pause.resume',
     );

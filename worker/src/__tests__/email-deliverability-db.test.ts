@@ -121,4 +121,30 @@ describe.skipIf(!local)('the deliverability job against a real database', () => 
     expect(await alerts(b)).toHaveLength(0);
     expect((await orgRow(b)).emailPausedAt).toBeNull();
   });
+
+  it('does not pause again an organisation staff resumed, while its pause alert is still open', async () => {
+    await seed(a, 1000, 80, 0);
+    await run();
+    await db.update(schema.orgs).set({ emailPausedAt: null, emailPausedReason: null }).where(eq(schema.orgs.id, a));
+    await run();
+    expect((await orgRow(a)).emailPausedAt).toBeNull();
+    expect(await alerts(a)).toHaveLength(1);
+  });
+
+  it('clears the alerts of an organisation that has stopped sending', async () => {
+    await seed(a, 1000, 25, 0);
+    await run();
+    await db.delete(schema.emailDailySends).where(eq(schema.emailDailySends.orgId, a));
+    await run();
+    expect((await alerts(a))[0]!.resolvedAt).not.toBeNull();
+  });
+
+  it('leaves one open alert for one problem when a warning grows into a pause', async () => {
+    await seed(a, 1000, 25, 0);
+    await run();
+    await seed(a, 1000, 80, 0);
+    await run();
+    const open = (await alerts(a)).filter((x) => x.resolvedAt === null);
+    expect(open.map((x) => x.level)).toEqual(['pause']);
+  });
 });
