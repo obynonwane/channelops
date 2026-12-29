@@ -2356,7 +2356,7 @@ export const emailDomains = {
       status: string;
       verified: boolean;
       records: DnsRecord[];
-      checks: DomainCheck[];
+      checks?: DomainCheck[];
     }>(`/api/email-domains/${id}/dns`),
   verify: (id: string) =>
     req<{ id: string; domain: string; status: string; verified: boolean }>(`/api/email-domains/${id}/verify`, {

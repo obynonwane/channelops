@@ -10,7 +10,8 @@ const MARK: Record<DomainCheck['state'], { symbol: string; color: string; label:
 };
 
 /** What a sending domain still needs, in plain words. A warning never stops sending. */
-export function DomainChecks({ checks }: { checks: DomainCheck[] }) {
+export function DomainChecks({ checks }: { checks?: DomainCheck[] | undefined }) {
+  if (!checks?.length) return null;
   return (
     <div style={{ marginTop: 16 }}>
       <p style={{ fontWeight: 700, fontSize: 14, margin: '0 0 8px' }}>Is this domain ready?</p>

@@ -37,9 +37,11 @@ function fromProvider(
   };
 }
 
-async function spfCheck(domain: string, lookup: Lookup): Promise<DomainCheck> {
+async function spfCheck(domain: string, records: DnsRecord[], lookup: Lookup): Promise<DomainCheck> {
   const title = 'SPF record';
-  const found = await lookup(domain);
+  const names = [domain, ...records.filter((r) => r.record === 'SPF' && r.type === 'TXT').map((r) => r.name)];
+  const answers = await Promise.all([...new Set(names)].map((n) => lookup(n)));
+  const found = answers.every((a) => a === null) ? null : answers.flatMap((a) => a ?? []);
   if (found === null)
     return {
       key: 'spf',
@@ -67,8 +69,14 @@ const POLICY_WORDS: Record<string, string> = {
 async function dmarcFor(domain: string, lookup: Lookup): Promise<string[] | null> {
   const own = await lookup(`_dmarc.${domain}`);
   if (own === null || own.some((t) => /^v=DMARC1/i.test(t.trim()))) return own;
-  const labels = domain.split('.');
-  return labels.length > 2 ? lookup(`_dmarc.${labels.slice(1).join('.')}`) : own;
+  let labels = domain.split('.').slice(1);
+  let found: string[] | null = own;
+  while (labels.length >= 2) {
+    found = await lookup(`_dmarc.${labels.join('.')}`);
+    if (found === null || found.some((t) => /^v=DMARC1/i.test(t.trim()))) return found;
+    labels = labels.slice(1);
+  }
+  return found;
 }
 
 async function dmarcCheck(domain: string, lookup: Lookup): Promise<DomainCheck> {
@@ -102,7 +110,7 @@ export async function domainChecks(
   records: DnsRecord[],
   lookup: Lookup = txtRecords,
 ): Promise<DomainCheck[]> {
-  const [spf, dmarc] = await Promise.all([spfCheck(domain, lookup), dmarcCheck(domain, lookup)]);
+  const [spf, dmarc] = await Promise.all([spfCheck(domain, records, lookup), dmarcCheck(domain, lookup)]);
   return [
     fromProvider(records, 'DKIM', {
       key: 'signing',

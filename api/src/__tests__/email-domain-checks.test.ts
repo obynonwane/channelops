@@ -80,3 +80,24 @@ describe('the checks of a sending domain', () => {
     expect(byKey(checks, 'dmarc').state).toBe('unknown');
   });
 });
+
+describe('where SPF and DMARC are looked up', () => {
+  it('reads SPF on the return-address name the provider lists', async () => {
+    const spfRecord: DnsRecord = { ...rec('SPF', 'verified'), name: 'bounce.mail.acme.example', type: 'TXT' };
+    const checks = await domainChecks(
+      'mail.acme.example',
+      [spfRecord],
+      dns({ 'bounce.mail.acme.example': ['v=spf1 include:amazonses.com ~all'] }),
+    );
+    expect(byKey(checks, 'spf').state).toBe('ready');
+  });
+
+  it('finds a DMARC record several labels up', async () => {
+    const checks = await domainChecks(
+      'news.eu.acme.example',
+      [],
+      dns({ '_dmarc.acme.example': ['v=DMARC1; p=reject'] }),
+    );
+    expect(byKey(checks, 'dmarc').state).toBe('ready');
+  });
+});
