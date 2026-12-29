@@ -1,100 +1,83 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, blockList } from '../db/index.js';
-import { eq } from 'drizzle-orm';
+import { blockList } from '../db/index.js';
+import { signUnsubscribeToken } from '../services/unsubscribe-token.js';
+import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
-vi.mock('../queues.js', () => ({
-  announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }) },
-  reminderQueue: { add: vi.fn() },
-  correctionQueue: { add: vi.fn() },
-}));
-
-const TEST_EMAIL = `vitest-unsub-${Date.now()}@example.com`;
-let createdUserId = '';
-let orgId = '';
+let org: TestOrg;
 
 beforeAll(async () => {
-  // Sign up to get a real orgId for the unsubscribe test
-  const signUpRes = await app.fetch(
-    new Request('http://localhost/api/auth/sign-up/email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Unsub User' }),
-    }),
-  );
-  expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
-  createdUserId = signUpBody.user.id;
-
-  const db = getDb();
-  const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
-  orgId = appUser?.orgId ?? '';
+  org = await signUpTestOrg('unsub');
 });
-
 afterAll(async () => {
-  if (!createdUserId) return;
-  const db = getDb();
-  const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
-  if (appUser?.orgId) {
-    await db.delete(blockList).where(eq(blockList.orgId, appUser.orgId));
-    await db.delete(spaceMembers).where(eq(spaceMembers.userId, createdUserId));
-    await db.delete(spaces).where(eq(spaces.orgId, appUser.orgId));
-    await db.delete(users).where(eq(users.orgId, appUser.orgId));
-    await db.delete(orgs).where(eq(orgs.id, appUser.orgId));
-  }
-  await db.delete(baSession).where(eq(baSession.userId, createdUserId));
-  await db.delete(baUser).where(eq(baUser.id, createdUserId));
+  await getDb().delete(blockList).where(eq(blockList.orgId, org.orgId));
+  await removeTestOrg(org);
 });
 
-describe('POST /api/unsubscribe', () => {
-  it('adds email to block list and returns ok (no auth required)', async () => {
-    expect(orgId).toBeTruthy();
-    const res = await app.fetch(
-      new Request('http://localhost/api/unsubscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'partner@example.com', orgId }),
-      }),
-    );
+const post = (token: string, init: RequestInit = {}) =>
+  app.fetch(new Request(`http://localhost/api/unsubscribe/${token}`, { method: 'POST', ...init }));
+const blocked = (email: string) =>
+  getDb()
+    .select()
+    .from(blockList)
+    .where(eq(blockList.orgId, org.orgId))
+    .then((rows) => rows.filter((r) => r.identifier === email));
+const unsigned = (email: string, orgId: string) => Buffer.from(`${email}:${orgId}`).toString('base64url');
+
+describe('POST /api/unsubscribe/:token', () => {
+  it('blocks the address for the organisation the signed token names, with no auth', async () => {
+    const res = await post(signUnsubscribeToken('Partner@Example.com', org.orgId));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean };
-    expect(body.ok).toBe(true);
+    expect(await res.json()).toEqual({ ok: true, email: 'Partner@Example.com' });
+    const rows = await blocked('partner@example.com');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ platform: 'email', reason: 'unsubscribe' });
   });
 
-  it('is idempotent — succeeds even when email already blocked', async () => {
-    expect(orgId).toBeTruthy();
-    const res = await app.fetch(
-      new Request('http://localhost/api/unsubscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'partner@example.com', orgId }),
-      }),
-    );
+  it('accepts the mail client one-click form post', async () => {
+    const res = await post(signUnsubscribeToken('oneclick@example.com', org.orgId), {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'List-Unsubscribe=One-Click',
+    });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean };
-    expect(body.ok).toBe(true);
+    expect(await blocked('oneclick@example.com')).toHaveLength(1);
   });
 
-  it('returns 400 for an invalid email', async () => {
-    const res = await app.fetch(
-      new Request('http://localhost/api/unsubscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'not-an-email', orgId }),
-      }),
-    );
-    expect(res.status).toBe(400);
+  it('is idempotent', async () => {
+    const token = signUnsubscribeToken('twice@example.com', org.orgId);
+    expect((await post(token)).status).toBe(200);
+    expect((await post(token)).status).toBe(200);
+    expect(await blocked('twice@example.com')).toHaveLength(1);
   });
 
-  it('returns 400 for an invalid orgId (not a UUID)', async () => {
-    const res = await app.fetch(
-      new Request('http://localhost/api/unsubscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'valid@example.com', orgId: 'not-a-uuid' }),
-      }),
-    );
-    expect(res.status).toBe(400);
+  it('refuses a token whose signature does not match, and blocks nothing', async () => {
+    const [payload] = signUnsubscribeToken('forged@example.com', org.orgId).split('.');
+    expect((await post(`${payload}.AAAA`)).status).toBe(400);
+    expect((await post(`${payload}.`)).status).toBe(400);
+    expect(await blocked('forged@example.com')).toHaveLength(0);
+  });
+
+  it('refuses a signature made for another address', async () => {
+    const [, sig] = signUnsubscribeToken('a@example.com', org.orgId).split('.');
+    const [payload] = signUnsubscribeToken('b@example.com', org.orgId).split('.');
+    expect((await post(`${payload}.${sig}`)).status).toBe(400);
+    expect(await blocked('b@example.com')).toHaveLength(0);
+  });
+
+  it('refuses text that is not a token', async () => {
+    expect((await post('not-a-token')).status).toBe(400);
+    expect((await post('a.b.c')).status).toBe(400);
+  });
+
+  it('still reads an unsigned link sent before signing, until the cut-off day', async () => {
+    const res = await post(unsigned('legacy@example.com', org.orgId));
+    expect(res.status).toBe(200);
+    expect(await blocked('legacy@example.com')).toHaveLength(1);
+  });
+
+  it('refuses an unsigned link that names something other than an organisation', async () => {
+    expect((await post(unsigned('x@example.com', 'not-a-uuid'))).status).toBe(400);
   });
 });

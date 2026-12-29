@@ -25,6 +25,7 @@ const BASE_PAYLOAD = { title: 'Q4 Update', text: 'Hello partners.' };
 
 describe('Email sender', () => {
   beforeEach(() => {
+    vi.stubEnv('BETTER_AUTH_SECRET', 'a-test-secret-of-at-least-32-chars!!');
     vi.clearAllMocks();
     vi.stubEnv('APP_URL', 'https://app.example.com');
   });
@@ -249,6 +250,7 @@ describe('Email sender', () => {
 
 describe('Email sender layout', () => {
   beforeEach(() => {
+    vi.stubEnv('BETTER_AUTH_SECRET', 'a-test-secret-of-at-least-32-chars!!');
     mockSendEmail.mockResolvedValue('resend-msg-id');
     vi.stubEnv('APP_URL', 'https://app.example.com');
   });

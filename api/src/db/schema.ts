@@ -907,12 +907,19 @@ export const emailBounces = pgTable(
       .references(() => orgs.id, { onDelete: 'cascade' }),
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
     email: text('email').notNull(),
-    bounceType: text('bounce_type').notNull(), // 'hard' | 'soft'
+    bounceType: text('bounce_type').notNull(), // 'hard' | 'soft' | 'complaint'
     bounceCode: text('bounce_code'),
     attemptCount: integer('attempt_count').notNull().default(1),
+    eventId: text('event_id'),
+    fromDomain: text('from_domain'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('email_bounces_org_idx').on(t.orgId, t.createdAt)],
+  (t) => [
+    index('email_bounces_org_idx').on(t.orgId, t.createdAt),
+    uniqueIndex('email_bounces_event_idx')
+      .on(t.orgId, t.eventId)
+      .where(sql`${t.eventId} is not null`),
+  ],
 );
 
 // ─── WHATSAPP SESSIONS (§5.5) ────────────────────────────────────────────────

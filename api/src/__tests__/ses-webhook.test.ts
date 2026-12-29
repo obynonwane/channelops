@@ -10,15 +10,21 @@ function insertChain(table: unknown) {
     values: (values: unknown) => {
       inserts.push({ table, values });
       return Object.assign(Promise.resolve(), {
-        onConflictDoNothing: () => Object.assign(Promise.resolve(), { returning: () => Promise.resolve([]) }),
+        onConflictDoNothing: () =>
+          Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: 'row-1' }]) }),
       });
     },
   };
 }
 
-vi.mock('../database.js', () => ({
-  getDb: () => ({ query: { channels: { findFirst, findMany } }, insert: (table: unknown) => insertChain(table) }),
-}));
+vi.mock('../database.js', () => {
+  const db: Record<string, unknown> = {
+    query: { channels: { findFirst, findMany } },
+    insert: (table: unknown) => insertChain(table),
+    transaction: (fn: (tx: unknown) => unknown) => fn(db),
+  };
+  return { getDb: () => db };
+});
 
 const { emailWebhookRoute } = await import('../routes/email-webhook.js');
 const { emailBounces, blockList } = await import('../db/index.js');
@@ -56,6 +62,23 @@ afterEach(() => {
 });
 
 describe('POST /webhooks/email/ses', () => {
+  it('keeps the domain the message was sent from', async () => {
+    const body = notificationFor({
+      eventType: 'Bounce',
+      mail: { source: 'News <news@Mail.Example.com>' },
+      bounce: {
+        bounceType: 'Permanent',
+        feedbackId: 'fb-11',
+        bouncedRecipients: [{ emailAddress: 'partner@example.com' }],
+      },
+    });
+    expect((await post(body)).status).toBe(200);
+    expect(inserts[0]).toMatchObject({
+      table: emailBounces,
+      values: { fromDomain: 'mail.example.com', eventId: 'fb-11:partner@example.com' },
+    });
+  });
+
   it('records a hard bounce and blocks the address when one organisation owns it', async () => {
     expect((await post(bounceNotice())).status).toBe(200);
     expect(inserts[0]).toMatchObject({
@@ -80,8 +103,9 @@ describe('POST /webhooks/email/ses', () => {
       complaint: { feedbackId: 'fb-10', complainedRecipients: [{ emailAddress: 'partner@example.com' }] },
     });
     expect((await post(body)).status).toBe(200);
-    expect(inserts).toHaveLength(1);
-    expect(inserts[0]).toMatchObject({ table: blockList, values: { reason: 'complaint' } });
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0]).toMatchObject({ table: emailBounces, values: { bounceType: 'complaint' } });
+    expect(inserts[1]).toMatchObject({ table: blockList, values: { reason: 'complaint' } });
   });
 
   it('confirms a subscription to one of our topics', async () => {

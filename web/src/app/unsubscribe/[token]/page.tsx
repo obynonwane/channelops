@@ -86,34 +86,15 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
 
   useEffect(() => {
     params.then(({ token }) => {
-      let decoded: string;
-      try {
-        decoded = atob(token.replace(/-/g, '+').replace(/_/g, '/'));
-      } catch {
-        setStatus('error');
-        setMessage('This unsubscribe link is invalid. It may have expired or been copied incorrectly.');
-        return;
-      }
-
-      const colonIdx = decoded.indexOf(':');
-      if (colonIdx === -1) {
-        setStatus('error');
-        setMessage('This unsubscribe link is invalid. It may have expired or been copied incorrectly.');
-        return;
-      }
-
-      const parsedEmail = decoded.slice(0, colonIdx);
-      const orgId = decoded.slice(colonIdx + 1);
-      setEmail(parsedEmail);
-
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/unsubscribe`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: parsedEmail, orgId }),
-      })
-        .then((res) => {
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/unsubscribe/${encodeURIComponent(token)}`, { method: 'POST' })
+        .then(async (res) => {
           if (res.ok) {
             setStatus('done');
+            const body = (await res.json().catch(() => ({}))) as { email?: string };
+            setEmail(body.email ?? '');
+          } else if (res.status === 400) {
+            setStatus('error');
+            setMessage('This unsubscribe link is invalid. It may have expired or been copied incorrectly.');
           } else {
             setStatus('error');
             setMessage('Something went wrong. Please try the link again or contact support.');

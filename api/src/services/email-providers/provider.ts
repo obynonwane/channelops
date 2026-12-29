@@ -72,8 +72,21 @@ export type InboundMessage = {
 };
 
 export type EmailEvent =
-  | { type: 'bounced'; eventId: string; address: string; hard: boolean; code?: string }
-  | { type: 'complained'; eventId: string; address: string };
+  | { type: 'bounced'; eventId: string; address: string; hard: boolean; code?: string; domain?: string }
+  | { type: 'complained'; eventId: string; address: string; domain?: string };
+
+/** The domain of a sender address, lower-case, or undefined when the value has none. */
+export function domainOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const at = bareAddress(value).lastIndexOf('@');
+  const domain =
+    at < 0
+      ? ''
+      : bareAddress(value)
+          .slice(at + 1)
+          .toLowerCase();
+  return domain || undefined;
+}
 
 /** `{ attachments }` in the shape one provider wants, or nothing when the message has none, to spread into a request. */
 export function attachmentsFor<T>(

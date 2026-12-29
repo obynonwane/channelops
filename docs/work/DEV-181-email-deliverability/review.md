@@ -26,3 +26,18 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 
 ### Process
 - Four existing announcement tests got a `blockList` read in their fake database; no assertion changed. Own commit.
+
+## PR #771: events once, soft bounces, signed unsubscribe (2026-12-29)
+
+`/code-review high 771`
+
+| # | Where | Finding | Severity | Disposition |
+|---|-------|---------|----------|-------------|
+| 1 | `api/migrations/0136_email_events_columns.sql` | The soft-bounce settings cannot be edited in the admin app yet, and their names differ from the spec's | Nit | **accept**: spec 13 puts every number on one deliverability page, built in PR 5, so the generic settings page does not list them. Names follow the existing flat setting names; recorded in the plan's Deviations log |
+| 2 | `api/src/services/unsubscribe-token.ts` | Unsigned links are still read until 2027-03-31, so an unsubscribe can be forged for that time | Pre-existing | **accept**: the old body route had the same hole; the spec accepted 90 days so links in inboxes keep working (spec risk 5). The cut-off is a fixed day in code |
+| 3 | `api/src/__tests__/unsubscribe.test.ts` | A wall-clock assertion would fail after the cut-off day | Nit | **fix**: removed; the unit test passes a fixed date |
+| 4 | `web/src/app/unsubscribe/[token]/page.tsx` | An unreadable 200 body showed a network error after the address was unsubscribed | Nit | **fix**: the page is marked done first and the body is read defensively |
+| 5 | `worker/src/senders/email.ts` | The one-click address falls back to the web address when `APP_URL` is unset | Nit | **accept**: `APP_URL` is documented in `worker/.env.example` and already builds every confirmation link; a deployment without it is already broken for those |
+
+### Process
+- Existing tests changed in their own commit; reasons in the plan's Deviations log.
