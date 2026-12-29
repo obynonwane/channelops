@@ -1,6 +1,6 @@
 # 0041. Email sending is limited per domain, can be paused per organisation, and needs a stated consent
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-29
 - Issue: #769
 
