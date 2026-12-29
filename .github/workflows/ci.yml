@@ -24,9 +24,15 @@ concurrency:
 
 jobs:
   api:
-    name: api (typecheck, migrations, tests)
+    name: api (typecheck, migrations, tests, part ${{ matrix.shard }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The suite is split in three parts that run side by side, each on its own database. Every part runs its share of the
+    # tests twice: as they run normally and with the database enforcing tenant isolation (ADR 0025).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: api
@@ -68,6 +74,7 @@ jobs:
       - name: Generate a throwaway auth secret
         run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Typecheck
+        if: matrix.shard == 1
         run: npm run typecheck
       # Also proves the project rule that migrations replay on an empty database.
       - name: Apply every migration to the empty database
@@ -75,8 +82,10 @@ jobs:
       # The project rule is that every migration has a working DOWN. Roll all of them back, check that nothing is
       # left behind, then replay them, so a broken or incomplete DOWN fails here and not during a real rollback.
       - name: Roll every migration back
+        if: matrix.shard == 1
         run: npx tsx src/db/migrate.ts down --steps 999
       - name: Check the rollback left no tables or enum types behind
+        if: matrix.shard == 1
         run: |
           left=$(psql "$DATABASE_URL" -tA -c "
             select 'table ' || table_name from information_schema.tables
@@ -90,12 +99,20 @@ jobs:
             exit 1
           fi
       - name: Apply every migration again
+        if: matrix.shard == 1
         run: npx tsx src/db/migrate.ts up
       - name: Tests
-        run: npm test
-      # The same suite with the database enforcing tenant isolation (ADR 0025), so a route that breaks under it fails here.
+        run: npx vitest run --project default --project settings --shard=${{ matrix.shard }}/3
+      # The ddl project changes the schema, so it runs once, in the first part.
+      - name: Schema tests
+        if: matrix.shard == 1
+        run: npx vitest run --project ddl
+      # The same share of the suite with the database enforcing tenant isolation, so a route that breaks under it fails here.
       - name: Tests with database-enforced tenant isolation
-        run: TENANT_RLS=on npm test
+        run: TENANT_RLS=on npx vitest run --project default --project settings --shard=${{ matrix.shard }}/3
+      - name: Schema tests with database-enforced tenant isolation
+        if: matrix.shard == 1
+        run: TENANT_RLS=on npx vitest run --project ddl
 
   worker:
     name: worker (typecheck, tests)
