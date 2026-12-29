@@ -1926,6 +1926,27 @@ Customers add a consent acknowledgment when importing addresses:
 "By adding these email addresses, you confirm you have obtained the necessary
 permission to contact these recipients."
 
+#### 5.10.3a Protecting Deliverability (ADR 0041)
+
+One customer's bad list can damage the sending domain every customer shares, so email sending is limited and watched:
+
+- **Block list.** An address that hard-bounced, complained, unsubscribed or soft-bounced three times in 7 days is never
+  mailed again by any send. Events from the provider apply once each, and every email carries a signed one-click unsubscribe.
+- **Daily limit per sending domain.** It starts at 200 a day and grows by a factor of 2 for each day the domain sends, up to
+  a most that staff set; staff can set a different number for one organisation. Mail over the limit is held with a plain note
+  and goes out the next day. Test sends are never limited.
+- **Watching and pausing.** A job runs hourly. Over the last 7 days, once at least 100 emails went out, a bounce rate of 2%
+  or a spam-report rate of 0.1% raises an alert (admin banner, the Email deliverability page, an email to staff addresses). At
+  5% or 0.3% the organisation's email is paused automatically; its mail is held with a plain note until staff resume it.
+  Staff can pause and resume by hand. Every number, the automatic-pause switch and the alert recipients are staff settings
+  (audited), seeded by migration.
+- **Consent.** Adding email contacts, typed or imported, needs a tick that the people expect to hear from the organisation;
+  who ticked and when is kept on the contact.
+- **Domain readiness.** The Email domains screen lists signing, return address, SPF and DMARC in plain words, with the DMARC
+  record to add. A warning never stops sending.
+- **Owner steps.** DNS for the platform's sending domain, SES production access and quota, Google Postmaster Tools and
+  warm-up are in `deploy/ses/README.md`.
+
 #### 5.10.4 Global Partner Suppression List
 
 Beyond email unsubscribes, any partner can request removal from all communication

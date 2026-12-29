@@ -32,6 +32,7 @@ export const channelDispatchQueue = new Queue('channel-dispatch', { connection }
 // Ack polling — polls Slack reactions + sends overdue nudge emails (every 30 min)
 export const ackPollQueue = new Queue('ack-poll', { connection });
 export const heldSendsQueue = new Queue('held-sends', { connection });
+export const emailDeliverabilityQueue = new Queue('email-deliverability', { connection });
 export const billingRunQueue = new Queue('billing-run', { connection });
 export const allowanceResetQueue = new Queue('allowance-reset', { connection });
 

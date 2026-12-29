@@ -1,5 +1,5 @@
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
-import { createDb, deliveryLog, emailDailySends, systemSettings } from '../db/index.js';
+import { createDb, deliveryLog, emailDailySends, orgs, systemSettings } from '../db/index.js';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -66,17 +66,37 @@ async function release(db: Db, orgId: string, domain: string): Promise<void> {
     .where(and(eq(emailDailySends.orgId, orgId), eq(emailDailySends.domain, domain), eq(emailDailySends.day, today())));
 }
 
-export async function holdForEmailLimit(db: Db, where: { announcementId: string; channelId: string }): Promise<void> {
+export const EMAIL_PAUSED_NOTE =
+  'Held: email sending is paused for your organisation while we look at its bounce and complaint rates. It will go out once sending is resumed.';
+
+export async function holdForEmailLimit(
+  db: Db,
+  where: { announcementId: string; channelId: string },
+  note: string = EMAIL_LIMIT_NOTE,
+): Promise<void> {
   await db
     .update(deliveryLog)
-    .set({ status: 'held', error: EMAIL_LIMIT_NOTE })
+    .set({ status: 'held', error: note })
     .where(and(eq(deliveryLog.announcementId, where.announcementId), eq(deliveryLog.channelId, where.channelId)));
 }
 
-export class EmailLimitReached extends Error {
+export class EmailHeld extends Error {}
+
+export class EmailLimitReached extends EmailHeld {
   constructor() {
     super(EMAIL_LIMIT_NOTE);
   }
+}
+
+export class EmailPaused extends EmailHeld {
+  constructor() {
+    super(EMAIL_PAUSED_NOTE);
+  }
+}
+
+async function isPaused(db: Db, orgId: string): Promise<boolean> {
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { emailPausedAt: true } });
+  return Boolean(org?.emailPausedAt);
 }
 
 // The place is taken before any credit is charged, so a held delivery costs nothing to try again.
@@ -86,6 +106,7 @@ export async function withEmailLimit<T>(
   send: () => Promise<T>,
 ): Promise<T> {
   if (who.env !== 'live') return send();
+  if (await isPaused(db, who.orgId)) throw new EmailPaused();
   const domain = domainOf(who.fromEmail);
   if (!(await claim(db, who.orgId, domain, await dailyLimit(db, who.orgId, domain)))) throw new EmailLimitReached();
   try {

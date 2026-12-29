@@ -10,6 +10,13 @@ type LimitSettings = {
   maxPerDay: number;
   softBounceCount: number;
   softBounceDays: number;
+  warnBounceRate: number;
+  warnComplaintRate: number;
+  pauseBounceRate: number;
+  pauseComplaintRate: number;
+  minSends: number;
+  autoPause: boolean;
+  recipients: string[];
   orgLimits: { orgId: string; perDay: number }[];
 };
 
@@ -50,6 +57,76 @@ function LimitsSection({ settings, onDone }: { settings: LimitSettings; onDone: 
         </Field>
         <Field label="Days a soft bounce counts">
           <input style={input} value={days} onChange={(e) => setDays(e.target.value)} />
+        </Field>
+        <Field label="Reason (kept in the audit log)">
+          <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <button
+          style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
+          disabled={busy || !reason.trim()}
+          onClick={() => void save()}
+        >
+          Save
+        </button>
+      </div>
+      <Result message={message} />
+    </Section>
+  );
+}
+
+function AlertsSection({ settings, onDone }: { settings: LimitSettings; onDone: () => Promise<void> }) {
+  const [warnBounce, setWarnBounce] = useState(String(settings.warnBounceRate));
+  const [warnComplaint, setWarnComplaint] = useState(String(settings.warnComplaintRate));
+  const [pauseBounce, setPauseBounce] = useState(String(settings.pauseBounceRate));
+  const [pauseComplaint, setPauseComplaint] = useState(String(settings.pauseComplaintRate));
+  const [minSends, setMinSends] = useState(String(settings.minSends));
+  const [autoPause, setAutoPause] = useState(settings.autoPause);
+  const [recipients, setRecipients] = useState(settings.recipients.join(', '));
+  const [reason, setReason] = useState('');
+  const { send, busy, message } = useChange(onDone);
+  const save = () =>
+    send('PUT', '/admin/deliverability-settings', {
+      warnBounceRate: Number(warnBounce),
+      warnComplaintRate: Number(warnComplaint),
+      pauseBounceRate: Number(pauseBounce),
+      pauseComplaintRate: Number(pauseComplaint),
+      minSends: Number(minSends),
+      autoPause,
+      recipients: recipients
+        .split(',')
+        .map((a) => a.trim())
+        .filter(Boolean),
+      reason,
+    });
+  return (
+    <Section
+      title="Alerts and pausing"
+      hint="Rates are the share of the last 7 days of emails that bounced or were reported as spam. They are judged only after the minimum number of emails."
+    >
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'end' }}>
+        <Field label="Warn at bounces (%)">
+          <input style={input} value={warnBounce} onChange={(e) => setWarnBounce(e.target.value)} />
+        </Field>
+        <Field label="Warn at spam reports (%)">
+          <input style={input} value={warnComplaint} onChange={(e) => setWarnComplaint(e.target.value)} />
+        </Field>
+        <Field label="Pause at bounces (%)">
+          <input style={input} value={pauseBounce} onChange={(e) => setPauseBounce(e.target.value)} />
+        </Field>
+        <Field label="Pause at spam reports (%)">
+          <input style={input} value={pauseComplaint} onChange={(e) => setPauseComplaint(e.target.value)} />
+        </Field>
+        <Field label="Minimum emails before judging">
+          <input style={input} value={minSends} onChange={(e) => setMinSends(e.target.value)} />
+        </Field>
+        <Field label="Pause by itself at the pause rate">
+          <select style={input} value={String(autoPause)} onChange={(e) => setAutoPause(e.target.value === 'true')}>
+            <option value="true">On</option>
+            <option value="false">Off: only alert</option>
+          </select>
+        </Field>
+        <Field label="Staff emailed on an alert (commas)">
+          <input style={{ ...input, width: 300 }} value={recipients} onChange={(e) => setRecipients(e.target.value)} />
         </Field>
         <Field label="Reason (kept in the audit log)">
           <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -153,6 +230,7 @@ export default function DeliverabilitySettingsPage() {
       {settings && (
         <fieldset disabled={!superAdmin} style={{ border: 'none', padding: 0, margin: 0 }}>
           <LimitsSection key={JSON.stringify(settings)} settings={settings} onDone={load} />
+          <AlertsSection key={`alerts-${JSON.stringify(settings)}`} settings={settings} onDone={load} />
           <OrgLimitsSection limits={settings.orgLimits} onDone={load} />
         </fieldset>
       )}

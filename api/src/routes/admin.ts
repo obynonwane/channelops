@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { adminManagedBotsRoute } from './admin-managed-bots.js';
 import { creditSettingsRoute } from './admin-credit-settings.js';
 import { deliverabilitySettingsRoute } from './admin-deliverability-settings.js';
+import { deliverabilityRoute } from './admin-deliverability.js';
 import { emailProvidersRoute } from './admin-email-providers.js';
 import { paymentProvidersRoute } from './admin-payment-providers.js';
 import { ACTIVE_EMAIL_PROVIDER_KEY } from '../services/email-provider-setting.js';
@@ -526,6 +527,7 @@ adminRoute.use('*', async (c, next) => {
 
 adminRoute.route('/', creditSettingsRoute);
 adminRoute.route('/', deliverabilitySettingsRoute);
+adminRoute.route('/', deliverabilityRoute);
 adminRoute.route('/', paymentProvidersRoute);
 adminRoute.route('/', emailProvidersRoute);
 adminRoute.route('/', adminManagedBotsRoute);

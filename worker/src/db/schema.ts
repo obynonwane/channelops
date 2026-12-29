@@ -5,6 +5,7 @@ import {
   boolean,
   timestamp,
   date,
+  numeric,
   jsonb,
   integer,
   index,
@@ -38,6 +39,8 @@ export const orgs = pgTable('orgs', {
   displayName: text('display_name'),
   logoUrl: text('logo_url'),
   emailFromName: text('email_from_name'),
+  emailPausedAt: timestamp('email_paused_at', { withTimezone: true }),
+  emailPausedReason: text('email_paused_reason'),
   emailDomain: text('email_domain'),
   emailDomainVerified: boolean('email_domain_verified').notNull().default(false),
   customDomain: text('custom_domain'),
@@ -813,6 +816,16 @@ export const frequencyLog = pgTable(
   (t) => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)],
 );
 
+export const emailBounces = pgTable('email_bounces', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  bounceType: text('bounce_type').notNull(), // 'hard' | 'soft' | 'complaint'
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const emailDailySends = pgTable(
   'email_daily_sends',
   {
@@ -824,6 +837,28 @@ export const emailDailySends = pgTable(
     sent: integer('sent').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.domain, t.day] })],
+);
+
+export const emailDeliverabilityAlerts = pgTable(
+  'email_deliverability_alerts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    level: text('level').notNull(), // 'warn' | 'pause'
+    kind: text('kind').notNull(), // 'bounce' | 'complaint'
+    rate: numeric('rate').notNull(),
+    sends: integer('sends').notNull(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('email_deliverability_alerts_open_idx')
+      .on(t.orgId, t.kind, t.level)
+      .where(sql`${t.resolvedAt} is null`),
+  ],
 );
 
 // ─── WHATSAPP SESSIONS ───────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ vi.unmock('../lib/email-limit.js');
 const h = vi.hoisted(() => ({
   settings: {} as Record<string, string>,
   reads: 0,
+  paused: false,
   earlierDays: 0,
   claimRows: [{ sent: 1 }] as { sent: number }[],
   claimed: vi.fn(),
@@ -17,6 +18,7 @@ const READ_ORDER = ['org', 'start', 'growth', 'max'];
 
 const fakeDb = {
   query: {
+    orgs: { findFirst: async () => ({ emailPausedAt: h.paused ? new Date() : null }) },
     systemSettings: {
       findFirst: async () => {
         const value = h.settings[READ_ORDER[h.reads++ % 4]!];
@@ -45,13 +47,15 @@ const fakeDb = {
   }),
 };
 
-const { EmailLimitReached, dailyLimit, holdForEmailLimit, withEmailLimit } = await import('../lib/email-limit.js');
+const { EmailLimitReached, EmailPaused, dailyLimit, holdForEmailLimit, withEmailLimit } =
+  await import('../lib/email-limit.js');
 type Db = Parameters<typeof dailyLimit>[0];
 const db = fakeDb as unknown as Db;
 
 beforeEach(() => {
   h.settings = {};
   h.reads = 0;
+  h.paused = false;
   h.earlierDays = 0;
   h.claimRows = [{ sent: 1 }];
   vi.clearAllMocks();
@@ -131,5 +135,24 @@ describe('a send over the limit', () => {
       status: 'held',
       error: expect.stringContaining('tomorrow'),
     });
+  });
+});
+
+describe('a send for an organisation whose email is paused', () => {
+  it('does not run, does not use a place under the limit, and says why', async () => {
+    h.paused = true;
+    const send = vi.fn(async () => 'sent');
+    await expect(
+      withEmailLimit(db, { orgId: 'org-1', fromEmail: 'hi@acme.example', env: 'live' }, send),
+    ).rejects.toBeInstanceOf(EmailPaused);
+    expect(send).not.toHaveBeenCalled();
+    expect(h.claimed).not.toHaveBeenCalled();
+  });
+
+  it('is not stopped when it goes to a test channel', async () => {
+    h.paused = true;
+    expect(
+      await withEmailLimit(db, { orgId: 'org-1', fromEmail: 'hi@acme.example', env: 'test' }, async () => 'ok'),
+    ).toBe('ok');
   });
 });

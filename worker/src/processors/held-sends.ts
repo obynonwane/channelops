@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
 import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
-import { EMAIL_LIMIT_NOTE } from '../lib/email-limit.js';
+import { EMAIL_LIMIT_NOTE, EMAIL_PAUSED_NOTE } from '../lib/email-limit.js';
 import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
@@ -57,21 +57,28 @@ export async function processHeldSends(): Promise<void> {
 
 const heldForPayment = (error: string | null) => error === READ_ONLY_REASON;
 const heldForLimit = (error: string | null) => error === EMAIL_LIMIT_NOTE;
+const heldForPause = (error: string | null) => error === EMAIL_PAUSED_NOTE;
 
 const cause = (error: string | null) =>
   heldForPayment(error)
     ? { short: 'a payment stayed overdue', subject: 'payment overdue', because: 'a payment was overdue' }
-    : heldForLimit(error)
+    : heldForPause(error)
       ? {
-          short: 'the sending domain stayed at its daily email limit',
-          subject: 'daily email limit',
-          because: 'the sending domain stayed at its daily email limit',
+          short: 'email sending stayed paused for the organisation',
+          subject: 'email sending paused',
+          because: 'email sending stayed paused for the organisation',
         }
-      : {
-          short: 'the payer stayed short of credits',
-          subject: 'not enough credits',
-          because: 'there were not enough credits',
-        };
+      : heldForLimit(error)
+        ? {
+            short: 'the sending domain stayed at its daily email limit',
+            subject: 'daily email limit',
+            because: 'the sending domain stayed at its daily email limit',
+          }
+        : {
+            short: 'the payer stayed short of credits',
+            subject: 'not enough credits',
+            because: 'there were not enough credits',
+          };
 
 const giveUpReason = (error: string | null) => `Not sent: ${cause(error).short} for ${HELD_FOR_DAYS} days.`;
 

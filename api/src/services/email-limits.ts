@@ -16,15 +16,28 @@ export const LIMIT_SETTING_KEYS = {
   maxPerDay: 'email_limit_max_per_day',
   softBounceCount: 'email_soft_bounce_count',
   softBounceDays: 'email_soft_bounce_days',
+  warnBounceRate: 'email_alert_warn_bounce_rate',
+  warnComplaintRate: 'email_alert_warn_complaint_rate',
+  pauseBounceRate: 'email_alert_pause_bounce_rate',
+  pauseComplaintRate: 'email_alert_pause_complaint_rate',
+  minSends: 'email_alert_min_sends',
 } as const;
 
+const AUTO_PAUSE_KEY = 'email_alert_auto_pause';
+const RECIPIENTS_KEY = 'email_alert_recipients';
+
 export type LimitSettings = Record<keyof typeof LIMIT_SETTING_KEYS, number>;
-export type LimitSettingsInput = { [K in keyof LimitSettings]?: number | undefined } & { reason: string };
+export type LimitSettingsInput = { [K in keyof LimitSettings]?: number | undefined } & {
+  autoPause?: boolean | undefined;
+  recipients?: string[] | undefined;
+  reason: string;
+};
 
 export async function getLimitSettings(db: Db) {
   const rows = [
     ...(await readSettingRows(db, { prefix: 'email_limit_' })),
     ...(await readSettingRows(db, { prefix: 'email_soft_bounce_' })),
+    ...(await readSettingRows(db, { prefix: 'email_alert_' })),
   ];
   const byKey = new Map(rows.map((r) => [r.key, r.value]));
   const settings = Object.fromEntries(
@@ -36,7 +49,11 @@ export async function getLimitSettings(db: Db) {
   const orgLimits = rows
     .filter((r) => r.key.startsWith(ORG_LIMIT_PREFIX))
     .map((r) => ({ orgId: r.key.slice(ORG_LIMIT_PREFIX.length), perDay: Number(r.value) }));
-  return { ...settings, orgLimits };
+  const recipients = (byKey.get(RECIPIENTS_KEY) ?? '')
+    .split(',')
+    .map((a) => a.trim())
+    .filter(Boolean);
+  return { ...settings, autoPause: byKey.get(AUTO_PAUSE_KEY) !== 'false', recipients, orgLimits };
 }
 
 export async function updateLimitSettings(db: Db, actor: StaffActor, input: LimitSettingsInput) {
@@ -50,6 +67,16 @@ export async function updateLimitSettings(db: Db, actor: StaffActor, input: Limi
     before[name] = current[name];
     after[name] = next;
     values[LIMIT_SETTING_KEYS[name]] = String(next);
+  }
+  if (input.autoPause !== undefined) {
+    before['autoPause'] = current.autoPause;
+    after['autoPause'] = input.autoPause;
+    values[AUTO_PAUSE_KEY] = String(input.autoPause);
+  }
+  if (input.recipients !== undefined) {
+    before['recipients'] = current.recipients;
+    after['recipients'] = input.recipients;
+    values[RECIPIENTS_KEY] = input.recipients.join(',');
   }
   await audited(
     db,

@@ -13,6 +13,7 @@ customers.
 [Bucket](#4-the-bucket-for-received-mail) · [Receipt rule](#5-the-receipt-rule) · [Settings](#6-settings-for-the-containers) ·
 [Subscribe](#7-subscribe-the-topics-to-the-api) · [Production access](#8-ask-for-production-access) ·
 [Test](#9-test-with-the-mailbox-simulator) · [Switch](#10-switch-to-ses) · [Pause](#pausing-one-organisation) ·
+[Protecting your sending name](#protecting-your-sending-name) ·
 [Troubleshooting](#troubleshooting)
 
 ---
@@ -213,10 +214,39 @@ Do these in order. Stop at the first one that fails.
 
 ## Pausing one organisation
 
-In the SES console, open Tenant management, choose the organisation's tenant (named `org-<organisation id>`), and switch its
-sending off. Sending for the others is not affected. The organisation's page in the admin app then shows "Email sending:
-paused". Switching it back on in the console resumes sending. The console's labels may differ from this wording; the AWS page on
-tenant management has the current ones.
+In the admin app, open **Email deliverability**, type a reason next to the organisation and choose **Pause email**. Its
+announcements are held with a plain note and go out when you choose **Resume email**; nothing is lost. The same page shows
+each organisation's bounce and spam-report rates over the last 7 days, and the app pauses an organisation by itself at the
+pause rates (see below). In the SES console you can also switch an organisation's tenant (named `org-<organisation id>`) off
+under Tenant management; the console's labels may differ from this wording.
+
+## Protecting your sending name
+
+The app limits and watches sending so that one customer's bad list does not damage the domain everyone shares. Everything
+below is a setting in the admin app under **Email sending limits**; changes are audited and take effect on the next send.
+
+What the app does without you:
+- A sending domain starts at 200 emails a day and the limit doubles each day it sends, up to the most you set. Mail over the
+  limit is held and goes out the next day. **Set the most to your SES account's daily sending quota** before the first customer
+  sends (SES console, Account dashboard).
+- Addresses that bounced, complained or unsubscribed are never mailed again. Every email carries a signed one-click unsubscribe.
+- At 2% bounces or 0.1% spam reports (over 7 days, once at least 100 emails went out) an alert shows on the admin pages and
+  goes by email to the staff addresses you list. At 5% or 0.3% the organisation's email is paused. You can turn the automatic
+  pause off, change every number, and pause or resume by hand.
+- People who add email contacts tick that the contacts expect to hear from them; who ticked and when is stored.
+
+What stays with you:
+1. **DNS for the platform's own sending domain.** Add the SPF, DKIM (three CNAME records from SES) and DMARC records for the
+   domain that sends invitations and confirmations. Start DMARC at `p=none` with a `rua=` address you read, then move to
+   `quarantine` when the reports are clean. Gmail and Yahoo expect DMARC from anyone sending in volume.
+2. **Production access** (section 8) before any customer sends.
+3. **Google Postmaster Tools.** Add each sending domain you own (and ask customers on their own domain to add theirs) to see
+   Google's view of spam rate and reputation. The app cannot read it for you.
+4. **Warm-up.** Expect the first days to be slow by design: a new customer domain sends 200, then 400, then 800. Raise one
+   organisation's limit under **A limit for one organisation** only when you know its list is clean.
+5. **Read the alert emails.** They are the signal to look at the organisation's list before the providers do.
+
+Not covered: what Gmail, Yahoo or Outlook do with the mail once it is accepted. A good name takes weeks of clean sending.
 
 ## Troubleshooting
 

@@ -33,6 +33,10 @@ const KEYS = [
   'email_limit_max_per_day',
   'email_soft_bounce_count',
   'email_soft_bounce_days',
+  'email_alert_warn_bounce_rate',
+  'email_alert_pause_bounce_rate',
+  'email_alert_auto_pause',
+  'email_alert_recipients',
 ];
 let saved: { key: string; value: string }[] = [];
 
@@ -107,6 +111,38 @@ describe('changing the limits', () => {
   ])('refuses %j', async (body) => {
     expect((await asSuper('PUT', '/admin/deliverability-settings', body)).status).toBe(400);
   });
+});
+
+describe('the alert settings', () => {
+  it('are read with their seeded values and changed with the switch and the recipients', async () => {
+    const before = (await (await asSuper('GET', '/admin/deliverability-settings')).json()) as Record<string, unknown>;
+    expect([before['warnBounceRate'], before['pauseBounceRate'], before['minSends'], before['autoPause']]).toEqual([
+      2,
+      5,
+      100,
+      true,
+    ]);
+    const res = await asSuper('PUT', '/admin/deliverability-settings', {
+      pauseBounceRate: 8,
+      autoPause: false,
+      recipients: ['one@staff.test', 'two@staff.test'],
+      reason: 'looser while we warm up',
+    });
+    expect(res.status).toBe(200);
+    const after = (await (await asSuper('GET', '/admin/deliverability-settings')).json()) as Record<string, unknown>;
+    expect([after['pauseBounceRate'], after['autoPause'], after['recipients']]).toEqual([
+      8,
+      false,
+      ['one@staff.test', 'two@staff.test'],
+    ]);
+  });
+
+  it.each([[{ warnBounceRate: 0, reason: 'x' }], [{ recipients: ['not an address'], reason: 'x' }]])(
+    'refuses %j',
+    async (body) => {
+      expect((await asSuper('PUT', '/admin/deliverability-settings', body)).status).toBe(400);
+    },
+  );
 });
 
 describe('a limit for one organisation', () => {

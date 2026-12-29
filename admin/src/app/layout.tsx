@@ -2,6 +2,7 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { DeliverabilityBanner } from '../components/DeliverabilityBanner';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
@@ -97,6 +98,7 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
       title: 'Reports',
       items: [
         { href: '/analytics', label: 'Analytics', icon: '📊' },
+        { href: '/deliverability', label: 'Email deliverability', icon: '📬' },
         { href: '/audit-log', label: 'Audit log', icon: '📜' },
       ],
     },
@@ -367,6 +369,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               <span>from your environment.</span>
             </div>
           )}
+
+          <DeliverabilityBanner />
 
           {/* Page content */}
           <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>{children}</main>
