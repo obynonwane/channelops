@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { blockList } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
@@ -10,7 +10,7 @@ import { escapeLike, type PageCursor } from '../lib/paging.js';
 export async function addUnsubscribeBlock(db: Db, orgId: string, email: string) {
   await db
     .insert(blockList)
-    .values({ orgId, identifier: email, platform: 'email', reason: 'unsubscribe' })
+    .values({ orgId, identifier: email.toLowerCase(), platform: 'email', reason: 'unsubscribe' })
     .onConflictDoNothing();
 }
 
@@ -22,7 +22,7 @@ export async function isEmailBlocked(db: Db, orgId: string, address: string): Pr
     .where(
       and(
         eq(blockList.orgId, orgId),
-        eq(blockList.platform, 'email'),
+        or(eq(blockList.platform, 'email'), isNull(blockList.platform)),
         sql`lower(${blockList.identifier}) = ${address.toLowerCase()}`,
       ),
     )
@@ -74,7 +74,8 @@ export async function addBlockedIdentifier(
     .insert(blockList)
     .values({
       orgId,
-      identifier: data.identifier,
+      identifier:
+        data.platform === 'email' || data.identifier.includes('@') ? data.identifier.toLowerCase() : data.identifier,
       ...(data.platform !== undefined && { platform: data.platform }),
       ...(data.reason !== undefined && { reason: data.reason }),
     })

@@ -48,7 +48,10 @@ vi.mock('../db/index.js', () => {
   ];
   return {
     createDb: vi.fn(() => ({
-      query: Object.fromEntries(tables.map((t) => [t, { findFirst: h.findFirst, findMany: h.findMany }])),
+      query: {
+        ...Object.fromEntries(tables.map((t) => [t, { findFirst: h.findFirst, findMany: h.findMany }])),
+        blockList: { findFirst: vi.fn().mockResolvedValue(undefined) },
+      },
       update: vi.fn(() => ({ set: h.set })),
       insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([]) })),
       select: vi.fn(() => ({
@@ -57,6 +60,7 @@ vi.mock('../db/index.js', () => {
     })),
     getSystemSetting: vi.fn().mockResolvedValue('9'),
     ...Object.fromEntries(tables.map((t) => [t, {}])),
+    blockList: {},
   };
 });
 
