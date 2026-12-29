@@ -1,6 +1,6 @@
 ---
 stage: review
-status: open
+status: closed
 plan: ./plan.md
 author: Obinna Johnson
 created: 2026-12-29
@@ -17,15 +17,15 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 +---+-------------------------------------------+------------------+-----------+---------------------------------------+
 | # | Where                                     | Finding          | Severity  | Disposition                           |
 +===+===========================================+==================+===========+=======================================+
-| 1 | `deploy/terraform-ses/main.tf`            | Trivy reports    | Important | **open**: owner decision. Either      |
-|   |                                           | AWS-0095 on the  |           | accept both in `.trivyignore.yaml`    |
-|   |                                           | two topics (no   |           | with a reason, owner and expiry (SES  |
-|   |                                           | encryption) and  |           | cannot publish to a topic encrypted   |
-|   |                                           | AWS-0132 on the  |           | with the AWS-managed key; the bucket  |
-|   |                                           | bucket (no       |           | copy expires in two days), or add     |
-|   |                                           | customer-managed |           | customer-managed keys whose policy    |
-|   |                                           | key); the        |           | allows SES. Not decided by the        |
-|   |                                           | `trivy` check    |           | assistant                             |
+| 1 | `deploy/terraform-ses/main.tf`            | Trivy reports    | Important | **accept**: owner chose exceptions;   |
+|   |                                           | AWS-0095 on the  |           | both entries added to                 |
+|   |                                           | two topics (no   |           | `.trivyignore.yaml` with reason,      |
+|   |                                           | encryption) and  |           | owner and expiry 2027-06-30 (SES      |
+|   |                                           | AWS-0132 on the  |           | cannot publish to a topic encrypted   |
+|   |                                           | bucket (no       |           | with the AWS-managed key; bucket      |
+|   |                                           | customer-managed |           | copy expires in two days)             |
+|   |                                           | key); the        |           |                                       |
+|   |                                           | `trivy` check    |           |                                       |
 |   |                                           | fails            |           |                                       |
 +---+-------------------------------------------+------------------+-----------+---------------------------------------+
 | 2 | `deploy/ses/README.md`                    | No way forward   | Nit       | **fix**: `manage_rule_set` variable;  |
