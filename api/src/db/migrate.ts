@@ -70,7 +70,54 @@ function statementsOf(sqlText: string): string[] {
     .filter(Boolean);
 }
 
-async function applyUp(sql: postgres.Sql, version: string, content: string): Promise<void> {
+interface LockOptions {
+  lockTimeoutMs: number;
+  lockRetries: number;
+  retryPauseMs: number;
+}
+
+const LOCK_DEFAULTS: LockOptions = { lockTimeoutMs: 10_000, lockRetries: 6, retryPauseMs: 5_000 };
+const LOCK_NOT_AVAILABLE = '55P03';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function describeOpenTransactions(sql: postgres.Sql): Promise<string> {
+  const rows = await sql<{ pid: number; state: string; age: string; who: string }[]>`
+    SELECT pid, state, (now() - xact_start)::text AS age, concat_ws('/', usename, application_name) AS who
+    FROM pg_stat_activity
+    WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+      AND xact_start < now() - interval '5 seconds'
+    ORDER BY xact_start LIMIT 10
+  `;
+  if (rows.length === 0) return 'No other session has had a transaction open for more than 5 seconds.';
+  return rows.map((r) => `pid ${r.pid} (${r.who}) is ${r.state}, transaction open for ${r.age}`).join('; ');
+}
+
+async function applyInTransaction(sql: postgres.Sql, upSql: string, version: string, lock: LockOptions) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await sql.begin(async (tx) => {
+        await tx.unsafe(`SET LOCAL lock_timeout = ${Math.floor(lock.lockTimeoutMs)}`);
+        await tx.unsafe(upSql);
+        await tx`INSERT INTO schema_migrations (version, applied_by) VALUES (${version}, 'runner') ON CONFLICT (version) DO NOTHING`;
+      });
+      return;
+    } catch (err) {
+      if ((err as { code?: string }).code !== LOCK_NOT_AVAILABLE) throw err;
+      if (attempt >= lock.lockRetries) {
+        const holders = await describeOpenTransactions(sql);
+        throw new Error(
+          `Migration ${version} could not get a table lock after ${attempt} tries of ${lock.lockTimeoutMs} ms. ` +
+            `Nothing was changed. ${holders}`,
+        );
+      }
+      console.log(`  waiting  ${version}: a table is locked by another session, try ${attempt} of ${lock.lockRetries}`);
+      await sleep(lock.retryPauseMs);
+    }
+  }
+}
+
+async function applyUp(sql: postgres.Sql, version: string, content: string, lock: LockOptions): Promise<void> {
   const upSql = parseSqlSection(content, 'up');
   const record = (q: postgres.Sql) =>
     q`INSERT INTO schema_migrations (version, applied_by) VALUES (${version}, 'runner') ON CONFLICT (version) DO NOTHING`;
@@ -79,13 +126,10 @@ async function applyUp(sql: postgres.Sql, version: string, content: string): Pro
     await record(sql);
     return;
   }
-  await sql.begin(async (tx) => {
-    await tx.unsafe(upSql);
-    await record(tx as unknown as postgres.Sql);
-  });
+  await applyInTransaction(sql, upSql, version, lock);
 }
 
-async function migrateUp(sql: postgres.Sql, dir: string, files: string[]): Promise<void> {
+async function migrateUp(sql: postgres.Sql, dir: string, files: string[], lock: LockOptions): Promise<void> {
   const rows = await sql<{ version: string }[]>`
     SELECT version FROM schema_migrations
   `;
@@ -96,7 +140,7 @@ async function migrateUp(sql: postgres.Sql, dir: string, files: string[]): Promi
     if (applied.has(version)) continue;
 
     const content = fs.readFileSync(path.join(dir, file), 'utf-8');
-    await applyUp(sql, version, content);
+    await applyUp(sql, version, content, lock);
 
     console.log(`  applied  ${version}`);
   }
@@ -136,7 +180,7 @@ export async function runMigrations(
   connectionString: string,
   direction: 'up' | 'down' = 'up',
   steps = 999,
-  options: { dir?: string } = {},
+  options: { dir?: string } & Partial<LockOptions> = {},
 ): Promise<void> {
   const sql = postgres(connectionString, { max: 1 });
   const dir = options.dir ?? MIGRATIONS_DIR;
@@ -144,7 +188,7 @@ export async function runMigrations(
   try {
     await ensureMigrationsTable(sql);
     const files = getMigrationFiles(dir);
-    if (direction === 'up') await migrateUp(sql, dir, files);
+    if (direction === 'up') await migrateUp(sql, dir, files, { ...LOCK_DEFAULTS, ...options });
     else await migrateDown(sql, dir, files, steps);
   } finally {
     await sql.end();
