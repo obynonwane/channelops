@@ -32,6 +32,7 @@ const ctx = {
 const sent = () => h.sendEmail.mock.calls[0]![0] as { subject: string; html: string; text: string };
 
 beforeEach(() => {
+  vi.stubEnv('BETTER_AUTH_SECRET', 'a-test-secret-of-at-least-32-chars!!');
   h.sendEmail.mockReset().mockResolvedValue('msg-1');
   vi.stubEnv('WEB_APP_URL', 'https://app.example.test');
   vi.stubEnv('APP_URL', 'https://api.example.test');
@@ -52,7 +53,7 @@ describe('an email with a design', () => {
     expect(html).toContain('Hi &lt;b&gt;there&lt;/b&gt;');
     expect(html).toContain('color:#00AA55');
     expect(html).toContain('<i>Acme Co</i>');
-    expect(html).toMatch(/href="https:\/\/app\.example\.test\/unsubscribe\/[\w-]+"/);
+    expect(html).toMatch(/href="https:\/\/app\.example\.test\/unsubscribe\/[\w.-]+"/);
     expect(html).not.toContain('%%');
     expect(html).not.toContain('Custom footer');
     expect(text).toContain('Hi <b>there</b>');

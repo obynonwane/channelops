@@ -13,16 +13,21 @@ function insertChain(table: unknown) {
       return Object.assign(Promise.resolve(), {
         onConflictDoNothing: () => {
           record.conflictIgnored = true;
-          return Object.assign(Promise.resolve(), { returning: () => Promise.resolve([]) });
+          return Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: 'row-1' }]) });
         },
       });
     },
   };
 }
 
-vi.mock('../database.js', () => ({
-  getDb: () => ({ query: { channels: { findFirst, findMany } }, insert: (table: unknown) => insertChain(table) }),
-}));
+vi.mock('../database.js', () => {
+  const db: Record<string, unknown> = {
+    query: { channels: { findFirst, findMany } },
+    insert: (table: unknown) => insertChain(table),
+    transaction: (fn: (tx: unknown) => unknown) => fn(db),
+  };
+  return { getDb: () => db };
+});
 
 const { resendWebhookRoute } = await import('../routes/resend-webhook.js');
 const { emailBounces, blockList } = await import('../db/index.js');
@@ -63,6 +68,15 @@ afterEach(() => {
 });
 
 describe('POST /webhooks/resend', () => {
+  it('keeps the sending domain and an event id for each recipient', async () => {
+    givenChannels({ id: 'ch-1', orgId: 'org-1' });
+    expect((await send(bounce({ from: 'Acme <News@Mail.Example.com>' }))).status).toBe(200);
+    expect(inserts[0]).toMatchObject({
+      table: emailBounces,
+      values: { fromDomain: 'mail.example.com', eventId: expect.stringMatching(/:partner@example\.com$/) },
+    });
+  });
+
   it('records a hard bounce and blocks the address for the matching channel owner', async () => {
     givenChannels({ id: 'ch-1', orgId: 'org-1' });
     const res = await send(bounce());

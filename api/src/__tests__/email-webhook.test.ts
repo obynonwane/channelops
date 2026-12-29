@@ -13,16 +13,21 @@ function insertChain(table: unknown) {
       return Object.assign(Promise.resolve(), {
         onConflictDoNothing: () => {
           record.conflictIgnored = true;
-          return Object.assign(Promise.resolve(), { returning: () => Promise.resolve([]) });
+          return Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: 'row-1' }]) });
         },
       });
     },
   };
 }
 
-vi.mock('../database.js', () => ({
-  getDb: () => ({ query: { channels: { findFirst, findMany } }, insert: (table: unknown) => insertChain(table) }),
-}));
+vi.mock('../database.js', () => {
+  const db: Record<string, unknown> = {
+    query: { channels: { findFirst, findMany } },
+    insert: (table: unknown) => insertChain(table),
+    transaction: (fn: (tx: unknown) => unknown) => fn(db),
+  };
+  return { getDb: () => db };
+});
 
 const { emailWebhookRoute } = await import('../routes/email-webhook.js');
 const { emailBounces, blockList } = await import('../db/index.js');
@@ -72,11 +77,12 @@ describe('POST /webhooks/email/:provider', () => {
     expect(inserts[1]).toMatchObject({ table: blockList, values: { reason: 'bounce' } });
   });
 
-  it('blocks an address whose owner marked a message as spam, without recording a bounce', async () => {
+  it('records a complaint with its time and blocks the address', async () => {
     givenChannels({ id: 'ch-1', orgId: 'org-1' });
     expect((await signed(complaint())).status).toBe(200);
-    expect(inserts).toHaveLength(1);
-    expect(inserts[0]).toMatchObject({
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0]).toMatchObject({ table: emailBounces, values: { orgId: 'org-1', bounceType: 'complaint' } });
+    expect(inserts[1]).toMatchObject({
       table: blockList,
       values: { orgId: 'org-1', identifier: 'partner@example.com', platform: 'email', reason: 'complaint' },
       conflictIgnored: true,

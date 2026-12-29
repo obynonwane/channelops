@@ -32,6 +32,7 @@ const sendHtml = async () => {
 };
 
 beforeEach(() => {
+  vi.stubEnv('BETTER_AUTH_SECRET', 'a-test-secret-of-at-least-32-chars!!');
   vi.clearAllMocks();
   vi.stubEnv('WEB_APP_URL', 'https://app.example.com');
 });
