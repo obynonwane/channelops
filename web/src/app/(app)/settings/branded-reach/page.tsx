@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { brandedReach } from '../../../../lib/api';
 import type { BrandedReachSubscription } from '../../../../lib/api';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 function Card({ title, children, locked }: { title: string; children: React.ReactNode; locked?: boolean }) {
   return (
@@ -547,8 +548,8 @@ export default function BrandedReachPage() {
             {data?.isActive && !data.telegramBotUsername && (
               <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>
                 Email{' '}
-                <a href="mailto:support@channelops.io" style={{ color: 'var(--color-brand)' }}>
-                  support@channelops.io
+                <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--color-brand)' }}>
+                  {SUPPORT_EMAIL}
                 </a>{' '}
                 with your preferred username to get started.
               </div>

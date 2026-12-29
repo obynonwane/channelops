@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PublicPage } from '../../components/PublicLayout';
 import { fetchPricing } from '../../lib/billing-api';
 import { creditLabel, money, type PublicPricing } from '../../lib/billing-format';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 /* ─── Tokens ─────────────────────────────────────────────────────────────── */
 const INK = '#0F0E0C';
@@ -243,7 +244,7 @@ export default function PricingPage() {
         <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Everything is included</h2>
         <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: '0 0 12px' }}>
           Single sign-on, automatic user setup and your own domain are part of every account.{' '}
-          <a href="mailto:hello@channelops.io" style={{ color: ACCENT }}>
+          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: ACCENT }}>
             Questions? Write to us
           </a>
           .

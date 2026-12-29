@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -406,10 +407,7 @@ export default function CrmPage() {
 
       <p className="text-xs text-slate-500 mt-6">
         Need a different integration?{' '}
-        <a
-          href="mailto:hello@channelops.io"
-          className="text-[var(--color-brand)] hover:text-[var(--color-brand-hover)]"
-        >
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--color-brand)] hover:text-[var(--color-brand-hover)]">
           Let us know →
         </a>
       </p>

@@ -1,4 +1,5 @@
 import { PublicPage } from '../../components/PublicLayout';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
@@ -8,7 +9,7 @@ const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const ACCENT = '#C84000';
 
-const CONTACT_EMAIL = 'support@gatrevo.com';
+const CONTACT_EMAIL = SUPPORT_EMAIL;
 
 const TOPICS = [
   {

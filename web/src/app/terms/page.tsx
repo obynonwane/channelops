@@ -1,4 +1,5 @@
 import { PublicPage } from '../../components/PublicLayout';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
@@ -23,7 +24,7 @@ const SECTIONS = [
   {
     id: 'accounts',
     title: 'Accounts and workspaces',
-    body: `You must provide accurate information when creating an account. You are responsible for maintaining the security of your credentials and for all activity under your account. Notify us immediately at hello@channelops.io if you suspect unauthorised access. We may suspend accounts used in violation of these Terms.`,
+    body: `You must provide accurate information when creating an account. You are responsible for maintaining the security of your credentials and for all activity under your account. Notify us immediately at ${SUPPORT_EMAIL} if you suspect unauthorised access. We may suspend accounts used in violation of these Terms.`,
   },
   {
     id: 'acceptable-use',
@@ -78,7 +79,7 @@ const SECTIONS = [
   {
     id: 'contact',
     title: 'Contact us',
-    body: `Questions about these Terms? Contact us at hello@channelops.io. ChannelOps is operated by ChannelOps, Inc.`,
+    body: `Questions about these Terms? Contact us at ${SUPPORT_EMAIL}. ChannelOps is operated by ChannelOps, Inc.`,
   },
 ];
 
@@ -195,10 +196,10 @@ export default function TermsPage() {
               We'll get back to you promptly.
             </p>
             <a
-              href="mailto:hello@channelops.io"
+              href={`mailto:${SUPPORT_EMAIL}`}
               style={{ fontSize: 13, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}
             >
-              hello@channelops.io →
+              {SUPPORT_EMAIL} →
             </a>
           </div>
         </nav>
