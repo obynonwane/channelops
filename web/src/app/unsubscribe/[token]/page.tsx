@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INTER = "'Inter', system-ui, -apple-system, sans-serif";
 
@@ -166,7 +167,7 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
             </p>
             <p style={{ fontSize: 12.5, color: '#A09A93', margin: 0, lineHeight: 1.6 }}>
               Did this happen by mistake?{' '}
-              <a href="mailto:hello@channelops.io" style={{ color: '#C84000', textDecoration: 'none' }}>
+              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000', textDecoration: 'none' }}>
                 Contact us
               </a>{' '}
               and we'll help you re-subscribe.
@@ -178,7 +179,7 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
           <>
             <p style={{ fontSize: 15, color: '#DC2626', margin: '0 0 20px', lineHeight: 1.6 }}>{message}</p>
             <a
-              href="mailto:hello@channelops.io"
+              href={`mailto:${SUPPORT_EMAIL}`}
               style={{
                 display: 'inline-block',
                 padding: '10px 22px',

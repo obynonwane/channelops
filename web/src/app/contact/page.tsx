@@ -1,4 +1,5 @@
 import { PublicPage } from '../../components/PublicLayout';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
@@ -7,8 +8,6 @@ const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const ACCENT = '#C84000';
-
-const CONTACT_EMAIL = 'support@gatrevo.com';
 
 const TOPICS = [
   {
@@ -65,10 +64,10 @@ export default function ContactPage() {
           <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 8, padding: '20px 24px' }}>
             <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 6px' }}>Email</p>
             <a
-              href={`mailto:${CONTACT_EMAIL}`}
+              href={`mailto:${SUPPORT_EMAIL}`}
               style={{ fontSize: 18, fontWeight: 700, color: ACCENT, textDecoration: 'none' }}
             >
-              {CONTACT_EMAIL}
+              {SUPPORT_EMAIL}
             </a>
           </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 interface Props {
   botUsername: string;
@@ -175,7 +176,7 @@ export function TelegramWaitingSteps({
             <button onClick={onRetry} className="text-[var(--color-brand)] text-xs font-medium hover:underline">
               Retry →
             </button>
-            <a href="mailto:support@channelops.io" className="text-slate-500 text-xs hover:text-slate-700">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-slate-500 text-xs hover:text-slate-700">
               Talk to support
             </a>
           </div>

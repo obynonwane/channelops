@@ -1,4 +1,5 @@
 import { PublicPage } from '../../components/PublicLayout';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
@@ -44,7 +45,7 @@ const SECTIONS = [
   {
     id: 'your-rights',
     title: 'Your rights',
-    body: `You may access, correct, or delete your personal data at any time by visiting your account settings or contacting us at hello@channelops.io. If you are located in the European Economic Area, you have additional rights under GDPR including the right to data portability and to lodge a complaint with a supervisory authority. We will respond to all requests within 30 days.`,
+    body: `You may access, correct, or delete your personal data at any time by visiting your account settings or contacting us at ${SUPPORT_EMAIL}. If you are located in the European Economic Area, you have additional rights under GDPR including the right to data portability and to lodge a complaint with a supervisory authority. We will respond to all requests within 30 days.`,
   },
   {
     id: 'changes',
@@ -54,7 +55,7 @@ const SECTIONS = [
   {
     id: 'contact',
     title: 'Contact us',
-    body: `Questions about this privacy policy? Contact us at hello@channelops.io and we will respond within 30 days. ChannelOps is operated by ChannelOps, Inc.`,
+    body: `Questions about this privacy policy? Contact us at ${SUPPORT_EMAIL} and we will respond within 30 days. ChannelOps is operated by ChannelOps, Inc.`,
   },
 ];
 
@@ -169,10 +170,10 @@ export default function PrivacyPage() {
             <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 6px' }}>Questions?</p>
             <p style={{ fontSize: 12, color: SUB, margin: '0 0 10px', lineHeight: 1.5 }}>We reply within 30 days.</p>
             <a
-              href="mailto:hello@channelops.io"
+              href={`mailto:${SUPPORT_EMAIL}`}
               style={{ fontSize: 13, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}
             >
-              hello@channelops.io →
+              {SUPPORT_EMAIL} →
             </a>
           </div>
         </nav>

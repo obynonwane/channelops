@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 /* ─── Brand tokens ──────────────────────────────────────────────────────── */
 const BG = '#F7F6F3';
@@ -642,7 +643,7 @@ export function MegaNav() {
       ['REST API & MCP', '/docs'],
       ['Branded Reach', '/features/branded-reach'],
       ['API Health Checks', '/features/api'],
-      ['Contact us', 'mailto:hello@channelops.io'],
+      ['Contact us', `mailto:${SUPPORT_EMAIL}`],
     ],
   };
 
@@ -1144,7 +1145,7 @@ export function MegaNav() {
             <div>
               <p className="mn-col-head">Help & trust</p>
               <MnItem
-                href="mailto:hello@channelops.io"
+                href={`mailto:${SUPPORT_EMAIL}`}
                 icon={<IcoShield />}
                 label="Contact us"
                 desc="Reach the team with questions or feedback."

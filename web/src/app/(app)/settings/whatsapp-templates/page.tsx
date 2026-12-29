@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -633,8 +634,8 @@ export default function WhatsAppTemplatesPage() {
           >
             <p style={{ fontSize: 13, color: '#92400E', margin: 0 }}>
               <strong>Need help?</strong> Number migration is complex. Contact your account manager or{' '}
-              <a href="mailto:support@channelops.io" style={{ color: '#C84000' }}>
-                support@channelops.io
+              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000' }}>
+                {SUPPORT_EMAIL}
               </a>{' '}
               and we'll walk you through it step by step.
             </p>

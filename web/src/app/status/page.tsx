@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { PublicPage } from '../../components/PublicLayout';
+import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
@@ -253,8 +254,8 @@ export default function StatusPage() {
         {/* ── Subscribe ── */}
         <p style={{ fontSize: 13, color: DIS, textAlign: 'center', marginTop: 32 }}>
           Get incident alerts by email —{' '}
-          <a href="mailto:hello@channelops.io" style={{ color: '#C84000', textDecoration: 'none' }}>
-            hello@channelops.io
+          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000', textDecoration: 'none' }}>
+            {SUPPORT_EMAIL}
           </a>
         </p>
       </div>
