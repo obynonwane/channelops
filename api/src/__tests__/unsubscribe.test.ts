@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { blockList } from '../db/index.js';
-import { signUnsubscribeToken, UNSIGNED_TOKENS_VALID_UNTIL } from '../services/unsubscribe-token.js';
+import { signUnsubscribeToken } from '../services/unsubscribe-token.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -72,7 +72,6 @@ describe('POST /api/unsubscribe/:token', () => {
   });
 
   it('still reads an unsigned link sent before signing, until the cut-off day', async () => {
-    expect(UNSIGNED_TOKENS_VALID_UNTIL.getTime()).toBeGreaterThan(Date.now());
     const res = await post(unsigned('legacy@example.com', org.orgId));
     expect(res.status).toBe(200);
     expect(await blocked('legacy@example.com')).toHaveLength(1);

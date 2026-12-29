@@ -89,9 +89,9 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
       fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/unsubscribe/${encodeURIComponent(token)}`, { method: 'POST' })
         .then(async (res) => {
           if (res.ok) {
-            const body = (await res.json()) as { email?: string };
-            setEmail(body.email ?? '');
             setStatus('done');
+            const body = (await res.json().catch(() => ({}))) as { email?: string };
+            setEmail(body.email ?? '');
           } else if (res.status === 400) {
             setStatus('error');
             setMessage('This unsubscribe link is invalid. It may have expired or been copied incorrectly.');
