@@ -67,41 +67,46 @@ It lists the bucket too, because without that S3 answers "forbidden" for a messa
 
 `deploy/terraform-ses` creates what sections 3, 4 and 5 create by hand: the two topics with their policy, the private bucket with
 its two-day expiry and policy, and the receipt rule set and rule, made active. It keeps its own state, apart from the server's, and
-reads the policy files in this folder. Use this route or the commands in sections 3 to 5, not both: the same names would clash.
+reads the policy files in this folder. Use this route or the commands in sections 3 to 5, not both: the same names would clash. If
+you already made these by hand, stay on the manual route: moving them into Terraform needs `terraform import` for each resource, which
+this guide does not cover.
 
 The login you use needs rights over SNS topics, S3 buckets and SES receipt rules, and over the state bucket.
 
-1. An account has one active receipt rule set per region, and applying this makes `channelops` the active one. Check first:
+**Check for an active rule set first.** An account has one active receipt rule set per region, and applying this makes `channelops`
+the active one.
 
-   ```bash
-   aws ses describe-active-receipt-rule-set --region us-east-1
-   ```
+```bash
+aws ses describe-active-receipt-rule-set --region us-east-1
+```
 
-   An empty answer (no `Metadata` name) means none is active and it is safe to go on. If a name comes back, stop: add the rule to
-   that set by hand with section 5, and do not apply.
+An empty answer (no `Metadata` name) means none is active, and you can go on. If a name comes back, set `manage_rule_set = false` in
+`terraform.tfvars` below: Terraform then creates only the topics and the bucket, and you add the rule to that existing set by hand
+with section 5 (use the `inbound_topic_arn` and `inbound_bucket` outputs in the rule). With `manage_rule_set = false` the plan shows 9
+to add instead of 12.
 
-2. Point Terraform at its state and apply:
+**Apply.** Point Terraform at its state and read the plan before you apply:
 
-   ```bash
-   cd deploy/terraform-ses
-   cp backend.hcl.example backend.hcl            # set your state bucket; the key is already channelops/ses/terraform.tfstate
-   cp terraform.tfvars.example terraform.tfvars  # optional: every value is a default
-   terraform init -backend-config=backend.hcl
-   terraform plan
-   ```
+```bash
+cd deploy/terraform-ses
+cp backend.hcl.example backend.hcl            # set your state bucket; the key is already channelops/ses/terraform.tfstate
+cp terraform.tfvars.example terraform.tfvars  # optional: every value is a default
+terraform init -backend-config=backend.hcl
+terraform plan
+```
 
-   The plan should show 12 to add and nothing to change or destroy. Read it before you go on, then `terraform apply`.
+The plan should show 12 to add and nothing to change or destroy. Then `terraform apply`.
 
-3. Read the values section 6 needs, and keep the two ARNs for section 7:
+**Read the outputs.** They are the values `main.yml` needs in section 6, and the two ARNs section 7 uses:
 
-   ```bash
-   terraform output
-   EVENTS_ARN=$(terraform output -raw events_topic_arn)
-   INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
-   ```
+```bash
+terraform output
+EVENTS_ARN=$(terraform output -raw events_topic_arn)
+INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
+```
 
-   `ses_sns_topic_arns`, `events_topic_arn` and `inbound_bucket` are the values for `ses_sns_topic_arns`, `ses_events_topic_arn`
-   and `ses_inbound_bucket` in `main.yml`.
+`ses_sns_topic_arns`, `events_topic_arn` and `inbound_bucket` are the values for `ses_sns_topic_arns`, `ses_events_topic_arn`
+and `ses_inbound_bucket` in `main.yml`.
 
 The topics, the bucket and the rule set cannot be destroyed by a plan: they carry `prevent_destroy`, because removing a topic would
 orphan its subscriptions and the ARNs in `main.yml`. Take the guard out in `main.tf` on purpose if you ever need to.

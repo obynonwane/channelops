@@ -2,3 +2,4 @@
 # region        = "us-east-1"
 # aws_profile   = "channelops"
 # rule_set_name = "channelops"
+# manage_rule_set = true    # false when the account already has an active receipt rule set

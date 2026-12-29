@@ -118,6 +118,7 @@ resource "aws_s3_bucket_policy" "inbound" {
 # inbound topic. The inbound/ prefix is fixed in the code. The rule has no recipient list, so it applies to any domain whose MX
 # record points at SES in this account.
 resource "aws_ses_receipt_rule_set" "main" {
+  count         = var.manage_rule_set ? 1 : 0
   rule_set_name = var.rule_set_name
 
   lifecycle {
@@ -126,8 +127,9 @@ resource "aws_ses_receipt_rule_set" "main" {
 }
 
 resource "aws_ses_receipt_rule" "replies" {
+  count         = var.manage_rule_set ? 1 : 0
   name          = "channelops-replies"
-  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  rule_set_name = aws_ses_receipt_rule_set.main[0].rule_set_name
   enabled       = true
   scan_enabled  = true
   tls_policy    = "Optional"
@@ -149,7 +151,8 @@ resource "aws_ses_receipt_rule" "replies" {
 # An account has one active rule set per region: this replaces any other that is active. Check with
 # `aws ses describe-active-receipt-rule-set` before the first apply (deploy/ses/README.md).
 resource "aws_ses_active_receipt_rule_set" "main" {
-  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  count         = var.manage_rule_set ? 1 : 0
+  rule_set_name = aws_ses_receipt_rule_set.main[0].rule_set_name
 
   depends_on = [aws_ses_receipt_rule.replies]
 }

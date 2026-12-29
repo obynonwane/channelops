@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -57,3 +57,4 @@ apply is the owner's, after merge.
 - Manual, by the owner after merge: `terraform init -backend-config=backend.hcl`, `terraform plan` (expect the resources in the spec and nothing else), `terraform apply`, then compare the console and the outputs with `main.yml`.
 
 ## Deviations log
+- 2026-12-29: `/code-review` found that the Terraform route had no way forward when the account already has an active receipt rule set. Added a `manage_rule_set` variable (default true, so requirement 4 holds by default): false skips the rule set, rule and activation, and the README tells the owner to add the rule to the existing set by hand. The plan with it false shows 9 resources to add instead of 12. Also corrected the `region` description and the README step labels, and the README now says a manual setup cannot be moved into Terraform without `terraform import`.
