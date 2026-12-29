@@ -4,6 +4,7 @@ import {
   text,
   boolean,
   timestamp,
+  date,
   jsonb,
   integer,
   index,
@@ -810,6 +811,19 @@ export const frequencyLog = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)],
+);
+
+export const emailDailySends = pgTable(
+  'email_daily_sends',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    domain: text('domain').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    sent: integer('sent').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.domain, t.day] })],
 );
 
 // ─── WHATSAPP SESSIONS ───────────────────────────────────────────────────────

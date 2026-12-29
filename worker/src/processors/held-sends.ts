@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lt, ne, or } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
 import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
+import { EMAIL_LIMIT_NOTE } from '../lib/email-limit.js';
 import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
@@ -41,7 +42,10 @@ export async function processHeldSends(): Promise<void> {
   for (;;) {
     const rows = await heldRows(
       db,
-      and(gt(announcements.sendAt, cutoff), after ? gt(deliveryLog.id, after) : undefined),
+      and(
+        or(gt(announcements.sendAt, cutoff), eq(deliveryLog.error, EMAIL_LIMIT_NOTE)),
+        after ? gt(deliveryLog.id, after) : undefined,
+      ),
     );
     for (const row of rows) {
       await processChannelDispatch({
@@ -63,7 +67,10 @@ const giveUpReason = (error: string | null) =>
 async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
   const told = new Set<string>();
   for (;;) {
-    const rows = await heldRows(db, lt(announcements.sendAt, cutoff));
+    const rows = await heldRows(
+      db,
+      and(lt(announcements.sendAt, cutoff), or(isNull(deliveryLog.error), ne(deliveryLog.error, EMAIL_LIMIT_NOTE))),
+    );
     for (const row of rows) {
       await db
         .update(deliveryLog)

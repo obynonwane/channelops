@@ -38,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { withEmailLimit } from '../lib/email-limit.js';
 import { readStoredDesign } from '../lib/email-design.js';
 import { replyAddressFor } from '../lib/reply-address.js';
 import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
@@ -548,20 +549,22 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         monitor: channel.monitor,
         fromEmail,
       });
-      ({ messageId, note } = await sendEmailMessage(
-        fromEmail,
-        fromName,
-        channel.externalId,
-        { ...payload, ...(subject && { subject }), design: readStoredDesign(variant.payload) },
-        {
-          orgFromName: branding.emailFromName,
-          orgId: announcement.orgId,
-          branding,
-          brandedReach: orgBrandedReach,
-          ackToken,
-          provider,
-          replyTo,
-        },
+      ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, () =>
+        sendEmailMessage(
+          fromEmail,
+          fromName,
+          channel.externalId,
+          { ...payload, ...(subject && { subject }), design: readStoredDesign(variant.payload) },
+          {
+            orgFromName: branding.emailFromName,
+            orgId: announcement.orgId,
+            branding,
+            brandedReach: orgBrandedReach,
+            ackToken,
+            provider,
+            replyTo,
+          },
+        ),
       ));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));

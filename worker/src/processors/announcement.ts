@@ -56,6 +56,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { withEmailLimit } from '../lib/email-limit.js';
 import { replyAddressFor } from '../lib/reply-address.js';
 import { loadFiller } from '../lib/fill-context.js';
 import { sendLineMessage } from '../senders/line.js';
@@ -438,15 +439,17 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           monitor: channel.monitor,
           fromEmail,
         });
-        ({ messageId, note } = await sendEmailMessage(
-          fromEmail,
-          fromName,
-          channel.externalId,
-          {
-            ...payload,
-            ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
-          },
-          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider, replyTo },
+        ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, () =>
+          sendEmailMessage(
+            fromEmail,
+            fromName,
+            channel.externalId,
+            {
+              ...payload,
+              ...(announcement.emailSubject != null && { subject: fill(announcement.emailSubject, channel) }),
+            },
+            { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken, provider, replyTo },
+          ),
         ));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));

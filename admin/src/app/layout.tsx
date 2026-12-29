@@ -109,6 +109,7 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
               { href: '/payment-providers', label: 'Payment providers', icon: '🏦' },
               { href: '/email-providers', label: 'Email providers', icon: '✉️' },
               { href: '/inbound-rejections', label: 'Rejected replies', icon: '🚫' },
+              { href: '/deliverability-settings', label: 'Email sending limits', icon: '📈' },
               { href: '/system-settings', label: 'Settings', icon: '⚙️' },
             ],
           },
