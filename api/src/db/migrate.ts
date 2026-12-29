@@ -74,23 +74,44 @@ interface LockOptions {
   lockTimeoutMs: number;
   lockRetries: number;
   retryPauseMs: number;
+  holderMinAgeSeconds: number;
 }
 
-const LOCK_DEFAULTS: LockOptions = { lockTimeoutMs: 10_000, lockRetries: 6, retryPauseMs: 5_000 };
+const LOCK_DEFAULTS: LockOptions = {
+  lockTimeoutMs: 10_000,
+  lockRetries: 6,
+  retryPauseMs: 5_000,
+  holderMinAgeSeconds: 5,
+};
 const LOCK_NOT_AVAILABLE = '55P03';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function describeOpenTransactions(sql: postgres.Sql): Promise<string> {
+async function describeOpenTransactions(sql: postgres.Sql, minAgeSeconds: number): Promise<string> {
   const rows = await sql<{ pid: number; state: string; age: string; who: string }[]>`
     SELECT pid, state, (now() - xact_start)::text AS age, concat_ws('/', usename, application_name) AS who
     FROM pg_stat_activity
     WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
-      AND xact_start < now() - interval '5 seconds'
+      AND xact_start < now() - make_interval(secs => ${minAgeSeconds})
     ORDER BY xact_start LIMIT 10
   `;
-  if (rows.length === 0) return 'No other session has had a transaction open for more than 5 seconds.';
+  if (rows.length === 0)
+    return `No session visible to this database role has had a transaction open for more than ${minAgeSeconds} seconds.`;
   return rows.map((r) => `pid ${r.pid} (${r.who}) is ${r.state}, transaction open for ${r.age}`).join('; ');
+}
+
+function lockOptions(given: Partial<LockOptions>): LockOptions {
+  const pick = (key: keyof LockOptions): number => {
+    const value = given[key] ?? LOCK_DEFAULTS[key];
+    if (!Number.isFinite(value) || value < 0) throw new Error(`Migration option ${key} must be a number of 0 or more.`);
+    return value;
+  };
+  return {
+    lockTimeoutMs: pick('lockTimeoutMs'),
+    lockRetries: pick('lockRetries'),
+    retryPauseMs: pick('retryPauseMs'),
+    holderMinAgeSeconds: pick('holderMinAgeSeconds'),
+  };
 }
 
 async function applyInTransaction(sql: postgres.Sql, upSql: string, version: string, lock: LockOptions) {
@@ -105,13 +126,15 @@ async function applyInTransaction(sql: postgres.Sql, upSql: string, version: str
     } catch (err) {
       if ((err as { code?: string }).code !== LOCK_NOT_AVAILABLE) throw err;
       if (attempt >= lock.lockRetries) {
-        const holders = await describeOpenTransactions(sql);
+        const holders = await describeOpenTransactions(sql, lock.holderMinAgeSeconds).catch(
+          () => 'The other sessions could not be read with this database role.',
+        );
         throw new Error(
-          `Migration ${version} could not get a table lock after ${attempt} tries of ${lock.lockTimeoutMs} ms. ` +
+          `Migration ${version} could not get a lock after ${attempt} tries of ${lock.lockTimeoutMs} ms. ` +
             `Nothing was changed. ${holders}`,
         );
       }
-      console.log(`  waiting  ${version}: a table is locked by another session, try ${attempt} of ${lock.lockRetries}`);
+      console.log(`  waiting  ${version}: a lock is held by another session, try ${attempt} of ${lock.lockRetries}`);
       await sleep(lock.retryPauseMs);
     }
   }
@@ -188,7 +211,7 @@ export async function runMigrations(
   try {
     await ensureMigrationsTable(sql);
     const files = getMigrationFiles(dir);
-    if (direction === 'up') await migrateUp(sql, dir, files, { ...LOCK_DEFAULTS, ...options });
+    if (direction === 'up') await migrateUp(sql, dir, files, lockOptions(options));
     else await migrateDown(sql, dir, files, steps);
   } finally {
     await sql.end();
