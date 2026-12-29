@@ -1,12 +1,15 @@
-import { and, asc, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
 import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
+import { EMAIL_LIMIT_NOTE } from '../lib/email-limit.js';
 import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
 type Db = ReturnType<typeof createDb>;
 
 const BATCH = 200;
+
+const heldSince = sql`coalesce(${announcements.sendAt}, ${announcements.createdAt})`;
 
 function heldRows(db: Db, where: ReturnType<typeof and>) {
   return db
@@ -39,10 +42,7 @@ export async function processHeldSends(): Promise<void> {
   await giveUpOnOldOnes(db, cutoff);
   let after: string | null = null;
   for (;;) {
-    const rows = await heldRows(
-      db,
-      and(gt(announcements.sendAt, cutoff), after ? gt(deliveryLog.id, after) : undefined),
-    );
+    const rows = await heldRows(db, and(gt(heldSince, cutoff), after ? gt(deliveryLog.id, after) : undefined));
     for (const row of rows) {
       await processChannelDispatch({
         announcementId: row.announcementId,
@@ -56,14 +56,29 @@ export async function processHeldSends(): Promise<void> {
 }
 
 const heldForPayment = (error: string | null) => error === READ_ONLY_REASON;
+const heldForLimit = (error: string | null) => error === EMAIL_LIMIT_NOTE;
 
-const giveUpReason = (error: string | null) =>
-  `Not sent: ${heldForPayment(error) ? 'a payment stayed overdue' : 'the payer stayed short of credits'} for ${HELD_FOR_DAYS} days.`;
+const cause = (error: string | null) =>
+  heldForPayment(error)
+    ? { short: 'a payment stayed overdue', subject: 'payment overdue', because: 'a payment was overdue' }
+    : heldForLimit(error)
+      ? {
+          short: 'the sending domain stayed at its daily email limit',
+          subject: 'daily email limit',
+          because: 'the sending domain stayed at its daily email limit',
+        }
+      : {
+          short: 'the payer stayed short of credits',
+          subject: 'not enough credits',
+          because: 'there were not enough credits',
+        };
+
+const giveUpReason = (error: string | null) => `Not sent: ${cause(error).short} for ${HELD_FOR_DAYS} days.`;
 
 async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
   const told = new Set<string>();
   for (;;) {
-    const rows = await heldRows(db, lt(announcements.sendAt, cutoff));
+    const rows = await heldRows(db, lt(heldSince, cutoff));
     for (const row of rows) {
       await db
         .update(deliveryLog)
@@ -74,8 +89,8 @@ async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
       await tellPayerAndAdmins(
         { orgId: row.orgId, payerUserId: row.payerUserId ?? row.createdBy },
         {
-          subject: `A scheduled message was not sent: ${heldForPayment(row.error) ? 'payment overdue' : 'not enough credits'}`,
-          body: `A scheduled message was not sent\n\n"${row.title}" stayed on hold for ${HELD_FOR_DAYS} days because ${heldForPayment(row.error) ? 'a payment was overdue' : 'there were not enough credits'}, so it will not be sent.`,
+          subject: `A scheduled message was not sent: ${cause(row.error).subject}`,
+          body: `A scheduled message was not sent\n\n"${row.title}" stayed on hold for ${HELD_FOR_DAYS} days because ${cause(row.error).because}, so it will not be sent.`,
         },
       );
     }

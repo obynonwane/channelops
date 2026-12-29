@@ -4,6 +4,7 @@ import {
   text,
   boolean,
   timestamp,
+  date,
   jsonb,
   integer,
   index,
@@ -922,6 +923,19 @@ export const emailBounces = pgTable(
       .on(t.orgId, t.eventId)
       .where(sql`${t.eventId} is not null`),
   ],
+);
+
+export const emailDailySends = pgTable(
+  'email_daily_sends',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    domain: text('domain').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    sent: integer('sent').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.domain, t.day] })],
 );
 
 // ─── WHATSAPP SESSIONS (§5.5) ────────────────────────────────────────────────

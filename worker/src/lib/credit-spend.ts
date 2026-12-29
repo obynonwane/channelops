@@ -3,6 +3,7 @@ import { creditRates, deliveryLog, systemSettings, users, type createDb } from '
 import { phoneToCountryCode } from './phone-country.js';
 import { refundCredits, spendCredits } from './credit-wallet.js';
 import { holdForCredits } from './held-sends.js';
+import { EmailLimitReached, holdForEmailLimit } from './email-limit.js';
 import { aiRateClass, type AiTier } from './ai-models.js';
 
 type Db = ReturnType<typeof createDb>;
@@ -129,6 +130,10 @@ export async function settleFailedSend(
   row: { announcementId: string; channelId: string; hold?: { orgId: string; payerUserId: string | null } | undefined },
 ): Promise<boolean> {
   await refundMessage(db, charge);
+  if (err instanceof EmailLimitReached) {
+    await holdForEmailLimit(db, row);
+    return true;
+  }
   if (!(err instanceof NotEnoughCredits)) return false;
   if (row.hold) {
     await holdForCredits(db, {

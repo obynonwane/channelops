@@ -38,6 +38,7 @@ import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
+import { withEmailLimit } from '../lib/email-limit.js';
 import { readStoredDesign } from '../lib/email-design.js';
 import { replyAddressFor } from '../lib/reply-address.js';
 import { senderForAnnouncement } from '../lib/email-sender-lookup.js';
@@ -379,8 +380,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     let note: string | undefined;
     let messageIds: string[] | undefined;
 
-    // WhatsApp and SMS pay later: some of their branches end the send without calling the provider.
-    if (channel.platform !== 'whatsapp' && channel.platform !== 'sms') charge = await pay();
+    // WhatsApp, SMS and email pay later: some of their branches end the send without calling the provider.
+    if (channel.platform !== 'whatsapp' && channel.platform !== 'sms' && channel.platform !== 'email')
+      charge = await pay();
 
     if (channel.platform === 'slack') {
       ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding, {
@@ -548,21 +550,24 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         monitor: channel.monitor,
         fromEmail,
       });
-      ({ messageId, note } = await sendEmailMessage(
-        fromEmail,
-        fromName,
-        channel.externalId,
-        { ...payload, ...(subject && { subject }), design: readStoredDesign(variant.payload) },
-        {
-          orgFromName: branding.emailFromName,
-          orgId: announcement.orgId,
-          branding,
-          brandedReach: orgBrandedReach,
-          ackToken,
-          provider,
-          replyTo,
-        },
-      ));
+      ({ messageId, note } = await withEmailLimit(db, { orgId: announcement.orgId, fromEmail, env }, async () => {
+        charge = await pay();
+        return sendEmailMessage(
+          fromEmail,
+          fromName,
+          channel.externalId,
+          { ...payload, ...(subject && { subject }), design: readStoredDesign(variant.payload) },
+          {
+            orgFromName: branding.emailFromName,
+            orgId: announcement.orgId,
+            branding,
+            brandedReach: orgBrandedReach,
+            ackToken,
+            provider,
+            replyTo,
+          },
+        );
+      }));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {
