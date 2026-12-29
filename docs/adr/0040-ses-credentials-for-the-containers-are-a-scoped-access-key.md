@@ -29,3 +29,6 @@ runs customer-influenced code paths) read the server's credentials, and adding a
   and needs an IAM role and profile added to Terraform first.
 - **A role assumed with temporary credentials by the containers:** needs a way to obtain the first credentials, which is the
   same problem.
+
+## Later changes
+- 2026-12-29: the IAM user and policy are created as `channelops-messaging`, not `channelops-ses`, so an SMS permission can join the same policy later. The access-key decision above is unchanged.

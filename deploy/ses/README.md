@@ -42,8 +42,10 @@ container: `deploy/terraform/main.tf` sets the metadata hop limit to 1 on purpos
 server's credentials. Choose one:
 
 - **Recommended: an access key for a dedicated IAM user.** No change to the server's protection. Create a user
-  `channelops-ses`, attach the policy below, create one access key, and put it in the Ansible vault (section 6).
-  Rotate it when someone with access leaves.
+  `channelops-messaging`, attach the policy below, create one access key, and put it in the Ansible vault (section 6).
+  Rotate it when someone with access leaves. The name says messaging, not SES, so a later SMS permission can join the
+  same policy (an IAM policy cannot be renamed). Today the policy allows only SES and reading received mail from the
+  bucket; it has no SMS or SNS statement. The topics and the bucket keep their `channelops-ses-*` names.
 - **Instance role.** The server has no role today. This route needs an IAM role, an instance profile and an
   `iam_instance_profile` on the instance added to `deploy/terraform`, the same policy attached to the role, and
   `http_put_response_hop_limit = 2` in `deploy/terraform/main.tf`. That last change lets every container on the server read
@@ -51,11 +53,11 @@ server's credentials. Choose one:
   run `terraform apply` afterwards: Terraform would take it off again.
 
 ```bash
-fill iam-policy.json > /tmp/channelops-ses-policy.json
-aws iam create-policy --policy-name channelops-ses --policy-document file:///tmp/channelops-ses-policy.json
-aws iam create-user --user-name channelops-ses
-aws iam attach-user-policy --user-name channelops-ses --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/channelops-ses
-aws iam create-access-key --user-name channelops-ses     # shows the key once; keep it for section 6
+fill iam-policy.json > /tmp/channelops-messaging-policy.json
+aws iam create-policy --policy-name channelops-messaging --policy-document file:///tmp/channelops-messaging-policy.json
+aws iam create-user --user-name channelops-messaging
+aws iam attach-user-policy --user-name channelops-messaging --policy-arn arn:aws:iam::$ACCOUNT_ID:policy/channelops-messaging
+aws iam create-access-key --user-name channelops-messaging     # shows the key once; keep it for section 6
 ```
 
 The policy lets the api and worker send, manage sending domains and their tenants, and read received mail from the bucket.
