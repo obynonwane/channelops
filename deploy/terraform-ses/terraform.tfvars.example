@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored). Every value below is the default.
+# region        = "us-east-1"
+# aws_profile   = "channelops"
+# rule_set_name = "channelops"
