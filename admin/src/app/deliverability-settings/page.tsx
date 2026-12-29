@@ -20,6 +20,20 @@ type LimitSettings = {
   orgLimits: { orgId: string; perDay: number }[];
 };
 
+function SaveBar(p: { reason: string; setReason: (v: string) => void; busy: boolean; onSave: () => void }) {
+  const off = p.busy || !p.reason.trim();
+  return (
+    <>
+      <Field label="Reason (kept in the audit log)">
+        <input style={{ ...input, width: 220 }} value={p.reason} onChange={(e) => p.setReason(e.target.value)} />
+      </Field>
+      <button style={{ ...button, opacity: off ? 0.5 : 1 }} disabled={off} onClick={p.onSave}>
+        Save
+      </button>
+    </>
+  );
+}
+
 function LimitsSection({ settings, onDone }: { settings: LimitSettings; onDone: () => Promise<void> }) {
   const [start, setStart] = useState(String(settings.startPerDay));
   const [growth, setGrowth] = useState(String(settings.growthFactor));
@@ -58,16 +72,7 @@ function LimitsSection({ settings, onDone }: { settings: LimitSettings; onDone: 
         <Field label="Days a soft bounce counts">
           <input style={input} value={days} onChange={(e) => setDays(e.target.value)} />
         </Field>
-        <Field label="Reason (kept in the audit log)">
-          <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-        <button
-          style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
-          disabled={busy || !reason.trim()}
-          onClick={() => void save()}
-        >
-          Save
-        </button>
+        <SaveBar reason={reason} setReason={setReason} busy={busy} onSave={() => void save()} />
       </div>
       <Result message={message} />
     </Section>
@@ -128,16 +133,7 @@ function AlertsSection({ settings, onDone }: { settings: LimitSettings; onDone: 
         <Field label="Staff emailed on an alert (commas)">
           <input style={{ ...input, width: 300 }} value={recipients} onChange={(e) => setRecipients(e.target.value)} />
         </Field>
-        <Field label="Reason (kept in the audit log)">
-          <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-        <button
-          style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
-          disabled={busy || !reason.trim()}
-          onClick={() => void save()}
-        >
-          Save
-        </button>
+        <SaveBar reason={reason} setReason={setReason} busy={busy} onSave={() => void save()} />
       </div>
       <Result message={message} />
     </Section>
