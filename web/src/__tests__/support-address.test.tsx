@@ -10,10 +10,10 @@ function files(dir: string): string[] {
 }
 
 describe('support address', () => {
-  it('no page names a channelops.io contact mailbox', () => {
+  it('no page names a channelops.io mailbox other than a sender default', () => {
     const src = join(__dirname, '..');
     const hits = files(src).filter(
-      (f) => !f.includes('__tests__') && /(hello|support)@channelops\.io/.test(readFileSync(f, 'utf8')),
+      (f) => !f.includes('__tests__') && /\b(?!noreply@|admin@)[\w.+-]+@channelops\.io/.test(readFileSync(f, 'utf8')),
     );
     expect(hits).toEqual([]);
   });
