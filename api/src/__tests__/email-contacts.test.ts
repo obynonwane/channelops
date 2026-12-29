@@ -112,6 +112,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         audiences: ['Partners'],
+        consentConfirmed: true,
         contacts: [
           { email: 'alice@acme.com', name: 'Alice', partnerName: 'Acme Corp' },
           { email: 'bob@beta.io', name: 'Bob' },
@@ -138,7 +139,11 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'test@example.com' }] }),
+      body: JSON.stringify({
+        audiences: ['Partners'],
+        consentConfirmed: true,
+        contacts: [{ email: 'test@example.com' }],
+      }),
     });
 
     expect(res.status).toBe(400);
@@ -150,7 +155,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'not-an-email' }] }),
+      body: JSON.stringify({ audiences: ['Partners'], consentConfirmed: true, contacts: [{ email: 'not-an-email' }] }),
     });
 
     expect(res.status).toBe(400);
@@ -160,7 +165,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts: [] }),
+      body: JSON.stringify({ audiences: ['Partners'], consentConfirmed: true, contacts: [] }),
     });
 
     expect(res.status).toBe(400);
@@ -200,6 +205,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         audiences: ['Partners'],
+        consentConfirmed: true,
         contacts: [{ email: 'fail@acme.com' }, { email: 'ok@acme.com' }],
       }),
     });
@@ -223,7 +229,11 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'Alice@ACME.COM' }] }),
+      body: JSON.stringify({
+        audiences: ['Partners'],
+        consentConfirmed: true,
+        contacts: [{ email: 'Alice@ACME.COM' }],
+      }),
     });
 
     // The channel insert (even call) uses externalId = lowercased email
@@ -243,7 +253,11 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'jane@example.com' }] }),
+      body: JSON.stringify({
+        audiences: ['Partners'],
+        consentConfirmed: true,
+        contacts: [{ email: 'jane@example.com' }],
+      }),
     });
 
     // channel insert has name = 'jane'
@@ -256,7 +270,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audiences: ['Partners'], contacts }),
+      body: JSON.stringify({ audiences: ['Partners'], consentConfirmed: true, contacts }),
     });
 
     expect(res.status).toBe(400);
