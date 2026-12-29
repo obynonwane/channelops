@@ -14,3 +14,21 @@ misconfigurations:
       ports would still be an open 0.0.0.0/0 rule. Inbound access is restricted (SSH to one admin /32, HTTP
       and HTTPS only). Owner: obynonwane.
     expired_at: 2027-06-30
+  - id: AWS-0095
+    paths:
+      - deploy/terraform-ses/main.tf
+    statement: >-
+      Reviewed 2026-12-30. Amazon SES cannot publish to an SNS topic encrypted with the AWS-managed key, and a
+      customer-managed key would add a key policy for ses.amazonaws.com on a path that carries bounce and reply
+      events. The topics hold event notifications and are open only to SES through their policy. Owner:
+      obynonwane.
+    expired_at: 2027-06-30
+  - id: AWS-0132
+    paths:
+      - deploy/terraform-ses/main.tf
+    statement: >-
+      Reviewed 2026-12-30. The inbound mail bucket is private, blocks all public access, uses AES256
+      server-side encryption and expires every object after 2 days. A customer-managed key would add a key
+      policy for the SES write and the app read, and a per-request cost, for data that lives two days.
+      Owner: obynonwane.
+    expired_at: 2027-06-30
