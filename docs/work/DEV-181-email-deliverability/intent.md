@@ -4,7 +4,7 @@ status: accepted
 author: Obinna Johnson
 created: 2026-12-29
 branch: feat/dev-181-email-deliverability
-adr: none
+adr: ../../adr/0041-email-sending-limits-pause-and-consent.md
 implements: [0036, 0039]
 external_refs: ['#769', 'DEV-181', '#764', '#765', '#767']
 ---
