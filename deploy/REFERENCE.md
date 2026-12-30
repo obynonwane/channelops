@@ -153,6 +153,7 @@ and the web domain (`app.channelops.gatrevo.com`) is the one hostname where the 
 
 **How migrations run.** Plain SQL files in the API image, applied in order, each in a transaction, recorded in `schema_migrations`.
 A migration that waits for a lock gives up after 10 seconds and tries again, up to 6 tries with a 5 second pause (about 85 seconds at worst), printing `waiting <version>` each time. If it never gets the lock the run fails, changes nothing, and names the sessions that have had a transaction open for over 5 seconds (only those this database role can see). `-- NO TRANSACTION` files and rollbacks do not have this limit.
+To clear a session left open for hours (for example a dropped pooler connection), set `channelops_migrate_end_stuck_hours` to a number of hours of 1 or more in `deploy/ansible/group_vars/all/main.yml`. When a migration cannot get its lock, the runner then ends every session with a transaction open longer than that, prints `ended pid ...` for each, and retries at once. It is empty (off) by default; turn it off again after the release.
 Locally the API applies pending ones on start. On the server the `migrate` container does it first.
 By hand: `docker compose run --rm migrate`.
 

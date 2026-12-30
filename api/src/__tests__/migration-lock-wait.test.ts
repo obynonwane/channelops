@@ -39,15 +39,17 @@ afterAll(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function holdLock() {
+function holdLock(client: postgres.Sql = holder) {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   const started = new Promise<void>((resolve) => {
-    void holder.begin(async (tx) => {
-      await tx`LOCK TABLE lock_wait_probe IN ACCESS EXCLUSIVE MODE`;
-      resolve();
-      await held;
-    });
+    void client
+      .begin(async (tx) => {
+        await tx`LOCK TABLE lock_wait_probe IN ACCESS EXCLUSIVE MODE`;
+        resolve();
+        await held;
+      })
+      .catch(() => undefined);
   });
   return { release, started };
 }
@@ -77,6 +79,38 @@ describe('a migration that meets a locked table', () => {
     setTimeout(lock.release, 500);
     await runMigrations(URL, 'up', 999, { dir, ...FAST, lockRetries: 10 });
     expect(await columns()).toContain('note');
+  }, 30_000);
+
+  it('ends a session stuck in a transaction when asked, then applies', async () => {
+    await sql`ALTER TABLE lock_wait_probe DROP COLUMN IF EXISTS note`;
+    await sql`DELETE FROM schema_migrations WHERE version = '9010_lock_wait_probe'`;
+    const victim = postgres(URL, { max: 1 });
+    const lock = holdLock(victim);
+    await lock.started;
+    for (let i = 0; i < 100; i++) {
+      const [old] =
+        await sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE xact_start < now() - interval '1.2 seconds' AND query LIKE 'LOCK TABLE lock_wait_probe%'`;
+      if ((old?.n ?? 0) > 0) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await runMigrations(URL, 'up', 999, { dir, ...FAST, endStuckAfterHours: 0.0003 });
+    expect(await columns()).toContain('note');
+    lock.release();
+    await victim.end({ timeout: 1 }).catch(() => undefined);
+  }, 30_000);
+
+  it('leaves a session younger than the limit alone', async () => {
+    await sql`ALTER TABLE lock_wait_probe DROP COLUMN IF EXISTS note`;
+    await sql`DELETE FROM schema_migrations WHERE version = '9010_lock_wait_probe'`;
+    const lock = holdLock();
+    await lock.started;
+    try {
+      await expect(runMigrations(URL, 'up', 999, { dir, ...FAST, endStuckAfterHours: 1 })).rejects.toThrow(
+        /could not get a lock/,
+      );
+    } finally {
+      lock.release();
+    }
   }, 30_000);
 
   it('does not retry an error that is not a lock wait', async () => {

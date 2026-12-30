@@ -75,6 +75,7 @@ interface LockOptions {
   lockRetries: number;
   retryPauseMs: number;
   holderMinAgeSeconds: number;
+  endStuckAfterHours: number;
 }
 
 const LOCK_DEFAULTS: LockOptions = {
@@ -82,6 +83,7 @@ const LOCK_DEFAULTS: LockOptions = {
   lockRetries: 6,
   retryPauseMs: 5_000,
   holderMinAgeSeconds: 5,
+  endStuckAfterHours: 0,
 };
 const LOCK_NOT_AVAILABLE = '55P03';
 
@@ -111,7 +113,44 @@ function lockOptions(given: Partial<LockOptions>): LockOptions {
     lockRetries: pick('lockRetries'),
     retryPauseMs: pick('retryPauseMs'),
     holderMinAgeSeconds: pick('holderMinAgeSeconds'),
+    endStuckAfterHours: pick('endStuckAfterHours'),
   };
+}
+
+/**
+ * Ends client sessions that have had a transaction open for hours: none of this app's does legitimately. Backups
+ * (pg_dump, pg_basebackup) and server workers are left alone. Returns how many were ended.
+ */
+async function endStuckSessions(sql: postgres.Sql, hours: number): Promise<number> {
+  const rows = await sql<{ pid: number; who: string; age: string; ok: boolean }[]>`
+    SELECT pid, concat_ws('/', usename, application_name) AS who, (now() - xact_start)::text AS age,
+           pg_terminate_backend(pid) AS ok
+    FROM pg_stat_activity
+    WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'
+      AND application_name NOT IN ('pg_dump', 'pg_basebackup', 'pg_restore') AND xact_start IS NOT NULL
+      AND xact_start < now() - make_interval(secs => ${hours * 3600})
+  `;
+  const ended = rows.filter((r) => r.ok);
+  for (const r of ended) console.log(`  ended    pid ${r.pid} (${r.who}), transaction open for ${r.age}`);
+  return ended.length;
+}
+
+async function tryEndStuck(sql: postgres.Sql, hours: number): Promise<boolean> {
+  try {
+    return (await endStuckSessions(sql, hours)) > 0;
+  } catch {
+    console.log('  could not end stuck sessions with this database role');
+    return false;
+  }
+}
+
+async function lockFailure(sql: postgres.Sql, version: string, attempt: number, lock: LockOptions): Promise<Error> {
+  const holders = await describeOpenTransactions(sql, lock.holderMinAgeSeconds).catch(
+    () => 'The other sessions could not be read with this database role.',
+  );
+  return new Error(
+    `Migration ${version} could not get a lock after ${attempt} tries of ${lock.lockTimeoutMs} ms. Nothing was changed. ${holders}`,
+  );
 }
 
 async function applyInTransaction(sql: postgres.Sql, upSql: string, version: string, lock: LockOptions) {
@@ -125,15 +164,8 @@ async function applyInTransaction(sql: postgres.Sql, upSql: string, version: str
       return;
     } catch (err) {
       if ((err as { code?: string }).code !== LOCK_NOT_AVAILABLE) throw err;
-      if (attempt >= lock.lockRetries) {
-        const holders = await describeOpenTransactions(sql, lock.holderMinAgeSeconds).catch(
-          () => 'The other sessions could not be read with this database role.',
-        );
-        throw new Error(
-          `Migration ${version} could not get a lock after ${attempt} tries of ${lock.lockTimeoutMs} ms. ` +
-            `Nothing was changed. ${holders}`,
-        );
-      }
+      if (lock.endStuckAfterHours > 0 && (await tryEndStuck(sql, lock.endStuckAfterHours))) continue;
+      if (attempt >= lock.lockRetries) throw await lockFailure(sql, version, attempt, lock);
       console.log(`  waiting  ${version}: a lock is held by another session, try ${attempt} of ${lock.lockRetries}`);
       await sleep(lock.retryPauseMs);
     }
@@ -250,7 +282,13 @@ if (isMain) {
 
   console.log(`running migrations ${direction}${direction === 'down' ? ` (steps: ${steps})` : ''}...`);
 
-  runMigrations(connectionString, direction, steps)
+  const stuckHours = Number(process.env['MIGRATE_END_STUCK_SESSIONS_HOURS'] || 0);
+  if (stuckHours !== 0 && !(stuckHours >= 1)) {
+    console.error('MIGRATE_END_STUCK_SESSIONS_HOURS must be empty, 0 (off) or a number of hours of 1 or more.');
+    process.exit(1);
+  }
+
+  runMigrations(connectionString, direction, steps, { endStuckAfterHours: stuckHours })
     .then(() => {
       console.log('done');
       process.exit(0);
