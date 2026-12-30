@@ -100,7 +100,7 @@ export function useChange(onDone: () => Promise<void>) {
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
       toast({ ok: true, text: success });
-      await onDone();
+      await onDone().catch(() => toast({ ok: false, text: 'Saved, but the page could not refresh. Reload it.' }));
       return true;
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
@@ -121,12 +121,19 @@ export function Result({ message }: { message: { ok: boolean; text: string } | n
 
 export const NEEDS_REASON = 'Fill in every box, including the reason, to save.';
 
+/** The hover text for a greyed-out Save: the real cause, or nothing when the button is live. */
+export function whyOff(opts: { busy?: boolean; allowed?: boolean; ready: boolean }): string | undefined {
+  if (opts.busy) return 'Saving…';
+  if (opts.allowed === false) return 'Only a super admin can change this.';
+  return opts.ready ? undefined : NEEDS_REASON;
+}
+
 export function ActionButton({ enabled, label, onClick }: { enabled: boolean; label: string; onClick: () => void }) {
   return (
     <button
       style={{ ...button, opacity: enabled ? 1 : 0.5 }}
       disabled={!enabled}
-      title={enabled ? undefined : NEEDS_REASON}
+      title={whyOff({ ready: enabled })}
       onClick={onClick}
     >
       {label}

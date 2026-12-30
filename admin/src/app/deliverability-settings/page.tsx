@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Field, NEEDS_REASON, Result, Section, button, errorText, input, useChange } from '../credit-settings/shared';
+import { Field, Result, Section, button, errorText, input, useChange, whyOff } from '../credit-settings/shared';
 
 type LimitSettings = {
   startPerDay: number;
@@ -30,7 +30,7 @@ function SaveBar(p: { reason: string; setReason: (v: string) => void; busy: bool
       <button
         style={{ ...button, opacity: off ? 0.5 : 1 }}
         disabled={off}
-        title={off ? NEEDS_REASON : undefined}
+        title={whyOff({ busy: p.busy, ready: !!p.reason.trim() })}
         onClick={p.onSave}
       >
         Save
@@ -185,7 +185,7 @@ function OrgLimitsSection({ limits, onDone }: { limits: LimitSettings['orgLimits
         <button
           style={{ ...button, opacity: busy || !ready ? 0.5 : 1 }}
           disabled={busy || !ready}
-          title={busy || !ready ? NEEDS_REASON : undefined}
+          title={whyOff({ busy, ready: !!ready })}
           onClick={() =>
             void send('PUT', `/admin/deliverability-settings/orgs/${orgId.trim()}`, {
               perDay: Number(perDay),
