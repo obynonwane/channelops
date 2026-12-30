@@ -246,8 +246,7 @@ Deploy first. AWS asks the address to confirm, and the api answers only once it 
 **With the terminal**, signed in to AWS as in section 1:
 
 ```bash
-EVENTS_ARN=$(terraform output -raw events_topic_arn)      # run in deploy/terraform-ses; or paste the ARN
-INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
+# EVENTS_ARN and INBOUND_ARN come from "Read the outputs" (Terraform) or section 3 (by hand); set them again in a new shell
 for ARN in $EVENTS_ARN $INBOUND_ARN; do
   aws sns subscribe --region $AWS_REGION --topic-arn $ARN --protocol https --notification-endpoint https://<api domain>/webhooks/email/ses
 done
@@ -256,6 +255,8 @@ aws sns list-subscriptions-by-topic --region $AWS_REGION --topic-arn $EVENTS_ARN
 
 **With the AWS console**, for each of the two topics: open SNS in your SES region, then Topics, click the topic, Create
 subscription. Set Protocol to HTTPS, set Endpoint to `https://<api domain>/webhooks/email/ses`, and click Create subscription.
+After a few seconds the topic's Subscriptions list must show Status Confirmed, not Pending confirmation. The longer retry below can
+only be set with the terminal.
 
 The api confirms each subscription itself. The list must show a subscription ARN, not `PendingConfirmation`. If it stays
 pending, check the api log for `email-webhook` lines, and that the topic is in `ses_sns_topic_arns`.
