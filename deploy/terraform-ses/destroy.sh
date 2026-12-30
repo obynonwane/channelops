@@ -13,8 +13,6 @@ set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$SELF")"
 STACK_DIR=$(pwd)
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
 
 PLAN_ONLY=false
 UPDATE=true
@@ -30,6 +28,7 @@ done
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
+tfvar() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"#]*[^\"# ]\)\"\{0,1\}.*/\\1/p" terraform.tfvars 2>/dev/null | head -1; }
 
 if [ "$UPDATE" = true ] && [ "$ALREADY_UPDATED" = false ]; then
   say "0. Latest main"
@@ -48,6 +47,9 @@ if [ "$UPDATE" = true ] && [ "$ALREADY_UPDATED" = false ]; then
   exec "$SELF" --already-updated "$@"
 fi
 
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
 command -v terraform >/dev/null || die "terraform is not installed (version 1.10 or later)."
 command -v aws >/dev/null || die "the AWS CLI is not installed."
 command -v python3 >/dev/null || die "python3 is not installed (it reads the plan)."
@@ -56,7 +58,8 @@ say "1. State settings"
 [ -f backend.hcl ] || die "no backend.hcl here: the stack was never applied from this machine. Nothing to destroy."
 grep -q '^[[:space:]]*key[[:space:]]*=[[:space:]]*"channelops/ses/terraform.tfstate"' backend.hcl \
   || die "backend.hcl must have key = \"channelops/ses/terraform.tfstate\" (any other key is another stack's state)."
-PROFILE=$(sed -n 's/^[[:space:]]*profile[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' backend.hcl | head -1)
+PROFILE=$(tfvar aws_profile)
+[ -n "$PROFILE" ] || PROFILE=$(sed -n 's/^[[:space:]]*profile[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' backend.hcl | head -1)
 if [ -n "$PROFILE" ]; then export AWS_PROFILE="$PROFILE"; echo "Using AWS profile: $PROFILE"; fi
 
 say "2. Who you are in AWS"
@@ -66,12 +69,13 @@ aws sts get-caller-identity --query '[Account,Arn]' --output text
 
 say "3. A temporary copy of the stack without prevent_destroy"
 mkdir -p "$WORK/ses" "$WORK/terraform-ses"
+[ -f .terraform.lock.hcl ] || die "no .terraform.lock.hcl here (it is committed: git checkout it)."
 cp ../ses/*.json "$WORK/ses/"
 cp ./*.tf .terraform.lock.hcl backend.hcl "$WORK/terraform-ses/"
 [ -f terraform.tfvars ] && cp terraform.tfvars "$WORK/terraform-ses/"
 sed -i.bak '/^[[:space:]]*prevent_destroy[[:space:]]*=[[:space:]]*true[[:space:]]*$/d' "$WORK"/terraform-ses/*.tf
 rm -f "$WORK"/terraform-ses/*.bak
-grep -q prevent_destroy "$WORK"/terraform-ses/*.tf && die "could not remove prevent_destroy from the temporary copy."
+grep -Eq '^[[:space:]]*prevent_destroy[[:space:]]*=[[:space:]]*true' "$WORK"/terraform-ses/*.tf && die "could not remove prevent_destroy from the temporary copy."
 cd "$WORK/terraform-ses"
 echo "Done. The files in $STACK_DIR are unchanged."
 
@@ -80,22 +84,39 @@ terraform init -input=false -backend-config=backend.hcl
 
 say "5. terraform plan -destroy (read this)"
 terraform plan -destroy -input=false -out=tfplan
-COUNTS=$(terraform show -json tfplan | python3 -c '
-import json, sys
-actions = [c["change"]["actions"] for c in json.load(sys.stdin).get("resource_changes", [])]
-print(sum(a == ["delete"] for a in actions), sum(a not in (["delete"], ["no-op"]) for a in actions))')
-DEL=${COUNTS% *}; OTHER=${COUNTS#* }
+terraform show -json tfplan > plan.json
+INFO=$(python3 -c '
+import json
+plan = json.load(open("plan.json"))
+changes = plan.get("resource_changes", [])
+actions = [c["change"]["actions"] for c in changes]
+rule = any(c["type"] == "aws_ses_receipt_rule" for c in changes)
+account = ""
+for r in plan.get("prior_state", {}).get("values", {}).get("root_module", {}).get("resources", []):
+    if r["address"] == "data.aws_caller_identity.current":
+        account = r["values"]["account_id"]
+print(sum(a == ["delete"] for a in actions), sum(a not in (["delete"], ["no-op"]) for a in actions), "rule" if rule else "norule", account)')
+read -r DEL OTHER RULE TF_ACCOUNT <<<"$INFO"
 echo; echo "The plan deletes $DEL things and changes $OTHER others."
 [ "$OTHER" = 0 ] || die "the plan does more than delete. Nothing was changed."
 [ "$DEL" != 0 ] || { echo "Nothing to destroy: the stack is not in the state."; exit 0; }
+[ -n "$TF_ACCOUNT" ] || die "could not read which AWS account Terraform will destroy in. Nothing was changed."
+[ "$TF_ACCOUNT" = "$ACCOUNT" ] || die "Terraform will destroy in account $TF_ACCOUNT but the AWS CLI is signed in to $ACCOUNT. Set aws_profile in terraform.tfvars and backend.hcl to the same profile. Nothing was changed."
 BUCKET=$(terraform output -raw inbound_bucket 2>/dev/null || true)
+REGION=$(tfvar region); REGION=${REGION:-${TF_VAR_region:-us-east-1}}
 
 if [ "$PLAN_ONLY" = true ]; then echo; echo "Plan only: nothing was changed."; exit 0; fi
 
+COUNT="no bucket"
+if [ -n "$BUCKET" ]; then
+  COUNT="$(aws s3 ls "s3://$BUCKET" --recursive --summarize --region "$REGION" 2>/dev/null | grep 'Total Objects' || echo 'object count unknown')"
+fi
 cat <<WARN
 
 This deletes the two SNS topics (their subscriptions go with them), the receipt rule and, if it manages it, the rule set,
-and the bucket ${BUCKET:-(none)} together with every message still in it. It cannot be undone.
+and the bucket ${BUCKET:-(none)} with every message still in it (${COUNT}).
+Emptying the bucket cannot be undone, and it happens just before the destroy: if the destroy then fails, the mail is
+already gone.
 WARN
 printf 'Type your AWS account id (%s) to destroy: ' "$ACCOUNT"
 read -r ANSWER || die "no answer (no terminal). Nothing was changed."
@@ -103,7 +124,7 @@ read -r ANSWER || die "no answer (no terminal). Nothing was changed."
 
 if [ -n "$BUCKET" ]; then
   say "6. Emptying $BUCKET"
-  aws s3 rm "s3://$BUCKET" --recursive --region "$(sed -n 's/^[[:space:]]*region[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' terraform.tfvars 2>/dev/null | head -1 | grep . || echo us-east-1)" >/dev/null
+  aws s3 rm "s3://$BUCKET" --recursive --region "$REGION" >/dev/null
 fi
 
 say "7. terraform destroy"
@@ -114,4 +135,12 @@ cat <<'NEXT'
 Destroyed. Undo these by hand (deploy/ses/README.md, sections 6 and 7):
   - remove ses_sns_topic_arns, ses_events_topic_arn and ses_inbound_bucket from group_vars/all/main.yml and redeploy
   - if SES was the active email provider, make Resend active again in the admin app first
+  - remove the MX records you added for reply domains (they point at the SES inbound address)
+  - delete the subscriptions you made by hand to the api webhook, if any are left
 NEXT
+if [ "$RULE" = norule ]; then
+  cat <<'HAND'
+  - manage_rule_set was false: delete the receipt rule you added by hand to the existing active rule set. It still
+    points at the destroyed bucket and topic, so replies would be lost.
+HAND
+fi
