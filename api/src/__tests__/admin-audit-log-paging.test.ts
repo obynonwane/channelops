@@ -95,6 +95,12 @@ describe('audit log paging', () => {
     expect(bob.total).toBe(2);
   });
 
+  it('matches the whole action name when asked to, and the start of it otherwise', async () => {
+    expect((await page('action=audit_test.alp&exact=true')).entries).toHaveLength(0);
+    expect((await page('action=audit_test.alpha&exact=true')).entries).toHaveLength(3);
+    expect((await page('action=audit_test.alp')).entries).toHaveLength(3);
+  });
+
   it('treats % and _ in the action filter as plain characters', async () => {
     expect((await page('action=%25')).entries).toHaveLength(0);
     expect((await page('action=audit_test._lpha')).entries).toHaveLength(0);

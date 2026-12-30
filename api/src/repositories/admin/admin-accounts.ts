@@ -214,17 +214,26 @@ export async function appendAdminAudit(db: Db | Tx, values: typeof adminAuditLog
   await db.insert(adminAuditLog).values(values);
 }
 
-type AuditFilters = { targetId?: string | undefined; action?: string | undefined; actor?: string | undefined };
+type AuditFilters = {
+  targetId?: string | undefined;
+  action?: string | undefined;
+  exactAction?: boolean | undefined;
+  actor?: string | undefined;
+};
 
 function auditMatch(f: AuditFilters) {
   return and(
     f.targetId ? eq(adminAuditLog.targetId, f.targetId) : undefined,
-    f.action ? like(adminAuditLog.action, `${escapeLike(f.action)}%`) : undefined,
+    f.action
+      ? f.exactAction
+        ? eq(adminAuditLog.action, f.action)
+        : like(adminAuditLog.action, `${escapeLike(f.action)}%`)
+      : undefined,
     f.actor ? eq(adminAuditLog.actorEmail, f.actor) : undefined,
   );
 }
 
-/** Newest entry first. The action filter matches the start of the action name; the actor filter is an exact email. */
+/** Newest entry first. The action filter matches the start of the action name unless `exactAction` is set; the actor filter is an exact email. */
 export async function listAdminAuditPage(
   db: Db,
   page: AuditFilters & { limit: number; after?: PageCursor | undefined },
@@ -250,7 +259,7 @@ export async function listAdminAuditPage(
   return { rows, total };
 }
 
-const AUDIT_OPTION_LIMIT = 200;
+const AUDIT_OPTION_LIMIT = 500;
 
 /** The action names and the people that appear in the log, for the filter lists. */
 export async function listAdminAuditOptions(db: Db) {

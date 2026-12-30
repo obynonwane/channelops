@@ -16,8 +16,19 @@ export const staffUsersPage = (db: Db, page: Page & { email?: string | undefined
 
 export const staffAuditPage = (
   db: Db,
-  page: Page & { targetId?: string | undefined; action?: string | undefined; actor?: string | undefined },
+  page: Page & {
+    targetId?: string | undefined;
+    action?: string | undefined;
+    exactAction?: boolean | undefined;
+    actor?: string | undefined;
+  },
 ) =>
   readPage(page, 'time', (p) =>
-    listAdminAuditPage(db, { ...p, targetId: page.targetId, action: page.action, actor: page.actor }),
+    listAdminAuditPage(db, {
+      ...p,
+      targetId: page.targetId,
+      action: page.action,
+      exactAction: page.exactAction,
+      actor: page.actor,
+    }),
   );

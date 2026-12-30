@@ -47,25 +47,28 @@ export default function AuditLogPage() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [filterAction, setFilterAction] = useState('');
   const [filterActor, setFilterActor] = useState('');
-  const [refreshed, setRefreshed] = useState(0);
+  const [optionsError, setOptionsError] = useState(false);
+  const [optionsTry, setOptionsTry] = useState(0);
   const [options, setOptions] = useState<{ actions: string[]; actors: string[] }>({ actions: [], actors: [] });
 
   const params = new URLSearchParams();
   if (filterAction) params.set('action', filterAction);
   if (filterActor) params.set('actor', filterActor);
-  if (refreshed > 0) params.set('refresh', String(refreshed));
+  if (filterAction) params.set('exact', 'true');
   const query = params.toString();
   const list = usePagedFetch<AuditEntry>(`/admin/audit-log${query ? `?${query}` : ''}`, 'entries');
   const { rows: entries, loading, error } = list;
 
   useEffect(() => {
     adminFetch<{ actions: string[]; actors: string[] }>('/admin/audit-log/options')
-      .then(setOptions)
-      .catch(() => undefined);
-  }, [refreshed]);
+      .then((o) => {
+        setOptions(o);
+        setOptionsError(false);
+      })
+      .catch(() => setOptionsError(true));
+  }, [optionsTry]);
 
   const toggle = (id: string) => setExpanded((prev) => (prev === id ? null : id));
-  const visible = entries;
 
   return (
     <div>
@@ -112,7 +115,10 @@ export default function AuditLogPage() {
               ))}
             </select>
             <button
-              onClick={() => setRefreshed((n) => n + 1)}
+              onClick={() => {
+                list.reload();
+                setOptionsTry((n) => n + 1);
+              }}
               disabled={loading}
               style={{
                 padding: '0.45rem 1rem',
@@ -132,7 +138,7 @@ export default function AuditLogPage() {
         </div>
         {(filterAction || filterActor) && (
           <div style={{ marginTop: '0.5rem', fontSize: 12, color: '#6B7280' }}>
-            Filtered.{' '}
+            {list.total === null ? 'Filtered.' : `${list.total} matching entries.`}{' '}
             <button
               onClick={() => {
                 setFilterAction('');
@@ -155,9 +161,14 @@ export default function AuditLogPage() {
       </div>
 
       {error && <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>{error}</p>}
+      {optionsError && (
+        <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>
+          The lists of actions and people could not be loaded. Press Refresh to try again.
+        </p>
+      )}
 
       <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
-        {visible.length === 0 && !loading ? (
+        {entries.length === 0 && !loading ? (
           <div style={{ padding: '3rem 2rem', textAlign: 'center', color: '#aaa' }}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
             <div style={{ fontSize: 14, fontWeight: 600, color: '#555', marginBottom: 4 }}>
@@ -170,7 +181,7 @@ export default function AuditLogPage() {
             </div>
           </div>
         ) : (
-          visible.map((entry) => (
+          entries.map((entry) => (
             <div key={entry.id} style={{ borderBottom: '1px solid #E5E3DF', padding: '0.85rem 1.25rem' }}>
               <div
                 style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', cursor: 'pointer' }}

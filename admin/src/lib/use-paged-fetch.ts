@@ -16,6 +16,7 @@ export function usePagedFetch<T>(path: string | null, itemsKey: string) {
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const latest = useRef(0);
 
   const read = useCallback(
@@ -48,7 +49,7 @@ export function usePagedFetch<T>(path: string | null, itemsKey: string) {
       })
       .catch((e) => mine === latest.current && setError(String(e)))
       .finally(() => mine === latest.current && setLoading(false));
-  }, [path, itemsKey, read]);
+  }, [path, itemsKey, read, reloadKey]);
 
   const loadMore = useCallback(async () => {
     if (!cursor || loadingMore) return;
@@ -67,5 +68,7 @@ export function usePagedFetch<T>(path: string | null, itemsKey: string) {
     }
   }, [cursor, loadingMore, read, itemsKey]);
 
-  return { rows, setRows, total, loading, loadedOnce, loadingMore, error, hasMore: cursor !== null, loadMore };
+  const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+
+  return { rows, setRows, total, loading, loadedOnce, loadingMore, error, hasMore: cursor !== null, loadMore, reload };
 }

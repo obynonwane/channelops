@@ -906,9 +906,18 @@ adminRoute.get('/analytics', async (c) => {
 
 adminRoute.get(
   '/audit-log',
-  zValidator('query', pageQuery.extend({ targetId: searchQuery, action: searchQuery, actor: searchQuery })),
+  zValidator(
+    'query',
+    pageQuery.extend({
+      targetId: searchQuery,
+      action: searchQuery,
+      actor: searchQuery,
+      exact: z.enum(['true']).optional(),
+    }),
+  ),
   async (c) => {
-    const page = await staffAuditPage(getDb(), c.req.valid('query'));
+    const { exact, ...query } = c.req.valid('query');
+    const page = await staffAuditPage(getDb(), { ...query, exactAction: exact === 'true' });
     if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
     return c.json({
       entries: page.items,
