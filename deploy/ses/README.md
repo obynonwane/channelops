@@ -85,6 +85,8 @@ An empty answer (no `Metadata` name) means none is active, and you can go on. If
 with section 5 (use the `inbound_topic_arn` and `inbound_bucket` outputs in the rule). With `manage_rule_set = false` the plan shows 9
 to add instead of 12.
 
+**The short way.** `deploy/terraform-ses/apply.sh` does the checks, init and plan below, asks you to type `apply`, then applies and prints the values for `main.yml`. `deploy/terraform-ses/apply.sh --plan-only` stops after the plan. Or run the commands yourself:
+
 **Apply.** Point Terraform at its state and read the plan before you apply:
 
 ```bash
