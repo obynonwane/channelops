@@ -53,9 +53,16 @@ function StatusBadge({ status }: { status: string }) {
 
 type ModalState = { type: 'approve'; item: ApprovalItem } | { type: 'decline'; item: ApprovalItem } | null;
 
-/** The count beside the Pending tab: only known while that tab is open. */
-function pendingShown(tab: 'pending' | 'all', list: { total: number | null; rows: unknown[] }) {
-  return tab === 'pending' ? (list.total ?? list.rows.length) : 0;
+/** The waiting count beside the Pending tab. On the All tab it is read on its own, so it never disappears. */
+function usePendingCount(tab: 'pending' | 'all', list: { total: number | null; rows: unknown[] }) {
+  const [other, setOther] = useState(0);
+  useEffect(() => {
+    if (tab !== 'all') return;
+    adminFetch<{ total?: number }>('/admin/approval-queue?status=pending&limit=1')
+      .then((r) => setOther(r.total ?? 0))
+      .catch(() => setOther(0));
+  }, [tab, list.rows.length]);
+  return tab === 'pending' ? (list.total ?? list.rows.length) : other;
 }
 
 export default function ApprovalQueuePage() {
@@ -76,7 +83,7 @@ export default function ApprovalQueuePage() {
   }, []);
 
   const visible = items;
-  const pendingCount = pendingShown(activeTab, list);
+  const pendingCount = usePendingCount(activeTab, list);
 
   const openApprove = (item: ApprovalItem) => {
     setModal({ type: 'approve', item });

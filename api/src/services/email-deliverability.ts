@@ -14,10 +14,10 @@ const WINDOW_DAYS = 7;
 
 const percent = (count: number, sends: number) => (sends > 0 ? Math.round((count / sends) * 10_000) / 100 : 0);
 
-/** Sends, bounces and complaints over the last 7 days for every organisation that sent, with its pause and open alerts. */
 /** The overview lists at most this many organisations: those with an alert or a pause first, then the biggest senders. */
 export const MAX_OVERVIEW_ORGANISATIONS = 200;
 
+/** Sends, bounces and complaints over the last 7 days, with each organisation's pause and open alerts, for at most the cap above. */
 export async function deliverabilityOverview(db: Db) {
   const since = new Date(
     `${new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00Z`,
