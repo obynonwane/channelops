@@ -1,11 +1,11 @@
 {
   "healthyRetryPolicy": {
     "minDelayTarget": 20,
-    "maxDelayTarget": 600,
-    "numRetries": 30,
+    "maxDelayTarget": 200,
+    "numRetries": 15,
     "numNoDelayRetries": 0,
     "numMinDelayRetries": 3,
-    "numMaxDelayRetries": 20,
+    "numMaxDelayRetries": 6,
     "backoffFunction": "exponential"
   }
 }
