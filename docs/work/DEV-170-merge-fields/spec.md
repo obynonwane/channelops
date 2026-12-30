@@ -106,13 +106,13 @@ channels it already inserts.
 +----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
 | Route                      | Needs          | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
 +============================+================+===============+=========+=========+==========+=============+===========+
-| `GET /api/announcements/:i | see the        | 404           | allowed | allowed | allowed  | allowed     | allowed   |
-| d/fields`                  | announcement's |               |         |         |          |             |           |
-|                            | Space          |               |         |         |          |             |           |
+| `GET                       | see the        | 404           | allowed | allowed | allowed  | allowed     | allowed   |
+| /api/announcements/:id/    | announcement's |               |         |         |          |             |           |
+| fields`                    | Space          |               |         |         |          |             |           |
 +----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
-| `PATCH /api/announcements/ | same as        | 404           | refused | allowed | allowed  | allowed     | allowed   |
-| :id` with `mergeFields`    | editing a      |               |         |         |          |             |           |
-|                            | draft today    |               |         |         |          |             |           |
+| `PATCH                     | same as        | 404           | refused | allowed | allowed  | allowed     | allowed   |
+| /api/announcements/:id`    | editing a      |               |         |         |          |             |           |
+| with `mergeFields`         | draft today    |               |         |         |          |             |           |
 +----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
 | email and phone channel    | same as today  | 404           | refused | refused | allowed  | allowed     | allowed   |
 | CSV imports                |                |               |         |         |          |             |           |

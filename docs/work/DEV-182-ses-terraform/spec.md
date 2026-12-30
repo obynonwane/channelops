@@ -39,13 +39,23 @@ for each policy. It prints the values `main.yml` needs. The owner applies it; no
 ## Design
 Files in `deploy/terraform-ses/`:
 
-| File | Holds |
-|---|---|
-| `versions.tf` | Terraform and AWS provider versions (same constraints as `deploy/terraform`), the empty `backend "s3" {}`, the provider |
-| `variables.tf` | `region` (default `us-east-1`), `aws_profile` (default empty: use the default credential chain), `rule_set_name` (default `channelops`) |
-| `main.tf` | `aws_caller_identity`, the topics, topic policies, bucket and its four sub-resources, the receipt rule set, rule and active-set resources |
-| `outputs.tf` | the four outputs above |
-| `backend.hcl.example` | the state bucket and the key `channelops/ses/terraform.tfstate`, with the state bucket's region |
++-----------------------+----------------------------------------------------------------------------------------------+
+| File                  | Holds                                                                                        |
++=======================+==============================================================================================+
+| `versions.tf`         | Terraform and AWS provider versions (same constraints as `deploy/terraform`), the empty      |
+|                       | `backend "s3" {}`, the provider                                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
+| `variables.tf`        | `region` (default `us-east-1`), `aws_profile` (default empty: use the default credential     |
+|                       | chain), `rule_set_name` (default `channelops`)                                               |
++-----------------------+----------------------------------------------------------------------------------------------+
+| `main.tf`             | `aws_caller_identity`, the topics, topic policies, bucket and its four sub-resources, the    |
+|                       | receipt rule set, rule and active-set resources                                              |
++-----------------------+----------------------------------------------------------------------------------------------+
+| `outputs.tf`          | the four outputs above                                                                       |
++-----------------------+----------------------------------------------------------------------------------------------+
+| `backend.hcl.example` | the state bucket and the key `channelops/ses/terraform.tfstate`, with the state bucket's     |
+|                       | region                                                                                       |
++-----------------------+----------------------------------------------------------------------------------------------+
 
 Order of creation that matters: the bucket policy and the topic policy exist before the receipt rule (`depends_on`), because SES checks
 that it may write to the bucket and publish to the topic when the rule is saved.
@@ -64,19 +74,80 @@ None. No table, no migration.
 Not applicable: no route, no role.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | The PRD describes email replies and SES only in terms of what they do; this changes how the AWS side is created |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | ADR 0001 makes Terraform the tool for AWS; ADR 0039 names the topics, bucket and rule; ADR 0040 is unchanged. A separate state folder is a layout choice inside ADR 0001, not a new decision |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | n/a | No product surface |
-| Layering: routes HTTP only, services logic, repositories queries | n/a | No app code |
-| Migrations have a working DOWN and replay on an empty database | n/a | None |
-| Tenant isolation: no query can return another org's rows | n/a | None |
-| Access: a role-by-route table names the role every changing route needs | n/a | None |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No secret, no new app variable. `backend.hcl` and `*.tfvars` are already ignored by `deploy/.gitignore` for any folder |
-| API contract change: api and web released together | n/a | None |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | `deploy/ses/README.md` and `deploy/README.md` change in this unit. CLAUDE.md and the PRD do not describe this |
-| Decision made or changed (write the ADR now) | no | |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Policy         | Result | Note                                                                                       |
++================+========+============================================================================================+
+| Consistent     | pass   | The PRD describes email replies and SES only in terms of what they do; this changes how    |
+| with           |        | the AWS side is created                                                                    |
+| SAAS_PRD.md    |        |                                                                                            |
+| (or the        |        |                                                                                            |
+| departure is   |        |                                                                                            |
+| stated)        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Locked stack   | pass   | ADR 0001 makes Terraform the tool for AWS; ADR 0039 names the topics, bucket and rule; ADR |
+| and accepted   |        | 0040 is unchanged. A separate state folder is a layout choice inside ADR 0001, not a new   |
+| ADRs not       |        | decision                                                                                   |
+| contradicted,  |        |                                                                                            |
+| or a new ADR   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md      | n/a    | No product surface                                                                         |
+| product rules  |        |                                                                                            |
+| hold (plain    |        |                                                                                            |
+| language, env  |        |                                                                                            |
+| gate, UTC, one |        |                                                                                            |
+| variant per    |        |                                                                                            |
+| platform)      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Layering:      | n/a    | No app code                                                                                |
+| routes HTTP    |        |                                                                                            |
+| only, services |        |                                                                                            |
+| logic,         |        |                                                                                            |
+| repositories   |        |                                                                                            |
+| queries        |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Migrations     | n/a    | None                                                                                       |
+| have a working |        |                                                                                            |
+| DOWN and       |        |                                                                                            |
+| replay on an   |        |                                                                                            |
+| empty database |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Tenant         | n/a    | None                                                                                       |
+| isolation: no  |        |                                                                                            |
+| query can      |        |                                                                                            |
+| return another |        |                                                                                            |
+| org's rows     |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Access: a      | n/a    | None                                                                                       |
+| role-by-route  |        |                                                                                            |
+| table names    |        |                                                                                            |
+| the role every |        |                                                                                            |
+| changing route |        |                                                                                            |
+| needs          |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Secrets stay   | pass   | No secret, no new app variable. `backend.hcl` and `*.tfvars` are already ignored by        |
+| out of code,   |        | `deploy/.gitignore` for any folder                                                         |
+| logs, images,  |        |                                                                                            |
+| telemetry; new |        |                                                                                            |
+| env vars in    |        |                                                                                            |
+| .env.example   |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| API contract   | n/a    | None                                                                                       |
+| change: api    |        |                                                                                            |
+| and web        |        |                                                                                            |
+| released       |        |                                                                                            |
+| together       |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| CLAUDE.md,     | pass   | `deploy/ses/README.md` and `deploy/README.md` change in this unit. CLAUDE.md and the PRD   |
+| deploy docs    |        | do not describe this                                                                       |
+| and the PRD    |        |                                                                                            |
+| updated in     |        |                                                                                            |
+| this unit      |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
+| Decision made  | no     |                                                                                            |
+| or changed     |        |                                                                                            |
+| (write the ADR |        |                                                                                            |
+| now)           |        |                                                                                            |
++----------------+--------+--------------------------------------------------------------------------------------------+
 
 ## Flagged concerns
 - **One active receipt rule set per account and region.** `aws_ses_active_receipt_rule_set` replaces whatever is active. If the account

@@ -57,23 +57,23 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 | `api`          | `/health/ready` gave   | itself takes 12 s. The | (`docker compose up     | `SMOKE PASSED`          |
 | container      | 502 within 4 s. Web    | outage was 5 min 18 s  | -d`) failed:            |                         |
 | (09:25:10)     | and admin stayed up    | (09:25:10 to 09:30:28) | `permission denied` on  |                         |
-|                | (200 and 307)          | because the first      | `/opt/channelops/env/ap |                         |
-|                |                        | recovery command       | i.env`, which is        |                         |
+|                | (200 and 307)          | because the first      | `/opt/channelops/env/   |                         |
+|                |                        | recovery command       | api.env`, which is      |                         |
 |                |                        | failed                 | root-only. The second   |                         |
 |                |                        |                        | used `sudo`             |                         |
 +----------------+------------------------+------------------------+-------------------------+-------------------------+
 | 2. Deploy a    | Ansible failed at      | The run stopped after  | 0 to keep the site up.  | The running release was |
 | tag that does  | "Pull the release      | 1 min 47 s             | 1 to restore the tag    | untouched: containers   |
 | not exist      | images" after 1.1 s:   |                        |                         | still v0.1.1, no        |
-| (`v9.9.9`,     | `manifest ... not foun |                        |                         | restart, site 200. But  |
-| 09:38:44)      | d`                     |                        |                         | the host `.env` was     |
+| (`v9.9.9`,     | `manifest ... not      |                        |                         | restart, site 200. But  |
+| 09:38:44)      | found`                 |                        |                         | the host `.env` was     |
 |                |                        |                        |                         | left pointing at        |
 |                |                        |                        |                         | `v9.9.9` (incident 20)  |
 +----------------+------------------------+------------------------+-------------------------+-------------------------+
 | 2b. Same test  | Ansible failed at the  | 6 s for the recovery   | 0 to restore the        | The settings file was   |
-| repeated with  | pull after 1.1 s (the  | check                  | settings (done by the   | restored to `v0.1.1` by |
-| the DEV-060    | whole run took 1 min   | `sudo docker compose u | run); 1 command, the    | the run and the         |
-| fix (trial 3,  | 49 s)                  | p -d --wait`           | recovery check          | containers were         |
+| repeated with  | pull after 1.1 s (the  | check `sudo docker     | settings (done by the   | restored to `v0.1.1` by |
+| the DEV-060    | whole run took 1 min   | compose up -d --wait`  | run); 1 command, the    | the run and the         |
+| fix (trial 3,  | 49 s)                  |                        | recovery check          | containers were         |
 | 12:29:57)      |                        |                        |                         | untouched. This         |
 |                |                        |                        |                         | verifies the            |
 |                |                        |                        |                         | **failure-before-start* |
@@ -146,16 +146,16 @@ State these in the report. Do not generalise from a few trials.
 +------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
 | 2          | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s    | 10 min 25  | Success,   | 2           |
 | (rehearsal |            |         |       |            |            |        | s          | second run | (Namecheap, |
-| )          |            |         |       |            |            |        |            | `changed=0 | vault       |
-|            |            |         |       |            |            |        |            | `          | password)   |
+| )          |            |         |       |            |            |        |            | `changed=  | vault       |
+|            |            |         |       |            |            |        |            | 0`         | password)   |
 +------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
 | 3 (demo    | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s    | 16 min 13  | Success    | 2 planned,  |
 | run)       |            |         |       |            |            |        | s*         | after one  | 1 unplanned |
 |            |            |         |       |            |            |        |            | failed     | (host key)  |
 |            |            |         |       |            |            |        |            | attempt;   |             |
 |            |            |         |       |            |            |        |            | second run |             |
-|            |            |         |       |            |            |        |            | `changed=0 |             |
-|            |            |         |       |            |            |        |            | `          |             |
+|            |            |         |       |            |            |        |            | `changed=  |             |
+|            |            |         |       |            |            |        |            | 0`         |             |
 +------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the

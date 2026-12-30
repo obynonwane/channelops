@@ -11,13 +11,13 @@ carried over unchanged on 2026-11-29. To add or change a decision, write a new A
 +-------------------------------------------+--------------------------------------------------------------------------+
 | 2 Region: Mumbai                          | [0002](../docs/adr/0002-region-mumbai-ap-south-1.md)                     |
 +-------------------------------------------+--------------------------------------------------------------------------+
-| 3 Terraform, Ansible and Compose each do  | [0003](../docs/adr/0003-terraform-ansible-and-compose-each-do-one-job.md |
-| one job                                   | )                                                                        |
+| 3 Terraform, Ansible and Compose each do  | [0003](../docs/adr/0003-terraform-ansible-and-compose-each-do-one-job.   |
+| one job                                   | md)                                                                      |
 +-------------------------------------------+--------------------------------------------------------------------------+
 | 4 Terraform state in S3 with locking      | [0004](../docs/adr/0004-terraform-state-in-s3-with-locking.md)           |
 +-------------------------------------------+--------------------------------------------------------------------------+
-| 5 Supabase for the database, Redis as a   | [0005](../docs/adr/0005-supabase-for-the-database-redis-as-a-container.m |
-| container                                 | d)                                                                       |
+| 5 Supabase for the database, Redis as a   | [0005](../docs/adr/0005-supabase-for-the-database-redis-as-a-container.  |
+| container                                 | md)                                                                      |
 +-------------------------------------------+--------------------------------------------------------------------------+
 | 6 No reserved IP, and DNS done by hand    | [0006](../docs/adr/0006-no-reserved-ip-and-dns-done-by-hand.md)          |
 +-------------------------------------------+--------------------------------------------------------------------------+
@@ -34,8 +34,8 @@ carried over unchanged on 2026-11-29. To add or change a decision, write a new A
 | 11 Trivy policy: fix first, exceptions    | [0011](../docs/adr/0011-trivy-policy-fix-first-exceptions-expire.md)     |
 | expire                                    |                                                                          |
 +-------------------------------------------+--------------------------------------------------------------------------+
-| 12 Branches and pull requests, merged by  | [0012](../docs/adr/0012-branches-and-pull-requests-merged-by-the-owner.m |
-| the owner                                 | d)                                                                       |
+| 12 Branches and pull requests, merged by  | [0012](../docs/adr/0012-branches-and-pull-requests-merged-by-the-owner.  |
+| the owner                                 | md)                                                                      |
 +-------------------------------------------+--------------------------------------------------------------------------+
 | 13 Monitoring as its own Compose project  | [0013](../docs/adr/0013-monitoring-as-its-own-compose-project-on-a-4-gb- |
 |                                           | server.md)                                                               |

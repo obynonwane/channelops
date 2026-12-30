@@ -5,8 +5,11 @@ One folder per piece of multi-PR product work, named `DEV-NNN-<slug>` after its 
 `.claude/skills/ai-sdlc/` (ADR 0015). A change that fits one PR does not get a folder.
 
 A table with a long row is a grid table here: a long cell continues on the next lines under its own column, so the
-file reads as raw text. To add one, write it as a pipe table and run `python3 tools/docs/grid-tables.py <file>`. No grid table is wider than 120 characters: a word longer than its column (a long command) is split over lines. `--rewrap` re-renders a grid table that is already wider than that. To
-change one, edit the cells and keep the borders aligned. `SAAS_PRD.md` and `docs/adr/` stay pipe tables.
+file reads as raw text. To add one, write it as a pipe table and run `python3 tools/docs/grid-tables.py <file>`
+(`--all` converts short tables too, so the columns line up). No grid table is wider than 120 characters: a long command
+breaks at its spaces, and a word with no spaces breaks after a `,`, `.`, `/`, `=` or `]` where it can. `--rewrap`
+re-renders a grid table that is already wider than that, and `--check` fails when one is. To change a table, edit the
+cells and keep the borders aligned. `SAAS_PRD.md` and `docs/adr/` stay pipe tables.
 
 Units:
 

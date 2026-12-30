@@ -57,8 +57,8 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 |   |                                                    | unrelated AWS error later      |           | that point;    |
 |   |                                                    |                                |           | test           |
 +---+----------------------------------------------------+--------------------------------+-----------+----------------+
-| 5 | `api/src/services/email-providers/ses.ts`          | SES is selectable before the   | Nit       | **accept**:    |
-|   |                                                    | events part exists, so our own |           | SES is not     |
+| 5 | `api/src/services/email-providers/ses.ts`          | SES is selectable before the   | Nit       | **accept**:SES |
+|   |                                                    | events part exists, so our own |           | is not         |
 |   |                                                    | blocking would not run if      |           | selectable     |
 |   |                                                    | staff chose it after PR 1      |           | until          |
 |   |                                                    |                                |           | `SES_REGION`   |
@@ -71,8 +71,8 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 |   |                                                    |                                |           | PR 2 of this   |
 |   |                                                    |                                |           | unit           |
 +---+----------------------------------------------------+--------------------------------+-----------+----------------+
-| 6 | `api/src/__tests__/admin-org-email-sending-route.t | No test reached the 200 answer | Nit       | **fix**: a     |
-|   | est.ts`                                            |                                |           | test creates   |
+| 6 | `api/src/__tests__/admin-org-email-sending-route.  | No test reached the 200 answer | Nit       | **fix**: a     |
+|   | test.ts`                                           |                                |           | test creates   |
 |   |                                                    |                                |           | an             |
 |   |                                                    |                                |           | organisation   |
 |   |                                                    |                                |           | and checks the |

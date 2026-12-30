@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rewrite markdown pipe tables with long rows as wrapped grid tables.
 
-Usage: python3 tools/docs/grid-tables.py [--check] [--rewrap] files...
+Usage: python3 tools/docs/grid-tables.py [--check] [--rewrap] [--all] files...
+--all converts every pipe table, short ones too, so the columns line up in raw text.
 --rewrap first re-renders grid tables that are wider than MAXW. A word longer than its column is split.
 A table is rewritten only when some row is longer than MAXW characters. --check only counts them.
 Used on docs/work/ and deploy/ (read as raw text); SAAS_PRD.md and docs/adr/ stay pipe tables.
@@ -13,6 +14,7 @@ import textwrap
 FENCE = re.compile(r'^\s*(?:\d+[.)]\s+|[-*+]\s+)?(```|~~~)')
 MAXW = 120
 MIN_COL = 14
+ALL = '--all' in sys.argv
 
 
 def split_row(line):
@@ -53,8 +55,19 @@ def words(cell):
     return out
 
 
+SAFE_BREAKS = ',./=]&:;'
+
+
 def hard_split(tok, width):
-    return [tok[k:k + width] for k in range(0, len(tok), width)] or ['']
+    """Cut a word longer than the column, after a safe character (, . / = ] & : ;) when one is near the end."""
+    out = []
+    while len(tok) > width:
+        cut = max((k + 1 for k, ch in enumerate(tok[:width]) if ch in SAFE_BREAKS), default=0)
+        if cut < width // 2:
+            cut = width
+        out.append(tok[:cut])
+        tok = tok[cut:]
+    return out + [tok] if tok else out or ['']
 
 
 def wrap(cell, width):
@@ -63,7 +76,11 @@ def wrap(cell, width):
         cur = ''
         pieces = []
         for t in toks:
-            pieces.extend(hard_split(t, width) if len(t) > width else [t])
+            if len(t) <= width:
+                pieces.append(t)
+                continue
+            for part in t.split(' '):
+                pieces.extend(hard_split(part, width) if len(part) > width else [part])
         for t in pieces:
             if not cur:
                 cur = t
@@ -137,7 +154,10 @@ def unwrap_grid(block):
                 header_end = len(rows)
         else:
             cells = [x[cols[c] + 1:cols[c + 1]].strip() for c in range(len(cols) - 1)]
-            cur = cells if cur is None else [(a + ' ' + b).strip() for a, b in zip(cur, cells)]
+            if cur is None:
+                cur = cells
+            else:
+                cur = [(a + ('' if (' ' not in a and len(a) >= (cols[i + 1] - cols[i] - 2) // 2 and b and ' ' not in b.split(' ')[0] and a.split(' ')[-1] == a) else ' ') + b).strip() for i, (a, b) in enumerate(zip(cur, cells))]
     if cur is not None:
         rows.append(cur)
     row = lambda r: '| ' + ' | '.join(c.replace('|', '\\|') for c in r) + ' |'
@@ -180,7 +200,7 @@ def convert(text):
         while j < len(lines) and lines[j].startswith('|'):
             j += 1
         block = lines[i:j]
-        if len(block) >= 2 and is_sep(split_row(block[1])) and max(len(b) for b in block) > MAXW:
+        if len(block) >= 2 and is_sep(split_row(block[1])) and (ALL or max(len(b) for b in block) > MAXW):
             rows = [split_row(block[0])] + [split_row(b) for b in block[2:]]
             out.extend(render(rows))
             changed += 1
@@ -204,3 +224,14 @@ if __name__ == '__main__':
         if n:
             print(f'{n:3d} {path}')
     print('tables:', total)
+    if check:
+        wide = 0
+        for path in [a for a in sys.argv[1:] if not a.startswith('--')]:
+            for ln in open(path, encoding='utf-8').read().split('\n'):
+                if ln.startswith('+-') and len(ln) > MAXW:
+                    wide += 1
+                    print(f'wide grid table in {path}')
+                    break
+        total += wide
+        print('wide grid tables:', wide)
+        sys.exit(1 if total else 0)

@@ -29,8 +29,9 @@ What they do not say is listed under "Not stated" and is checked in the sandbox 
 |                | payment), `currency`, `country` (the             |                                                  |
 |                | **merchant's** country), `amount`, `tx_ref`.     |                                                  |
 +----------------+--------------------------------------------------+--------------------------------------------------+
-| Look up by our | `GET /v3/transactions/verify_by_reference?tx_ref | /api/transactions/verify-transaction-with-tx-ref |
-| reference      | =…`. `data.status` is `successful` when paid;    |                                                  |
+| Look up by our | `GET                                             | /api/transactions/verify-transaction-with-tx-ref |
+| reference      | /v3/transactions/verify_by_reference?tx_ref=…`.  |                                                  |
+|                | `data.status` is `successful` when paid;         |                                                  |
 |                | `data.card.token` is the saved card.             |                                                  |
 +----------------+--------------------------------------------------+--------------------------------------------------+
 | Look up by     | `GET /v3/transactions/{id}/verify`               | /api/transactions/verify-transaction             |
