@@ -131,15 +131,21 @@ async function endStuckSessions(sql: postgres.Sql, hours: number): Promise<numbe
       AND xact_start < now() - make_interval(secs => ${hours * 3600})
   `;
   const ended = rows.filter((r) => r.ok);
-  for (const r of ended) console.log(`  ended    pid ${r.pid} (${r.who}), transaction open for ${r.age}`);
+  console.log(
+    `  checked  sessions with a transaction open over ${hours} h: ${rows.length} found, ${ended.length} ended`,
+  );
+  for (const r of rows) {
+    const verb = r.ok ? 'ended   ' : 'gone     ';
+    console.log(`  ${verb} pid ${r.pid} (${r.who}), transaction open for ${r.age}`);
+  }
   return ended.length;
 }
 
 async function tryEndStuck(sql: postgres.Sql, hours: number): Promise<boolean> {
   try {
     return (await endStuckSessions(sql, hours)) > 0;
-  } catch {
-    console.log('  could not end stuck sessions with this database role');
+  } catch (err) {
+    console.log(`  could not end stuck sessions with this database role: ${(err as Error).message}`);
     return false;
   }
 }
@@ -287,6 +293,8 @@ if (isMain) {
     console.error('MIGRATE_END_STUCK_SESSIONS_HOURS must be empty, 0 (off) or a number of hours of 1 or more.');
     process.exit(1);
   }
+
+  console.log(`ending stuck sessions: ${stuckHours > 0 ? `on, after ${stuckHours} h` : 'off'}`);
 
   runMigrations(connectionString, direction, steps, { endStuckAfterHours: stuckHours })
     .then(() => {
