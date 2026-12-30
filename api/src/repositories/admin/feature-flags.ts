@@ -1,6 +1,7 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { featureFlags, orgFeatureOverrides, orgOverrideHistory } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import { firstPageTotal, type PageCursor } from '../../lib/paging.js';
 
 // Staff queries: flags are set per plan tier by staff, and overridden per organisation. Only admin-authenticated routes import this file.
 
@@ -51,11 +52,29 @@ export async function deleteOrgFeatureOverride(db: Db, orgId: string, flag: stri
     .where(and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)));
 }
 
-export async function listOrgOverrideHistory(db: Db, orgId: string) {
-  return db
-    .select()
-    .from(orgOverrideHistory)
-    .where(eq(orgOverrideHistory.orgId, orgId))
-    .orderBy(desc(orgOverrideHistory.createdAt))
-    .limit(100);
+/** Newest change first, a page at a time. */
+export async function listOrgOverrideHistoryPage(
+  db: Db,
+  orgId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const match = eq(orgOverrideHistory.orgId, orgId);
+  const after = page.after
+    ? sql`(${orgOverrideHistory.createdAt}, ${orgOverrideHistory.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ ...getTableColumns(orgOverrideHistory), sortKey: sql<string>`${orgOverrideHistory.createdAt}::text` })
+      .from(orgOverrideHistory)
+      .where(and(match, after))
+      .orderBy(desc(orgOverrideHistory.createdAt), desc(orgOverrideHistory.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(orgOverrideHistory)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
 }

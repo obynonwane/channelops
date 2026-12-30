@@ -18,7 +18,7 @@ vi.mock('../repositories/admin/managed-bots.js', () => ({
   markManagedBotRequestRejected: markRejected,
   getNewestOrgUserContactForStaff: async () => ({ email: 'newest@acme.test', name: 'Newest' }),
   getOrgNameForStaff: async () => 'Acme',
-  listManagedBotRequestsForStaff: async () => [],
+  listManagedBotRequestsPage: async () => ({ rows: [] }),
 }));
 vi.mock('../repositories/users.js', () => ({ getUserContact: getContact }));
 vi.mock('../repositories/platform-connections.js', () => ({

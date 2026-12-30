@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import { usePagedFetch } from '@/lib/use-paged-fetch';
+import { ShowMore } from '@/components/ShowMore';
 
 type ApprovalItem = {
   id: string;
@@ -51,12 +53,26 @@ function StatusBadge({ status }: { status: string }) {
 
 type ModalState = { type: 'approve'; item: ApprovalItem } | { type: 'decline'; item: ApprovalItem } | null;
 
+/** The waiting count beside the Pending tab. On the All tab it is read on its own, so it never disappears. */
+function usePendingCount(tab: 'pending' | 'all', list: { total: number | null; rows: unknown[] }) {
+  const [other, setOther] = useState(0);
+  useEffect(() => {
+    if (tab !== 'all') return;
+    adminFetch<{ total?: number }>('/admin/approval-queue?status=pending&limit=1')
+      .then((r) => setOther(r.total ?? 0))
+      .catch(() => setOther(0));
+  }, [tab, list.rows.length]);
+  return tab === 'pending' ? (list.total ?? list.rows.length) : other;
+}
+
 export default function ApprovalQueuePage() {
   const [superAdmin, setSuperAdmin] = useState(false);
-  const [items, setItems] = useState<ApprovalItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<'pending' | 'all'>('pending');
+  const list = usePagedFetch<ApprovalItem>(
+    `/admin/approval-queue${activeTab === 'pending' ? '?status=pending' : ''}`,
+    'entries',
+  );
+  const { rows: items, loading, error } = list;
   const [modal, setModal] = useState<ModalState>(null);
   const [modalNote, setModalNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -66,25 +82,8 @@ export default function ApprovalQueuePage() {
     setSuperAdmin(isSuperAdmin());
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const d = await adminFetch<{ entries: ApprovalItem[] }>('/admin/approval-queue');
-      setItems(d.entries);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const visible = activeTab === 'pending' ? items.filter((i) => i.status === 'pending') : items;
-  const pendingCount = items.filter((i) => i.status === 'pending').length;
+  const visible = items;
+  const pendingCount = usePendingCount(activeTab, list);
 
   const openApprove = (item: ApprovalItem) => {
     setModal({ type: 'approve', item });
@@ -119,7 +118,7 @@ export default function ApprovalQueuePage() {
         });
       }
       setModal(null);
-      await load();
+      list.reload();
     } catch (e) {
       setSubmitError(String(e));
     } finally {
@@ -397,6 +396,13 @@ export default function ApprovalQueuePage() {
           </table>
         </div>
       )}
+      <ShowMore
+        shown={items.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        onMore={() => void list.loadMore()}
+      />
     </div>
   );
 }

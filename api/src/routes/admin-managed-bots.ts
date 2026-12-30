@@ -2,11 +2,9 @@ import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import {
-  getOrgNameForStaff,
-  getPendingManagedBotRequestForStaff,
-  listManagedBotRequestsForStaff,
-} from '../repositories/admin/managed-bots.js';
+import { getOrgNameForStaff, getPendingManagedBotRequestForStaff } from '../repositories/admin/managed-bots.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { staffBotRequestsPage } from '../services/staff-lists.js';
 import { fulfilRequest, rejectRequest, type StaffActor } from '../services/managed-bot-requests.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
@@ -32,17 +30,25 @@ const fulfilBody = z.discriminatedUnion('platform', [
   }),
 ]);
 
-adminManagedBotsRoute.get('/managed-requests', async (c) => {
-  const db = getDb();
-  const rows = await listManagedBotRequestsForStaff(db, c.req.query('status') ?? 'pending');
-  const requests = await Promise.all(
-    rows.map(async ({ encryptedToken: _stored, ...visible }) => ({
-      ...visible,
-      orgName: (await getOrgNameForStaff(db, visible.orgId)) ?? visible.orgId,
-    })),
-  );
-  return c.json({ requests });
-});
+adminManagedBotsRoute.get(
+  '/managed-requests',
+  zValidator('query', pageQuery.extend({ status: z.string().max(20).default('pending') })),
+  async (c) => {
+    const page = await staffBotRequestsPage(getDb(), c.req.valid('query'));
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    const requests = await Promise.all(
+      page.items.map(async ({ encryptedToken: _stored, ...visible }) => ({
+        ...visible,
+        orgName: (await getOrgNameForStaff(getDb(), visible.orgId)) ?? visible.orgId,
+      })),
+    );
+    return c.json({
+      requests,
+      nextCursor: page.nextCursor,
+      ...(page.total !== undefined && { total: page.total }),
+    });
+  },
+);
 
 adminManagedBotsRoute.post('/managed-requests/:id/fulfil', zValidator('json', fulfilBody), async (c) => {
   const db = getDb();

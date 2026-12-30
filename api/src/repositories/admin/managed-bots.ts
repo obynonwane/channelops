@@ -1,15 +1,34 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { managedBotRequests, orgs, users } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import { firstPageTotal, type PageCursor } from '../../lib/paging.js';
 
 // Staff queries: the admin panel works across every organisation. Only admin-authenticated routes import this file.
 
-export async function listManagedBotRequestsForStaff(db: Db, status: string) {
-  return db.query.managedBotRequests.findMany({
-    where: status === 'all' ? undefined : eq(managedBotRequests.status, status),
-    orderBy: desc(managedBotRequests.requestedAt),
-    limit: 200,
-  });
+/** Newest request first, a page at a time. `all` reads every status. */
+export async function listManagedBotRequestsPage(
+  db: Db,
+  page: { status: string; limit: number; after?: PageCursor | undefined },
+) {
+  const match = page.status === 'all' ? undefined : eq(managedBotRequests.status, page.status);
+  const after = page.after
+    ? sql`(${managedBotRequests.requestedAt}, ${managedBotRequests.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ ...getTableColumns(managedBotRequests), sortKey: sql<string>`${managedBotRequests.requestedAt}::text` })
+      .from(managedBotRequests)
+      .where(and(match, after))
+      .orderBy(desc(managedBotRequests.requestedAt), desc(managedBotRequests.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(managedBotRequests)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getPendingManagedBotRequestForStaff(db: Db, id: string) {

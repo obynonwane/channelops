@@ -13,7 +13,14 @@ import { z } from 'zod';
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
-import { staffAuditPage, staffOrgMembersPage, staffOrgsPage, staffUsersPage } from '../services/staff-lists.js';
+import {
+  staffApprovalsPage,
+  staffAuditPage,
+  staffOrgMembersPage,
+  staffOrgsPage,
+  staffOverrideHistoryPage,
+  staffUsersPage,
+} from '../services/staff-lists.js';
 import { sendEmail } from '../services/mailer.js';
 import {
   activateAdminAccount,
@@ -59,7 +66,6 @@ import {
   getFeatureFlag,
   listFeatureFlags,
   listOrgFeatureOverrides,
-  listOrgOverrideHistory,
   setFeatureFlag,
   upsertOrgFeatureOverride,
 } from '../repositories/admin/feature-flags.js';
@@ -72,7 +78,6 @@ import {
   getApprovalEntry,
   getSystemSettingRow,
   getUserForStaff,
-  listApprovalQueue,
   listRecentSuppressions,
   listSystemSettings,
   markOrgDeleting,
@@ -1173,11 +1178,14 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
 
 // ── Org override history ──────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id/overrides', async (c) => {
-  const db = getDb();
-  const orgId = c.req.param('id');
-  const rows = await listOrgOverrideHistory(db, orgId);
-  return c.json({ history: rows });
+adminRoute.get('/orgs/:id/overrides', zValidator('query', pageQuery), async (c) => {
+  const page = await staffOverrideHistoryPage(getDb(), c.req.param('id'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    history: page.items,
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+  });
 });
 
 // ── Org deletion ──────────────────────────────────────────── super admin only ──
@@ -1296,14 +1304,15 @@ adminRoute.delete('/impersonation/:token', async (c) => {
 
 // ── Approval queue ────────────────────────────────────────── super admin only ──
 
-adminRoute.get('/approval-queue', async (c) => {
+adminRoute.get('/approval-queue', zValidator('query', pageQuery.extend({ status: searchQuery })), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
-  const db = getDb();
-  const status = c.req.query('status');
-
-  const entries = await listApprovalQueue(db, status);
-
-  return c.json({ entries });
+  const page = await staffApprovalsPage(getDb(), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    entries: page.items,
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+  });
 });
 
 const approvalReviewSchema = z.object({ reason: z.string().min(1) });

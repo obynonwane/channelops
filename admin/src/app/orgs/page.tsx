@@ -7,6 +7,7 @@ import { ShowMore } from '@/components/ShowMore';
 import { usePagedFetch } from '@/lib/use-paged-fetch';
 import { OrgEmailSending } from './email-sending';
 import { OrgMembersTab } from './members-tab';
+import { OverrideHistoryTab } from './override-history-tab';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,17 +40,6 @@ type OrgFeatureOverride = {
   id: string;
   flag: string;
   enabled: boolean;
-  reason: string;
-  expiresAt: string | null;
-  actorEmail: string | null;
-  createdAt: string;
-};
-
-type OverrideHistoryItem = {
-  id: string;
-  field: string;
-  oldValue: string | null;
-  newValue: string | null;
   reason: string;
   expiresAt: string | null;
   actorEmail: string | null;
@@ -209,8 +199,6 @@ export default function OrgsPage() {
   const [flagMsg, setFlagMsg] = useState('');
 
   // Override history tab state
-  const [overrideHistory, setOverrideHistory] = useState<OverrideHistoryItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     setSuperAdmin(isSuperAdmin());
@@ -244,7 +232,6 @@ export default function OrgsPage() {
     setPauseReason('');
     setPauseType('other');
     setOrgOverrides([]);
-    setOverrideHistory([]);
     setGlobalFlags(null);
   }, []);
 
@@ -262,35 +249,13 @@ export default function OrgsPage() {
     }
   }, []);
 
-  const loadOverrideHistory = useCallback(async (id: string) => {
-    setHistoryLoading(true);
-    try {
-      const d = await adminFetch<{ history: OverrideHistoryItem[] }>(`/admin/orgs/${id}/overrides`);
-      setOverrideHistory(d.history);
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
-
   // Load tab-specific data on tab switch
   useEffect(() => {
     if (!selected) return;
     if (activeTab === 'featureFlags' && globalFlags === null && !flagsLoading) {
       void loadFlagsData(selected.id);
     }
-    if (activeTab === 'overrideHistory' && overrideHistory.length === 0 && !historyLoading) {
-      void loadOverrideHistory(selected.id);
-    }
-  }, [
-    activeTab,
-    selected,
-    globalFlags,
-    flagsLoading,
-    overrideHistory.length,
-    historyLoading,
-    loadFlagsData,
-    loadOverrideHistory,
-  ]);
+  }, [activeTab, selected, globalFlags, flagsLoading, loadFlagsData]);
 
   // ── Overview actions ──────────────────────────────────────────────────────
 
@@ -1587,50 +1552,7 @@ export default function OrgsPage() {
           )}
 
           {/* ── Tab: Override History ─────────────────────────────────────── */}
-          {activeTab === 'overrideHistory' && (
-            <div>
-              {historyLoading ? (
-                <p style={{ fontSize: 13, color: '#666' }}>Loading history…</p>
-              ) : overrideHistory.length === 0 ? (
-                <p style={{ fontSize: 13, color: '#aaa' }}>No override history for this organisation.</p>
-              ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  {overrideHistory.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        borderBottom: '1px solid #E5E3DF',
-                        paddingBottom: '0.75rem',
-                        marginBottom: '0.75rem',
-                        fontSize: 12,
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                        <span style={{ fontWeight: 700, color: '#0F0E0C' }}>{item.field}</span>
-                        <span style={{ color: '#aaa', fontSize: 11 }}>
-                          {new Date(item.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <div style={{ color: '#555', marginBottom: 2 }}>
-                        <span style={{ color: '#DC2626' }}>{item.oldValue ?? 'plan default'}</span>
-                        {' → '}
-                        <span style={{ color: '#059669' }}>{item.newValue ?? 'plan default'}</span>
-                      </div>
-                      {item.reason && (
-                        <div style={{ color: '#888', fontStyle: 'italic', marginBottom: 2 }}>{item.reason}</div>
-                      )}
-                      {item.expiresAt && (
-                        <div style={{ color: '#aaa', fontSize: 11 }}>
-                          Expires {new Date(item.expiresAt).toLocaleDateString()}
-                        </div>
-                      )}
-                      {item.actorEmail && <div style={{ color: '#aaa', fontSize: 11 }}>by {item.actorEmail}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {activeTab === 'overrideHistory' && <OverrideHistoryTab key={selected.id} orgId={selected.id} />}
 
           {/* ── Tab: Members ──────────────────────────────────────────────── */}
           {activeTab === 'members' && (

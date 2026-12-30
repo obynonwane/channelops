@@ -1,35 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { adminFetch } from '@/lib/admin-fetch';
+import { useState } from 'react';
+import { usePagedFetch } from '@/lib/use-paged-fetch';
+import { ShowMore } from '@/components/ShowMore';
 import { plainError, RequestCard, type BotRequest } from './request-card';
 
 type Tab = 'pending' | 'all';
 
 export default function BotRequestsPage() {
   const [tab, setTab] = useState<Tab>('pending');
-  const [requests, setRequests] = useState<BotRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const [reload, setReload] = useState(0);
-  const load = useCallback(() => setReload((n) => n + 1), []);
-
-  useEffect(() => {
-    let stale = false;
-    setLoading(true);
-    adminFetch<{ requests: BotRequest[] }>(`/admin/managed-requests?status=${tab}`)
-      .then((data) => {
-        if (stale) return;
-        setRequests(data.requests);
-        setError('');
-      })
-      .catch((e) => !stale && setError(plainError(e, 'Could not load the requests.')))
-      .finally(() => !stale && setLoading(false));
-    return () => {
-      stale = true;
-    };
-  }, [tab, reload]);
+  const list = usePagedFetch<BotRequest>(`/admin/managed-requests?status=${tab}`, 'requests');
+  const { rows: requests, loading } = list;
+  const error = list.error
+    ? plainError(new Error(list.error.replace(/^Error: /, '')), 'Could not load the requests.')
+    : '';
 
   return (
     <div style={{ maxWidth: 760 }}>
@@ -64,8 +48,15 @@ export default function BotRequestsPage() {
         <p style={{ fontSize: 13, color: '#6B7280' }}>Nothing is waiting.</p>
       )}
       {requests.map((r) => (
-        <RequestCard key={r.id} request={r} onDone={load} />
+        <RequestCard key={r.id} request={r} onDone={list.reload} />
       ))}
+      <ShowMore
+        shown={requests.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        onMore={() => void list.loadMore()}
+      />
     </div>
   );
 }
