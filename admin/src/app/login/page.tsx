@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 
 const INPUT: React.CSSProperties = {
   display: 'block',
@@ -28,7 +27,6 @@ const BTN: React.CSSProperties = {
 };
 
 export default function LoginPage() {
-  const router = useRouter();
   const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -60,7 +58,7 @@ export default function LoginPage() {
         setStep('otp');
         setTimeout(() => codeRef.current?.focus(), 50);
       } else {
-        router.push('/orgs');
+        window.location.assign('/orgs');
       }
     } catch {
       setError('Network error — check your connection');
@@ -84,7 +82,7 @@ export default function LoginPage() {
         setError(data.error ?? 'Invalid code');
         return;
       }
-      router.push('/orgs');
+      window.location.assign('/orgs');
     } catch {
       setError('Network error — check your connection');
     } finally {
