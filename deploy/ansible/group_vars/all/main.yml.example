@@ -40,9 +40,13 @@ channelops_api_env:
 channelops_worker_env:
   EMAIL_FROM: "ChannelOps <noreply@example.com>"
 # Amazon SES (optional; set up first with deploy/ses/README.md). Leave empty to keep SES off.
+# AWS region of SES, the topics and the bucket; the api and worker call SES here
 # ses_region: us-east-1       # the commands in deploy/ses/README.md assume this region
+# allow-list: the api accepts bounce, complaint and reply notices only from these topics
 # ses_sns_topic_arns: "arn:aws:sns:us-east-1:<account>:channelops-ses-events,arn:aws:sns:us-east-1:<account>:channelops-ses-inbound"
+# the events topic; each customer sending domain reports bounces and complaints to it
 # ses_events_topic_arn: "arn:aws:sns:us-east-1:<account>:channelops-ses-events"
+# where SES stores received replies; the api reads them from here
 # ses_inbound_bucket: "channelops-ses-inbound-<account>"
 channelops_admin_env:
   ADMIN_SESSION_HOURS: "8"
