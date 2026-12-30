@@ -82,8 +82,22 @@ CURRENT=$(current_tag)
 RELEASE=${TAG:-$CURRENT}
 [ -n "$RELEASE" ] || die "could not read channelops_release.tag from main.yml."
 echo "Release to deploy: $RELEASE (main.yml has ${CURRENT:-no tag})"
-if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq "^[[:space:]]+(api|worker|web|admin):[[:space:]]*['\"]?sha256:"; then
-  die "main.yml pins image digests, which belong to the old release. Clear them (or set the new ones) first."
+PINNED=false
+if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq "^[[:space:]]+(api|worker|web|admin):[[:space:]]*['\"]?sha256:"; then PINNED=true; fi
+D_api=; D_worker=; D_web=; D_admin=
+if [ "$PINNED" = true ]; then
+  echo "main.yml pins image digests: looking up the ones for $RELEASE."
+  command -v docker >/dev/null || die "docker is not installed, so the digests for $RELEASE cannot be looked up. Install Docker, or clear the digests in main.yml to deploy by tag only."
+  OWNER=$(sed -n 's/^channelops_owner:[[:space:]]*\([^ #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  REGISTRY=$(sed -n 's/^channelops_registry:[[:space:]]*\([^ #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  for NAME in api worker web admin; do
+    REF="${REGISTRY:-ghcr.io}/${OWNER:?channelops_owner is not set in main.yml}/channelops-$NAME:$RELEASE"
+    D=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>/dev/null) \
+      || die "could not read the digest of $REF. Run: docker login ghcr.io (a token with read:packages), and check the release was built."
+    [[ "$D" =~ ^sha256:[0-9a-f]{64}$ ]] || die "unexpected digest '$D' for $REF."
+    printf -v "D_$NAME" '%s' "$D"
+    echo "  $NAME  $D"
+  done
 fi
 
 say "2. What will run"
@@ -91,7 +105,11 @@ PLAYBOOK_ARGS=(site.yml)
 if [ "$FULL" = false ]; then PLAYBOOK_ARGS+=(--tags app); fi
 if [ "$CHECK" = true ]; then
   PLAYBOOK_ARGS+=(--check --diff)
-  [ "$RELEASE" = "$CURRENT" ] || PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"\",\"worker\":\"\",\"web\":\"\",\"admin\":\"\"}}}")
+  if [ "$PINNED" = true ]; then
+    PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"$D_api\",\"worker\":\"$D_worker\",\"web\":\"$D_web\",\"admin\":\"$D_admin\"}}}")
+  elif [ "$RELEASE" != "$CURRENT" ]; then
+    PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"\",\"worker\":\"\",\"web\":\"\",\"admin\":\"\"}}}")
+  fi
 fi
 if [ -z "${ANSIBLE_VAULT_PASSWORD_FILE:-}" ]; then PLAYBOOK_ARGS+=(--ask-vault-pass); fi
 echo "In $ANSIBLE_DIR:  ansible-playbook ${PLAYBOOK_ARGS[*]}"
@@ -103,17 +121,22 @@ if [ "$CHECK" = false ]; then
   printf '\nType "deploy" to deploy %s to the server, or anything else to stop: ' "$RELEASE"
   read -r ANSWER || die "no answer (no terminal). Nothing was changed."
   [ "$ANSWER" = "deploy" ] || die "not deployed. Nothing was changed."
-  if [ "$RELEASE" != "$CURRENT" ]; then
-    python3 - "$MAIN_YML" "$RELEASE" <<'PY'
+  if [ "$RELEASE" != "$CURRENT" ] || [ "$PINNED" = true ]; then
+    python3 - "$MAIN_YML" "$RELEASE" "$D_api" "$D_worker" "$D_web" "$D_admin" <<'PY'
 import re, sys
-path, tag = sys.argv[1:3]
+path, tag, *digests = sys.argv[1:7]
 text = open(path).read()
 new, n = re.subn(r'(^channelops_release:\n(?:[ \t]*(?:#.*)?\n)*[ \t]+tag:[ \t]*)"?[^"#\s]*"?', lambda m: m.group(1) + '"' + tag + '"', text, count=1, flags=re.M)
 if n != 1:
     sys.exit("could not find channelops_release.tag in main.yml")
+for name, digest in zip(["api", "worker", "web", "admin"], digests):
+    if digest:
+        new, k = re.subn(r'(^channelops_release:(?:\n[ \t].*)*?\n[ \t]+' + name + r':[ \t]*)["\']?[^"\'#\s]*["\']?', lambda m: m.group(1) + '"' + digest + '"', new, count=1, flags=re.M)
+        if k != 1:
+            sys.exit("could not find the " + name + " digest in main.yml")
 open(path, "w").write(new)
 PY
-    echo "Set channelops_release.tag: $CURRENT -> $RELEASE in main.yml."
+    echo "Set channelops_release.tag: $CURRENT -> $RELEASE$([ "$PINNED" = true ] && echo " and the four digests") in main.yml."
   fi
 fi
 
