@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Result, Section, button, errorText, input, useChange } from '../credit-settings/shared';
+import { Result, Section, button, errorText, input, useChange, whyOff } from '../credit-settings/shared';
 
 type Provider = { name: string; active: boolean; configured: boolean };
 
@@ -29,6 +29,11 @@ function ProviderRow({
           <button
             style={{ ...button, opacity: blocked ? 0.5 : 1 }}
             disabled={blocked}
+            title={
+              provider.configured
+                ? whyOff({ busy, allowed: canChange, ready: !!reason.trim() })
+                : 'Set this provider up first.'
+            }
             onClick={() => void send('PUT', '/admin/email-providers/active', { provider: provider.name, reason })}
           >
             Use for new domains

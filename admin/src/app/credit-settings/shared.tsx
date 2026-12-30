@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
+import { useToast } from '@/components/Toast';
 
 export type Settings = {
   billing: {
@@ -87,6 +88,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function useChange(onDone: () => Promise<void>) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const send = async (
     method: string,
     path: string,
@@ -97,8 +99,8 @@ export function useChange(onDone: () => Promise<void>) {
     setMessage(null);
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
-      setMessage({ ok: true, text: success });
-      await onDone();
+      toast({ ok: true, text: success });
+      await onDone().catch(() => toast({ ok: false, text: 'Saved, but the page could not refresh. Reload it.' }));
       return true;
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
@@ -117,9 +119,23 @@ export function Result({ message }: { message: { ok: boolean; text: string } | n
   );
 }
 
+export const NEEDS_REASON = 'Fill in every box, including the reason, to save.';
+
+/** The hover text for a greyed-out Save: the real cause, or nothing when the button is live. */
+export function whyOff(opts: { busy?: boolean; allowed?: boolean; ready: boolean }): string | undefined {
+  if (opts.busy) return 'Saving…';
+  if (opts.allowed === false) return 'Only a super admin can change this.';
+  return opts.ready ? undefined : NEEDS_REASON;
+}
+
 export function ActionButton({ enabled, label, onClick }: { enabled: boolean; label: string; onClick: () => void }) {
   return (
-    <button style={{ ...button, opacity: enabled ? 1 : 0.5 }} disabled={!enabled} onClick={onClick}>
+    <button
+      style={{ ...button, opacity: enabled ? 1 : 0.5 }}
+      disabled={!enabled}
+      title={whyOff({ ready: enabled })}
+      onClick={onClick}
+    >
       {label}
     </button>
   );
