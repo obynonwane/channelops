@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
+import { usePagedFetch } from '@/lib/use-paged-fetch';
+import { ShowMore } from '@/components/ShowMore';
 
 type AuditEntry = {
   id: string;
@@ -42,41 +44,31 @@ function actionColor(action: string) {
 }
 
 export default function AuditLogPage() {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [limit, setLimit] = useState('50');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [filterAction, setFilterAction] = useState('');
   const [filterActor, setFilterActor] = useState('');
+  const [optionsError, setOptionsError] = useState(false);
+  const [optionsTry, setOptionsTry] = useState(0);
+  const [options, setOptions] = useState<{ actions: string[]; actors: string[] }>({ actions: [], actors: [] });
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const d = await adminFetch<{ entries: AuditEntry[] }>(`/admin/audit-log?limit=${limit}`);
-      setEntries(d.entries);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [limit]);
+  const params = new URLSearchParams();
+  if (filterAction) params.set('action', filterAction);
+  if (filterActor) params.set('actor', filterActor);
+  if (filterAction) params.set('exact', 'true');
+  const query = params.toString();
+  const list = usePagedFetch<AuditEntry>(`/admin/audit-log${query ? `?${query}` : ''}`, 'entries');
+  const { rows: entries, loading, error } = list;
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    adminFetch<{ actions: string[]; actors: string[] }>('/admin/audit-log/options')
+      .then((o) => {
+        setOptions(o);
+        setOptionsError(false);
+      })
+      .catch(() => setOptionsError(true));
+  }, [optionsTry]);
 
   const toggle = (id: string) => setExpanded((prev) => (prev === id ? null : id));
-
-  const uniqueActions = Array.from(new Set(entries.map((e) => e.action))).sort();
-  const uniqueActors = Array.from(new Set(entries.map((e) => e.actorEmail).filter(Boolean))).sort() as string[];
-
-  const visible = entries.filter((e) => {
-    if (filterAction && e.action !== filterAction) return false;
-    if (filterActor && e.actorEmail !== filterActor) return false;
-    return true;
-  });
 
   return (
     <div>
@@ -104,7 +96,7 @@ export default function AuditLogPage() {
               style={{ padding: '0.4rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 12 }}
             >
               <option value="">All actions</option>
-              {uniqueActions.map((a) => (
+              {options.actions.map((a) => (
                 <option key={a} value={a}>
                   {actionLabel(a)}
                 </option>
@@ -116,25 +108,17 @@ export default function AuditLogPage() {
               style={{ padding: '0.4rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 12 }}
             >
               <option value="">All actors</option>
-              {uniqueActors.map((a) => (
+              {options.actors.map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>
               ))}
             </select>
-            <select
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              style={{ padding: '0.4rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 12 }}
-            >
-              {['25', '50', '100', '200'].map((n) => (
-                <option key={n} value={n}>
-                  Last {n}
-                </option>
-              ))}
-            </select>
             <button
-              onClick={() => void load()}
+              onClick={() => {
+                list.reload();
+                setOptionsTry((n) => n + 1);
+              }}
               disabled={loading}
               style={{
                 padding: '0.45rem 1rem',
@@ -154,8 +138,7 @@ export default function AuditLogPage() {
         </div>
         {(filterAction || filterActor) && (
           <div style={{ marginTop: '0.5rem', fontSize: 12, color: '#6B7280' }}>
-            Showing {visible.length} of {entries.length} entries
-            {' · '}
+            {list.total === null ? 'Filtered.' : `${list.total} matching entries.`}{' '}
             <button
               onClick={() => {
                 setFilterAction('');
@@ -178,9 +161,14 @@ export default function AuditLogPage() {
       </div>
 
       {error && <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>{error}</p>}
+      {optionsError && (
+        <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>
+          The lists of actions and people could not be loaded. Press Refresh to try again.
+        </p>
+      )}
 
       <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
-        {visible.length === 0 && !loading ? (
+        {entries.length === 0 && !loading ? (
           <div style={{ padding: '3rem 2rem', textAlign: 'center', color: '#aaa' }}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
             <div style={{ fontSize: 14, fontWeight: 600, color: '#555', marginBottom: 4 }}>
@@ -193,7 +181,7 @@ export default function AuditLogPage() {
             </div>
           </div>
         ) : (
-          visible.map((entry) => (
+          entries.map((entry) => (
             <div key={entry.id} style={{ borderBottom: '1px solid #E5E3DF', padding: '0.85rem 1.25rem' }}>
               <div
                 style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', cursor: 'pointer' }}
@@ -342,6 +330,13 @@ export default function AuditLogPage() {
           ))
         )}
       </div>
+      <ShowMore
+        shown={entries.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        onMore={() => void list.loadMore()}
+      />
     </div>
   );
 }

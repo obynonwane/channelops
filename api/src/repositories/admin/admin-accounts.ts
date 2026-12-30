@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
-import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, like, sql } from 'drizzle-orm';
 import { adminAuditLog, adminSessions, adminUsers } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import { escapeLike, firstPageTotal, type PageCursor } from '../../lib/paging.js';
 import type { Tx } from '../credit-wallets.js';
 
 // Staff queries: the admin panel's own accounts, sessions and audit log. They belong to no organisation.
@@ -213,8 +214,67 @@ export async function appendAdminAudit(db: Db | Tx, values: typeof adminAuditLog
   await db.insert(adminAuditLog).values(values);
 }
 
-export async function listAdminAudit(db: Db, opts: { targetId?: string; limit: number }) {
-  let query = db.select().from(adminAuditLog).$dynamic();
-  if (opts.targetId) query = query.where(eq(adminAuditLog.targetId, opts.targetId));
-  return query.orderBy(desc(adminAuditLog.createdAt)).limit(opts.limit);
+type AuditFilters = {
+  targetId?: string | undefined;
+  action?: string | undefined;
+  exactAction?: boolean | undefined;
+  actor?: string | undefined;
+};
+
+function auditMatch(f: AuditFilters) {
+  return and(
+    f.targetId ? eq(adminAuditLog.targetId, f.targetId) : undefined,
+    f.action
+      ? f.exactAction
+        ? eq(adminAuditLog.action, f.action)
+        : like(adminAuditLog.action, `${escapeLike(f.action)}%`)
+      : undefined,
+    f.actor ? eq(adminAuditLog.actorEmail, f.actor) : undefined,
+  );
+}
+
+/** Newest entry first. The action filter matches the start of the action name unless `exactAction` is set; the actor filter is an exact email. */
+export async function listAdminAuditPage(
+  db: Db,
+  page: AuditFilters & { limit: number; after?: PageCursor | undefined },
+) {
+  const match = auditMatch(page);
+  const after = page.after
+    ? sql`(${adminAuditLog.createdAt}, ${adminAuditLog.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ ...getTableColumns(adminAuditLog), sortKey: sql<string>`${adminAuditLog.createdAt}::text` })
+      .from(adminAuditLog)
+      .where(and(match, after))
+      .orderBy(desc(adminAuditLog.createdAt), desc(adminAuditLog.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(adminAuditLog)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
+}
+
+const AUDIT_OPTION_LIMIT = 500;
+
+/** The action names and the people that appear in the log, for the filter lists. */
+export async function listAdminAuditOptions(db: Db) {
+  const [actions, actors] = await Promise.all([
+    db
+      .selectDistinct({ value: adminAuditLog.action })
+      .from(adminAuditLog)
+      .orderBy(adminAuditLog.action)
+      .limit(AUDIT_OPTION_LIMIT),
+    db
+      .selectDistinct({ value: adminAuditLog.actorEmail })
+      .from(adminAuditLog)
+      .where(isNotNull(adminAuditLog.actorEmail))
+      .orderBy(adminAuditLog.actorEmail)
+      .limit(AUDIT_OPTION_LIMIT),
+  ]);
+  return { actions: actions.map((r) => r.value), actors: actors.flatMap((r) => (r.value ? [r.value] : [])) };
 }

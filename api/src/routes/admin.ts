@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
-import { staffOrgMembersPage, staffOrgsPage, staffUsersPage } from '../services/staff-lists.js';
+import { staffAuditPage, staffOrgMembersPage, staffOrgsPage, staffUsersPage } from '../services/staff-lists.js';
 import { sendEmail } from '../services/mailer.js';
 import {
   activateAdminAccount,
@@ -34,7 +34,7 @@ import {
   findAdminSessionByJti,
   getAdminSession,
   listActiveAdminUsers,
-  listAdminAudit,
+  listAdminAuditOptions,
   listLiveAdminSessions,
   recordAdminLogin,
   revokeAdminSession,
@@ -904,19 +904,30 @@ adminRoute.get('/analytics', async (c) => {
 
 // ── GET /admin/audit-log ─────────────────────────────────────── both roles ──
 
-adminRoute.get('/audit-log', async (c) => {
-  const db = getDb();
-  const limitRaw = Number(c.req.query('limit') ?? '50');
-  const limit = Math.min(Math.max(1, limitRaw), 200);
-  const targetId = c.req.query('targetId');
-  const action = c.req.query('action');
+adminRoute.get(
+  '/audit-log',
+  zValidator(
+    'query',
+    pageQuery.extend({
+      targetId: searchQuery,
+      action: searchQuery,
+      actor: searchQuery,
+      exact: z.enum(['true']).optional(),
+    }),
+  ),
+  async (c) => {
+    const { exact, ...query } = c.req.valid('query');
+    const page = await staffAuditPage(getDb(), { ...query, exactAction: exact === 'true' });
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    return c.json({
+      entries: page.items,
+      nextCursor: page.nextCursor,
+      ...(page.total !== undefined && { total: page.total }),
+    });
+  },
+);
 
-  const entries = await listAdminAudit(db, { limit, ...(targetId && { targetId }) });
-  const filtered = action ? entries.filter((e) => e.action.startsWith(action)) : entries;
-
-  return c.json({ entries: filtered, total: filtered.length });
-});
-
+adminRoute.get('/audit-log/options', async (c) => c.json(await listAdminAuditOptions(getDb())));
 // ── Trial pause / resume ─────────────────────────────────── super admin only ──
 
 const trialPauseSchema = z.object({ reason: z.string().min(1) });

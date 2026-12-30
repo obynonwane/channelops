@@ -321,7 +321,7 @@ describe('password reset', () => {
 });
 
 describe('audit log', () => {
-  it('filters by action prefix and caps the page size', async () => {
+  it('filters by action prefix and refuses a page size over 100', async () => {
     const id = await inviteAndActivate('audited');
     await asSuper('PATCH', `/admin/admin-users/${id}`, { name: 'Audited 2' });
     const filtered = (await (
@@ -329,9 +329,6 @@ describe('audit log', () => {
     ).json()) as { entries: { action: string }[]; total: number };
     expect(filtered.entries.map((e) => e.action)).toEqual(['admin_user.update']);
     expect(filtered.total).toBe(1);
-    const capped = (await (await call('GET', '/admin/audit-log?limit=9999', { key: SUPPORT })).json()) as {
-      entries: unknown[];
-    };
-    expect(capped.entries.length).toBeLessThanOrEqual(200);
+    expect((await call('GET', '/admin/audit-log?limit=9999', { key: SUPPORT })).status).toBe(400);
   });
 });
