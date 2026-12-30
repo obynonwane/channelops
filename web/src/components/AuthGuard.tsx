@@ -69,8 +69,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         settled.current = !setupPending && choiceChecked.current;
         setReady(true);
       })
-      .catch(() => {
-        router.replace('/sign-in');
+      .catch((e: unknown) => {
+        // Only a refused session means signed out. A rate limit or a network failure must not sign anyone out;
+        // a page that really needs the session answers 401 and sends them to sign in itself.
+        if ((e as { status?: number }).status === 401) router.replace('/sign-in');
+        else setReady(true);
       });
   }, [router, pathname]);
 

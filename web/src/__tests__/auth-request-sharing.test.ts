@@ -7,9 +7,9 @@ const fetchMock = vi.fn(async (url: string) => ({
 }));
 vi.stubGlobal('fetch', fetchMock);
 
-import { auth } from '../lib/api';
+import { auth, onboarding } from '../lib/api';
 
-const calls = (part: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(part)).length;
+const calls = (part: string) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith(part)).length;
 
 beforeEach(async () => {
   await auth.signOut();
@@ -51,5 +51,20 @@ describe('who-am-I requests made close together', () => {
     await expect(auth.me()).rejects.toThrow();
     await auth.me();
     expect(calls('/api/me')).toBe(2);
+  });
+});
+
+describe('requests that must always be fresh', () => {
+  it('are shared only while one is running, so a finished answer is never reused', async () => {
+    await Promise.all([onboarding.status('s1'), onboarding.status('s1'), onboarding.status('s1')]);
+    expect(calls('/api/onboarding/status?spaceId=s1')).toBe(1);
+    await onboarding.status('s1');
+    expect(calls('/api/onboarding/status?spaceId=s1')).toBe(2);
+  });
+
+  it('are not shared across different Spaces', async () => {
+    await Promise.all([onboarding.status('s1'), onboarding.status('s2')]);
+    expect(calls('/api/onboarding/status?spaceId=s1')).toBe(1);
+    expect(calls('/api/onboarding/status?spaceId=s2')).toBe(1);
   });
 });
