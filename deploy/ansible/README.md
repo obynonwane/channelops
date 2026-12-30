@@ -12,12 +12,14 @@ Puts a release of ChannelOps on the server: pull images, run migrations, start c
    deploy/deploy.sh v0.1.5-beta.19
    ```
 
-   It gets the latest `main`, checks the tag was built, shows the command, and waits for you to type `deploy`. Then it
-   runs the playbook for the app only and asks for the vault password. It ends with `SMOKE PASSED` and `failed=0`.
+   It switches to `main` and pulls it (it stops if you have uncommitted changes), checks the tag's docker workflow
+   succeeded (a warning only if `gh` is not signed in), shows the command, and waits for you to type `deploy`. Then it
+   sets the tag (and digests) in `group_vars/all/main.yml`, runs the playbook for the app only and asks for the vault
+   password. If the playbook fails it puts `main.yml` back. It ends with `SMOKE PASSED` and `failed=0`.
 
 | Command | What it does |
 |---|---|
-| `deploy/deploy.sh` | deploy the tag already in `main.yml` |
+| `deploy/deploy.sh` | deploy the tag already in `main.yml` (no tag check) |
 | `deploy/deploy.sh --check` | dry run, changes nothing |
 | `deploy/deploy.sh --full` | whole playbook: host, Docker, nginx, certificates, app |
 | `deploy/deploy.sh --no-update` | skip getting the latest `main` |
