@@ -1,30 +1,19 @@
-const KEEP_MS = 5000;
+const running = new Map<string, Promise<unknown>>();
 
-const entries = new Map<string, { at: number; answer: Promise<unknown>; running: boolean }>();
-
-/**
- * Runs `load` once for callers that ask the same thing close together, and gives them all the same answer.
- * `keepMs` is how long a finished answer is reused; 0 shares only requests that are still running, so nothing goes stale.
- * A failure is never kept.
- */
-export function sharedRequest<T>(key: string, load: () => Promise<T>, keepMs: number = KEEP_MS): Promise<T> {
-  const kept = entries.get(key);
-  if (kept && (kept.running || Date.now() - kept.at < keepMs)) return kept.answer as Promise<T>;
+/** Callers that ask the same thing while it is still being fetched get the one answer. A finished answer is never reused. */
+export function sharedRequest<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const joined = running.get(key);
+  if (joined) return joined as Promise<T>;
   const answer = load();
-  const entry = { at: Date.now(), answer, running: true };
-  entries.set(key, entry);
+  running.set(key, answer);
   const done = () => {
-    entry.running = false;
-    entry.at = Date.now();
-    if (keepMs === 0 && entries.get(key) === entry) entries.delete(key);
+    if (running.get(key) === answer) running.delete(key);
   };
-  answer.then(done, () => {
-    if (entries.get(key) === entry) entries.delete(key);
-  });
+  answer.then(done, done);
   return answer;
 }
 
-/** Call after anything that changes who the person is or what they may do. */
+/** Called when anything changes: a read that starts after this never joins one that started before it. */
 export function forgetSharedRequests(): void {
-  entries.clear();
+  running.clear();
 }

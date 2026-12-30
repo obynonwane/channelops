@@ -28,18 +28,27 @@ describe('who-am-I requests made close together', () => {
     expect(calls('get-session')).toBe(1);
   });
 
-  it('are asked again after sign-out', async () => {
+  it('are never reused once the first answer has arrived, because the answer may have changed', async () => {
     await auth.me();
-    await auth.signOut();
     await auth.me();
     expect(calls('/api/me')).toBe(2);
   });
 
-  it('are asked again after choosing a Space, because the answer changed', async () => {
-    await auth.me();
+  it('do not join a request that started before a change', async () => {
+    const before = auth.me();
     await auth.chooseSpace('space-1');
-    await auth.me();
+    const after = auth.me();
+    await Promise.all([before, after]);
     expect(calls('/api/me')).toBe(2);
+  });
+
+  it('do not join a request that started before sign-in finished', async () => {
+    const during = auth.session();
+    const signedIn = auth.signIn('a@example.test', 'x');
+    await signedIn;
+    await auth.session();
+    await during;
+    expect(calls('get-session')).toBe(2);
   });
 
   it('do not remember a failure', async () => {
@@ -54,7 +63,7 @@ describe('who-am-I requests made close together', () => {
   });
 });
 
-describe('requests that must always be fresh', () => {
+describe('other reads that every page asks for', () => {
   it('are shared only while one is running, so a finished answer is never reused', async () => {
     await Promise.all([onboarding.status('s1'), onboarding.status('s1'), onboarding.status('s1')]);
     expect(calls('/api/onboarding/status?spaceId=s1')).toBe(1);

@@ -90,7 +90,7 @@ export async function failed<T>(res: Response, path: string): Promise<T> {
   throw new ApiError(errorMessage(body.error ?? body.message, res.status), res.status);
 }
 
-export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...emptyAuthBody(path, init),
     ...init,
@@ -106,16 +106,24 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Every request that changes something clears the shared answers when it ends, so the next read starts fresh. */
+export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const changes = init?.method !== undefined && init.method.toUpperCase() !== 'GET';
+  try {
+    return await send<T>(path, init);
+  } finally {
+    if (changes) forgetSharedRequests();
+  }
+}
+
 // ─── Auth ──────────────────────────────────────────────────────────────────
 
 export const auth = {
-  signUp: (firstName: string, lastName: string, email: string, password: string) => {
-    forgetSharedRequests();
-    return req('/api/auth/sign-up/email', {
+  signUp: (firstName: string, lastName: string, email: string, password: string) =>
+    req('/api/auth/sign-up/email', {
       method: 'POST',
       body: JSON.stringify({ firstName, lastName, email, password }),
-    });
-  },
+    }),
 
   socialSignIn: (provider: string, callbackURL: string) =>
     req<{ url?: string }>('/api/auth/sign-in/social', {
@@ -123,18 +131,13 @@ export const auth = {
       body: JSON.stringify({ provider, callbackURL }),
     }),
 
-  signIn: (email: string, password: string) => {
-    forgetSharedRequests();
-    return req<{ twoFactorRedirect?: boolean }>('/api/auth/sign-in/email', {
+  signIn: (email: string, password: string) =>
+    req<{ twoFactorRedirect?: boolean }>('/api/auth/sign-in/email', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
-    });
-  },
+    }),
 
-  signOut: () => {
-    forgetSharedRequests();
-    return req('/api/auth/sign-out', { method: 'POST' });
-  },
+  signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
 
   session: () =>
     sharedRequest('session', () =>
@@ -148,20 +151,10 @@ export const auth = {
       ),
     ),
 
-  chooseSpace: async (spaceId: string) => {
-    const done = await req<{ ok: boolean }>('/api/me/space-choice', {
-      method: 'POST',
-      body: JSON.stringify({ spaceId }),
-    });
-    forgetSharedRequests();
-    return done;
-  },
+  chooseSpace: (spaceId: string) =>
+    req<{ ok: boolean }>('/api/me/space-choice', { method: 'POST', body: JSON.stringify({ spaceId }) }),
 
-  markTourSeen: async () => {
-    const done = await req<{ ok: boolean }>('/api/me/tour', { method: 'POST' });
-    forgetSharedRequests();
-    return done;
-  },
+  markTourSeen: () => req<{ ok: boolean }>('/api/me/tour', { method: 'POST' }),
 };
 
 // ─── Announcements ─────────────────────────────────────────────────────────
@@ -1038,11 +1031,7 @@ export const spaces = {
   withdrawRequest: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/mine`, { method: 'DELETE' }),
   joinRequests: (id: string) => req<{ requests: JoinRequest[] }>(`/api/spaces/${id}/join-requests`),
   allJoinRequests: () =>
-    sharedRequest(
-      'join-requests',
-      () => req<{ requests: JoinRequest[]; count: number }>('/api/spaces/join-requests'),
-      0,
-    ),
+    sharedRequest('join-requests', () => req<{ requests: JoinRequest[]; count: number }>('/api/spaces/join-requests')),
   decideRequest: (id: string, requestId: string, approve: boolean, role?: SpaceRole) =>
     req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/${requestId}/${approve ? 'approve' : 'decline'}`, {
       method: 'POST',
@@ -1226,17 +1215,14 @@ export const team = {
 
 export const onboarding = {
   status: (spaceId?: string) =>
-    sharedRequest(
-      `onboarding:${spaceId ?? ''}`,
-      () =>
-        req<{
-          channelConnected: boolean;
-          hasChannels?: boolean;
-          testSent: boolean;
-          teammateInvited: boolean;
-          complete: boolean;
-        }>(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`),
-      0,
+    sharedRequest(`onboarding:${spaceId ?? ''}`, () =>
+      req<{
+        channelConnected: boolean;
+        hasChannels?: boolean;
+        testSent: boolean;
+        teammateInvited: boolean;
+        complete: boolean;
+      }>(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`),
     ),
 };
 
