@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
+import { useToast } from '@/components/Toast';
 
 export type Settings = {
   billing: {
@@ -87,6 +88,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function useChange(onDone: () => Promise<void>) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const send = async (
     method: string,
     path: string,
@@ -97,7 +99,7 @@ export function useChange(onDone: () => Promise<void>) {
     setMessage(null);
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
-      setMessage({ ok: true, text: success });
+      toast({ ok: true, text: success });
       await onDone();
       return true;
     } catch (e) {
@@ -117,9 +119,16 @@ export function Result({ message }: { message: { ok: boolean; text: string } | n
   );
 }
 
+export const NEEDS_REASON = 'Fill in every box, including the reason, to save.';
+
 export function ActionButton({ enabled, label, onClick }: { enabled: boolean; label: string; onClick: () => void }) {
   return (
-    <button style={{ ...button, opacity: enabled ? 1 : 0.5 }} disabled={!enabled} onClick={onClick}>
+    <button
+      style={{ ...button, opacity: enabled ? 1 : 0.5 }}
+      disabled={!enabled}
+      title={enabled ? undefined : NEEDS_REASON}
+      onClick={onClick}
+    >
       {label}
     </button>
   );

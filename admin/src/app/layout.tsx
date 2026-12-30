@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { DeliverabilityBanner } from '../components/DeliverabilityBanner';
+import { ToastProvider } from '../components/Toast';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
@@ -373,7 +374,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <DeliverabilityBanner />
 
           {/* Page content */}
-          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>{children}</main>
+          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>
+            <ToastProvider>{children}</ToastProvider>
+          </main>
         </div>
       </body>
     </html>

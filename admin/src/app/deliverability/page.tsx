@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
-import { button, card, errorText, input, Result, useChange } from '../credit-settings/shared';
+import { button, card, errorText, input, NEEDS_REASON, Result, useChange } from '../credit-settings/shared';
 
 type Row = {
   orgId: string;
@@ -33,6 +33,7 @@ function RowActions({ row, onDone }: { row: Row; onDone: () => Promise<void> }) 
       <button
         style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
         disabled={busy || !reason.trim()}
+        title={busy || !reason.trim() ? NEEDS_REASON : undefined}
         onClick={() => void send('POST', `/admin/orgs/${row.orgId}/email-${paused ? 'resume' : 'pause'}`, { reason })}
       >
         {paused ? 'Resume email' : 'Pause email'}
