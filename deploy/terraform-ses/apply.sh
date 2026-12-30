@@ -18,10 +18,12 @@ trap 'rm -f tfplan' EXIT
 
 PLAN_ONLY=false
 UPDATE=true
+ALREADY_UPDATED=false
 for ARG in "$@"; do
   case "$ARG" in
     --plan-only) PLAN_ONLY=true ;;
     --no-update) UPDATE=false ;;
+    --already-updated) ALREADY_UPDATED=true ;;
     *) echo "Usage: $0 [--plan-only] [--no-update]" >&2; exit 2 ;;
   esac
 done
@@ -30,15 +32,21 @@ say() { printf '\n== %s\n' "$*"; }
 die() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 tfvar() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"#]*[^\"# ]\)\"\{0,1\}.*/\1/p" terraform.tfvars 2>/dev/null | head -1; }
 
-if [ "$UPDATE" = true ] && [ -z "${APPLY_SH_UPDATED:-}" ]; then
+if [ "$UPDATE" = true ] && [ "$ALREADY_UPDATED" = false ]; then
   say "0. Latest main"
+  BRANCH=$(git rev-parse --abbrev-ref HEAD)
+  [ "$BRANCH" != HEAD ] || die "you are on a detached HEAD, so switching to main could lose your place. Run with --no-update."
   git diff --quiet && git diff --cached --quiet \
     || die "you have uncommitted changes to tracked files. Commit or put them away, or run with --no-update."
   git fetch -q origin main || die "could not reach GitHub. Run with --no-update to skip getting the latest main."
-  [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "Switching to main (you were on $(git rev-parse --abbrev-ref HEAD))."; git checkout -q main; }
+  if [ "$BRANCH" != main ]; then
+    echo "Switching to main (you were on $BRANCH; go back with: git checkout $BRANCH)."
+    git checkout -q main || die "could not switch to main (is it checked out in another worktree?). Run with --no-update."
+  fi
   git merge --ff-only -q origin/main || die "main cannot be fast-forwarded to origin/main (it has local commits). Fix main, or run with --no-update."
   echo "On main at $(git rev-parse --short HEAD)."
-  APPLY_SH_UPDATED=1 exec "$SELF" "$@"
+  [ -x "$SELF" ] || die "this script is not on main yet, so it cannot update itself from here. Run it with --no-update."
+  exec "$SELF" --already-updated "$@"
 fi
 
 command -v terraform >/dev/null || die "terraform is not installed (version 1.10 or later)."
