@@ -1,6 +1,7 @@
 import type { ViberDisconnect } from './disconnect-notice';
 import { activeSpaceId, addingSpaceChoice, inActiveSpace } from './recent-spaces';
 import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
+import { forgetSharedRequests, sharedRequest } from './shared-request';
 import { threadOf, toConversation, type Conversation } from './conversation-row';
 
 /**
@@ -34,6 +35,17 @@ export type SendConflict = {
   currentDayCount?: number;
   dailyAverage?: number;
 };
+
+/** A failed API answer. `status` lets a caller tell a rate limit or an outage from a real "not signed in". */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
 
 export class ApiConflict extends Error {
   constructor(readonly body: SendConflict) {
@@ -75,10 +87,10 @@ export async function failed<T>(res: Response, path: string): Promise<T> {
     if (window.location.pathname !== '/two-factor-setup') window.location.href = '/two-factor-setup';
     return new Promise(() => {}) as Promise<T>;
   }
-  throw new Error(errorMessage(body.error ?? body.message, res.status));
+  throw new ApiError(errorMessage(body.error ?? body.message, res.status), res.status);
 }
 
-export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...emptyAuthBody(path, init),
     ...init,
@@ -92,6 +104,16 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) return failed<T>(res, path);
 
   return res.json() as Promise<T>;
+}
+
+/** Every request that changes something clears the shared answers when it ends, so the next read starts fresh. */
+export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const changes = init?.method !== undefined && init.method.toUpperCase() !== 'GET';
+  try {
+    return await send<T>(path, init);
+  } finally {
+    if (changes) forgetSharedRequests();
+  }
 }
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
@@ -118,11 +140,15 @@ export const auth = {
   signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
 
   session: () =>
-    req<{ user?: { id: string; name: string; email: string; twoFactorEnabled?: boolean } }>('/api/auth/get-session'),
+    sharedRequest('session', () =>
+      req<{ user?: { id: string; name: string; email: string; twoFactorEnabled?: boolean } }>('/api/auth/get-session'),
+    ),
 
   me: () =>
-    req<{ orgRole: string | null; tourSeen?: boolean; spaceChosen?: boolean; twoFactorSetupRequired?: boolean }>(
-      '/api/me',
+    sharedRequest('me', () =>
+      req<{ orgRole: string | null; tourSeen?: boolean; spaceChosen?: boolean; twoFactorSetupRequired?: boolean }>(
+        '/api/me',
+      ),
     ),
 
   chooseSpace: (spaceId: string) =>
@@ -1004,7 +1030,8 @@ export const spaces = {
     req<{ request: JoinRequestSummary }>(`/api/spaces/${id}/join-requests`, { method: 'POST' }),
   withdrawRequest: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/mine`, { method: 'DELETE' }),
   joinRequests: (id: string) => req<{ requests: JoinRequest[] }>(`/api/spaces/${id}/join-requests`),
-  allJoinRequests: () => req<{ requests: JoinRequest[]; count: number }>('/api/spaces/join-requests'),
+  allJoinRequests: () =>
+    sharedRequest('join-requests', () => req<{ requests: JoinRequest[]; count: number }>('/api/spaces/join-requests')),
   decideRequest: (id: string, requestId: string, approve: boolean, role?: SpaceRole) =>
     req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/${requestId}/${approve ? 'approve' : 'decline'}`, {
       method: 'POST',
@@ -1188,13 +1215,15 @@ export const team = {
 
 export const onboarding = {
   status: (spaceId?: string) =>
-    req<{
-      channelConnected: boolean;
-      hasChannels?: boolean;
-      testSent: boolean;
-      teammateInvited: boolean;
-      complete: boolean;
-    }>(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`),
+    sharedRequest(`onboarding:${spaceId ?? ''}`, () =>
+      req<{
+        channelConnected: boolean;
+        hasChannels?: boolean;
+        testSent: boolean;
+        teammateInvited: boolean;
+        complete: boolean;
+      }>(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`),
+    ),
 };
 
 export const invites = {
