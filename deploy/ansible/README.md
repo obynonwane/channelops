@@ -17,12 +17,17 @@ Puts a release of ChannelOps on the server: pull images, run migrations, start c
    sets the tag (and digests) in `group_vars/all/main.yml`, runs the playbook for the app only and asks for the vault
    password. If the playbook fails it puts `main.yml` back. It ends with `SMOKE PASSED` and `failed=0`.
 
-| Command | What it does |
-|---|---|
-| `deploy/deploy.sh` | deploy the tag already in `main.yml` (no tag check) |
-| `deploy/deploy.sh --check` | dry run, changes nothing |
-| `deploy/deploy.sh --full` | whole playbook: host, Docker, nginx, certificates, app |
-| `deploy/deploy.sh --no-update` | skip getting the latest `main` |
++--------------------------------+--------------------------------------------------------+
+| Command                        | What it does                                           |
++================================+========================================================+
+| `deploy/deploy.sh`             | deploy the tag already in `main.yml` (no tag check)    |
++--------------------------------+--------------------------------------------------------+
+| `deploy/deploy.sh --check`     | dry run, changes nothing                               |
++--------------------------------+--------------------------------------------------------+
+| `deploy/deploy.sh --full`      | whole playbook: host, Docker, nginx, certificates, app |
++--------------------------------+--------------------------------------------------------+
+| `deploy/deploy.sh --no-update` | skip getting the latest `main`                         |
++--------------------------------+--------------------------------------------------------+
 
 If `main.yml` pins image digests, the script looks up the four for the tag and writes them with it (needs
 `docker login ghcr.io`). With none set, it deploys by tag only.

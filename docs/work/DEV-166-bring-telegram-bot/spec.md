@@ -30,28 +30,47 @@ No tables, no migration.
 Three routes as above, mounted at `/api/connectors/telegram/bring`. Web adds `connectionsApi`/`telegramBring` client calls and one component. No new environment variables.
 
 ### Role and route matrix
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| POST bring/inspect | Org Admin | refused | refused | refused | refused | refused | allowed |
-| POST bring/check | Org Admin | refused | refused | refused | refused | refused | allowed |
-| POST bring/commit | Org Admin | refused | refused | refused | refused | refused | allowed |
++--------------------+-----------+---------------+---------+---------+----------+-------------+-----------+
+| Route              | Needs     | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
++====================+===========+===============+=========+=========+==========+=============+===========+
+| POST bring/inspect | Org Admin | refused       | refused | refused | refused  | refused     | allowed   |
++--------------------+-----------+---------------+---------+---------+----------+-------------+-----------+
+| POST bring/check   | Org Admin | refused       | refused | refused | refused  | refused     | allowed   |
++--------------------+-----------+---------------+---------+---------+----------+-------------+-----------+
+| POST bring/commit  | Org Admin | refused       | refused | refused | refused  | refused     | allowed   |
++--------------------+-----------+---------------+---------+---------+----------+-------------+-----------+
 
 Proven by `connector-access-rules.test.ts` (refused for no role and Space Admin, allowed for Org Admin and Owner).
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | connectors section to be updated |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | |
-| CLAUDE.md product rules hold | pass | plain words, no jargon ("webhook" is not shown) |
-| Layering | pass | route, service; no repository needed |
-| Migrations | n/a | none |
-| Tenant isolation | pass | org id on every call; chats used by another company are refused |
-| Access: role-by-route table | pass | above |
-| Secrets | pass | token never returned or logged; no new env vars |
-| API contract change: api and web released together | pass | new routes only; web ships after api |
-| CLAUDE.md, deploy docs and the PRD updated | pending | PRD in the same PR |
-| Decision made or changed | no | |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Policy                                              | Result  | Note                                                 |
++=====================================================+=========+======================================================+
+| Consistent with SAAS_PRD.md (or the departure is    | pass    | connectors section to be updated                     |
+| stated)                                             |         |                                                      |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Locked stack and accepted ADRs not contradicted, or | pass    |                                                      |
+| a new ADR                                           |         |                                                      |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| CLAUDE.md product rules hold                        | pass    | plain words, no jargon ("webhook" is not shown)      |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Layering                                            | pass    | route, service; no repository needed                 |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Migrations                                          | n/a     | none                                                 |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Tenant isolation                                    | pass    | org id on every call; chats used by another company  |
+|                                                     |         | are refused                                          |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Access: role-by-route table                         | pass    | above                                                |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Secrets                                             | pass    | token never returned or logged; no new env vars      |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| API contract change: api and web released together  | pass    | new routes only; web ships after api                 |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated          | pending | PRD in the same PR                                   |
++-----------------------------------------------------+---------+------------------------------------------------------+
+| Decision made or changed                            | no      |                                                      |
++-----------------------------------------------------+---------+------------------------------------------------------+
 
 ## Flagged concerns
 - Between "confirm" and the first add, a failure leaves the bot connected with fewer channels than asked; the response says which were not added so the person can retry only those.

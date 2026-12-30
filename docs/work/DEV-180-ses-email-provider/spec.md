@@ -98,10 +98,15 @@ remembered). If the build shows a stored value is needed, it comes as a migratio
 The webhook is not a role route: its check is SNS's signature. No customer route is added; the staff line is read-only and sits
 behind the existing staff login.
 
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| `POST /webhooks/email/ses` | valid SNS signature | 401 (bad signature) | n/a | n/a | n/a | n/a | n/a |
-| admin organisation page (read-only line) | staff login | 401 | n/a | n/a | n/a | n/a | n/a |
++----------------------------+----------------+----------------+--------+---------+----------+-------------+-----------+
+| Route                      | Needs          | No membership  | Viewer | Drafter | Operator | Space Admin | Org Admin |
++============================+================+================+========+=========+==========+=============+===========+
+| `POST /webhooks/email/ses` | valid SNS      | 401 (bad       | n/a    | n/a     | n/a      | n/a         | n/a       |
+|                            | signature      | signature)     |        |         |          |             |           |
++----------------------------+----------------+----------------+--------+---------+----------+-------------+-----------+
+| admin organisation page    | staff login    | 401            | n/a    | n/a     | n/a      | n/a         | n/a       |
+| (read-only line)           |                |                |        |         |          |             |           |
++----------------------------+----------------+----------------+--------+---------+----------+-------------+-----------+
 
 ## Policy check
 +--------------------------------------------------+--------+----------------------------------------------------------+

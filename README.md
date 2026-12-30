@@ -6,12 +6,17 @@ ChannelOps is a multi-tenant B2B platform for sending announcements and recurrin
 partners across messaging platforms (Slack, Teams, WhatsApp, Telegram, email, SMS and more),
 then tracking who confirmed.
 
-| Read this          | For                                                              |
-| ------------------ | ---------------------------------------------------------------- |
-| `SAAS_PRD.md`      | the product spec                                                 |
-| `CLAUDE.md`        | the stack, naming rules, migration rules and definition of done  |
-| `CONTRIBUTING.md`  | how to make a change: branch, pull request, checks, release      |
-| `deploy/README.md` | deploying to AWS, redeploying and tearing down                   |
++--------------------+-----------------------------------------------------------------+
+| Read this          | For                                                             |
++====================+=================================================================+
+| `SAAS_PRD.md`      | the product spec                                                |
++--------------------+-----------------------------------------------------------------+
+| `CLAUDE.md`        | the stack, naming rules, migration rules and definition of done |
++--------------------+-----------------------------------------------------------------+
+| `CONTRIBUTING.md`  | how to make a change: branch, pull request, checks, release     |
++--------------------+-----------------------------------------------------------------+
+| `deploy/README.md` | deploying to AWS, redeploying and tearing down                  |
++--------------------+-----------------------------------------------------------------+
 
 The backlog (DEV-001 onwards) is in this repository's [Issues tab](https://github.com/obynonwane/channelops/issues) and on the
 project board "Cloud Infrastructure and CI/CD".
@@ -20,12 +25,17 @@ project board "Cloud Infrastructure and CI/CD".
 
 Each app is self-contained, with its own `package.json` and `node_modules`.
 
++-----------+----------------------------------------+------+
 | App       | What it is                             | Port |
-| --------- | -------------------------------------- | ---- |
++===========+========================================+======+
 | `web/`    | Next.js customer app                   | 3000 |
++-----------+----------------------------------------+------+
 | `api/`    | Hono REST API and webhook intake       | 3001 |
++-----------+----------------------------------------+------+
 | `admin/`  | Next.js internal admin panel           | 3002 |
++-----------+----------------------------------------+------+
 | `worker/` | BullMQ jobs: sends, reminders, polling | none |
++-----------+----------------------------------------+------+
 
 ## Run it locally
 

@@ -3,12 +3,17 @@
 Measured 2026-11-30 on the branch with ESLint 9.39.5, typescript-eslint 8.74.0 and eslint-plugin-import-x 4.18.1.
 Each app's `npm run lint` is `eslint . --max-warnings N`; N below is that ceiling. Lower it when warnings are removed.
 
-| App | Ceiling N | max-lines (>500) | complexity (>10) | routes import the database | other |
-|---|---|---|---|---|---|
-| api | 347 | 4 | 87 | 256 import statements | 0 |
-| worker | 42 | 1 | 41 | n/a | 0 |
-| web | 121 | 34 | 87 | n/a | 0 |
-| admin | 19 | 1 | 18 | n/a | 0 |
++--------+-----------+------------------+------------------+----------------------------+-------+
+| App    | Ceiling N | max-lines (>500) | complexity (>10) | routes import the database | other |
++========+===========+==================+==================+============================+=======+
+| api    | 347       | 4                | 87               | 256 import statements      | 0     |
++--------+-----------+------------------+------------------+----------------------------+-------+
+| worker | 42        | 1                | 41               | n/a                        | 0     |
++--------+-----------+------------------+------------------+----------------------------+-------+
+| web    | 121       | 34               | 87               | n/a                        | 0     |
++--------+-----------+------------------+------------------+----------------------------+-------+
+| admin  | 19        | 1                | 18               | n/a                        | 0     |
++--------+-----------+------------------+------------------+----------------------------+-------+
 
 Errors (must be zero): import cycles, `any`, cross-app imports. Before this unit the api had 1 cycle group
 (`database.ts`, `db/index.ts`, `db/lib/system-settings.ts`) and the worker 1 (`db/index.ts`, `db/lib/system-settings.ts`);
@@ -17,11 +22,15 @@ both are fixed by importing from `client.ts` and `schema.ts` (api: `system-setti
 ## Choosing the complexity limit
 All functions measured (threshold 0): api 3,482, worker 839, web 3,233, admin 330 (7,884 in all).
 
++-------+-------------------+-------+
 | Limit | Functions over it | Share |
-|---|---|---|
-| 10 | 233 | 3.0% |
-| 15 | 104 | 1.3% |
-| 20 | 49 | 0.6% |
++=======+===================+=======+
+| 10    | 233               | 3.0%  |
++-------+-------------------+-------+
+| 15    | 104               | 1.3%  |
++-------+-------------------+-------+
+| 20    | 49                | 0.6%  |
++-------+-------------------+-------+
 
 Limit 10 is used: it flags the worst 3 percent, the share the plan called for.
 

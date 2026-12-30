@@ -390,13 +390,19 @@ If the spec is ambiguous, use the most conservative interpretation and note it i
 ### 3. Tests — mandatory, written in the same task as the implementation
 Every new service, connector, or sender gets a test file. No exceptions.
 
-| What changed | Test file required |
-|---|---|
-| `api/src/routes/connectors/<platform>.ts` | `api/src/__tests__/<platform>-connector.test.ts` |
-| `api/src/services/<platform>-connector.ts` | same file as above |
-| `worker/src/senders/<platform>.ts` | `worker/src/__tests__/<platform>-sender.test.ts` |
-| New API route (non-connector) | `api/src/__tests__/<feature>.test.ts` |
-| Webhook inbound handler | tested inside the connector test file |
++--------------------------------------------+--------------------------------------------------+
+| What changed                               | Test file required                               |
++============================================+==================================================+
+| `api/src/routes/connectors/<platform>.ts`  | `api/src/__tests__/<platform>-connector.test.ts` |
++--------------------------------------------+--------------------------------------------------+
+| `api/src/services/<platform>-connector.ts` | same file as above                               |
++--------------------------------------------+--------------------------------------------------+
+| `worker/src/senders/<platform>.ts`         | `worker/src/__tests__/<platform>-sender.test.ts` |
++--------------------------------------------+--------------------------------------------------+
+| New API route (non-connector)              | `api/src/__tests__/<feature>.test.ts`            |
++--------------------------------------------+--------------------------------------------------+
+| Webhook inbound handler                    | tested inside the connector test file            |
++--------------------------------------------+--------------------------------------------------+
 
 Minimum coverage per test file:
 - Happy path: connection succeeds, message sends

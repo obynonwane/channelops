@@ -21,12 +21,17 @@ learning goal 2 (planning and running a project).
 Milestone dates were **not agreed in advance**: the plan was driven by the course deadline, and the dates below are what actually
 happened. The backlog was created on 2026-11-12 and the work described here ran from 2026-11-23 to 2026-11-28.
 
-| Milestone | Closed | Open | First closed | Last closed |
-| --------- | ------ | ---- | ------------ | ----------- |
-| M1 Ready to build | 4 | 4 | 2026-11-23 | 2026-11-28 |
-| M2 Build and provision | 15 | 12 | 2026-11-26 | 2026-11-28 |
-| M3 Release and observe | 6 | 13 | 2026-11-27 | 2026-11-28 |
-| M4 Evaluate and hand over | 1 | 7 | 2026-11-28 | 2026-11-28 |
++---------------------------+--------+------+--------------+-------------+
+| Milestone                 | Closed | Open | First closed | Last closed |
++===========================+========+======+==============+=============+
+| M1 Ready to build         | 4      | 4    | 2026-11-23   | 2026-11-28  |
++---------------------------+--------+------+--------------+-------------+
+| M2 Build and provision    | 15     | 12   | 2026-11-26   | 2026-11-28  |
++---------------------------+--------+------+--------------+-------------+
+| M3 Release and observe    | 6      | 13   | 2026-11-27   | 2026-11-28  |
++---------------------------+--------+------+--------------+-------------+
+| M4 Evaluate and hand over | 1      | 7    | 2026-11-28   | 2026-11-28  |
++---------------------------+--------+------+--------------+-------------+
 
 Counts are a snapshot taken on 2026-11-28 from this repository's milestones (`gh api repos/<this repo>/milestones`) and will drift. The issues were moved here from the separate backlog repository on 2026-11-28.
 The four open M1 items are DEV-003, 004, 007 and 008: each is mostly done and was moved back to Todo with a note of what remains.

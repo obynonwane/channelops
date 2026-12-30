@@ -10,12 +10,17 @@ Background and detail for [README.md](README.md). Read the README first; come he
 
 This is **not free**. One `t4g.small` server (2 vCPU Graviton, 2 GB memory) in Mumbai costs roughly:
 
++------------------------------------------+------------------------------------------------+
 | Item                                     | About                                          |
-| ---------------------------------------- | ---------------------------------------------- |
++==========================================+================================================+
 | Server, `t4g.small`                      | 8 USD a month (0.0112 USD an hour)             |
++------------------------------------------+------------------------------------------------+
 | Elastic IP (AWS bills every public IPv4) | 3.6 USD a month                                |
++------------------------------------------+------------------------------------------------+
 | 40 GB encrypted disk                     | 3 USD a month                                  |
++------------------------------------------+------------------------------------------------+
 | Data out                                 | free for the first 100 GB a month, then per GB |
++------------------------------------------+------------------------------------------------+
 
 It is billed by the hour, so a demo of a few days costs a few dollars. Prices are from AWS's own list of 2026-11-23: confirm in the AWS pricing calculator.
 
@@ -95,14 +100,22 @@ a wildcard certificate and extra nginx configuration, none of which is built.
 
 Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server from `vault.yml`.
 
-| Secret                                      | migrate | api | worker | web | admin |
-| ------------------------------------------- | :-----: | :-: | :----: | :-: | :---: |
-| `DATABASE_URL`                              |   yes   | yes |  yes   |     |       |
-| `BETTER_AUTH_SECRET`, `BYOK_ENCRYPTION_KEY` |         | yes |  yes   |     |       |
-| `ADMIN_JWT_SECRET`                          |         | yes |        |     |  yes  |
-| `SUPER_ADMIN_PASSWORD`                      |         |     |        |     |  yes  |
-| `ANTHROPIC_API_KEY`, `RESEND_API_KEY`       |         | yes |  yes   |     |       |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (SES only; via `vault_*_extra_env`) | | yes | yes | | |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| Secret                                                                        | migrate | api | worker | web | admin |
++===============================================================================+=========+=====+========+=====+=======+
+| `DATABASE_URL`                                                                | yes     | yes | yes    |     |       |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| `BETTER_AUTH_SECRET`, `BYOK_ENCRYPTION_KEY`                                   |         | yes | yes    |     |       |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| `ADMIN_JWT_SECRET`                                                            |         | yes |        |     | yes   |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| `SUPER_ADMIN_PASSWORD`                                                        |         |     |        |     | yes   |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| `ANTHROPIC_API_KEY`, `RESEND_API_KEY`                                         |         | yes | yes    |     |       |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (SES only; via                   |         | yes | yes    |     |       |
+| `vault_*_extra_env`)                                                          |         |     |        |     |       |
++-------------------------------------------------------------------------------+---------+-----+--------+-----+-------+
 
 - Amazon SES needs `ses_region`, `ses_sns_topic_arns`, `ses_events_topic_arn` and `ses_inbound_bucket` in `main.yml` (not secret) and an
   access key in both extra-env lists. The containers cannot read the server's own AWS role (hop limit 1). The whole setup is in `ses/README.md`.
@@ -128,11 +141,15 @@ Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server fro
 Next.js writes `NEXT_PUBLIC_*` values into the browser code when the image is **built**. They cannot change afterwards.
 They come from GitHub repository **Variables** (not secrets):
 
-| Variable                                | Used for                                       | Required |
-| --------------------------------------- | ---------------------------------------------- | -------- |
-| `PUBLIC_API_URL`                        | every browser call to the API                  | yes      |
-| `PUBLIC_BASE_DOMAIN`                    | telling customer sub-sites from custom domains | yes      |
-| `PUBLIC_APP_NAME`                       | branding                                       | no       |
++----------------------+------------------------------------------------+----------+
+| Variable             | Used for                                       | Required |
++======================+================================================+==========+
+| `PUBLIC_API_URL`     | every browser call to the API                  | yes      |
++----------------------+------------------------------------------------+----------+
+| `PUBLIC_BASE_DOMAIN` | telling customer sub-sites from custom domains | yes      |
++----------------------+------------------------------------------------+----------+
+| `PUBLIC_APP_NAME`    | branding                                       | no       |
++----------------------+------------------------------------------------+----------+
 
 - Set them **before** you tag a release. Each tag keeps the values it was built with.
 - The web, admin, worker and Redis hostnames are **not** baked in. They are runtime settings in Ansible and nginx.

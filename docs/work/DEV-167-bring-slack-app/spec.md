@@ -36,10 +36,15 @@ No migration. The own-app connection already stores `grantedScopes`, `teamName`,
 - No new environment variable.
 
 ### Role and route matrix
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| `GET /apps/:id/setup` | Org Admin or Owner | 404 | refused | refused | refused | refused | allowed |
-| `POST /apps/:id/interactions` | Slack's signature | n/a | n/a | n/a | n/a | n/a | n/a |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| Route                      | Needs          | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
++============================+================+===============+=========+=========+==========+=============+===========+
+| `GET /apps/:id/setup`      | Org Admin or   | 404           | refused | refused | refused  | refused     | allowed   |
+|                            | Owner          |               |         |         |          |             |           |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| `POST                      | Slack's        | n/a           | n/a     | n/a     | n/a      | n/a         | n/a       |
+| /apps/:id/interactions`    | signature      |               |         |         |          |             |           |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
 
 The interactions route has no role: like `/events` it is called by Slack and trusts only the app's own signing secret. It is added to `connector-access-rules.test.ts` as a public signed route, and `setup` to the role matrix.
 

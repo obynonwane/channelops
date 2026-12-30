@@ -35,16 +35,25 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 
 `/code-review high feat/dev-105-tour-ui` (by branch name: the regenerated `SAAS_PRD.html` makes the PR diff API return 503).
 
-| # | Finding | Disposition |
-|---|---|---|
-| 1 | An empty step list never ends the tour | **fix** |
-| 2 | The highlighted item can be scrolled out of view | **fix**: scroll into view |
-| 3 | A click on the dim area ends the tour and marks it seen | **accept**: spec requirement 5 |
-| 4 | The browser fallback mark is per browser | **accept**: only if the account call fails |
-| 5 | Hardcoded colours against the CSS-variable rule | **fix** |
-| 6 | Focus is not fully trapped or restored | **fix** |
-| 7 | Finishing a replay leaves an unseen person unseen | **fix** |
-| 8 | The card height is assumed | **fix**: measured |
++---+---------------------------------------------------------+--------------------------------------------+
+| # | Finding                                                 | Disposition                                |
++===+=========================================================+============================================+
+| 1 | An empty step list never ends the tour                  | **fix**                                    |
++---+---------------------------------------------------------+--------------------------------------------+
+| 2 | The highlighted item can be scrolled out of view        | **fix**: scroll into view                  |
++---+---------------------------------------------------------+--------------------------------------------+
+| 3 | A click on the dim area ends the tour and marks it seen | **accept**: spec requirement 5             |
++---+---------------------------------------------------------+--------------------------------------------+
+| 4 | The browser fallback mark is per browser                | **accept**: only if the account call fails |
++---+---------------------------------------------------------+--------------------------------------------+
+| 5 | Hardcoded colours against the CSS-variable rule         | **fix**                                    |
++---+---------------------------------------------------------+--------------------------------------------+
+| 6 | Focus is not fully trapped or restored                  | **fix**                                    |
++---+---------------------------------------------------------+--------------------------------------------+
+| 7 | Finishing a replay leaves an unseen person unseen       | **fix**                                    |
++---+---------------------------------------------------------+--------------------------------------------+
+| 8 | The card height is assumed                              | **fix**: measured                          |
++---+---------------------------------------------------------+--------------------------------------------+
 
 ## PR #396: this unit record (2026-12-20)
 
