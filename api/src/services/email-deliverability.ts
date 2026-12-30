@@ -15,6 +15,9 @@ const WINDOW_DAYS = 7;
 const percent = (count: number, sends: number) => (sends > 0 ? Math.round((count / sends) * 10_000) / 100 : 0);
 
 /** Sends, bounces and complaints over the last 7 days for every organisation that sent, with its pause and open alerts. */
+/** The overview lists at most this many organisations: those with an alert or a pause first, then the biggest senders. */
+export const MAX_OVERVIEW_ORGANISATIONS = 200;
+
 export async function deliverabilityOverview(db: Db) {
   const since = new Date(
     `${new Date(Date.now() - WINDOW_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00Z`,
@@ -44,7 +47,17 @@ export async function deliverabilityOverview(db: Db) {
         .map((a) => ({ level: a.level, kind: a.kind, rate: Number(a.rate) })),
     };
   });
-  return { windowDays: WINDOW_DAYS, openAlertCount: alerts.length, organisations: rows };
+  const worstFirst = rows.sort(
+    (a, b) =>
+      Number(b.openAlerts.length > 0 || b.pausedAt !== null) - Number(a.openAlerts.length > 0 || a.pausedAt !== null) ||
+      b.sends - a.sends,
+  );
+  return {
+    windowDays: WINDOW_DAYS,
+    openAlertCount: alerts.length,
+    organisationCount: rows.length,
+    organisations: worstFirst.slice(0, MAX_OVERVIEW_ORGANISATIONS),
+  };
 }
 
 /** Pauses or resumes one organisation's email by hand. Returns false when the organisation does not exist. */

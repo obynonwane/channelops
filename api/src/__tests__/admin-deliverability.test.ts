@@ -23,6 +23,7 @@ const call = (method: string, path: string, key: string, body?: unknown) =>
 
 type Overview = {
   openAlertCount: number;
+  organisationCount: number;
   organisations: {
     orgId: string;
     sends: number;
@@ -69,6 +70,14 @@ afterAll(async () => {
   await removeTestOrg(one);
   await removeTestOrg(two);
   vi.unstubAllEnvs();
+});
+
+describe('overview size', () => {
+  it('lists at most 200 organisations and says how many there are', async () => {
+    const o = await overview();
+    expect(o.organisations.length).toBeLessThanOrEqual(200);
+    expect(o.organisationCount).toBeGreaterThanOrEqual(o.organisations.length);
+  });
 });
 
 describe('the deliverability overview', () => {

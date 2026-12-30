@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, gte, sql } from 'drizzle-orm';
 import {
   adminApprovalQueue,
   adminImpersonationSessions,
@@ -10,6 +10,7 @@ import {
   users,
 } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import { firstPageTotal, type PageCursor } from '../../lib/paging.js';
 
 // Staff queries: deletion approvals, impersonation, system settings and moderation work across organisations.
 // Only admin-authenticated routes import this file.
@@ -40,10 +41,30 @@ export async function markOrgDeleting(db: Db, orgId: string, deleting: boolean) 
     .where(eq(orgs.id, orgId));
 }
 
-export async function listApprovalQueue(db: Db, status?: string) {
-  let query = db.select().from(adminApprovalQueue).$dynamic();
-  if (status) query = query.where(eq(adminApprovalQueue.status, status));
-  return query.orderBy(desc(adminApprovalQueue.createdAt)).limit(100);
+/** Newest first, a page at a time. */
+export async function listApprovalQueuePage(
+  db: Db,
+  page: { status?: string | undefined; limit: number; after?: PageCursor | undefined },
+) {
+  const match = page.status ? eq(adminApprovalQueue.status, page.status) : undefined;
+  const after = page.after
+    ? sql`(${adminApprovalQueue.createdAt}, ${adminApprovalQueue.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ ...getTableColumns(adminApprovalQueue), sortKey: sql<string>`${adminApprovalQueue.createdAt}::text` })
+      .from(adminApprovalQueue)
+      .where(and(match, after))
+      .orderBy(desc(adminApprovalQueue.createdAt), desc(adminApprovalQueue.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(adminApprovalQueue)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getApprovalEntry(db: Db, id: string) {

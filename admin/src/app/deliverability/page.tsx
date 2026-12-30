@@ -14,7 +14,7 @@ type Row = {
   pausedReason: string | null;
   openAlerts: { level: string; kind: string; rate: number }[];
 };
-type Overview = { windowDays: number; openAlertCount: number; organisations: Row[] };
+type Overview = { windowDays: number; openAlertCount: number; organisationCount?: number; organisations: Row[] };
 
 const cell = { padding: '8px 10px', borderBottom: '1px solid #E5E3DF', fontSize: 13, textAlign: 'left' } as const;
 
@@ -68,6 +68,12 @@ export default function DeliverabilityPage() {
         held and goes out when email is resumed.
       </p>
       {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
+      {data && data.organisationCount !== undefined && data.organisationCount > data.organisations.length && (
+        <p style={{ margin: '0 0 1rem', fontSize: 13, color: '#6B7280' }}>
+          Showing the {data.organisations.length} organisations that need the most attention, out of{' '}
+          {data.organisationCount} that sent email.
+        </p>
+      )}
       {data && (
         <div style={card}>
           {data.organisations.length === 0 ? (
