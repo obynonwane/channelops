@@ -40,6 +40,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
+    let leaving = false;
     try {
       const body = email.trim() ? { email: email.trim(), password } : { password };
       const res = await fetch('/api/login', {
@@ -58,12 +59,13 @@ export default function LoginPage() {
         setStep('otp');
         setTimeout(() => codeRef.current?.focus(), 50);
       } else {
+        leaving = true;
         window.location.assign('/orgs');
       }
     } catch {
       setError('Network error — check your connection');
     } finally {
-      setLoading(false);
+      if (!leaving) setLoading(false);
     }
   }
 
@@ -71,6 +73,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
+    let leaving = false;
     try {
       const res = await fetch('/api/login', {
         method: 'POST',
@@ -82,11 +85,12 @@ export default function LoginPage() {
         setError(data.error ?? 'Invalid code');
         return;
       }
+      leaving = true;
       window.location.assign('/orgs');
     } catch {
       setError('Network error — check your connection');
     } finally {
-      setLoading(false);
+      if (!leaving) setLoading(false);
     }
   }
 
