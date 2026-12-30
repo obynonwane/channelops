@@ -38,51 +38,21 @@ The measured steps add up to about 12 minutes. With steps 1 and 4 and your narra
 
 Do all of it the day before. A failed step on camera costs more than ten minutes of preparation.
 
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| #  | Check          | How                                                                                                                                              |
-+====+================+==================================================================================================================================================+
-| 1  | Images exist   | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests |
-|    | for the tag    | (a leftover test tag such as `v9.9.9` fails the pull)                                                                                            |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 2  | AWS login      | `aws sts get-caller-identity --profile channelops`                                                                                               |
-|    | works          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 3  | Nothing left   | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` |
-|    | running        | shows no running instance                                                                                                                        |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4  | Your IP        | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and       |
-|    | matches the    | **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server              |
-|    | firewall rule  |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4b | No tunnel in   | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave |
-|    | the way        | it off for the whole recording                                                                                                                   |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4c | Zone is set    | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4d | Preflight      | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set               |
-|    | passes         |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4e | Certificate    | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7 days for one name (count each certificate once:    |
-|    | budget         | crt.sh lists a certificate and its precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with HTTPS, with a     |
-|    |                | spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the [HTTP-only                                                       |
-|    |                | fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the fallback. Either way the run is not blocked                     |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 5  | Vault password | You type it at the Ansible prompt                                                                                                                |
-|    | to hand        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 6  | Supabase       | Dashboard → Database → Backups                                                                                                                   |
-|    | backup taken   |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 7  | Old DNS        | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the  |
-|    | records        | default 30 min made trial 1 wait 70 min)                                                                                                         |
-|    | deleted        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 8  | Terraform is   | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says `13 to add, 0 to change, 0 to destroy`                       |
-|    | initialised    |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 9  | Screen is      | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history                           |
-|    | clean          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
+| # | Check | How |
+| --- | --- | --- |
+| 1 | Images exist for the tag | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests (a leftover test tag such as `v9.9.9` fails the pull) |
+| 2 | AWS login works | `aws sts get-caller-identity --profile channelops` |
+| 3 | Nothing left running | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` shows no running instance |
+| 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server |
+| 4b | No tunnel in the way | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
+| 4c | Zone is set | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone |
+| 4d | Preflight passes | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set |
+| 4e | Certificate budget | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7 days for one name (count each certificate once: crt.sh lists a certificate and its precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with HTTPS, with a spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the fallback. Either way the run is not blocked |
+| 5 | Vault password to hand | You type it at the Ansible prompt |
+| 6 | Supabase backup taken | Dashboard → Database → Backups |
+| 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 min) |
+| 8 | Terraform is initialised | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says `13 to add, 0 to change, 0 to destroy` |
+| 9 | Screen is clean | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history |
 
 **Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names, and each full deploy
 uses one. Four were used by 2026-11-28 (unchecked). **Before recording, open `crt.sh`, search `channelops.gatrevo.com` and count the
@@ -271,59 +241,21 @@ costs only a server hour and does not touch the weekly limit.
 
 ## If something goes wrong on camera
 
-+------------------------------------------+---------------------------------------------------------------------------+
-| What you see                             | What it means and what to do                                              |
-+==========================================+===========================================================================+
-| Ansible:                                 | Your IP changed or a VPN is on. Check                                     |
-| `UNREACHABLE ... Operation timed out`    | `curl -s https://checkip.amazonaws.com` against `terraform.tfvars`. Fix   |
-|                                          | with the `-var` command in README (Your IP address), or turn off the VPN. |
-|                                          | Then re-run. Nothing changed on the server yet, and Ansible is safe to    |
-|                                          | repeat                                                                    |
-+------------------------------------------+---------------------------------------------------------------------------+
-| Certificate step fails                   | The DNS records are missing or have not spread. Wait for `dig` to show    |
-|                                          | the new IP, then re-run Ansible                                           |
-+------------------------------------------+---------------------------------------------------------------------------+
-| Certificate step fails with              | The weekly Let's Encrypt limit (5 identical certificates) is reached. Do  |
-| `too many certificates` or `rate limit`  | not retry. Use the [HTTP-only                                             |
-|                                          | fallback](#if-the-certificate-limit-is-reached-http-only-run) and         |
-|                                          | continue                                                                  |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The IP was reused by a different server. Run `ssh-keygen -R <ip>` and     |
-|                                          | retry                                                                     |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `pull access denied`                     | The GitHub token in the vault is wrong or lacks `read:packages`           |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `/health/ready` returns 503              | The JSON names which of `database`, `migrations`, `redis` failed          |
-+------------------------------------------+---------------------------------------------------------------------------+
-| Sign-in goes nowhere in the browser      | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub   |
-|                                          | variable, tag a new release, set the tag, deploy again                    |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `docker compose up -d` on the host says  | The env files are root-only. Run `sudo docker compose ...` from           |
-| `permission denied` on `env/api.env`     | `/opt/channelops` (a recovery after stopping a container takes about 12   |
-|                                          | s)                                                                        |
-+------------------------------------------+---------------------------------------------------------------------------+
-| Ansible fails at "Pull the release       | The tag in `group_vars/all/main.yml` does not exist (or the digest is     |
-| images" with `not found`                 | wrong). The running release is untouched, and the run puts the host       |
-|                                          | `.env` back to the previous release (DEV-060). Fix the tag and run        |
-|                                          | Ansible again                                                             |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `terraform apply` runs for minutes and   | AWS has no capacity for the server type in that zone                      |
-| creates no server                        | (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then       |
-|                                          | `terraform apply -var availability_zone_index=1` (or `2`)                 |
-+------------------------------------------+---------------------------------------------------------------------------+
-| SSH or the website times out only from   | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, |
-| your laptop, `route -n get <ip>` shows   | run `curl -s https://checkip.amazonaws.com`, put that address in          |
-| `utun0`                                  | `admin_cidr_blocks`, keep the tunnel off for the rest of the run, and     |
-|                                          | `terraform apply` with the same `-var availability_zone_index=N` as       |
-|                                          | before                                                                    |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig             |
-|                                          | @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is   |
-|                                          | only caching. Set the TTL to 1 minute next time                           |
-+------------------------------------------+---------------------------------------------------------------------------+
-| `terraform apply` shows a replacement or | **Stop and do not type yes.** Read the plan first                         |
-| destroy you did not expect               |                                                                           |
-+------------------------------------------+---------------------------------------------------------------------------+
+| What you see | What it means and what to do |
+| --- | --- |
+| Ansible: `UNREACHABLE ... Operation timed out` | Your IP changed or a VPN is on. Check `curl -s https://checkip.amazonaws.com` against `terraform.tfvars`. Fix with the `-var` command in README (Your IP address), or turn off the VPN. Then re-run. Nothing changed on the server yet, and Ansible is safe to repeat |
+| Certificate step fails | The DNS records are missing or have not spread. Wait for `dig` to show the new IP, then re-run Ansible |
+| Certificate step fails with `too many certificates` or `rate limit` | The weekly Let's Encrypt limit (5 identical certificates) is reached. Do not retry. Use the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run) and continue |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | The IP was reused by a different server. Run `ssh-keygen -R <ip>` and retry |
+| `pull access denied` | The GitHub token in the vault is wrong or lacks `read:packages` |
+| `/health/ready` returns 503 | The JSON names which of `database`, `migrations`, `redis` failed |
+| Sign-in goes nowhere in the browser | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub variable, tag a new release, set the tag, deploy again |
+| `docker compose up -d` on the host says `permission denied` on `env/api.env` | The env files are root-only. Run `sudo docker compose ...` from `/opt/channelops` (a recovery after stopping a container takes about 12 s) |
+| Ansible fails at "Pull the release images" with `not found` | The tag in `group_vars/all/main.yml` does not exist (or the digest is wrong). The running release is untouched, and the run puts the host `.env` back to the previous release (DEV-060). Fix the tag and run Ansible again |
+| `terraform apply` runs for minutes and creates no server | AWS has no capacity for the server type in that zone (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then `terraform apply -var availability_zone_index=1` (or `2`) |
+| SSH or the website times out only from your laptop, `route -n get <ip>` shows `utun0` | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, run `curl -s https://checkip.amazonaws.com`, put that address in `admin_cidr_blocks`, keep the tunnel off for the rest of the run, and `terraform apply` with the same `-var availability_zone_index=N` as before |
+| `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is only caching. Set the TTL to 1 minute next time |
+| `terraform apply` shows a replacement or destroy you did not expect | **Stop and do not type yes.** Read the plan first |
 
 Re-running Ansible is safe to do after a failure: each run continues from where the last one stopped. A run on an unchanged server changes nothing (trial 2: second run `changed=0`, nginx not reloaded, PR 14), so repeating it is safe.
 
@@ -451,21 +383,12 @@ Run the commands from `deploy/ansible`. Secrets go in the vault (`ansible-vault 
 file or an image. After a change, run `ansible-playbook site.yml --ask-vault-pass --tags app` so the containers restart with the
 new values.
 
-+---------------------------+----------------+-----------------------------+-------------------------------------------+
-| Variable                  | Used by        | Vault block                 | Needed for                                |
-+===========================+================+=============================+===========================================+
-| `SLACK_CLIENT_ID`,        | api            | `vault_api_extra_env`       | Slack                                     |
-| `SLACK_CLIENT_SECRET`     |                |                             |                                           |
-+---------------------------+----------------+-----------------------------+-------------------------------------------+
-| `SLACK_SIGNING_SECRET`    | api            | `vault_api_extra_env`       | Slack (the events address answers 503     |
-|                           |                |                             | without it)                               |
-+---------------------------+----------------+-----------------------------+-------------------------------------------+
-| `TELEGRAM_BOT_TOKEN`      | api and worker | `vault_api_extra_env` and   | the shared Telegram bot only              |
-|                           |                | `vault_worker_extra_env`    |                                           |
-+---------------------------+----------------+-----------------------------+-------------------------------------------+
-| `TELEGRAM_WEBHOOK_SECRET` | api            | `vault_api_extra_env`       | the shared Telegram bot only (the webhook |
-|                           |                |                             | answers 503 without it)                   |
-+---------------------------+----------------+-----------------------------+-------------------------------------------+
+| Variable | Used by | Vault block | Needed for |
+| --- | --- | --- | --- |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | api | `vault_api_extra_env` | Slack |
+| `SLACK_SIGNING_SECRET` | api | `vault_api_extra_env` | Slack (the events address answers 503 without it) |
+| `TELEGRAM_BOT_TOKEN` | api and worker | `vault_api_extra_env` and `vault_worker_extra_env` | the shared Telegram bot only |
+| `TELEGRAM_WEBHOOK_SECRET` | api | `vault_api_extra_env` | the shared Telegram bot only (the webhook answers 503 without it) |
 
 A customer's own Telegram bot needs none of the Telegram variables: its token is stored for that customer when they connect it.
 
