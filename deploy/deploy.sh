@@ -7,7 +7,8 @@
 #   deploy/deploy.sh --full             the whole playbook (host, Docker, nginx, certificates, app), not just the app
 #   deploy/deploy.sh --no-update        skip getting the latest main first
 #
-# It checks the release was built, shows what it will do, and waits for you to type "deploy". It does not roll back:
+# If main.yml pins image digests, it looks up the four digests for the tag (Docker signed in to GHCR:
+# docker login ghcr.io) and writes them with it. It checks the release was built, shows what it will do, and waits for you to type "deploy". It does not roll back:
 # to go back to a release, run it with the older tag. The vault password is asked for unless
 # ANSIBLE_VAULT_PASSWORD_FILE is set. See deploy/README.md ("Redeploy", "Deploy a new release").
 set -euo pipefail
@@ -82,8 +83,23 @@ CURRENT=$(current_tag)
 RELEASE=${TAG:-$CURRENT}
 [ -n "$RELEASE" ] || die "could not read channelops_release.tag from main.yml."
 echo "Release to deploy: $RELEASE (main.yml has ${CURRENT:-no tag})"
-if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq "^[[:space:]]+(api|worker|web|admin):[[:space:]]*['\"]?sha256:"; then
-  die "main.yml pins image digests, which belong to the old release. Clear them (or set the new ones) first."
+PINNED=false
+if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq "^[[:space:]]+(api|worker|web|admin):[[:space:]]*['\"]?sha256:"; then PINNED=true; fi
+D_api=; D_worker=; D_web=; D_admin=
+if [ "$PINNED" = true ]; then
+  echo "main.yml pins image digests: looking up the ones for $RELEASE."
+  command -v docker >/dev/null || die "docker is not installed, so the digests for $RELEASE cannot be looked up. Install Docker, or clear the digests in main.yml to deploy by tag only."
+  OWNER=$(sed -n 's/^channelops_owner:[[:space:]]*"\{0,1\}\([^" #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  REGISTRY=$(sed -n 's/^channelops_registry:[[:space:]]*"\{0,1\}\([^" #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  [ -n "$OWNER" ] || die "channelops_owner is not set in main.yml."
+  for NAME in api worker web admin; do
+    REF="${REGISTRY:-ghcr.io}/$OWNER/channelops-$NAME:$RELEASE"
+    D=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>&1) \
+      || die "could not read the digest of $REF: $D (if it is a login problem: docker login ghcr.io with a token that has read:packages)."
+    [[ "$D" =~ ^sha256:[0-9a-f]{64}$ ]] || die "unexpected digest '$D' for $REF."
+    printf -v "D_$NAME" '%s' "$D"
+    echo "  $NAME  $D"
+  done
 fi
 
 say "2. What will run"
@@ -91,7 +107,11 @@ PLAYBOOK_ARGS=(site.yml)
 if [ "$FULL" = false ]; then PLAYBOOK_ARGS+=(--tags app); fi
 if [ "$CHECK" = true ]; then
   PLAYBOOK_ARGS+=(--check --diff)
-  [ "$RELEASE" = "$CURRENT" ] || PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"\",\"worker\":\"\",\"web\":\"\",\"admin\":\"\"}}}")
+  if [ "$PINNED" = true ]; then
+    PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"$D_api\",\"worker\":\"$D_worker\",\"web\":\"$D_web\",\"admin\":\"$D_admin\"}}}")
+  elif [ "$RELEASE" != "$CURRENT" ]; then
+    PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"\",\"worker\":\"\",\"web\":\"\",\"admin\":\"\"}}}")
+  fi
 fi
 if [ -z "${ANSIBLE_VAULT_PASSWORD_FILE:-}" ]; then PLAYBOOK_ARGS+=(--ask-vault-pass); fi
 echo "In $ANSIBLE_DIR:  ansible-playbook ${PLAYBOOK_ARGS[*]}"
@@ -103,23 +123,36 @@ if [ "$CHECK" = false ]; then
   printf '\nType "deploy" to deploy %s to the server, or anything else to stop: ' "$RELEASE"
   read -r ANSWER || die "no answer (no terminal). Nothing was changed."
   [ "$ANSWER" = "deploy" ] || die "not deployed. Nothing was changed."
-  if [ "$RELEASE" != "$CURRENT" ]; then
-    python3 - "$MAIN_YML" "$RELEASE" <<'PY'
+  cp "$MAIN_YML" "$MAIN_YML.before-deploy"
+  if [ "$RELEASE" != "$CURRENT" ] || [ "$PINNED" = true ]; then
+    python3 - "$MAIN_YML" "$RELEASE" "$D_api" "$D_worker" "$D_web" "$D_admin" <<'PY'
 import re, sys
-path, tag = sys.argv[1:3]
+path, tag, *digests = sys.argv[1:7]
 text = open(path).read()
 new, n = re.subn(r'(^channelops_release:\n(?:[ \t]*(?:#.*)?\n)*[ \t]+tag:[ \t]*)"?[^"#\s]*"?', lambda m: m.group(1) + '"' + tag + '"', text, count=1, flags=re.M)
 if n != 1:
     sys.exit("could not find channelops_release.tag in main.yml")
+for name, digest in zip(["api", "worker", "web", "admin"], digests):
+    if digest:
+        new, k = re.subn(r'(^channelops_release:(?:\n(?:[ \t].*|[ \t]*#.*|))*?\n[ \t]+' + name + r':[ \t]*)["\']?[^"\'#\s]*["\']?', lambda m: m.group(1) + '"' + digest + '"', new, count=1, flags=re.M)
+        if k != 1:
+            sys.exit("could not find the " + name + " digest in main.yml")
 open(path, "w").write(new)
 PY
-    echo "Set channelops_release.tag: $CURRENT -> $RELEASE in main.yml."
+    echo "Set channelops_release.tag: $CURRENT -> $RELEASE$([ "$PINNED" = true ] && echo " and the four digests") in main.yml."
   fi
 fi
 
 say "3. ansible-playbook"
 cd "$ANSIBLE_DIR"
-ansible-playbook "${PLAYBOOK_ARGS[@]}"
+if ! ansible-playbook "${PLAYBOOK_ARGS[@]}"; then
+  if [ -f "$MAIN_YML.before-deploy" ]; then
+    mv "$MAIN_YML.before-deploy" "$MAIN_YML"
+    echo; echo "The deploy failed. main.yml was put back as it was, so it still names the release that is running." >&2
+  fi
+  exit 1
+fi
+rm -f "$MAIN_YML.before-deploy"
 
 if [ "$CHECK" = false ]; then
   cat <<'NEXT'
