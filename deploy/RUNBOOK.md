@@ -38,51 +38,56 @@ The measured steps add up to about 12 minutes. With steps 1 and 4 and your narra
 
 Do all of it the day before. A failed step on camera costs more than ten minutes of preparation.
 
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| #  | Check          | How                                                                                                                                              |
-+====+================+==================================================================================================================================================+
-| 1  | Images exist   | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests |
-|    | for the tag    | (a leftover test tag such as `v9.9.9` fails the pull)                                                                                            |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 2  | AWS login      | `aws sts get-caller-identity --profile channelops`                                                                                               |
-|    | works          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 3  | Nothing left   | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` |
-|    | running        | shows no running instance                                                                                                                        |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4  | Your IP        | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and       |
-|    | matches the    | **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server              |
-|    | firewall rule  |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4b | No tunnel in   | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave |
-|    | the way        | it off for the whole recording                                                                                                                   |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4c | Zone is set    | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4d | Preflight      | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set               |
-|    | passes         |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4e | Certificate    | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7 days for one name (count each certificate once:    |
-|    | budget         | crt.sh lists a certificate and its precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with HTTPS, with a     |
-|    |                | spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the [HTTP-only                                                       |
-|    |                | fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the fallback. Either way the run is not blocked                     |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 5  | Vault password | You type it at the Ansible prompt                                                                                                                |
-|    | to hand        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 6  | Supabase       | Dashboard → Database → Backups                                                                                                                   |
-|    | backup taken   |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 7  | Old DNS        | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the  |
-|    | records        | default 30 min made trial 1 wait 70 min)                                                                                                         |
-|    | deleted        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 8  | Terraform is   | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says `13 to add, 0 to change, 0 to destroy`                       |
-|    | initialised    |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 9  | Screen is      | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history                           |
-|    | clean          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
++----+----------------+------------------------------------------------------------------------------------------------+
+| #  | Check          | How                                                                                            |
++====+================+================================================================================================+
+| 1  | Images exist   | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in                   |
+|    | for the tag    | `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests (a leftover test tag such  |
+|    |                | as `v9.9.9` fails the pull)                                                                    |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 2  | AWS login      | `aws sts get-caller-identity --profile channelops`                                             |
+|    | works          |                                                                                                |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 3  | Nothing left   | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].I |
+|    | running        | nstances[].[InstanceId,State.Name]' --output text` shows no running instance                   |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 4  | Your IP        | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in                          |
+|    | matches the    | `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or     |
+|    | firewall rule  | tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to |
+|    |                | the new server                                                                                 |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 4b | No tunnel in   | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not  |
+|    | the way        | `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording              |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 4c | Zone is set    | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command   |
+|    |                | uses the same zone                                                                             |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 4d | Preflight      | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no |
+|    | passes         | tunnel, release tag and digests set                                                            |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 4e | Certificate    | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7  |
+|    | budget         | days for one name (count each certificate once: crt.sh lists a certificate and its             |
+|    |                | precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with    |
+|    |                | HTTPS, with a spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the  |
+|    |                | [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the    |
+|    |                | fallback. Either way the run is not blocked                                                    |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 5  | Vault password | You type it at the Ansible prompt                                                              |
+|    | to hand        |                                                                                                |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 6  | Supabase       | Dashboard → Database → Backups                                                                 |
+|    | backup taken   |                                                                                                |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 7  | Old DNS        | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. |
+|    | records        | When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 min)      |
+|    | deleted        |                                                                                                |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 8  | Terraform is   | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says            |
+|    | initialised    | `13 to add, 0 to change, 0 to destroy`                                                         |
++----+----------------+------------------------------------------------------------------------------------------------+
+| 9  | Screen is      | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens |
+|    | clean          | in the terminal history                                                                        |
++----+----------------+------------------------------------------------------------------------------------------------+
 
 **Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names, and each full deploy
 uses one. Four were used by 2026-11-28 (unchecked). **Before recording, open `crt.sh`, search `channelops.gatrevo.com` and count the

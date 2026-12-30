@@ -103,19 +103,20 @@ channels it already inserts.
 - No new env var, queue or job.
 
 ### Role and route matrix
-+-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
-| Route                               | Needs          | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
-+=====================================+================+===============+=========+=========+==========+=============+===========+
-| `GET /api/announcements/:id/fields` | see the        | 404           | allowed | allowed | allowed  | allowed     | allowed   |
-|                                     | announcement's |               |         |         |          |             |           |
-|                                     | Space          |               |         |         |          |             |           |
-+-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
-| `PATCH /api/announcements/:id` with | same as        | 404           | refused | allowed | allowed  | allowed     | allowed   |
-| `mergeFields`                       | editing a      |               |         |         |          |             |           |
-|                                     | draft today    |               |         |         |          |             |           |
-+-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
-| email and phone channel CSV imports | same as today  | 404           | refused | refused | allowed  | allowed     | allowed   |
-+-------------------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| Route                      | Needs          | No membership | Viewer  | Drafter | Operator | Space Admin | Org Admin |
++============================+================+===============+=========+=========+==========+=============+===========+
+| `GET /api/announcements/:i | see the        | 404           | allowed | allowed | allowed  | allowed     | allowed   |
+| d/fields`                  | announcement's |               |         |         |          |             |           |
+|                            | Space          |               |         |         |          |             |           |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| `PATCH /api/announcements/ | same as        | 404           | refused | allowed | allowed  | allowed     | allowed   |
+| :id` with `mergeFields`    | editing a      |               |         |         |          |             |           |
+|                            | draft today    |               |         |         |          |             |           |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
+| email and phone channel    | same as today  | 404           | refused | refused | allowed  | allowed     | allowed   |
+| CSV imports                |                |               |         |         |          |             |           |
++----------------------------+----------------+---------------+---------+---------+----------+-------------+-----------+
 
 The first row is added to `announcement-routes-unseen-space.test.ts` (it fails when a route under `/api/announcements/:id` is missing
 from its list) and a role test; the second is an existing route with a new optional field, covered by `announcement-patch-unseen-space.test.ts`

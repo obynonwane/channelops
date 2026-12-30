@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rewrite markdown pipe tables with long rows as wrapped grid tables.
 
-Usage: python3 tools/docs/grid-tables.py [--check] files...
+Usage: python3 tools/docs/grid-tables.py [--check] [--rewrap] files...
+--rewrap first re-renders grid tables that are wider than MAXW. A word longer than its column is split.
 A table is rewritten only when some row is longer than MAXW characters. --check only counts them.
 Used on docs/work/ and deploy/ (read as raw text); SAAS_PRD.md and docs/adr/ stay pipe tables.
 """
@@ -52,11 +53,18 @@ def words(cell):
     return out
 
 
+def hard_split(tok, width):
+    return [tok[k:k + width] for k in range(0, len(tok), width)] or ['']
+
+
 def wrap(cell, width):
     lines = []
     for toks in words(cell):
         cur = ''
+        pieces = []
         for t in toks:
+            pieces.extend(hard_split(t, width) if len(t) > width else [t])
+        for t in pieces:
             if not cur:
                 cur = t
             elif len(cur) + 1 + len(t) <= width:
@@ -81,6 +89,9 @@ def widths_for(rows, ncols):
     if sum(natural) <= budget:
         return natural
     w = [max(min(n, MIN_COL), min(lw, 50)) for n, lw in zip(natural, longest_word)]
+    while sum(w) > budget and max(w) > MIN_COL // 2:
+        i = max(range(ncols), key=lambda k: w[k])
+        w[i] -= 1
     free = budget - sum(w)
     while free > 0:
         want = [i for i in range(ncols) if w[i] < natural[i]]
@@ -96,13 +107,6 @@ def render(rows, header_rows=1):
     ncols = max(len(r) for r in rows)
     rows = [r + [''] * (ncols - len(r)) for r in rows]
     w = widths_for(rows, ncols)
-    # A word longer than its column widens the column; it is never split.
-    for r in rows:
-        for c, cell in enumerate(r):
-            for toks in words(cell):
-                for t in toks:
-                    w[c] = max(w[c], len(t))
-
     def rule(ch):
         return '+' + '+'.join(ch * (x + 2) for x in w) + '+'
 
@@ -118,6 +122,47 @@ def render(rows, header_rows=1):
             out.append('|' + '|'.join(parts) + '|')
         out.append(rule('=' if ri < header_rows else '-'))
     return out
+
+
+def unwrap_grid(block):
+    """Turn one grid table (lines starting with + or |) back into pipe-table lines, one row per line."""
+    cols = [m.start() for m in re.finditer(r'\+', block[0])]
+    rows, cur, header_end = [], None, 1
+    for x in block:
+        if x.startswith('+'):
+            if cur is not None:
+                rows.append(cur)
+                cur = None
+            if '=' in x and header_end == 1:
+                header_end = len(rows)
+        else:
+            cells = [x[cols[c] + 1:cols[c + 1]].strip() for c in range(len(cols) - 1)]
+            cur = cells if cur is None else [(a + ' ' + b).strip() for a, b in zip(cur, cells)]
+    if cur is not None:
+        rows.append(cur)
+    row = lambda r: '| ' + ' | '.join(c.replace('|', '\\|') for c in r) + ' |'
+    return [row(rows[0]), '| ' + ' | '.join('---' for _ in rows[0]) + ' |'] + [row(r) for r in rows[1:]]
+
+
+def rewrap(text):
+    """Re-render grid tables wider than MAXW (one pass: unwrap to pipe lines, then convert)."""
+    lines, out, i, n = text.split('\n'), [], 0, 0
+    while i < len(lines):
+        if lines[i].startswith('+-'):
+            j = i
+            while j < len(lines) and (lines[j].startswith('+') or lines[j].startswith('|')):
+                j += 1
+            block = lines[i:j]
+            if max(len(b) for b in block) > MAXW:
+                out.extend(unwrap_grid(block))
+                n += 1
+            else:
+                out.extend(block)
+            i = j
+        else:
+            out.append(lines[i])
+            i += 1
+    return '\n'.join(out), n
 
 
 def convert(text):
@@ -150,6 +195,8 @@ if __name__ == '__main__':
     total = 0
     for path in [a for a in sys.argv[1:] if not a.startswith('--')]:
         src = open(path, encoding='utf-8').read()
+        if '--rewrap' in sys.argv:
+            src, _ = rewrap(src)
         new, n = convert(src)
         total += n
         if n and not check:
