@@ -106,6 +106,10 @@ def widths_for(rows, ncols):
     if sum(natural) <= budget:
         return natural
     w = [max(min(n, MIN_COL), min(lw, 50)) for n, lw in zip(natural, longest_word)]
+    floor = [min(lw, 50) for lw in longest_word]
+    while sum(w) > budget and any(w[k] > floor[k] for k in range(ncols)):
+        i = max((k for k in range(ncols) if w[k] > floor[k]), key=lambda k: w[k])
+        w[i] -= 1
     while sum(w) > budget and max(w) > MIN_COL // 2:
         i = max(range(ncols), key=lambda k: w[k])
         w[i] -= 1
