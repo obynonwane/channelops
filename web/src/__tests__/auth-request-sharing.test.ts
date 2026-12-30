@@ -1,0 +1,55 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const fetchMock = vi.fn(async (url: string) => ({
+  ok: true,
+  status: 200,
+  json: async () => (url.includes('get-session') ? { user: { id: 'u1' } } : { orgRole: 'org_owner' }),
+}));
+vi.stubGlobal('fetch', fetchMock);
+
+import { auth } from '../lib/api';
+
+const calls = (part: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(part)).length;
+
+beforeEach(async () => {
+  await auth.signOut();
+  fetchMock.mockClear();
+});
+
+describe('who-am-I requests made close together', () => {
+  it('are sent once and every caller gets the answer', async () => {
+    const answers = await Promise.all([auth.me(), auth.me(), auth.me()]);
+    expect(calls('/api/me')).toBe(1);
+    expect(answers.map((a) => a.orgRole)).toEqual(['org_owner', 'org_owner', 'org_owner']);
+  });
+
+  it('are shared for the session check too', async () => {
+    await Promise.all([auth.session(), auth.session()]);
+    expect(calls('get-session')).toBe(1);
+  });
+
+  it('are asked again after sign-out', async () => {
+    await auth.me();
+    await auth.signOut();
+    await auth.me();
+    expect(calls('/api/me')).toBe(2);
+  });
+
+  it('are asked again after choosing a Space, because the answer changed', async () => {
+    await auth.me();
+    await auth.chooseSpace('space-1');
+    await auth.me();
+    expect(calls('/api/me')).toBe(2);
+  });
+
+  it('do not remember a failure', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: 'Too many requests.' }),
+    } as never);
+    await expect(auth.me()).rejects.toThrow();
+    await auth.me();
+    expect(calls('/api/me')).toBe(2);
+  });
+});
