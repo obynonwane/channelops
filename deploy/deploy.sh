@@ -7,7 +7,8 @@
 #   deploy/deploy.sh --full             the whole playbook (host, Docker, nginx, certificates, app), not just the app
 #   deploy/deploy.sh --no-update        skip getting the latest main first
 #
-# It checks the release was built, shows what it will do, and waits for you to type "deploy". It does not roll back:
+# If main.yml pins image digests, it looks up the four digests for the tag (Docker signed in to GHCR:
+# docker login ghcr.io) and writes them with it. It checks the release was built, shows what it will do, and waits for you to type "deploy". It does not roll back:
 # to go back to a release, run it with the older tag. The vault password is asked for unless
 # ANSIBLE_VAULT_PASSWORD_FILE is set. See deploy/README.md ("Redeploy", "Deploy a new release").
 set -euo pipefail
@@ -88,12 +89,13 @@ D_api=; D_worker=; D_web=; D_admin=
 if [ "$PINNED" = true ]; then
   echo "main.yml pins image digests: looking up the ones for $RELEASE."
   command -v docker >/dev/null || die "docker is not installed, so the digests for $RELEASE cannot be looked up. Install Docker, or clear the digests in main.yml to deploy by tag only."
-  OWNER=$(sed -n 's/^channelops_owner:[[:space:]]*\([^ #]*\).*/\1/p' "$MAIN_YML" | head -1)
-  REGISTRY=$(sed -n 's/^channelops_registry:[[:space:]]*\([^ #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  OWNER=$(sed -n 's/^channelops_owner:[[:space:]]*"\{0,1\}\([^" #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  REGISTRY=$(sed -n 's/^channelops_registry:[[:space:]]*"\{0,1\}\([^" #]*\).*/\1/p' "$MAIN_YML" | head -1)
+  [ -n "$OWNER" ] || die "channelops_owner is not set in main.yml."
   for NAME in api worker web admin; do
-    REF="${REGISTRY:-ghcr.io}/${OWNER:?channelops_owner is not set in main.yml}/channelops-$NAME:$RELEASE"
-    D=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>/dev/null) \
-      || die "could not read the digest of $REF. Run: docker login ghcr.io (a token with read:packages), and check the release was built."
+    REF="${REGISTRY:-ghcr.io}/$OWNER/channelops-$NAME:$RELEASE"
+    D=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>&1) \
+      || die "could not read the digest of $REF: $D (if it is a login problem: docker login ghcr.io with a token that has read:packages)."
     [[ "$D" =~ ^sha256:[0-9a-f]{64}$ ]] || die "unexpected digest '$D' for $REF."
     printf -v "D_$NAME" '%s' "$D"
     echo "  $NAME  $D"
@@ -121,6 +123,7 @@ if [ "$CHECK" = false ]; then
   printf '\nType "deploy" to deploy %s to the server, or anything else to stop: ' "$RELEASE"
   read -r ANSWER || die "no answer (no terminal). Nothing was changed."
   [ "$ANSWER" = "deploy" ] || die "not deployed. Nothing was changed."
+  cp "$MAIN_YML" "$MAIN_YML.before-deploy"
   if [ "$RELEASE" != "$CURRENT" ] || [ "$PINNED" = true ]; then
     python3 - "$MAIN_YML" "$RELEASE" "$D_api" "$D_worker" "$D_web" "$D_admin" <<'PY'
 import re, sys
@@ -131,7 +134,7 @@ if n != 1:
     sys.exit("could not find channelops_release.tag in main.yml")
 for name, digest in zip(["api", "worker", "web", "admin"], digests):
     if digest:
-        new, k = re.subn(r'(^channelops_release:(?:\n[ \t].*)*?\n[ \t]+' + name + r':[ \t]*)["\']?[^"\'#\s]*["\']?', lambda m: m.group(1) + '"' + digest + '"', new, count=1, flags=re.M)
+        new, k = re.subn(r'(^channelops_release:(?:\n(?:[ \t].*|[ \t]*#.*|))*?\n[ \t]+' + name + r':[ \t]*)["\']?[^"\'#\s]*["\']?', lambda m: m.group(1) + '"' + digest + '"', new, count=1, flags=re.M)
         if k != 1:
             sys.exit("could not find the " + name + " digest in main.yml")
 open(path, "w").write(new)
@@ -142,7 +145,14 @@ fi
 
 say "3. ansible-playbook"
 cd "$ANSIBLE_DIR"
-ansible-playbook "${PLAYBOOK_ARGS[@]}"
+if ! ansible-playbook "${PLAYBOOK_ARGS[@]}"; then
+  if [ -f "$MAIN_YML.before-deploy" ]; then
+    mv "$MAIN_YML.before-deploy" "$MAIN_YML"
+    echo; echo "The deploy failed. main.yml was put back as it was, so it still names the release that is running." >&2
+  fi
+  exit 1
+fi
+rm -f "$MAIN_YML.before-deploy"
 
 if [ "$CHECK" = false ]; then
   cat <<'NEXT'
