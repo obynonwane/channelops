@@ -177,6 +177,39 @@ ses_inbound_bucket: "channelops-ses-inbound-<account id>"
 ses_platform_configuration_set: "platform-mail"                 # optional, see below
 ```
 
+What each setting does and why it is needed:
+
++----------------------------------+------------------+----------------------------------------------------------------+
+| Setting                          | What it is       | Why it is needed                                               |
++==================================+==================+================================================================+
+| `ses_region`                     | The AWS region   | SES is regional. The api and worker must call the region that  |
+|                                  | where SES, the   | holds your verified sending domain, or sending fails.          |
+|                                  | two topics and   |                                                                |
+|                                  | the bucket live  |                                                                |
++----------------------------------+------------------+----------------------------------------------------------------+
+| `ses_sns_topic_arns`             | Both topics,     | An allow-list. SES reports bounces, complaints and replies by  |
+|                                  | comma-separated: | calling a public webhook. The api accepts only messages from   |
+|                                  | events and       | these topics, so nobody else can post fake ones.               |
+|                                  | inbound          |                                                                |
++----------------------------------+------------------+----------------------------------------------------------------+
+| `ses_events_topic_arn`           | The events topic | When a customer adds a sending domain, the api sets it up in   |
+|                                  | only             | SES and sends its bounce and complaint events to this topic.   |
++----------------------------------+------------------+----------------------------------------------------------------+
+| `ses_inbound_bucket`             | The bucket that  | SES saves each reply here and announces it on the inbound      |
+|                                  | holds received   | topic. The api reads the email from the bucket to attach the   |
+|                                  | mail             | reply to its thread.                                           |
++----------------------------------+------------------+----------------------------------------------------------------+
+| `ses_platform_configuration_set` | Optional. A set  | Lets bounces of sign-in and invite mail come back too. Leave   |
+|                                  | for mail that    | it unset until you have created the set (below).               |
+|                                  | belongs to no    |                                                                |
+|                                  | organisation     |                                                                |
++----------------------------------+------------------+----------------------------------------------------------------+
+
+The api receives all five as `SES_REGION`, `SES_SNS_TOPIC_ARNS`, `SES_EVENTS_TOPIC_ARN`, `SES_INBOUND_BUCKET` and
+`SES_PLATFORM_CONFIGURATION_SET`. The worker receives only `SES_REGION` and `SES_PLATFORM_CONFIGURATION_SET`. With
+`ses_region` empty, SES is off. With `ses_sns_topic_arns` empty, the webhook rejects every notice. With
+`ses_events_topic_arn` or `ses_inbound_bucket` empty, only that feature (bounces for customer domains, replies) stops.
+
 **Platform mail (optional).** Mail that belongs to no organisation (sign-in, invites, billing notices, and replies sent from an address that is not on an organisation's verified domain) names no tenant. To see its bounces and complaints in SES's own account figures, create a configuration set with event publishing to the events topic, and name it in `ses_platform_configuration_set`:
 
 ```sh
