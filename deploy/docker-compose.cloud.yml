@@ -33,7 +33,7 @@ services:
   migrate:
     image: ${API_IMAGE:?set API_IMAGE (see .env.example)}
     command: ["node", "dist/db/migrate.js", "up"]
-    env_file: [env/migrate.env]       # DATABASE_URL only
+    env_file: [env/migrate.env]       # DATABASE_URL plus the optional migrate-only settings
     restart: "no"
     pull_policy: missing
     logging: *logging

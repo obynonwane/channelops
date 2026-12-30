@@ -13,6 +13,7 @@ app_scheme: "{{ 'https' if channelops_tls_enabled | default(true) | bool else 'h
 # Empty values are dropped when the file is rendered.
 app_env_migrate:
   DATABASE_URL: "{{ vault_migration_database_url | default(vault_database_url) }}"
+  MIGRATE_END_STUCK_SESSIONS_HOURS: "{{ channelops_migrate_end_stuck_hours | default('') }}"
 
 app_env_api_base:
   DATABASE_URL: "{{ vault_database_url }}"
