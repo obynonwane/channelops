@@ -205,8 +205,10 @@ What each setting does and why it is needed:
 |                                  | organisation     |                                                                |
 +----------------------------------+------------------+----------------------------------------------------------------+
 
-The api and worker receive them as `SES_REGION`, `SES_SNS_TOPIC_ARNS`, `SES_EVENTS_TOPIC_ARN`, `SES_INBOUND_BUCKET` and
-`SES_PLATFORM_CONFIGURATION_SET`. An empty value turns that part off.
+The api receives all five as `SES_REGION`, `SES_SNS_TOPIC_ARNS`, `SES_EVENTS_TOPIC_ARN`, `SES_INBOUND_BUCKET` and
+`SES_PLATFORM_CONFIGURATION_SET`. The worker receives only `SES_REGION` and `SES_PLATFORM_CONFIGURATION_SET`. With
+`ses_region` empty, SES is off. With `ses_sns_topic_arns` empty, the webhook rejects every notice. With
+`ses_events_topic_arn` or `ses_inbound_bucket` empty, only that feature (bounces for customer domains, replies) stops.
 
 **Platform mail (optional).** Mail that belongs to no organisation (sign-in, invites, billing notices, and replies sent from an address that is not on an organisation's verified domain) names no tenant. To see its bounces and complaints in SES's own account figures, create a configuration set with event publishing to the events topic, and name it in `ses_platform_configuration_set`:
 

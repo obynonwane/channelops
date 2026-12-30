@@ -48,6 +48,8 @@ channelops_worker_env:
 # ses_events_topic_arn: "arn:aws:sns:us-east-1:<account>:channelops-ses-events"
 # where SES stores received replies; the api reads them from here
 # ses_inbound_bucket: "channelops-ses-inbound-<account>"
+# optional: the set that carries bounces of mail with no organisation; create it first (deploy/ses/README.md)
+# ses_platform_configuration_set: "platform-mail"
 channelops_admin_env:
   ADMIN_SESSION_HOURS: "8"
 
