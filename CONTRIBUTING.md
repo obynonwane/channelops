@@ -98,23 +98,40 @@ python3 tools/ci/check-env-example.py api worker web admin   # every variable th
 
 The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It also runs before anything is published:
 
-| Job    | What it does                                                        |
-| ------ | ------------------------------------------------------------------- |
-| api    | typecheck, apply all migrations to an empty Postgres, roll them all back (nothing left behind), apply again, run the tests |
-| worker | typecheck, tests                                                    |
-| web    | typecheck, tests                                                    |
-| admin  | typecheck                                                           |
-| lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits, ceilings) and the Prettier format check |
-| env-example | `tools/ci/check-env-example.py`: every variable the code reads is listed in that app's `.env.example` |
-| duplicates | jscpd (locked in `tools/jscpd`) copied-code threshold in each app (ADR 0018) |
-| trivy  | scan dependencies, secrets and configuration (policy below)         |
++-------------+--------------------------------------------------------------------------------------------------------+
+| Job         | What it does                                                                                           |
++=============+========================================================================================================+
+| api         | typecheck, apply all migrations to an empty Postgres, roll them all back (nothing left behind), apply  |
+|             | again, run the tests                                                                                   |
++-------------+--------------------------------------------------------------------------------------------------------+
+| worker      | typecheck, tests                                                                                       |
++-------------+--------------------------------------------------------------------------------------------------------+
+| web         | typecheck, tests                                                                                       |
++-------------+--------------------------------------------------------------------------------------------------------+
+| admin       | typecheck                                                                                              |
++-------------+--------------------------------------------------------------------------------------------------------+
+| lint        | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits,      |
+|             | ceilings) and the Prettier format check                                                                |
++-------------+--------------------------------------------------------------------------------------------------------+
+| env-example | `tools/ci/check-env-example.py`: every variable the code reads is listed in that app's `.env.example`  |
++-------------+--------------------------------------------------------------------------------------------------------+
+| duplicates  | jscpd (locked in `tools/jscpd`) copied-code threshold in each app (ADR 0018)                           |
++-------------+--------------------------------------------------------------------------------------------------------+
+| trivy       | scan dependencies, secrets and configuration (policy below)                                            |
++-------------+--------------------------------------------------------------------------------------------------------+
 
 A second workflow, `process` (`.github/workflows/pr-process.yml`), runs on pull requests only and checks the process, not the code:
 
-| Job | Fails when |
-| --- | --- |
-| issue link | the PR body has no `Refs #N` / `Closes #N` / `Fixes #N` / `Resolves #N` for a real issue (not a PR), and no `No issue: <reason>` line. Dependabot is skipped |
-| fix has test first | on a `fix/` branch that changes source (`api`, `worker`, `web`, `admin` `src/`): no test file changed, or the first commit that changes a test is not before the first commit that changes source. The owner can skip it with the `no-test-needed` label |
++----------------+-----------------------------------------------------------------------------------------------------+
+| Job            | Fails when                                                                                          |
++================+=====================================================================================================+
+| issue link     | the PR body has no `Refs #N` / `Closes #N` / `Fixes #N` / `Resolves #N` for a real issue (not a     |
+|                | PR), and no `No issue: <reason>` line. Dependabot is skipped                                        |
++----------------+-----------------------------------------------------------------------------------------------------+
+| fix has test   | on a `fix/` branch that changes source (`api`, `worker`, `web`, `admin` `src/`): no test file       |
+| first          | changed, or the first commit that changes a test is not before the first commit that changes        |
+|                | source. The owner can skip it with the `no-test-needed` label                                       |
++----------------+-----------------------------------------------------------------------------------------------------+
 
 The logic is in `tools/process-checks/`; run `bash tools/process-checks/test.sh` and `bash tools/process-checks/test-hook.sh`
 locally. The checks prove the order of commits, not that the test failed before the fix: show that run in the PR.

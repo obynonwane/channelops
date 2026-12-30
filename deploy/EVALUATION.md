@@ -50,42 +50,45 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 
 **Results (trial 2, 2026-11-28, live server, no database touched):**
 
-+----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
-| Test           | Detected by              | Time                               | Human steps                    | Outcome                  |
-+================+==========================+====================================+================================+==========================+
-| 1. Stop the    | The outside probe:       | The recovery command itself takes  | 2 commands. The first (`docker | Recovered,               |
-| `api`          | `/health/ready` gave 502 | 12 s. The outage was 5 min 18 s    | compose up -d`) failed:        | `SMOKE PASSED`           |
-| container      | within 4 s. Web and      | (09:25:10 to 09:30:28) because the | `permission denied` on         |                          |
-| (09:25:10)     | admin stayed up (200 and | first recovery command failed      | `/opt/channelops/env/api.env`, |                          |
-|                | 307)                     |                                    | which is root-only. The second |                          |
-|                |                          |                                    | used `sudo`                    |                          |
-+----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
-| 2. Deploy a    | Ansible failed at "Pull  | The run stopped after 1 min 47 s   | 0 to keep the site up. 1 to    | The running release was  |
-| tag that does  | the release images"      |                                    | restore the tag                | untouched: containers    |
-| not exist      | after 1.1 s:             |                                    |                                | still v0.1.1, no         |
-| (`v9.9.9`,     | `manifest ... not found` |                                    |                                | restart, site 200. But   |
-| 09:38:44)      |                          |                                    |                                | the host `.env` was left |
-|                |                          |                                    |                                | pointing at `v9.9.9`     |
-|                |                          |                                    |                                | (incident 20)            |
-+----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
-| 2b. Same test  | Ansible failed at the    | 6 s for the recovery check         | 0 to restore the settings      | The settings file was    |
-| repeated with  | pull after 1.1 s (the    | `sudo docker compose up -d --wait` | (done by the run); 1 command,  | restored to `v0.1.1` by  |
-| the DEV-060    | whole run took 1 min 49  |                                    | the recovery check             | the run and the          |
-| fix (trial 3,  | s)                       |                                    |                                | containers were          |
-| 12:29:57)      |                          |                                    |                                | untouched. This verifies |
-|                |                          |                                    |                                | the                      |
-|                |                          |                                    |                                | **failure-before-start** |
-|                |                          |                                    |                                | case on a real server;   |
-|                |                          |                                    |                                | the failure-after-start  |
-|                |                          |                                    |                                | case (where `.env` must  |
-|                |                          |                                    |                                | be left alone) is        |
-|                |                          |                                    |                                | covered only by the      |
-|                |                          |                                    |                                | localhost tests          |
-+----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
-| 3. Smoke       | Not run                  | n/a                                | n/a                            | Needs DEV-031 (rollback  |
-| failure then   |                          |                                    |                                | script), which is not    |
-| roll back      |                          |                                    |                                | built                    |
-+----------------+--------------------------+------------------------------------+--------------------------------+--------------------------+
++----------------+------------------------+------------------------+-------------------------+-------------------------+
+| Test           | Detected by            | Time                   | Human steps             | Outcome                 |
++================+========================+========================+=========================+=========================+
+| 1. Stop the    | The outside probe:     | The recovery command   | 2 commands. The first   | Recovered,              |
+| `api`          | `/health/ready` gave   | itself takes 12 s. The | (`docker compose up     | `SMOKE PASSED`          |
+| container      | 502 within 4 s. Web    | outage was 5 min 18 s  | -d`) failed:            |                         |
+| (09:25:10)     | and admin stayed up    | (09:25:10 to 09:30:28) | `permission denied` on  |                         |
+|                | (200 and 307)          | because the first      | `/opt/channelops/env/   |                         |
+|                |                        | recovery command       | api.env`, which is      |                         |
+|                |                        | failed                 | root-only. The second   |                         |
+|                |                        |                        | used `sudo`             |                         |
++----------------+------------------------+------------------------+-------------------------+-------------------------+
+| 2. Deploy a    | Ansible failed at      | The run stopped after  | 0 to keep the site up.  | The running release was |
+| tag that does  | "Pull the release      | 1 min 47 s             | 1 to restore the tag    | untouched: containers   |
+| not exist      | images" after 1.1 s:   |                        |                         | still v0.1.1, no        |
+| (`v9.9.9`,     | `manifest ... not      |                        |                         | restart, site 200. But  |
+| 09:38:44)      | found`                 |                        |                         | the host `.env` was     |
+|                |                        |                        |                         | left pointing at        |
+|                |                        |                        |                         | `v9.9.9` (incident 20)  |
++----------------+------------------------+------------------------+-------------------------+-------------------------+
+| 2b. Same test  | Ansible failed at the  | 6 s for the recovery   | 0 to restore the        | The settings file was   |
+| repeated with  | pull after 1.1 s (the  | check `sudo docker     | settings (done by the   | restored to `v0.1.1` by |
+| the DEV-060    | whole run took 1 min   | compose up -d --wait`  | run); 1 command, the    | the run and the         |
+| fix (trial 3,  | 49 s)                  |                        | recovery check          | containers were         |
+| 12:29:57)      |                        |                        |                         | untouched. This         |
+|                |                        |                        |                         | verifies the            |
+|                |                        |                        |                         | **failure-before-start* |
+|                |                        |                        |                         | * case on a real        |
+|                |                        |                        |                         | server; the             |
+|                |                        |                        |                         | failure-after-start     |
+|                |                        |                        |                         | case (where `.env` must |
+|                |                        |                        |                         | be left alone) is       |
+|                |                        |                        |                         | covered only by the     |
+|                |                        |                        |                         | localhost tests         |
++----------------+------------------------+------------------------+-------------------------+-------------------------+
+| 3. Smoke       | Not run                | n/a                    | n/a                     | Needs DEV-031 (rollback |
+| failure then   |                        |                        |                         | script), which is not   |
+| roll back      |                        |                        |                         | built                   |
++----------------+------------------------+------------------------+-------------------------+-------------------------+
 
 ---
 
@@ -125,30 +128,35 @@ State these in the report. Do not generalise from a few trials.
 
 ## Results: manual deployments
 
-+----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
-| Trial          | Date       | Release | Infra | DNS wait   | Config     | Verify | Total        | Outcome        | Manual steps   |
-+================+============+=========+=======+============+============+========+==============+================+================+
-| 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r        | n/r        | n/r    | n/r          | Success        | 3              |
-+----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
-| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min     | 5 min 19 s | 5 s    | 1 h 51 min   | Success; 5     | 3 planned, 2   |
-|                |            |         |       |            |            |        |              | incidents      | unplanned      |
-|                |            |         |       |            |            |        |              | (incident 18,  |                |
-|                |            |         |       |            |            |        |              | not            |                |
-|                |            |         |       |            |            |        |              | idempotent,    |                |
-|                |            |         |       |            |            |        |              | fixed          |                |
-|                |            |         |       |            |            |        |              | afterwards in  |                |
-|                |            |         |       |            |            |        |              | PR 14)         |                |
-+----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
-| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s    | 10 min 25 s  | Success,       | 2 (Namecheap,  |
-|                |            |         |       |            |            |        |              | second run     | vault          |
-|                |            |         |       |            |            |        |              | `changed=0`    | password)      |
-+----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
-| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s    | 16 min 13 s* | Success after  | 2 planned, 1   |
-|                |            |         |       |            |            |        |              | one failed     | unplanned      |
-|                |            |         |       |            |            |        |              | attempt;       | (host key)     |
-|                |            |         |       |            |            |        |              | second run     |                |
-|                |            |         |       |            |            |        |              | `changed=0`    |                |
-+----------------+------------+---------+-------+------------+------------+--------+--------------+----------------+----------------+
++------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
+| Trial      | Date       | Release | Infra | DNS wait   | Config     | Verify | Total      | Outcome    | Manual      |
+|            |            |         |       |            |            |        |            |            | steps       |
++============+============+=========+=======+============+============+========+============+============+=============+
+| 0 (not a   | 2026-11-26 | v0.1.0  | n/r   | n/r        | n/r        | n/r    | n/r        | Success    | 3           |
+| base)      |            |         |       |            |            |        |            |            |             |
++------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
+| 1          | 2026-11-27 | v0.1.1  | 30 s* | 70 min     | 5 min 19 s | 5 s    | 1 h 51 min | Success; 5 | 3 planned,  |
+| (rehearsal |            |         |       |            |            |        |            | incidents  | 2 unplanned |
+| )          |            |         |       |            |            |        |            | (incident  |             |
+|            |            |         |       |            |            |        |            | 18, not    |             |
+|            |            |         |       |            |            |        |            | idempotent |             |
+|            |            |         |       |            |            |        |            | , fixed    |             |
+|            |            |         |       |            |            |        |            | afterwards |             |
+|            |            |         |       |            |            |        |            | in PR 14)  |             |
++------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
+| 2          | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s    | 10 min 25  | Success,   | 2           |
+| (rehearsal |            |         |       |            |            |        | s          | second run | (Namecheap, |
+| )          |            |         |       |            |            |        |            | `changed=  | vault       |
+|            |            |         |       |            |            |        |            | 0`         | password)   |
++------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
+| 3 (demo    | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s    | 16 min 13  | Success    | 2 planned,  |
+| run)       |            |         |       |            |            |        | s*         | after one  | 1 unplanned |
+|            |            |         |       |            |            |        |            | failed     | (host key)  |
+|            |            |         |       |            |            |        |            | attempt;   |             |
+|            |            |         |       |            |            |        |            | second run |             |
+|            |            |         |       |            |            |        |            | `changed=  |             |
+|            |            |         |       |            |            |        |            | 0`         |             |
++------------+------------+---------+-------+------------+------------+--------+------------+------------+-------------+
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
 Elastic IP 3 s), cloud-init finished at 14:15:25, Ansible ended with `ok=43 changed=27 failed=0`, and the

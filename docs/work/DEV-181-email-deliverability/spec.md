@@ -104,26 +104,32 @@ workers cannot pass it. A held delivery is retried by a delayed job at 00:05 UTC
 - Queue: a repeatable `email-deliverability` job (hourly) and delayed retry jobs for held deliveries.
 
 ### Role and route matrix
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
-| Route                                    | Needs          | No membership  | Viewer   | Drafter  | Operator | Space Admin | Org Admin |
-+==========================================+================+================+==========+==========+==========+=============+===========+
-| `GET /api/email-domains/:id/dns` (checks | as today       | 404            | as today | as today | as today | as today    | as today  |
-| added)                                   |                |                |          |          |          |             |           |
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
-| `POST /api/unsubscribe/one-click/:token` | valid signed   | allowed        | n/a      | n/a      | n/a      | n/a         | n/a       |
-|                                          | token          | (public)       |          |          |          |             |           |
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
-| email channel create / import with       | as today       | 404            | refused  | refused  | allowed  | allowed     | allowed   |
-| `consentConfirmed`                       | (operator and  |                |          |          |          |             |           |
-|                                          | up)            |                |          |          |          |             |           |
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
-| `GET /admin/deliverability*`             | any staff      | 401            | n/a      | n/a      | n/a      | n/a         | n/a       |
-|                                          | login          |                |          |          |          |             |           |
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
-| `PUT /admin/deliverability-settings*`,   | super admin    | 401            | n/a      | n/a      | n/a      | n/a         | n/a       |
-| `POST /admin/orgs/:orgId/email-pause`,   |                |                |          |          |          |             |           |
-| `.../email-resume`                       |                |                |          |          |          |             |           |
-+------------------------------------------+----------------+----------------+----------+----------+----------+-------------+-----------+
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
+| Route                  | Needs          | No membership   | Viewer   | Drafter  | Operator | Space Admin | Org Admin |
++========================+================+=================+==========+==========+==========+=============+===========+
+| `GET                   | as today       | 404             | as today | as today | as today | as today    | as today  |
+| /api/email-domains/:   |                |                 |          |          |          |             |           |
+| id/dns` (checks added) |                |                 |          |          |          |             |           |
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
+| `POST                  | valid signed   | allowed(public) | n/a      | n/a      | n/a      | n/a         | n/a       |
+| /api/unsubscribe/      | token          |                 |          |          |          |             |           |
+| one-click/:token`      |                |                 |          |          |          |             |           |
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
+| email channel create / | as today       | 404             | refused  | refused  | allowed  | allowed     | allowed   |
+| import with            | (operator and  |                 |          |          |          |             |           |
+| `consentConfirmed`     | up)            |                 |          |          |          |             |           |
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
+| `GET                   | any staff      | 401             | n/a      | n/a      | n/a      | n/a         | n/a       |
+| /admin/deliverability* | login          |                 |          |          |          |             |           |
+| `                      |                |                 |          |          |          |             |           |
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
+| `PUT                   | super admin    | 401             | n/a      | n/a      | n/a      | n/a         | n/a       |
+| /admin/deliverability- |                |                 |          |          |          |             |           |
+| settings*`, `POST      |                |                 |          |          |          |             |           |
+| /admin/orgs/:orgId/    |                |                 |          |          |          |             |           |
+| email-pause`,          |                |                 |          |          |          |             |           |
+| `.../email-resume`     |                |                 |          |          |          |             |           |
++------------------------+----------------+-----------------+----------+----------+----------+-------------+-----------+
 
 Each is proven by a test that calls it as a role below (refused) and at the needed role (succeeds).
 

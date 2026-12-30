@@ -19,15 +19,23 @@ Why two tools: Terraform builds the machine. Ansible sets up what runs on it.
 
 ### Target timeline (from trial 2)
 
-| Step | Takes | On camera |
-| ---- | ----- | --------- |
-| 2. `terraform apply` | 41 s | yes |
-| 3. DNS spreads (TTL 1 minute) | 2 min 45 s | yes, explain Ansible meanwhile |
-| 5. Ansible, first run | 5 min | yes, narrate the roles |
-| 6. Ansible, second run: `changed=0` | 1 min 40 s | yes, the "safe to repeat" moment |
-| 7. Outside smoke check | 5 s | yes |
-| 8. Failure demo (optional): stop the api, recover | about 1 min | yes, if time allows |
-| 9. Teardown | 1 min 16 s | yes |
++---------------------------------------------------+-------------+----------------------------------+
+| Step                                              | Takes       | On camera                        |
++===================================================+=============+==================================+
+| 2. `terraform apply`                              | 41 s        | yes                              |
++---------------------------------------------------+-------------+----------------------------------+
+| 3. DNS spreads (TTL 1 minute)                     | 2 min 45 s  | yes, explain Ansible meanwhile   |
++---------------------------------------------------+-------------+----------------------------------+
+| 5. Ansible, first run                             | 5 min       | yes, narrate the roles           |
++---------------------------------------------------+-------------+----------------------------------+
+| 6. Ansible, second run: `changed=0`               | 1 min 40 s  | yes, the "safe to repeat" moment |
++---------------------------------------------------+-------------+----------------------------------+
+| 7. Outside smoke check                            | 5 s         | yes                              |
++---------------------------------------------------+-------------+----------------------------------+
+| 8. Failure demo (optional): stop the api, recover | about 1 min | yes, if time allows              |
++---------------------------------------------------+-------------+----------------------------------+
+| 9. Teardown                                       | 1 min 16 s  | yes                              |
++---------------------------------------------------+-------------+----------------------------------+
 
 The measured steps add up to about 12 minutes. With steps 1 and 4 and your narration, plan on **15 to 20 minutes**
 (that range is an estimate, not a measurement). The first apply to a working site was 10 min 25 s in trial 2 (1 h 51 min in trial 1).
@@ -38,51 +46,56 @@ The measured steps add up to about 12 minutes. With steps 1 and 4 and your narra
 
 Do all of it the day before. A failed step on camera costs more than ten minutes of preparation.
 
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| #  | Check          | How                                                                                                                                              |
-+====+================+==================================================================================================================================================+
-| 1  | Images exist   | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests |
-|    | for the tag    | (a leftover test tag such as `v9.9.9` fails the pull)                                                                                            |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 2  | AWS login      | `aws sts get-caller-identity --profile channelops`                                                                                               |
-|    | works          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 3  | Nothing left   | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` |
-|    | running        | shows no running instance                                                                                                                        |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4  | Your IP        | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and       |
-|    | matches the    | **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server              |
-|    | firewall rule  |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4b | No tunnel in   | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave |
-|    | the way        | it off for the whole recording                                                                                                                   |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4c | Zone is set    | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4d | Preflight      | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set               |
-|    | passes         |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 4e | Certificate    | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7 days for one name (count each certificate once:    |
-|    | budget         | crt.sh lists a certificate and its precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with HTTPS, with a     |
-|    |                | spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the [HTTP-only                                                       |
-|    |                | fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the fallback. Either way the run is not blocked                     |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 5  | Vault password | You type it at the Ansible prompt                                                                                                                |
-|    | to hand        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 6  | Supabase       | Dashboard → Database → Backups                                                                                                                   |
-|    | backup taken   |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 7  | Old DNS        | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the  |
-|    | records        | default 30 min made trial 1 wait 70 min)                                                                                                         |
-|    | deleted        |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 8  | Terraform is   | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says `13 to add, 0 to change, 0 to destroy`                       |
-|    | initialised    |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
-| 9  | Screen is      | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history                           |
-|    | clean          |                                                                                                                                                  |
-+----+----------------+--------------------------------------------------------------------------------------------------------------------------------------------------+
++----+-------------------+---------------------------------------------------------------------------------------------+
+| #  | Check             | How                                                                                         |
++====+===================+=============================================================================================+
+| 1  | Images exist for  | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in                |
+|    | the tag           | `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests (a leftover test tag    |
+|    |                   | such as `v9.9.9` fails the pull)                                                            |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 2  | AWS login works   | `aws sts get-caller-identity --profile channelops`                                          |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 3  | Nothing left      | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query                |
+|    | running           | 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` shows no running        |
+|    |                   | instance                                                                                    |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 4  | Your IP matches   | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in                       |
+|    | the firewall rule | `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or  |
+|    |                   | tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS |
+|    |                   | to the new server                                                                           |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 4b | No tunnel in the  | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`),   |
+|    | way               | not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording       |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 4c | Zone is set       | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform        |
+|    |                   | command uses the same zone                                                                  |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 4d | Preflightpasses   | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, |
+|    |                   | no tunnel, release tag and digests set                                                      |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 4e | Certificatebudget | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last |
+|    |                   | 7 days for one name (count each certificate once: crt.sh lists a certificate and its        |
+|    |                   | precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with |
+|    |                   | HTTPS, with a spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer   |
+|    |                   | the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use |
+|    |                   | the fallback. Either way the run is not blocked                                             |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 5  | Vault password to | You type it at the Ansible prompt                                                           |
+|    | hand              |                                                                                             |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 6  | Supabasebackup    | Dashboard → Database → Backups                                                              |
+|    | taken             |                                                                                             |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 7  | Old DNS records   | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being     |
+|    | deleted           | added. When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 |
+|    |                   | min)                                                                                        |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 8  | Terraform is      | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says         |
+|    | initialised       | `13 to add, 0 to change, 0 to destroy`                                                      |
++----+-------------------+---------------------------------------------------------------------------------------------+
+| 9  | Screen is clean   | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide     |
+|    |                   | tokens in the terminal history                                                              |
++----+-------------------+---------------------------------------------------------------------------------------------+
 
 **Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names, and each full deploy
 uses one. Four were used by 2026-11-28 (unchecked). **Before recording, open `crt.sh`, search `channelops.gatrevo.com` and count the
@@ -130,11 +143,15 @@ The billing starts here (about 0.50 USD a day). Mention it.
 
 Namecheap → Domain List → Manage → Advanced DNS. Add three **A records** and set the **TTL to 1 min** (the default is 30 min and one trial waited 70 min):
 
-| Type | Host               | Value                |
-| ---- | ------------------ | -------------------- |
-| A    | `app.channelops`   | the IP from step 2   |
-| A    | `admin.channelops` | the IP from step 2   |
-| A    | `api.channelops`   | the IP from step 2   |
++------+--------------------+--------------------+
+| Type | Host               | Value              |
++======+====================+====================+
+| A    | `app.channelops`   | the IP from step 2 |
++------+--------------------+--------------------+
+| A    | `admin.channelops` | the IP from step 2 |
++------+--------------------+--------------------+
+| A    | `api.channelops`   | the IP from step 2 |
++------+--------------------+--------------------+
 
 Check it has spread (this is the "wait" while you explain the next step):
 ```bash
@@ -172,16 +189,25 @@ ansible-playbook site.yml --ask-vault-pass
 (You are still in `deploy/ansible` from step 4. For a timed rehearsal, wrap it: `date -u +%T; ansible-playbook site.yml --ask-vault-pass; date -u +%T`.)
 Type the vault password (it does not show on screen). While it runs, narrate the roles as they scroll:
 
-| Stage on screen | What to say |
-| --------------- | ----------- |
-| `common` | Base packages, a swap file, automatic security updates |
-| `docker` | Docker from Docker's own repository, and Compose |
-| `nginx` | Reverse proxy, then free HTTPS certificates from Let's Encrypt for each name |
-| `app: Render per-service env files` | Secrets come from the encrypted vault and are never printed |
-| `app: Pull the release images` | The server downloads the published images. It builds nothing |
-| `app: Run database migrations` | Migrations run first. If they fail, nothing is replaced |
-| `app: Start / replace containers` | Then the containers start and wait until healthy |
-| `Smoke output` | The server tests itself, including a job through the API, Redis and the worker |
++-------------------------------------+--------------------------------------------------------------------------------+
+| Stage on screen                     | What to say                                                                    |
++=====================================+================================================================================+
+| `common`                            | Base packages, a swap file, automatic security updates                         |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `docker`                            | Docker from Docker's own repository, and Compose                               |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `nginx`                             | Reverse proxy, then free HTTPS certificates from Let's Encrypt for each name   |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `app: Render per-service env files` | Secrets come from the encrypted vault and are never printed                    |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `app: Pull the release images`      | The server downloads the published images. It builds nothing                   |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `app: Run database migrations`      | Migrations run first. If they fail, nothing is replaced                        |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `app: Start / replace containers`   | Then the containers start and wait until healthy                               |
++-------------------------------------+--------------------------------------------------------------------------------+
+| `Smoke output`                      | The server tests itself, including a job through the API, Redis and the worker |
++-------------------------------------+--------------------------------------------------------------------------------+
 
 The run ends with `SMOKE PASSED` and a recap like `ok=47 changed=27 failed=0 unreachable=0`.
 

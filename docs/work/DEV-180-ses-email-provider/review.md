@@ -14,70 +14,70 @@ One section per pull request, appended in order. Disposition: **fix**, **accept*
 
 `/code-review high 762`
 
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| # | Where                                                     | Finding                        | Severity  | Disposition    |
-+===+===========================================================+================================+===========+================+
-| 1 | `worker/src/senders/email.ts`                             | Every send named the           | Important | **fix**: the   |
-|   |                                                           | organisation's tenant, but the |           | tenant is      |
-|   |                                                           | tenant exists only once the    |           | named only     |
-|   |                                                           | organisation registers a       |           | when the       |
-|   |                                                           | domain. An organisation        |           | sending domain |
-|   |                                                           | sending from the platform      |           | is held at a   |
-|   |                                                           | address, or from a domain      |           | provider; the  |
-|   |                                                           | still at Resend, named a       |           | dispatcher's   |
-|   |                                                           | tenant that does not exist     |           | reply path no  |
-|   |                                                           |                                |           | longer names   |
-|   |                                                           |                                |           | one; tests for |
-|   |                                                           |                                |           | both cases     |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| 2 | `api/src/services/invite-email.ts`                        | An invite sent from an         | Important | **fix**: the   |
-|   |                                                           | organisation's own domain      |           | invite names   |
-|   |                                                           | carried no tenant, so its      |           | the            |
-|   |                                                           | bounces would count against    |           | organisation   |
-|   |                                                           | the account                    |           | when it goes   |
-|   |                                                           |                                |           | from a held    |
-|   |                                                           |                                |           | domain; tests  |
-|   |                                                           |                                |           | for both cases |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| 3 | `api/src/services/email-providers/ses-domains.ts`         | `remove` did not take the      | Important | **fix**: the   |
-|   |                                                           | domain out of its tenant       |           | domain is      |
-|   |                                                           |                                |           | taken out of   |
-|   |                                                           |                                |           | every tenant   |
-|   |                                                           |                                |           | it is tied to  |
-|   |                                                           |                                |           | before it is   |
-|   |                                                           |                                |           | deleted; a     |
-|   |                                                           |                                |           | failure to     |
-|   |                                                           |                                |           | list tenants   |
-|   |                                                           |                                |           | does not stop  |
-|   |                                                           |                                |           | the delete;    |
-|   |                                                           |                                |           | tests          |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| 4 | `api/src/services/email-providers/ses-tenant.ts`          | An empty tenant address gave   | Nit       | **fix**: a     |
-|   |                                                           | malformed addresses and an     |           | clear error at |
-|   |                                                           | unrelated AWS error later      |           | that point;    |
-|   |                                                           |                                |           | test           |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| 5 | `api/src/services/email-providers/ses.ts`                 | SES is selectable before the   | Nit       | **accept**:    |
-|   |                                                           | events part exists, so our own |           | SES is not     |
-|   |                                                           | blocking would not run if      |           | selectable     |
-|   |                                                           | staff chose it after PR 1      |           | until          |
-|   |                                                           |                                |           | `SES_REGION`   |
-|   |                                                           |                                |           | is set, which  |
-|   |                                                           |                                |           | no deployment  |
-|   |                                                           |                                |           | does until the |
-|   |                                                           |                                |           | deploy guide   |
-|   |                                                           |                                |           | (PR 4); the    |
-|   |                                                           |                                |           | events part is |
-|   |                                                           |                                |           | PR 2 of this   |
-|   |                                                           |                                |           | unit           |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
-| 6 | `api/src/__tests__/admin-org-email-sending-route.test.ts` | No test reached the 200 answer | Nit       | **fix**: a     |
-|   |                                                           |                                |           | test creates   |
-|   |                                                           |                                |           | an             |
-|   |                                                           |                                |           | organisation   |
-|   |                                                           |                                |           | and checks the |
-|   |                                                           |                                |           | answer         |
-+---+-----------------------------------------------------------+--------------------------------+-----------+----------------+
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| # | Where                                              | Finding                        | Severity  | Disposition    |
++===+====================================================+================================+===========+================+
+| 1 | `worker/src/senders/email.ts`                      | Every send named the           | Important | **fix**: the   |
+|   |                                                    | organisation's tenant, but the |           | tenant is      |
+|   |                                                    | tenant exists only once the    |           | named only     |
+|   |                                                    | organisation registers a       |           | when the       |
+|   |                                                    | domain. An organisation        |           | sending domain |
+|   |                                                    | sending from the platform      |           | is held at a   |
+|   |                                                    | address, or from a domain      |           | provider; the  |
+|   |                                                    | still at Resend, named a       |           | dispatcher's   |
+|   |                                                    | tenant that does not exist     |           | reply path no  |
+|   |                                                    |                                |           | longer names   |
+|   |                                                    |                                |           | one; tests for |
+|   |                                                    |                                |           | both cases     |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| 2 | `api/src/services/invite-email.ts`                 | An invite sent from an         | Important | **fix**: the   |
+|   |                                                    | organisation's own domain      |           | invite names   |
+|   |                                                    | carried no tenant, so its      |           | the            |
+|   |                                                    | bounces would count against    |           | organisation   |
+|   |                                                    | the account                    |           | when it goes   |
+|   |                                                    |                                |           | from a held    |
+|   |                                                    |                                |           | domain; tests  |
+|   |                                                    |                                |           | for both cases |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| 3 | `api/src/services/email-providers/ses-domains.ts`  | `remove` did not take the      | Important | **fix**: the   |
+|   |                                                    | domain out of its tenant       |           | domain is      |
+|   |                                                    |                                |           | taken out of   |
+|   |                                                    |                                |           | every tenant   |
+|   |                                                    |                                |           | it is tied to  |
+|   |                                                    |                                |           | before it is   |
+|   |                                                    |                                |           | deleted; a     |
+|   |                                                    |                                |           | failure to     |
+|   |                                                    |                                |           | list tenants   |
+|   |                                                    |                                |           | does not stop  |
+|   |                                                    |                                |           | the delete;    |
+|   |                                                    |                                |           | tests          |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| 4 | `api/src/services/email-providers/ses-tenant.ts`   | An empty tenant address gave   | Nit       | **fix**: a     |
+|   |                                                    | malformed addresses and an     |           | clear error at |
+|   |                                                    | unrelated AWS error later      |           | that point;    |
+|   |                                                    |                                |           | test           |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| 5 | `api/src/services/email-providers/ses.ts`          | SES is selectable before the   | Nit       | **accept**:SES |
+|   |                                                    | events part exists, so our own |           | is not         |
+|   |                                                    | blocking would not run if      |           | selectable     |
+|   |                                                    | staff chose it after PR 1      |           | until          |
+|   |                                                    |                                |           | `SES_REGION`   |
+|   |                                                    |                                |           | is set, which  |
+|   |                                                    |                                |           | no deployment  |
+|   |                                                    |                                |           | does until the |
+|   |                                                    |                                |           | deploy guide   |
+|   |                                                    |                                |           | (PR 4); the    |
+|   |                                                    |                                |           | events part is |
+|   |                                                    |                                |           | PR 2 of this   |
+|   |                                                    |                                |           | unit           |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
+| 6 | `api/src/__tests__/admin-org-email-sending-route.  | No test reached the 200 answer | Nit       | **fix**: a     |
+|   | test.ts`                                           |                                |           | test creates   |
+|   |                                                    |                                |           | an             |
+|   |                                                    |                                |           | organisation   |
+|   |                                                    |                                |           | and checks the |
+|   |                                                    |                                |           | answer         |
++---+----------------------------------------------------+--------------------------------+-----------+----------------+
 
 ### Process
 - The two existing tests changed in PR 1 (`await` on `parse`, and the reply-dispatcher assertion) are in the plan's Deviations log. The reply-dispatcher change was reverted by the fix for #1, so that test is back to its original form.
