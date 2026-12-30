@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { runMigrations } from '../db/migrate.js';
 
 const URL = process.env['DATABASE_URL'] ?? '';
@@ -97,6 +97,21 @@ describe('a migration that meets a locked table', () => {
     expect(await columns()).toContain('note');
     lock.release();
     await victim.end({ timeout: 1 }).catch(() => undefined);
+  }, 30_000);
+
+  it('says how many sessions it found and ended', async () => {
+    await sql`ALTER TABLE lock_wait_probe DROP COLUMN IF EXISTS note`;
+    await sql`DELETE FROM schema_migrations WHERE version = '9010_lock_wait_probe'`;
+    const lock = holdLock();
+    await lock.started;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      await expect(runMigrations(URL, 'up', 999, { dir, ...FAST, endStuckAfterHours: 1 })).rejects.toThrow();
+      expect(log.mock.calls.some((c) => /0 found, 0 ended/.test(String(c[0])))).toBe(true);
+    } finally {
+      log.mockRestore();
+      lock.release();
+    }
   }, 30_000);
 
   it('leaves a session younger than the limit alone', async () => {
