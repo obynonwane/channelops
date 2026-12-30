@@ -1,7 +1,7 @@
 {
   "healthyRetryPolicy": {
     "minDelayTarget": 20,
-    "maxDelayTarget": 300,
+    "maxDelayTarget": 200,
     "numRetries": 15,
     "numNoDelayRetries": 0,
     "numMinDelayRetries": 3,

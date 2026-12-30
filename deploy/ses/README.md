@@ -270,8 +270,8 @@ only be set with the terminal.
 The api confirms each subscription itself. The list must show a subscription ARN, not `PendingConfirmation`. If it stays
 pending, check the api log for `email-webhook` lines, and that the topic is in `ses_sns_topic_arns`.
 
-SNS gives up on a delivery after about three tries a minute apart. Give both subscriptions a longer retry (15 tries over
-about 40 minutes; SNS allows at most an hour), so a redeploy or a short outage of the api does not lose a reply (the stored copy
+SNS gives up on a delivery after about three tries a minute apart. Give both subscriptions a longer retry (15 retries over
+about half an hour, and never more than 41 minutes; SNS allows at most an hour), so a redeploy or a short outage of the api does not lose a reply (the stored copy
 expires after two days and nothing takes it in again by itself):
 
 ```bash
