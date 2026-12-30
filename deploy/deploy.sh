@@ -43,6 +43,8 @@ if [ "$UPDATE" = true ] && [ "$ALREADY_UPDATED" = false ]; then
   git diff --quiet && git diff --cached --quiet \
     || die "you have uncommitted changes to tracked files. Commit or put them away, or run with --no-update."
   git fetch -q origin main --tags || die "could not reach GitHub. Run with --no-update to skip getting the latest main."
+  git cat-file -e origin/main:deploy/deploy.sh 2>/dev/null \
+    || die "this script is not on main yet, so it cannot update itself. Run it with --no-update."
   if [ "$BRANCH" != main ]; then
     echo "Switching to main (you were on $BRANCH; go back with: git checkout $BRANCH)."
     git checkout -q main || die "could not switch to main (is it checked out in another worktree?). Run with --no-update."
@@ -63,44 +65,34 @@ current_tag() { sed -n '/^channelops_release:/,/^[^ #]/ s/^[[:space:]]*tag:[[:sp
 
 say "1. Release"
 if [ -n "$TAG" ]; then
+  git fetch -q origin --tags 2>/dev/null || echo "Could not fetch tags from GitHub; using the ones already here."
   git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "the tag $TAG does not exist. Tag it and wait for the docker workflow first."
   if command -v gh >/dev/null; then
-    RESULT=$(gh run list --workflow docker --branch "$TAG" --limit 1 --json conclusion,status -q '.[0] | (.status + " " + .conclusion)' 2>/dev/null || true)
+    RESULT=$(gh run list --workflow docker --branch "$TAG" --limit 1 --json conclusion,status -q '.[0] // empty | "\(.status) \(.conclusion)"' 2>/dev/null || true)
     case "$RESULT" in
       "completed success") echo "The docker workflow for $TAG succeeded: its images are published." ;;
-      "") echo "Could not look up the docker workflow for $TAG (gh not signed in?). Check it is green before you go on." ;;
+      "") echo "Could not find a docker workflow run for $TAG (gh not signed in, or it has not started). Check it is green before you go on." ;;
       *) die "the docker workflow for $TAG is '$RESULT', so its images are not published. Wait for it, or rerun it." ;;
     esac
   else
     echo "gh is not installed: check by hand that the docker workflow for $TAG is green."
   fi
-  OLD=$(current_tag)
-  if [ "$OLD" != "$TAG" ]; then
-    python3 - "$MAIN_YML" "$TAG" <<'PY'
-import re, sys
-path, tag = sys.argv[1:3]
-text = open(path).read()
-new, n = re.subn(r'(^channelops_release:\n(?:[ \t]*(?:#.*)?\n)*[ \t]+tag:[ \t]*)"?[^"#\s]*"?', lambda m: m.group(1) + '"' + tag + '"', text, count=1, flags=re.M)
-if n != 1:
-    sys.exit("could not find channelops_release.tag in main.yml")
-open(path, "w").write(new)
-PY
-    echo "Set channelops_release.tag: $OLD -> $TAG in main.yml."
-  else
-    echo "main.yml already has $TAG."
-  fi
 fi
-RELEASE=$(current_tag)
+CURRENT=$(current_tag)
+RELEASE=${TAG:-$CURRENT}
 [ -n "$RELEASE" ] || die "could not read channelops_release.tag from main.yml."
-echo "Release to deploy: $RELEASE"
-if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq '^[[:space:]]+(api|worker|web|admin):[[:space:]]*"sha256:'; then
+echo "Release to deploy: $RELEASE (main.yml has ${CURRENT:-no tag})"
+if sed -n '/^channelops_release:/,/^[^ #]/p' "$MAIN_YML" | grep -Eq "^[[:space:]]+(api|worker|web|admin):[[:space:]]*['\"]?sha256:"; then
   die "main.yml pins image digests, which belong to the old release. Clear them (or set the new ones) first."
 fi
 
 say "2. What will run"
 PLAYBOOK_ARGS=(site.yml)
 if [ "$FULL" = false ]; then PLAYBOOK_ARGS+=(--tags app); fi
-if [ "$CHECK" = true ]; then PLAYBOOK_ARGS+=(--check --diff); fi
+if [ "$CHECK" = true ]; then
+  PLAYBOOK_ARGS+=(--check --diff)
+  [ "$RELEASE" = "$CURRENT" ] || PLAYBOOK_ARGS+=(-e "{\"channelops_release\":{\"tag\":\"$RELEASE\",\"digests\":{\"api\":\"\",\"worker\":\"\",\"web\":\"\",\"admin\":\"\"}}}")
+fi
 if [ -z "${ANSIBLE_VAULT_PASSWORD_FILE:-}" ]; then PLAYBOOK_ARGS+=(--ask-vault-pass); fi
 echo "In $ANSIBLE_DIR:  ansible-playbook ${PLAYBOOK_ARGS[*]}"
 grep -E '^[[:space:]]*channelops_migrate_end_stuck_hours:' "$MAIN_YML" | grep -v '^[[:space:]]*#' \
@@ -110,7 +102,19 @@ echo "Migrations run first; if one fails the old version keeps running and nothi
 if [ "$CHECK" = false ]; then
   printf '\nType "deploy" to deploy %s to the server, or anything else to stop: ' "$RELEASE"
   read -r ANSWER || die "no answer (no terminal). Nothing was changed."
-  [ "$ANSWER" = "deploy" ] || die "not deployed. Nothing was changed on the server (main.yml may now hold the new tag)."
+  [ "$ANSWER" = "deploy" ] || die "not deployed. Nothing was changed."
+  if [ "$RELEASE" != "$CURRENT" ]; then
+    python3 - "$MAIN_YML" "$RELEASE" <<'PY'
+import re, sys
+path, tag = sys.argv[1:3]
+text = open(path).read()
+new, n = re.subn(r'(^channelops_release:\n(?:[ \t]*(?:#.*)?\n)*[ \t]+tag:[ \t]*)"?[^"#\s]*"?', lambda m: m.group(1) + '"' + tag + '"', text, count=1, flags=re.M)
+if n != 1:
+    sys.exit("could not find channelops_release.tag in main.yml")
+open(path, "w").write(new)
+PY
+    echo "Set channelops_release.tag: $CURRENT -> $RELEASE in main.yml."
+  fi
 fi
 
 say "3. ansible-playbook"
