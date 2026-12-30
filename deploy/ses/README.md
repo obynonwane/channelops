@@ -243,6 +243,15 @@ browser: you subscribe with the commands below or in the AWS console.
 
 Deploy first. AWS asks the address to confirm, and the api answers only once it runs with the settings of section 6.
 
+**With the script (easiest).** From the repo root, after the deploy:
+
+```bash
+deploy/ses/subscribe.sh            # --check only shows what exists; --domain <api domain> overrides main.yml
+```
+
+It reads the api address from `main.yml`, subscribes both topics, waits until the api has confirmed them, and sets the
+longer retry. You type `subscribe` to go ahead, and it is safe to run again. The two ways below do the same by hand.
+
 **With the terminal**, signed in to AWS as in section 1:
 
 ```bash
