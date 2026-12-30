@@ -110,7 +110,7 @@ INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
 `ses_sns_topic_arns`, `events_topic_arn` and `inbound_bucket` are the values for `ses_sns_topic_arns`, `ses_events_topic_arn`
 and `ses_inbound_bucket` in `main.yml`.
 
-To take it all down on purpose, run `deploy/terraform-ses/destroy.sh` (`--plan-only` first to see what goes). It destroys through a temporary copy without the guard, empties the bucket, and only goes ahead when you type your AWS account id. It leaves `main.tf` and its guard alone.
+By hand, the short version is in [terraform-ses/README.md](../terraform-ses/README.md). To take it all down on purpose, run `deploy/terraform-ses/destroy.sh` (`--plan-only` first to see what goes). It destroys through a temporary copy without the guard, empties the bucket, and only goes ahead when you type your AWS account id. It leaves `main.tf` and its guard alone.
 
 The topics, the bucket and the rule set cannot be destroyed by a plan: they carry `prevent_destroy`, because removing a topic would
 orphan its subscriptions and the ARNs in `main.yml`. Take the guard out in `main.tf` on purpose if you ever need to.
