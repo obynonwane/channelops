@@ -20,22 +20,35 @@ the word "proposed" to "agreed" with a date.
 One trial is a full cycle: create the server, deploy the release, verify it. Record a timestamp at each point
 (`date -u +%H:%M:%S` in the terminal is enough).
 
++-------+------------------------------------------------------+
 | Point | Event                                                |
-| ----- | ---------------------------------------------------- |
++=======+======================================================+
 | T0    | You type `yes` to `terraform apply`                  |
++-------+------------------------------------------------------+
 | T1    | `terraform apply` prints `Apply complete`            |
++-------+------------------------------------------------------+
 | T2    | `dig` shows the new IP for app, admin and api        |
++-------+------------------------------------------------------+
 | T3    | `ansible-playbook` starts (after the vault password) |
++-------+------------------------------------------------------+
 | T4    | Ansible prints the `PLAY RECAP`                      |
++-------+------------------------------------------------------+
 | T5    | The outside smoke script prints `SMOKE PASSED`       |
++-------+------------------------------------------------------+
 
++----------------+-------------+----------------------------------------------------+
 | Duration       | Calculation | What it shows                                      |
-| -------------- | ----------- | -------------------------------------------------- |
++================+=============+====================================================+
 | Infrastructure | T1 - T0     | Terraform speed                                    |
++----------------+-------------+----------------------------------------------------+
 | DNS wait       | T2 - T1     | Human copy step plus propagation, the biggest wait |
++----------------+-------------+----------------------------------------------------+
 | Configuration  | T4 - T3     | Ansible speed                                      |
++----------------+-------------+----------------------------------------------------+
 | Verification   | T5 - T4     | Time to prove it works from outside                |
++----------------+-------------+----------------------------------------------------+
 | **Total**      | T5 - T0     | The headline number                                |
++----------------+-------------+----------------------------------------------------+
 
 Also record the **manual steps** needed in each trial. Today they are: copy the IP into Namecheap, edit
 `inventory/hosts.ini`, and type the vault password.
@@ -595,14 +608,21 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
 
 Most defects were found by a check, not by luck. Each row is a safety net doing its job.
 
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | Safety net            | What it caught                                            | Where it was fixed            |
-| --------------------- | --------------------------------------------------------- | ----------------------------- |
++=======================+===========================================================+===============================+
 | Failing tests         | The public branding route shadowed the organisation route | PR 1                          |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | `terraform plan`      | A second apply would have replaced the server             | `main.tf` (deployment commit) |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | Trivy                 | Four critical remote-code-execution advisories in admin   | PR 7                          |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | GitGuardian           | A password-shaped string in the CI workflow               | PR 8 (rewritten)              |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | CI typecheck          | `next typegen` used on a Next version without it          | PR 8                          |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 | The publish gate demo | Confirmed that a planted failing test stops publishing    | PR 10                         |
++-----------------------+-----------------------------------------------------------+-------------------------------+
 
 Code review (`/code-review`, high effort) on three pull requests:
 

@@ -20,11 +20,18 @@ adr: 0025
 8. The full api suite passes with the switch off and with it on.
 
 ## Policy table
-| Policy | Result |
-|---|---|
-| Consistent with the PRD | Yes, section on tenant isolation updated in the same unit |
-| Locked stack and ADRs | New ADR 0025 for the one rule of ADR 0024 it changes |
-| Tenant isolation | This unit |
-| Migration with DOWN, replays on empty database | Yes, 0095 |
-| New env var documented | `TENANT_RLS` in `api/.env.example` |
-| Release rule | api only; web unaffected |
++------------------------------------------------+-----------------------------------------------------------+
+| Policy                                         | Result                                                    |
++================================================+===========================================================+
+| Consistent with the PRD                        | Yes, section on tenant isolation updated in the same unit |
++------------------------------------------------+-----------------------------------------------------------+
+| Locked stack and ADRs                          | New ADR 0025 for the one rule of ADR 0024 it changes      |
++------------------------------------------------+-----------------------------------------------------------+
+| Tenant isolation                               | This unit                                                 |
++------------------------------------------------+-----------------------------------------------------------+
+| Migration with DOWN, replays on empty database | Yes, 0095                                                 |
++------------------------------------------------+-----------------------------------------------------------+
+| New env var documented                         | `TENANT_RLS` in `api/.env.example`                        |
++------------------------------------------------+-----------------------------------------------------------+
+| Release rule                                   | api only; web unaffected                                  |
++------------------------------------------------+-----------------------------------------------------------+

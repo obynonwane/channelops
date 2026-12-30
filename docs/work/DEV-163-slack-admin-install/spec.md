@@ -53,18 +53,29 @@ Layering (ADR 0017): routes validate and answer; a service `slack-install-links.
 ### Data
 Migration `0114_slack_install_links` (UP and DOWN; replays on an empty database):
 
-| Column | Type | Note |
-|--------|------|------|
-| id | uuid pk | |
-| org_id | uuid not null | references orgs |
-| space_id | uuid null | references spaces |
-| created_by | uuid not null | references users |
-| token_hash | text not null unique | SHA-256 hex of the secret |
-| expires_at | timestamptz not null | now + 7 days at creation, UTC |
-| used_at | timestamptz null | |
-| cancelled_at | timestamptz null | |
-| connection_id | uuid null | references platform_connections |
-| created_at | timestamptz not null default now() | |
++---------------+------------------------------------+---------------------------------+
+| Column        | Type                               | Note                            |
++===============+====================================+=================================+
+| id            | uuid pk                            |                                 |
++---------------+------------------------------------+---------------------------------+
+| org_id        | uuid not null                      | references orgs                 |
++---------------+------------------------------------+---------------------------------+
+| space_id      | uuid null                          | references spaces               |
++---------------+------------------------------------+---------------------------------+
+| created_by    | uuid not null                      | references users                |
++---------------+------------------------------------+---------------------------------+
+| token_hash    | text not null unique               | SHA-256 hex of the secret       |
++---------------+------------------------------------+---------------------------------+
+| expires_at    | timestamptz not null               | now + 7 days at creation, UTC   |
++---------------+------------------------------------+---------------------------------+
+| used_at       | timestamptz null                   |                                 |
++---------------+------------------------------------+---------------------------------+
+| cancelled_at  | timestamptz null                   |                                 |
++---------------+------------------------------------+---------------------------------+
+| connection_id | uuid null                          | references platform_connections |
++---------------+------------------------------------+---------------------------------+
+| created_at    | timestamptz not null default now() |                                 |
++---------------+------------------------------------+---------------------------------+
 
 An index on `(org_id, created_at desc)`. `connectedVia` is a key in the existing connection `meta` json, not a column.
 

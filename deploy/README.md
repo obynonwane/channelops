@@ -29,12 +29,17 @@ EVALUATION.md              trial timings, pipeline data and the failure log
 DECISIONS.md               pointer to docs/adr/, where the decisions now live (one ADR each)
 ```
 
++---------+------+------------------+
 | Service | Port | On the server    |
-| ------- | ---- | ---------------- |
++=========+======+==================+
 | web     | 3000 | `app.<domain>`   |
++---------+------+------------------+
 | api     | 3001 | `api.<domain>`   |
++---------+------+------------------+
 | admin   | 3002 | `admin.<domain>` |
++---------+------+------------------+
 | worker  | none | internal only    |
++---------+------+------------------+
 
 ---
 
@@ -168,12 +173,17 @@ At your DNS provider (Namecheap: Advanced DNS) add **A records** pointing at `pu
 Print the exact values to copy with `terraform output -raw dns_records` (set `dns_domain` and `dns_zone` in `terraform.tfvars` if you use another domain).
 For the demo domain `channelops.gatrevo.com`, the Host values are:
 
++------+--------------------+---------------------------------+
 | Type | Host               | Value                           |
-| ---- | ------------------ | ------------------------------- |
++======+====================+=================================+
 | A    | `app.channelops`   | the server IP                   |
++------+--------------------+---------------------------------+
 | A    | `admin.channelops` | the server IP                   |
++------+--------------------+---------------------------------+
 | A    | `api.channelops`   | the server IP                   |
++------+--------------------+---------------------------------+
 | A    | `redis.channelops` | only if you enable the Redis UI |
++------+--------------------+---------------------------------+
 
 Wait until `dig +short app.channelops.gatrevo.com` shows the IP. Certificates need this.
 

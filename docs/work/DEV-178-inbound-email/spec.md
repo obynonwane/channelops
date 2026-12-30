@@ -131,13 +131,25 @@ Migration `0127_inbound_email.sql`, with DOWN:
 
 ### Role and route matrix
 
-| Route | Needs | No membership | Viewer | Drafter | Operator | Space Admin | Org Admin |
-|---|---|---|---|---|---|---|---|
-| POST /webhooks/email/:provider/inbound | signature | 401 | 401 | 401 | 401 | 401 | 401 |
-| GET /api/inbound-email/status | Space Admin | 404 | refused | refused | refused | allowed | allowed |
-| POST /api/inbound-email/domains/:id/verify | Space Admin | 404 | refused | refused | refused | allowed | allowed |
-| POST /api/conversations/:id/reply (email) | Operator | 404 | refused | refused | allowed | allowed | allowed |
-| GET /api/conversations/:id (email reply) | Viewer | 404 | allowed | allowed | allowed | allowed | allowed |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
+| Route                                 | Needs     | No         | Viewer  | Drafter | Operator | Space    | Org Admin |
+|                                       |           | membership |         |         |          | Admin    |           |
++=======================================+===========+============+=========+=========+==========+==========+===========+
+| POST                                  | signature | 401        | 401     | 401     | 401      | 401      | 401       |
+| /webhooks/email/:provider/inbound     |           |            |         |         |          |          |           |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
+| GET /api/inbound-email/status         | Space     | 404        | refused | refused | refused  | allowed  | allowed   |
+|                                       | Admin     |            |         |         |          |          |           |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
+| POST                                  | Space     | 404        | refused | refused | refused  | allowed  | allowed   |
+| /api/inbound-email/domains/:id/verify | Admin     |            |         |         |          |          |           |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
+| POST /api/conversations/:id/reply     | Operator  | 404        | refused | refused | allowed  | allowed  | allowed   |
+| (email)                               |           |            |         |         |          |          |           |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
+| GET /api/conversations/:id (email     | Viewer    | 404        | allowed | allowed | allowed  | allowed  | allowed   |
+| reply)                                |           |            |         |         |          |          |           |
++---------------------------------------+-----------+------------+---------+---------+----------+----------+-----------+
 
 Becomes a test that calls each route as each role, run before the first PR.
 

@@ -76,19 +76,35 @@ None. No api, table or migration change; the value passed to the api (`SendTo` a
 Not applicable: no route changes and no change to who may send.
 
 ## Policy check
-| Policy | Result | Note |
-|--------|--------|------|
-| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD updated if it names the old controls |
-| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0027, 0032, 0033, 0034 untouched |
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | UI only |
-| Layering: routes HTTP only, services logic, repositories queries | n/a | web only |
-| Migrations have a working DOWN and replay on an empty database | n/a | none |
-| Tenant isolation: no query can return another org's rows | n/a | no query changes |
-| Access: a role-by-route table names the role every changing route needs | n/a | no route changes |
-| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | none |
-| API contract change: api and web released together | n/a | none |
-| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD only |
-| Decision made or changed (write the ADR now) | no | |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Policy                                                                      | Result | Note                          |
++=============================================================================+========+===============================+
+| Consistent with SAAS_PRD.md (or the departure is stated)                    | pass   | PRD updated if it names the   |
+|                                                                             |        | old controls                  |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Locked stack and accepted ADRs not contradicted, or a new ADR               | pass   | 0027, 0032, 0033, 0034        |
+|                                                                             |        | untouched                     |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant    | pass   | UI only                       |
+| per platform)                                                               |        |                               |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Layering: routes HTTP only, services logic, repositories queries            | n/a    | web only                      |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Migrations have a working DOWN and replay on an empty database              | n/a    | none                          |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Tenant isolation: no query can return another org's rows                    | n/a    | no query changes              |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Access: a role-by-route table names the role every changing route needs     | n/a    | no route changes              |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Secrets stay out of code, logs, images, telemetry; new env vars in          | pass   | none                          |
+| .env.example                                                                |        |                               |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| API contract change: api and web released together                          | n/a    | none                          |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| CLAUDE.md, deploy docs and the PRD updated in this unit                     | pass   | PRD only                      |
++-----------------------------------------------------------------------------+--------+-------------------------------+
+| Decision made or changed (write the ADR now)                                | no     |                               |
++-----------------------------------------------------------------------------+--------+-------------------------------+
 
 ## Flagged concerns
 - The web lint ceiling is 204 warnings and `page.tsx` is already over 500 lines (2028). The change must not add warnings; new code goes into components and `lib/send-summary.ts`, not into `page.tsx`.
