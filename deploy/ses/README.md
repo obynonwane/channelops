@@ -235,14 +235,27 @@ Then run the playbook as usual (see `deploy/README.md`, Redeploy). With `ses_sns
 
 ## 7. Subscribe the topics to the api
 
-After the containers run with the settings above:
+SES drops a notice into a topic when an email bounces, gets a complaint, or when someone replies. Nobody listens to a topic
+until you subscribe to it. Subscribing tells AWS: when something lands in this topic, send it to this web address. The
+address is the api's webhook, `https://<api domain>/webhooks/email/ses`, where `<api domain>` is `channelops_domains.api` in
+`main.yml` (for example `api.channelops.gatrevo.com`). Do it once for each of the two topics. Do not open the address in a
+browser: you subscribe with the commands below or in the AWS console.
+
+Deploy first. AWS asks the address to confirm, and the api answers only once it runs with the settings of section 6.
+
+**With the terminal**, signed in to AWS as in section 1:
 
 ```bash
+EVENTS_ARN=$(terraform output -raw events_topic_arn)      # run in deploy/terraform-ses; or paste the ARN
+INBOUND_ARN=$(terraform output -raw inbound_topic_arn)
 for ARN in $EVENTS_ARN $INBOUND_ARN; do
-  aws sns subscribe --topic-arn $ARN --protocol https --notification-endpoint https://api.<your domain>/webhooks/email/ses
+  aws sns subscribe --region $AWS_REGION --topic-arn $ARN --protocol https --notification-endpoint https://<api domain>/webhooks/email/ses
 done
-aws sns list-subscriptions-by-topic --topic-arn $EVENTS_ARN
+aws sns list-subscriptions-by-topic --region $AWS_REGION --topic-arn $EVENTS_ARN
 ```
+
+**With the AWS console**, for each of the two topics: open SNS in your SES region, then Topics, click the topic, Create
+subscription. Set Protocol to HTTPS, set Endpoint to `https://<api domain>/webhooks/email/ses`, and click Create subscription.
 
 The api confirms each subscription itself. The list must show a subscription ARN, not `PendingConfirmation`. If it stays
 pending, check the api log for `email-webhook` lines, and that the topic is in `ses_sns_topic_arns`.
