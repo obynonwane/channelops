@@ -285,8 +285,9 @@ What is different from the first time:
 
 ## 4. After deployment
 
-**Deploy a new release:** tag it, set `channelops_release.tag` in `main.yml`, then
-`ansible-playbook site.yml --ask-vault-pass --tags app`.
+**Deploy a new release:** tag it, then run `deploy/deploy.sh v0.1.5-beta.N`. It gets the latest `main`, checks the docker workflow built the tag,
+sets `channelops_release.tag` in `main.yml`, waits for you to type `deploy`, and runs the playbook for the app only (`--check` is a dry run,
+`--full` runs everything). By hand: set the tag in `main.yml`, then `ansible-playbook site.yml --ask-vault-pass --tags app`.
 
 **Roll back the code:** set the previous tag and run the same command.
 The database does not roll back, see [REFERENCE.md](REFERENCE.md#migrations-and-rollback).
