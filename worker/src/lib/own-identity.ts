@@ -24,7 +24,7 @@ export function sharedAwareLook(
 
 /**
  * The bold name line that opens a Telegram message. A customer's own bot already shows its name above the message, so it
- * has none; the shared bot has it unless the organisation turned it off. A channel shared with another company always has it.
+ * has none; the shared bot has it only when the organisation turned it on. A channel shared with another company always has it.
  */
 export function telegramNameLine(
   meta: Record<string, unknown> | null | undefined,
@@ -34,7 +34,7 @@ export function telegramNameLine(
   const name = displayName || null;
   if (channelIsShared) return name;
   if (meta?.['sharedBot'] === false) return null;
-  return meta?.['showNameLine'] === false ? null : name;
+  return meta?.['showNameLine'] === true ? name : null;
 }
 
 /** The look a send uses, with a Telegram message's name line decided; other platforms are unchanged. */

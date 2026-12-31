@@ -37,8 +37,8 @@ function NameLineSwitch({ bot, onChanged }: { bot: BotConnection; onChanged: () 
       <div className="text-sm">
         <p className="font-medium">Show our name at the top of Telegram messages</p>
         <p className="text-xs mt-0.5" style={muted}>
-          Your organisation&apos;s name opens each message, above its title. Turn it off for a cleaner look. A channel
-          shared with another company always keeps it, so readers know who it is from.
+          Your organisation&apos;s name can open each message, above its title. It is off for a cleaner look. A channel
+          shared with another company always has it, so readers know who it is from.
         </p>
         {saved && (
           <p className="text-xs mt-1" style={{ color: 'var(--color-success)' }} role="status">
