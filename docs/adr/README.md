@@ -88,3 +88,4 @@ where the original did not name one.
 - [0039. Amazon SES adapter: one tenant per organisation, and received mail lands in S3 before the api reads it](0039-amazon-ses-adapter-tenant-per-organisation-and-s3-landing.md): Accepted
 - [0040. The api and worker reach SES with a scoped access key, not the server's role](0040-ses-credentials-for-the-containers-are-a-scoped-access-key.md): Accepted
 - [0041. Email sending is limited per domain, can be paused per organisation, and needs a stated consent](0041-email-sending-limits-pause-and-consent.md): Accepted
+- [0042. Discord replies and reactions arrive over a Gateway connection kept by its own small process](0042-discord-gateway-runs-as-its-own-small-process.md): Accepted

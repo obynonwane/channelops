@@ -15,7 +15,7 @@ import {
   decryptSecret,
   getSystemSetting,
 } from '../db/index.js';
-import { emitWebhookEvent } from '../lib/emit-webhook.js';
+import { markAcknowledged } from '../services/ack-mark.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { tellPayerAndAdmins } from '../lib/held-sends.js';
@@ -24,42 +24,6 @@ import { sendEmail } from '../services/mailer.js';
 import { chargeMessage, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
 import { ackOverdueEmail } from '../services/email-templates.js';
 import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
-
-async function markAcknowledged(
-  db: ReturnType<typeof createDb>,
-  ackId: string,
-  announcementId: string,
-  platform: string,
-  now: Date,
-): Promise<void> {
-  await db
-    .update(announcementAcks)
-    .set({ status: 'acknowledged', acknowledgedAt: now, platform })
-    .where(eq(announcementAcks.id, ackId));
-
-  const [remainingPending] = await db
-    .select({ cnt: count() })
-    .from(announcementAcks)
-    .where(and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.status, 'pending')));
-  if ((remainingPending?.cnt ?? 0) === 0) {
-    const [confirmedCount] = await db
-      .select({ cnt: count() })
-      .from(announcementAcks)
-      .where(eq(announcementAcks.announcementId, announcementId));
-    const ann = await db.query.announcements.findFirst({
-      where: eq(announcements.id, announcementId),
-      columns: { orgId: true, spaceId: true },
-    });
-    if (ann) {
-      await emitWebhookEvent({
-        event: 'ack.completed',
-        orgId: ann.orgId,
-        spaceId: ann.spaceId,
-        payload: { announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
-      }).catch(() => {});
-    }
-  }
-}
 
 type NudgeAck = { id: string; announcementId: string; nudgeCount: number; creditShortNotifiedAt: Date | null };
 type NudgeAnnouncement = { orgId: string; createdBy: string; payerUserId: string | null; title: string };

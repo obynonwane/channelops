@@ -279,7 +279,8 @@ sandboxSetupWorker.on('failed', (job, err) => {
   console.error(`[sandbox-setup] failed ${job?.id}:`, err.message);
 });
 
-// Schedule a repeatable Discord poll every 30 seconds
+// Schedule a repeatable Discord poll every 30 seconds. While the live Gateway is up for a connection the poll skips it
+// except once every few minutes as a safety net (see lib/discord-gateway-live.ts).
 discordPollQueue
   .add('poll', {}, { repeat: { every: 30_000 }, jobId: 'discord-poll-repeatable' })
   .catch((err) => console.error('[discord-poll] failed to schedule repeatable job:', err));
