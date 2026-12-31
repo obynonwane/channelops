@@ -14,6 +14,7 @@ import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
+import { botCanPost, parseOverwrites, parseRolePermissions, type BotAccess, type Overwrite } from './discord-access.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
@@ -226,6 +227,8 @@ export interface DiscordChannelOption {
 export interface DiscordChannelListing extends DiscordChannelOption {
   connected: boolean;
   leftOut: boolean;
+  /** False when Discord's permissions keep the bot from posting here; true when it can, or when that is unknown. */
+  botCanPost: boolean;
 }
 
 interface GuildAccess {
@@ -233,18 +236,35 @@ interface GuildAccess {
   botToken: string;
 }
 
-async function fetchImportableChannels({ guildId, botToken }: GuildAccess): Promise<DiscordChannelOption[]> {
+async function fetchImportableChannels({
+  guildId,
+  botToken,
+}: GuildAccess): Promise<Array<DiscordChannelOption & { overwrites: Overwrite[] }>> {
   const chList = (await discordApi(`/guilds/${guildId}/channels`, {
     headers: { Authorization: `Bot ${botToken}` },
   })) as Array<Record<string, unknown>>;
-  const out: DiscordChannelOption[] = [];
+  const out: Array<DiscordChannelOption & { overwrites: Overwrite[] }> = [];
   for (const ch of chList) {
     const kind = CHANNEL_KINDS[ch['type'] as keyof typeof CHANNEL_KINDS];
     if (!kind) continue;
     const id = String(ch['id']);
-    out.push({ id, name: String(ch['name'] ?? id), kind });
+    out.push({ id, name: String(ch['name'] ?? id), kind, overwrites: parseOverwrites(ch['permission_overwrites']) });
   }
   return out;
+}
+
+async function fetchBotAccess({ guildId, botToken }: GuildAccess): Promise<BotAccess | null> {
+  const headers = { Authorization: `Bot ${botToken}` };
+  try {
+    const me = (await discordApi('/users/@me', { headers })) as Record<string, unknown>;
+    const botId = typeof me['id'] === 'string' ? me['id'] : '';
+    const rolePermissions = parseRolePermissions(await discordApi(`/guilds/${guildId}/roles`, { headers }));
+    const member = (await discordApi(`/guilds/${guildId}/members/${botId}`, { headers })) as Record<string, unknown>;
+    if (!botId || !rolePermissions || !Array.isArray(member['roles'])) return null;
+    return { guildId, botId, botRoleIds: new Set(member['roles'].map(String)), rolePermissions };
+  } catch {
+    return null;
+  }
 }
 
 /** Every channel of the server that can take a post, with whether it is already connected or was left out. */
@@ -252,7 +272,7 @@ export async function listDiscordChannels(
   db: Db,
   opts: GuildAccess & { orgId: string; connectionId: string; leftOut: string[] },
 ): Promise<DiscordChannelListing[]> {
-  const channels = await fetchImportableChannels(opts);
+  const [channels, access] = await Promise.all([fetchImportableChannels(opts), fetchBotAccess(opts)]);
   const connected = new Set(
     await findAddedExternalIds(
       db,
@@ -262,7 +282,12 @@ export async function listDiscordChannels(
     ),
   );
   const left = new Set(opts.leftOut);
-  return channels.map((c) => ({ ...c, connected: connected.has(c.id), leftOut: left.has(c.id) }));
+  return channels.map(({ overwrites, ...c }) => ({
+    ...c,
+    connected: connected.has(c.id),
+    leftOut: left.has(c.id),
+    botCanPost: access ? botCanPost(access, overwrites, c.kind) : true,
+  }));
 }
 
 /**

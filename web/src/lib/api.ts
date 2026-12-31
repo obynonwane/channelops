@@ -565,6 +565,7 @@ export type DiscordPickerChannel = {
   kind: DiscordChannelKind;
   connected: boolean;
   leftOut: boolean;
+  botCanPost: boolean;
 };
 
 export const connectors = {
