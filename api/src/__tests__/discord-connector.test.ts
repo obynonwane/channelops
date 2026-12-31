@@ -196,6 +196,17 @@ describe('exchangeDiscordCode', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('throws BOT_TOKEN_REJECTED when Discord refuses the bot token or cannot find the server', async () => {
+    for (const status of [401, 404]) {
+      vi.spyOn(global, 'fetch')
+        .mockResolvedValueOnce(new Response(JSON.stringify({ guild: { id: 'g1', name: 'S' } }), { status: 200 }))
+        .mockResolvedValueOnce(new Response('nope', { status }));
+      await expect(exchangeDiscordCode(mockDb, 'code', 'org-1')).rejects.toThrow('BOT_TOKEN_REJECTED');
+      vi.restoreAllMocks();
+    }
+    expect(createPlatformConnection).not.toHaveBeenCalled();
+  });
+
   it('throws NO_SERVER when Discord returns no server for the install', async () => {
     const fetchMock = vi
       .spyOn(global, 'fetch')
