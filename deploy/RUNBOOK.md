@@ -422,7 +422,7 @@ for 2 minutes.
 *Warning.* Less than 15% of the server disk has been free for 5 minutes.
 
 1. `df -h /` and `sudo docker system df` to see what is using it.
-2. Container logs are already rotated (10 MB, a few files each) and Prometheus keeps at most 1 GB. Remove unused images: `sudo docker image prune -a` (this keeps the images in use).
+2. Container logs are already rotated (10 MB, a few files each) and Prometheus keeps at most 1 GB. Remove unused images: `sudo docker image prune -a` (this keeps the images in use). Each deploy now does this before it pulls.
 3. If it is still tight, raise `root_volume_size_gb` in Terraform on the next rebuild.
 
 ### Alert: HighMemoryUse
