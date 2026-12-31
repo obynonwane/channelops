@@ -584,7 +584,7 @@ Environment:
 | --------------- | ------------------------------------------------ | ----- | ------------------------------------------------------------ |
 | **Telegram**    | Chat ID, or bot-detection link                   | < 30s | Paste invite link in group → auto-detected. Or enter chat\_id directly. |
 | **Slack**       | Pick channel from workspace                      | < 15s | Dropdown of all channels the bot has access to in the connected workspace. Bot auto-invited on select. |
-| **Discord**     | Paste webhook URL, or pick from connected server | < 20s | ChannelOps lists all text and announcement channels in the connected server; pick one. |
+| **Discord**     | Paste webhook URL, or pick from connected server | < 20s | ChannelOps lists every text, announcement, voice, stage, forum and media channel in the connected server; tick the ones to connect. |
 | **Email**       | Address or list                                  | < 10s | Type or paste. No OAuth needed.                              |
 | **SMS**         | Phone number                                     | < 10s | Type or paste.                                               |
 | **WhatsApp**    | New group (same WABA)                            | < 30s | Generate bot-add deeplink for the group admin. Bot joins group → auto-detected. |
@@ -2909,7 +2909,7 @@ Per-platform Step 1b variants — what the operator sees after each platform con
 | ---------------- | ------------------------------------------------------------ | --------------------------------------------------------- |
 | **Telegram**     | "Send this link in the group — we'll detect it automatically" | Bot-detection link; chat\_id auto-captured                |
 | **Slack**        | "Pick the channels your partners are in"                     | Dropdown of all workspace channels; bot invited on select |
-| **Discord**      | "Pick a channel from your connected server"                  | List of text and announcement channels in the authorised server            |
+| **Discord**      | "Pick a channel from your connected server"                  | List of text, announcement, voice, stage, forum and media channels |
 | **WhatsApp**     | "Add the first group your partners are in"                   | Bot-join deeplink generated for the group admin           |
 | **Email**        | "Enter the email address or list you want to send to"        | Type or paste addresses; or import CSV                    |
 | **SMS**          | "Enter the first phone number or list"                       | Type or paste numbers; or import CSV                      |
