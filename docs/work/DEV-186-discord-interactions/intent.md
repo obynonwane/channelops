@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2027-01-01
 branch: feat/dev-186-discord-interactions
@@ -45,17 +45,17 @@ know which person confirmed, not just that someone did, cannot get that from Dis
 - Releases, deploys and Discord portal steps stay the owner's.
 
 ## Open questions
-- [ ] Is a confirmation per channel (the first person to press confirms the channel, as the reaction does today) or per
+- [x] Is a confirmation per channel (the first person to press confirms the channel, as the reaction does today) or per
   person (every person who presses is recorded, and the channel counts as confirmed when a rule is met)? Recommended: record
   every person who presses and mark the channel confirmed on the first press, so nothing changes for existing reporting and
   the names are added. Owner: owner.
-- [ ] Where are the people stored? Recommended: a new table of confirmations (announcement, channel, Discord user id and
+- [x] Where are the people stored? Recommended: a new table of confirmations (announcement, channel, Discord user id and
   name, time) with a migration, because `announcement_acks` has one row per channel. Owner: owner.
-- [ ] Do slash commands come in this unit? Recommended: no, buttons only; a slash command such as `/status` is a later unit,
+- [x] Do slash commands come in this unit? Recommended: no, buttons only; a slash command such as `/status` is a later unit,
   because it needs registering commands for every bot. Owner: owner.
-- [ ] After someone confirms, is the button changed or the message edited (for example "3 confirmed")? Recommended: leave the
+- [x] After someone confirms, is the button changed or the message edited (for example "3 confirmed")? Recommended: leave the
   message as it is and answer privately, so a send is never edited without being asked. Owner: owner.
-- [ ] What about announcements already sent with only the ✅ reaction? Recommended: leave them as they are; only new
+- [x] What about announcements already sent with only the ✅ reaction? Recommended: leave them as they are; only new
   announcements get the button. Owner: owner.
 
 ## Acceptance
