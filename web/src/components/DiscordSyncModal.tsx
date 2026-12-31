@@ -19,32 +19,103 @@ const KIND_LABEL: Record<DiscordChannelKind, string> = {
   media: 'Media',
 };
 
-const muted = { color: 'var(--color-text-secondary)', fontSize: 13 } as const;
 const note = { color: 'var(--color-text-secondary)', fontSize: 11 } as const;
+const muted = { color: 'var(--color-text-secondary)', fontSize: 13 } as const;
+
+const pill = {
+  fontSize: 11,
+  lineHeight: '16px',
+  padding: '1px 8px',
+  borderRadius: 999,
+  background: 'var(--color-surface-subtle)',
+  color: 'var(--color-text-secondary)',
+  border: '1px solid var(--color-border)',
+  whiteSpace: 'nowrap',
+} as const;
+
+const warnPill = {
+  ...pill,
+  background: 'var(--color-warning-light)',
+  color: 'var(--color-warning)',
+  borderColor: 'var(--color-warning)',
+} as const;
+
+const linkButton = {
+  background: 'none',
+  border: 0,
+  padding: 0,
+  cursor: 'pointer',
+  fontSize: 12,
+  color: 'var(--color-accent)',
+  fontWeight: 500,
+} as const;
+
+function RowStatus({ ch }: { ch: DiscordPickerChannel }) {
+  if (ch.connected) {
+    return (
+      <span style={{ ...note, whiteSpace: 'nowrap' }}>
+        <span aria-hidden="true">✓ </span>
+        <span>Already connected</span>
+      </span>
+    );
+  }
+  if (ch.leftOut) return <span style={pill}>Left out earlier</span>;
+  return null;
+}
 
 function ChannelRow({ ch, on, onToggle }: { ch: DiscordPickerChannel; on: boolean; onToggle: (on: boolean) => void }) {
   return (
     <label
+      className="discord-row"
       style={{
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         gap: 10,
-        padding: '6px 0',
+        padding: '8px 12px',
         borderBottom: '1px solid var(--color-border)',
         cursor: ch.connected ? 'default' : 'pointer',
+        opacity: ch.connected ? 0.7 : 1,
       }}
     >
-      <input type="checkbox" checked={on} disabled={ch.connected} onChange={(e) => onToggle(e.target.checked)} />
-      <span style={{ fontSize: 13, flex: 1 }}>{ch.name}</span>
-      <span style={note}>{KIND_LABEL[ch.kind]}</span>
-      {ch.connected && <span style={note}>Already connected</span>}
-      {!ch.connected && ch.leftOut && <span style={note}>Left out earlier</span>}
-      {!ch.botCanPost && (
-        <span style={note} title="Add the bot to this channel in Discord, under the channel's Permissions.">
-          Bot has no access
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={ch.connected}
+        onChange={(e) => onToggle(e.target.checked)}
+        style={{ accentColor: 'var(--color-accent)', marginTop: 3 }}
+      />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 500 }}>{ch.name}</span>
+          <span style={pill}>{KIND_LABEL[ch.kind]}</span>
+          {!ch.botCanPost && <span style={warnPill}>Bot has no access</span>}
         </span>
-      )}
+        {!ch.botCanPost && (
+          <span style={{ ...note, display: 'block', marginTop: 2 }}>
+            Add the bot to this channel in Discord, under Permissions.
+          </span>
+        )}
+      </span>
+      <RowStatus ch={ch} />
     </label>
+  );
+}
+
+function SelectBar({ picked, total, onSetAll }: { picked: number; total: number; onSetAll: (on: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between" style={{ paddingBottom: 6 }}>
+      <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
+        {picked} of {total} selected
+      </span>
+      <span className="flex gap-3">
+        <button type="button" style={linkButton} onClick={() => onSetAll(true)}>
+          Select all
+        </button>
+        <button type="button" style={linkButton} onClick={() => onSetAll(false)}>
+          Select none
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -75,17 +146,18 @@ function ChannelList({
   }
   if (!channels) return <p style={muted}>Loading channels…</p>;
   if (channels.length === 0) return <p style={muted}>No channels found in this server.</p>;
+  const fresh = channels.filter((c) => !c.connected);
   return (
     <div>
-      <div className="flex gap-3" style={{ paddingBottom: 6 }}>
-        <button type="button" className="btn" onClick={() => onSetAll(true)}>
-          Select all
-        </button>
-        <button type="button" className="btn" onClick={() => onSetAll(false)}>
-          Select none
-        </button>
-      </div>
-      <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+      <SelectBar picked={fresh.filter((c) => ticked.has(c.id)).length} total={fresh.length} onSetAll={onSetAll} />
+      <div
+        style={{
+          maxHeight: 260,
+          overflowY: 'auto',
+          border: '1px solid var(--color-border)',
+          borderRadius: 10,
+        }}
+      >
         {channels.map((ch) => (
           <ChannelRow
             key={ch.id}

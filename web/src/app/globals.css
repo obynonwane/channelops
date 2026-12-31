@@ -515,3 +515,7 @@ select.field {
   --surface: #111318;
   --surface-border: rgba(255, 255, 255, 0.06);
 }
+
+.discord-row:hover {
+  background: var(--color-surface-subtle);
+}
