@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, lte, ne, sql } from 'drizzle-orm';
 import { announcementAcks, announcementConfirmations, announcements, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -70,19 +70,28 @@ export async function countAckConfirmations(db: Db, orgId: string, announcementI
     .groupBy(announcementConfirmations.ackId);
 }
 
-export const MAX_PEOPLE_READ = 500;
+export const NAMES_PER_CHANNEL = 10;
 
-/** The newest people who pressed Confirm on an announcement, across its channels. */
+/** The newest people who pressed Confirm, at most ten for each channel of an announcement. */
 export async function listAckConfirmations(db: Db, orgId: string, announcementId: string) {
-  return db
+  const ranked = db
     .select({
       ackId: announcementConfirmations.ackId,
       name: announcementConfirmations.displayName,
       at: announcementConfirmations.confirmedAt,
+      place:
+        sql<number>`row_number() over (partition by ${announcementConfirmations.ackId} order by ${announcementConfirmations.confirmedAt} desc)`.as(
+          'place',
+        ),
     })
     .from(announcementConfirmations)
     .innerJoin(announcements, eq(announcementConfirmations.announcementId, announcements.id))
     .where(and(eq(announcementConfirmations.announcementId, announcementId), eq(announcements.orgId, orgId)))
-    .orderBy(desc(announcementConfirmations.confirmedAt))
-    .limit(MAX_PEOPLE_READ);
+    .as('ranked');
+  return db
+    .select({ ackId: ranked.ackId, name: ranked.name, at: ranked.at })
+    .from(ranked)
+    .where(lte(ranked.place, NAMES_PER_CHANNEL))
+    .orderBy(desc(ranked.at))
+    .limit(NAMES_PER_CHANNEL * 1000);
 }

@@ -51,10 +51,10 @@ export default function ConfirmationsList({ acks }: { acks: AnnouncementAck[] })
               fontSize: 13,
             }}
           >
-            <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>
-              {a.partnerName}
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{a.partnerName}</span>
               {a.confirmedBy && a.confirmedBy.length > 0 && (
-                <span style={{ display: 'block', fontWeight: 400, color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                <span style={{ display: 'block', color: 'var(--color-text-secondary)', marginTop: 2 }}>
                   Confirmed by{' '}
                   {confirmedByText(
                     a.confirmedBy.map((p) => p.name),

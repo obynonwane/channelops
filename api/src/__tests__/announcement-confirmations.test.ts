@@ -29,6 +29,7 @@ let other: TestOrg;
 let announcementId: string;
 let quietAckId: string;
 let busyAckId: string;
+let connectionId: string;
 
 beforeAll(async () => {
   org = await signUpTestOrg('confirm-names');
@@ -38,6 +39,7 @@ beforeAll(async () => {
     .insert(platformConnections)
     .values({ orgId: org.orgId, platform: 'discord', name: 'discord', meta: {} })
     .returning();
+  connectionId = connection!.id;
   const channelIds: string[] = [];
   for (const name of ['quiet', 'busy']) {
     const [channel] = await db
@@ -97,6 +99,37 @@ describe('GET /api/announcements/:id/acks', () => {
     const quiet = (await load(org)).body.acks!.find((a) => a.id === quietAckId)!;
     expect(quiet.confirmedCount).toBe(0);
     expect(quiet.confirmedBy).toEqual([]);
+  });
+
+  it('keeps a quiet channel its names when a busy channel has far more, and newer, presses', async () => {
+    const db = getDb();
+    const [oldChannel] = await db
+      .insert(channels)
+      .values({
+        orgId: org.orgId,
+        platformConnectionId: connectionId,
+        platform: 'discord',
+        externalId: 'old',
+        name: 'old',
+      })
+      .returning();
+    const [third] = await db
+      .insert(announcementAcks)
+      .values({ announcementId, channelId: oldChannel!.id, channelLabel: 'old news', ackToken: 'tok-old-news' })
+      .returning();
+    await db.insert(announcementConfirmations).values(
+      ['Old One', 'Old Two'].map((displayName, i) => ({
+        announcementId,
+        ackId: third!.id,
+        channelId: oldChannel!.id,
+        discordUserId: `old${i}`,
+        displayName,
+        confirmedAt: new Date(Date.UTC(2020, 0, 1, 10, i)),
+      })),
+    );
+    const row = (await load(org)).body.acks!.find((a) => a.id === third!.id)!;
+    expect(row.confirmedCount).toBe(2);
+    expect(row.confirmedBy.map((p) => p.name)).toEqual(['Old Two', 'Old One']);
   });
 
   it("answers 404 with no names for another organisation's announcement", async () => {
