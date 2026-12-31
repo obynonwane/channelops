@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useState, type ComponentProps } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const list = vi.fn();
@@ -28,18 +29,31 @@ beforeEach(() => {
   setForChannel.mockResolvedValue({ ok: true });
 });
 
+/** Stands in for the Actions menu, which is what opens the editor in the channel table. */
+function Harness(props: Omit<ComponentProps<typeof ChannelAudiences>, 'editing' | 'onDone'>) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setEditing(true)}>
+        Change audiences
+      </button>
+      <ChannelAudiences {...props} editing={editing} onDone={() => setEditing(false)} />
+    </>
+  );
+}
+
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Change audiences' }));
 
 describe('ChannelAudiences', () => {
   it('shows the audiences of the channel', () => {
-    render(<ChannelAudiences channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={vi.fn()} />);
+    render(<Harness channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={vi.fn()} />);
     expect(screen.getByText('Validators')).toBeInTheDocument();
   });
 
   it('saves the chosen audiences, creating a new name first', async () => {
     create.mockResolvedValue({ audience: { id: 'a3', name: 'Partners' } });
     const onChanged = vi.fn();
-    render(<ChannelAudiences channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={onChanged} />);
+    render(<Harness channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={onChanged} />);
     open();
     const box = await screen.findByLabelText('Audience');
     fireEvent.change(box, { target: { value: 'Partners' } });
@@ -51,7 +65,7 @@ describe('ChannelAudiences', () => {
   });
 
   it('keeps at least one audience', async () => {
-    render(<ChannelAudiences channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={vi.fn()} />);
+    render(<Harness channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={vi.fn()} />);
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Validators' }));
     expect(screen.getByRole('button', { name: 'Save audiences' })).toBeDisabled();
@@ -60,7 +74,7 @@ describe('ChannelAudiences', () => {
   it('says plainly when it cannot save', async () => {
     setForChannel.mockRejectedValue(new Error('down'));
     const onChanged = vi.fn();
-    render(<ChannelAudiences channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={onChanged} />);
+    render(<Harness channelId="c1" audiences={[{ id: 'a1', name: 'Validators' }]} onChanged={onChanged} />);
     open();
     await screen.findByLabelText('Audience');
     fireEvent.click(screen.getByRole('button', { name: 'Save audiences' }));
@@ -71,7 +85,7 @@ describe('ChannelAudiences', () => {
 
 describe('a test channel with no audience', () => {
   it('says there is no audience, and lets the audiences be saved empty', async () => {
-    render(<ChannelAudiences channelId="t1" env="test" audiences={[]} onChanged={vi.fn()} />);
+    render(<Harness channelId="t1" env="test" audiences={[]} onChanged={vi.fn()} />);
     expect(screen.getByText('No audience')).toBeTruthy();
     fireEvent.click(screen.getByText('Change audiences'));
     expect((screen.getByText('Save audiences') as HTMLButtonElement).disabled).toBe(false);

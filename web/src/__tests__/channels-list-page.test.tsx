@@ -151,6 +151,25 @@ describe('channels list', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith('c2', { monitor: true }));
   });
 
+  it('names the Discord server under the channel', async () => {
+    list.mockResolvedValue({
+      channels: [channel(2, { platform: 'discord', workspaceName: 'Test Server' })],
+      nextCursor: null,
+      total: 1,
+    });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 2');
+    expect(screen.getByText('Discord · Test Server')).toBeTruthy();
+  });
+
+  it('offers Change audiences in the row menu, to someone who can run the Space', async () => {
+    list.mockResolvedValue({ channels: [channel(2)], nextCursor: null, total: 1 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 2');
+    actionsOf(0);
+    expect(screen.getByRole('menuitem', { name: 'Change audiences' })).toBeTruthy();
+  });
+
   it('offers no partner replies switch to someone who cannot run the Space', async () => {
     flags.canRun = false;
     try {
@@ -159,6 +178,7 @@ describe('channels list', () => {
       await screen.findByText('Channel 2');
       actionsOf(0);
       expect(screen.queryByRole('menuitem', { name: 'See partner replies' })).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: 'Change audiences' })).toBeNull();
       expect(screen.getByRole('menuitem', { name: 'Partner kit' })).toBeTruthy();
     } finally {
       flags.canRun = true;
