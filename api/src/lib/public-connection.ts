@@ -12,6 +12,7 @@ const PUBLIC_META = [
   'serverUrl',
   'serverVersion',
   'botName',
+  'own',
   'spaceName',
   'domain',
   'fromName',

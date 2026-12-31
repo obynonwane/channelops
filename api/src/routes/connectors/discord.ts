@@ -1,5 +1,5 @@
 import { callerOf } from '../../lib/space-access.js';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   audienceRule,
   envAndAudienceFields,
@@ -26,6 +26,8 @@ import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
+import { rateLimit } from '../../middleware/rate-limit.js';
+import { checkOwnBot, connectOwnBot, OwnBotError } from '../../services/discord-own-bot.js';
 import { disconnectHandler } from './disconnect.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
 import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
@@ -54,6 +56,52 @@ discordRoute.get('/install', orgContext, requireConnectorAdmin, zValidator('quer
   const state = generateOAuthState(userId, spaceId);
   return c.redirect(buildDiscordInstallUrl(state));
 });
+
+const ownBotToken = z.string().min(20).max(200);
+
+/** An own-bot problem the person can fix is a 400 with its plain sentence; anything else is left to the error handler. */
+async function ownBotAnswer(c: Context<HonoEnv>, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof OwnBotError) return c.json({ error: err.message }, 400);
+    throw err;
+  }
+}
+
+discordRoute.post(
+  '/own-bot/check',
+  orgContext,
+  requireConnectorAdmin,
+  rateLimit(20),
+  zValidator('json', z.object({ token: ownBotToken })),
+  (c) => ownBotAnswer(c, async () => c.json(await checkOwnBot(c.req.valid('json').token))),
+);
+
+async function connectOwnBotFor(
+  c: Context<HonoEnv>,
+  { token, guildId, spaceId }: { token: string; guildId: string; spaceId?: string | undefined },
+): Promise<Response> {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const refused = await refuseSpaceTheCallerCannotManage({ userId, orgId, orgRole: c.get('orgRole') }, spaceId);
+  if (refused) return c.json({ error: refused.error }, refused.status);
+  const db = getDb();
+  const { connectionId } = await connectOwnBot(db, orgId, { token, guildId });
+  if (spaceId) await saveHomeSpace(db, orgId, connectionId, generateOAuthState(userId, spaceId));
+  return c.json({ connectionId });
+}
+
+discordRoute.post(
+  '/own-bot/connect',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator(
+    'json',
+    z.object({ token: ownBotToken, guildId: z.string().min(1), spaceId: z.string().uuid().optional() }),
+  ),
+  (c) => ownBotAnswer(c, () => connectOwnBotFor(c, c.req.valid('json'))),
+);
 
 discordRoute.get('/callback', async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;

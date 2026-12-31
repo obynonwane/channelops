@@ -14,16 +14,13 @@ import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
+import { BOT_PERMISSIONS } from './discord-permissions.js';
 import { botCanPost, parseOverwrites, parseRolePermissions, type BotAccess, type Overwrite } from './discord-access.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
 const getBotToken = () => process.env['DISCORD_BOT_TOKEN'] ?? '';
 const getRedirectUri = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
-
-// Bot permission integer: View Channel (1<<10), Send Messages (1<<11), Add Reactions (1<<6), Read Message History
-// (1<<16), Create Public Threads (1<<35, forum and media posts), Send Messages in Threads (1<<38).
-const BOT_PERMISSIONS = String((1n << 10n) | (1n << 11n) | (1n << 6n) | (1n << 16n) | (1n << 35n) | (1n << 38n));
 
 export function buildDiscordInstallUrl(state: string): string {
   const params = new URLSearchParams({
