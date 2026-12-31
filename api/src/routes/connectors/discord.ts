@@ -26,6 +26,7 @@ import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin, requireSender } from '../../middleware/space-access.js';
+import { rateLimit } from '../../middleware/rate-limit.js';
 import { checkOwnBot, connectOwnBot, OwnBotError } from '../../services/discord-own-bot.js';
 import { disconnectHandler } from './disconnect.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
@@ -72,6 +73,7 @@ discordRoute.post(
   '/own-bot/check',
   orgContext,
   requireConnectorAdmin,
+  rateLimit(20),
   zValidator('json', z.object({ token: ownBotToken })),
   (c) => ownBotAnswer(c, async () => c.json(await checkOwnBot(c.req.valid('json').token))),
 );

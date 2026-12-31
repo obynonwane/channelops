@@ -6,6 +6,7 @@ import {
   createPlatformConnection,
   getPlatformConnectionsByOrg,
   mergePlatformConnectionMeta,
+  setPlatformConnectionStatus,
 } from '../repositories/platform-connections.js';
 import { BOT_PERMISSIONS } from './discord-permissions.js';
 
@@ -24,13 +25,47 @@ export interface OwnBotCheck {
 
 const get = (path: string, token: string) => fetch(`${API}${path}`, { headers: { Authorization: `Bot ${token}` } });
 
+const BUSY = 'Discord is busy right now. Wait a moment and try again.';
+
+/** The answer of a Discord read: 401 means the token is wrong; a rate limit, a server error or no answer means try again. */
 async function readJson(path: string, token: string): Promise<unknown | null> {
+  let res: Response;
   try {
-    const res = await get(path, token);
-    return res.ok ? await res.json() : null;
+    res = await get(path, token);
+  } catch {
+    throw new OwnBotError(BUSY);
+  }
+  if (res.ok) return res.json();
+  if (res.status === 429 || res.status >= 500) throw new OwnBotError(BUSY);
+  return null;
+}
+
+async function readOptional(path: string, token: string): Promise<unknown | null> {
+  try {
+    return await readJson(path, token);
   } catch {
     return null;
   }
+}
+
+const GUILD_PAGE = 200;
+const MAX_GUILD_PAGES = 5;
+
+/** The servers the bot is in, page by page (Discord answers at most 200 at a time). */
+async function readServers(token: string): Promise<Array<{ id: string; name: string }>> {
+  const servers: Array<{ id: string; name: string }> = [];
+  let after = '';
+  for (let page = 0; page < MAX_GUILD_PAGES; page++) {
+    const query = `?limit=${GUILD_PAGE}${after ? `&after=${after}` : ''}`;
+    const batch = await readJson(`/users/@me/guilds${query}`, token);
+    if (!Array.isArray(batch)) break;
+    for (const g of batch as Array<Record<string, unknown>>) {
+      servers.push({ id: String(g['id']), name: String(g['name'] ?? g['id']) });
+    }
+    if (batch.length < GUILD_PAGE) break;
+    after = servers[servers.length - 1]!.id;
+  }
+  return servers;
 }
 
 function intentOn(app: unknown): boolean | null {
@@ -52,13 +87,7 @@ export async function checkOwnBot(token: string): Promise<OwnBotCheck> {
   if (typeof me?.id !== 'string') {
     throw new OwnBotError('Discord did not accept that bot token. Copy it again from the Bot tab of your application.');
   }
-  const [guilds, app] = await Promise.all([readJson('/users/@me/guilds', token), readJson('/applications/@me', token)]);
-  const servers = Array.isArray(guilds)
-    ? (guilds as Array<Record<string, unknown>>).map((g) => ({
-        id: String(g['id']),
-        name: String(g['name'] ?? g['id']),
-      }))
-    : [];
+  const [servers, app] = await Promise.all([readServers(token), readOptional('/applications/@me', token)]);
   return {
     bot: { id: me.id, name: typeof me.username === 'string' ? me.username : 'Your bot' },
     servers,
@@ -67,13 +96,15 @@ export async function checkOwnBot(token: string): Promise<OwnBotCheck> {
   };
 }
 
-async function existingBotConnection(db: Db, orgId: string, guildId: string): Promise<string | null> {
+type Existing = { id: string; own: boolean } | null;
+
+async function existingBotConnection(db: Db, orgId: string, guildId: string): Promise<Existing> {
   const all = await getPlatformConnectionsByOrg(db, orgId, 'discord');
-  const match = all.find((c) => {
+  for (const c of all) {
     const meta = (c.meta ?? {}) as Record<string, unknown>;
-    return meta['mode'] === 'bot' && meta['guildId'] === guildId;
-  });
-  return match?.id ?? null;
+    if (meta['mode'] === 'bot' && meta['guildId'] === guildId) return { id: c.id, own: meta['own'] === true };
+  }
+  return null;
 }
 
 export async function connectOwnBot(
@@ -85,7 +116,19 @@ export async function connectOwnBot(
   const server = checked.servers.find((s) => s.id === guildId);
   if (!server) throw new OwnBotError('Your bot is not in that server yet. Add it, then check again.');
 
-  const probe = await get(`/guilds/${guildId}/channels`, token);
+  const existing = await existingBotConnection(db, orgId, guildId);
+  if (existing && !existing.own) {
+    throw new OwnBotError(
+      'That server is already connected through the ChannelOps bot. Disconnect it first, then connect your own bot.',
+    );
+  }
+
+  let probe: Response;
+  try {
+    probe = await get(`/guilds/${guildId}/channels`, token);
+  } catch {
+    throw new OwnBotError(BUSY);
+  }
   if (probe.status === 403) {
     throw new OwnBotError('Your bot cannot see the channels of that server. Give it the View Channels permission.');
   }
@@ -98,10 +141,10 @@ export async function connectOwnBot(
     botName: checked.bot.name,
     guildName: server.name,
   };
-  const existing = await existingBotConnection(db, orgId, guildId);
   if (existing) {
-    await mergePlatformConnectionMeta(db, existing, orgId, identity);
-    return { connectionId: existing };
+    await mergePlatformConnectionMeta(db, existing.id, orgId, identity);
+    await setPlatformConnectionStatus(db, existing.id, orgId, 'active');
+    return { connectionId: existing.id };
   }
   const connection = await createPlatformConnection(db, {
     orgId,

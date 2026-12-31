@@ -74,3 +74,4 @@ PR 2 (web):
 - Manual: a throwaway Discord application and a test server: paste, check, connect, sync channels, send, reply, then reconnect with a reset token.
 
 ## Deviations log
+- 2026-12-31: PR 1 review. A server already connected through the shared bot is not rewritten by an own-bot connect: it is refused with a plain sentence (spec requirement 5 now applies to own-bot rows only). A reconnect also sets the connection active again. `own-bot/check` has the standard rate limit, and Discord's 429, 5xx and network failures answer "Discord is busy" instead of "bad token".

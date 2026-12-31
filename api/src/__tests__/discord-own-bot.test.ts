@@ -11,6 +11,7 @@ vi.mock('../repositories/platform-connections.js', () => ({
   getPlatformConnectionsByOrg: vi.fn().mockResolvedValue([]),
   getPlatformConnection: vi.fn(),
   mergePlatformConnectionMeta: vi.fn().mockResolvedValue(undefined),
+  setPlatformConnectionStatus: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { checkOwnBot, connectOwnBot, OwnBotError } from '../services/discord-own-bot.js';
@@ -18,6 +19,7 @@ import {
   createPlatformConnection,
   getPlatformConnectionsByOrg,
   mergePlatformConnectionMeta,
+  setPlatformConnectionStatus,
 } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
 
@@ -155,7 +157,7 @@ describe('connecting a server', () => {
   it('updates the existing connection for the same server instead of adding a second', async () => {
     discord();
     vi.mocked(getPlatformConnectionsByOrg).mockResolvedValue([
-      { id: 'conn-old', meta: { guildId: 'g1', mode: 'bot', token: 'enc:old' } },
+      { id: 'conn-old', meta: { guildId: 'g1', mode: 'bot', own: true, token: 'enc:old' } },
       { id: 'conn-hook', meta: { guildId: 'g1', mode: 'webhook' } },
     ] as never);
     const result = await connectOwnBot(db, 'org-1', { token: TOKEN, guildId: 'g1' });
@@ -167,5 +169,59 @@ describe('connecting a server', () => {
       'org-1',
       expect.objectContaining({ token: `enc:${TOKEN}`, own: true, botId: 'bot-1', botName: 'Acme Updates' }),
     );
+  });
+
+  it('makes a repaired connection active again', async () => {
+    discord();
+    vi.mocked(getPlatformConnectionsByOrg).mockResolvedValue([
+      { id: 'conn-old', meta: { guildId: 'g1', mode: 'bot', own: true } },
+    ] as never);
+    await connectOwnBot(db, 'org-1', { token: TOKEN, guildId: 'g1' });
+    expect(setPlatformConnectionStatus).toHaveBeenCalledWith(db, 'conn-old', 'org-1', 'active');
+  });
+
+  it('does not rewrite a server that is connected through the shared bot', async () => {
+    discord();
+    vi.mocked(getPlatformConnectionsByOrg).mockResolvedValue([
+      { id: 'conn-shared', meta: { guildId: 'g1', mode: 'bot', token: 'enc:shared' } },
+    ] as never);
+    await expect(connectOwnBot(db, 'org-1', { token: TOKEN, guildId: 'g1' })).rejects.toThrow(
+      'already connected through the ChannelOps bot',
+    );
+    expect(mergePlatformConnectionMeta).not.toHaveBeenCalled();
+    expect(createPlatformConnection).not.toHaveBeenCalled();
+  });
+
+  it('does not touch another organisation connection: it only looks at its own', async () => {
+    discord();
+    await connectOwnBot(db, 'org-2', { token: TOKEN, guildId: 'g1' });
+    expect(getPlatformConnectionsByOrg).toHaveBeenCalledWith(db, 'org-2', 'discord');
+  });
+});
+
+describe('when Discord is not answering well', () => {
+  it.each([429, 503])('says Discord is busy on a %i, not that the token is wrong', async (status) => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(new Response('x', { status }));
+    await expect(checkOwnBot(TOKEN)).rejects.toThrow('Discord is busy');
+  });
+
+  it('says Discord is busy when it cannot be reached at all', async () => {
+    vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network'));
+    await expect(checkOwnBot(TOKEN)).rejects.toThrow('Discord is busy');
+  });
+
+  it('reads every page of a bot that is in more than 200 servers', async () => {
+    const page1 = Array.from({ length: 200 }, (_, i) => ({ id: `s${i}`, name: `S${i}` }));
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = new URL(String(url));
+      if (u.pathname.endsWith('/users/@me')) return new Response(JSON.stringify({ id: 'b', username: 'B' }));
+      if (u.pathname.endsWith('/users/@me/guilds')) {
+        return new Response(JSON.stringify(u.searchParams.get('after') ? [{ id: 'last', name: 'Last' }] : page1));
+      }
+      return new Response('{}', { status: 404 });
+    });
+    const result = await checkOwnBot(TOKEN);
+    expect(result.servers).toHaveLength(201);
+    expect(result.servers.at(-1)).toEqual({ id: 'last', name: 'Last' });
   });
 });
