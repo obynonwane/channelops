@@ -170,6 +170,10 @@ roleMatrix({
       path: `/api/connectors/discord/connections/${connections['discord']}/sync`,
       body: audience(),
     }));
+    m.add('GET discord/connections/:id/channels', 'operator', false, async () => ({
+      method: 'GET',
+      path: `/api/connectors/discord/connections/${connections['discord']}/channels`,
+    }));
     m.add('GET discord/connections/:id/webhook', 'admin', false, async () => ({
       method: 'GET',
       path: `/api/connectors/discord/connections/${connections['discord']}/webhook`,
