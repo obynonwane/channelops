@@ -212,6 +212,6 @@
     msg: "Smoke checks failed (output above). The containers are running; inspect with: docker compose ps / logs."
   when: smoke.rc != 0
 
-- name: Remove unused images older than a week
-  ansible.builtin.command: docker image prune -a -f --filter "until=168h"
+- name: Remove dangling images older than a week
+  ansible.builtin.command: docker image prune -f --filter "until=168h"
   changed_when: false
