@@ -56,6 +56,11 @@ describe('ChannelStatus', () => {
     expect(screen.queryByText('Connected')).toBeNull();
   });
 
+  it('draws Reconnect as a button, so it does not read as part of the red status text', () => {
+    render(<ChannelStatus healthStatus="disconnected" />);
+    expect(screen.getByText('Reconnect').closest('a')).toHaveClass('btn', 'btn-secondary');
+  });
+
   it('can hide the Reconnect link on the page it points to', () => {
     render(<ChannelStatus healthStatus="disconnected" showReconnect={false} />);
     expect(screen.queryByText('Reconnect')).toBeNull();
