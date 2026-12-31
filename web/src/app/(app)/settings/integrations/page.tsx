@@ -367,11 +367,12 @@ export default function IntegrationsPage() {
     id: string,
     audiences: string[] = [],
     env: ChannelEnv = 'live',
+    channelIds?: string[],
   ) {
     setSyncing(id);
     try {
       if (platform === 'slack') await connectors.slack.sync(id);
-      else await connectors.discord.sync(id, audiences, env);
+      else await connectors.discord.sync(id, audiences, env, channelIds);
       setSyncMsg((prev) => ({ ...prev, [id]: 'Synced' }));
       refreshConnections();
     } catch (err) {
@@ -1917,11 +1918,12 @@ export default function IntegrationsPage() {
 
       {discordSyncFor && (
         <DiscordSyncModal
+          connectionId={discordSyncFor}
           onClose={() => setDiscordSyncFor(null)}
-          onSync={(names, env) => {
+          onSync={(names, env, channelIds) => {
             const id = discordSyncFor;
             setDiscordSyncFor(null);
-            void handleSync('discord', id, names, env);
+            void handleSync('discord', id, names, env, channelIds);
           }}
         />
       )}

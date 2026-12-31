@@ -558,6 +558,15 @@ export const audiences = {
 
 // ─── Connectors ────────────────────────────────────────────────────────────
 
+export type DiscordChannelKind = 'text' | 'announcement' | 'voice' | 'stage' | 'forum' | 'media';
+export type DiscordPickerChannel = {
+  id: string;
+  name: string;
+  kind: DiscordChannelKind;
+  connected: boolean;
+  leftOut: boolean;
+};
+
 export const connectors = {
   slack: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
@@ -637,10 +646,12 @@ export const connectors = {
   },
   discord: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
-    sync: (connectionId: string, audiences: string[], env: 'live' | 'test' = 'live') =>
-      req(`/api/connectors/discord/connections/${connectionId}/sync`, {
+    channels: (connectionId: string) =>
+      req<{ channels: DiscordPickerChannel[] }>(`/api/connectors/discord/connections/${connectionId}/channels`),
+    sync: (connectionId: string, audiences: string[], env: 'live' | 'test' = 'live', channelIds?: string[]) =>
+      req<{ imported: number; leftOut: number }>(`/api/connectors/discord/connections/${connectionId}/sync`, {
         method: 'POST',
-        body: JSON.stringify(inActiveSpace({ audiences, env })),
+        body: JSON.stringify(inActiveSpace({ audiences, env, ...(channelIds ? { channelIds } : {}) })),
       }),
   },
   email: {
