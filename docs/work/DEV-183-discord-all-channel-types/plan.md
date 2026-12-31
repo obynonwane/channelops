@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -67,3 +67,4 @@ PR 3: replies from every type (worker).
 ## Deviations log
 
 - PR 2: the confirmation check (requirement 9) needs no stored kind. `pollDiscordReactions` asks with the channel id and, when Discord answers not found, asks again with the message id as the channel id (a forum or media post is its own channel). The worker lint ceiling goes from 60 to 59 because the sender was split into smaller functions.
+- PR 3: voice and stage chat needed no change (same messages endpoint as text). Forum and media posts are found through `GET /guilds/{id}/threads/active`, so only active posts are read, and a post's replies are read newest-first and skipped when already stored, since the single per-channel cursor cannot follow several posts. The channel kind is read once per process. The worker lint ceiling goes from 59 to 57 because the watcher was split into smaller functions.
