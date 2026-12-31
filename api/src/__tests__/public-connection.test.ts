@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest';
+import { publicConnection } from '../lib/public-connection.js';
+
+describe('publicConnection', () => {
+  it('shows an own Discord bot by name and never its token or id', () => {
+    const shown = publicConnection({
+      id: 'c1',
+      meta: {
+        guildId: 'g1',
+        guildName: 'Friends',
+        mode: 'bot',
+        own: true,
+        botName: 'Acme Updates',
+        botId: 'b1',
+        token: 'enc:secret',
+      },
+    });
+    expect(shown.meta).toEqual({
+      guildId: 'g1',
+      guildName: 'Friends',
+      mode: 'bot',
+      own: true,
+      botName: 'Acme Updates',
+    });
+    expect(JSON.stringify(shown)).not.toContain('secret');
+  });
+
+  it('keeps a connection without meta without one', () => {
+    expect('meta' in publicConnection({ id: 'c2' } as { id: string; meta?: unknown })).toBe(false);
+  });
+});

@@ -560,6 +560,11 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    needs the bot's Create Public Threads and Send Messages in Threads permissions. A server connected before these were
    asked for must be connected again (**Reconnect**) to grant them.
 
+6. A customer can also connect their own bot (**Use your own bot** on the Discord card): they create an application, paste its
+   bot token, and choose a server. Messages then come from their bot, and the shared bot settings above are not used for that
+   server. Their token is kept encrypted like the shared one. They turn on **Message Content Intent** in their portal for
+   replies to be read.
+
 ### Check it works
 
 - Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the

@@ -584,7 +584,7 @@ Environment:
 | --------------- | ------------------------------------------------ | ----- | ------------------------------------------------------------ |
 | **Telegram**    | Chat ID, or bot-detection link                   | < 30s | Paste invite link in group → auto-detected. Or enter chat\_id directly. |
 | **Slack**       | Pick channel from workspace                      | < 15s | Dropdown of all channels the bot has access to in the connected workspace. Bot auto-invited on select. |
-| **Discord**     | Paste webhook URL, or pick from connected server | < 20s | ChannelOps lists every text, announcement, voice, stage, forum and media channel in the connected server; tick the ones to connect. |
+| **Discord**     | Paste webhook URL, pick from connected server, or use your own bot | < 20s | ChannelOps lists every text, announcement, voice, stage, forum and media channel in the connected server; tick the ones to connect. |
 | **Email**       | Address or list                                  | < 10s | Type or paste. No OAuth needed.                              |
 | **SMS**         | Phone number                                     | < 10s | Type or paste.                                               |
 | **WhatsApp**    | New group (same WABA)                            | < 30s | Generate bot-add deeplink for the group admin. Bot joins group → auto-detected. |

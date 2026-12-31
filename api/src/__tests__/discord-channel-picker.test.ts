@@ -181,6 +181,21 @@ describe('syncing the ticked channels', () => {
   });
 });
 
+describe('an own bot does not need the shared bot settings', () => {
+  it('lists and imports with the connection token while the shared Discord variables are unset', async () => {
+    for (const name of ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_BOT_TOKEN']) delete process.env[name];
+    const seen: string[] = [];
+    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
+      seen.push((init?.headers as Record<string, string>)['Authorization'] ?? '');
+      return new Response(JSON.stringify(SERVER), { status: 200 });
+    });
+    await listDiscordChannels(db, { ...ours, botToken: 'OWN', leftOut: [] });
+    await syncDiscordChannels(db, 'conn-1', 'org-1', { guildId: 'g1', botToken: 'OWN', audience });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(new Set(seen)).toEqual(new Set(['Bot OWN']));
+  });
+});
+
 describe('the install link', () => {
   beforeEach(() => {
     process.env['DISCORD_CLIENT_ID'] = 'cid';

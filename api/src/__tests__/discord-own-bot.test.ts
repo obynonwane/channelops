@@ -24,6 +24,8 @@ import type { Db } from '../db/index.js';
 const db = {} as Db;
 const TOKEN = 'MTIzNDU2.secret-token-value-for-tests';
 
+const json = (body: unknown) => new Response(JSON.stringify(body));
+
 type Routes = {
   me?: unknown;
   guilds?: unknown;
@@ -32,23 +34,19 @@ type Routes = {
 };
 
 function discord(r: Routes = {}) {
-  const meRes = r.me ?? { id: 'bot-1', username: 'Acme Updates' };
+  const answers: Record<string, Response> = {
+    '/users/@me':
+      'me' in r && r.me === null
+        ? new Response('no', { status: 401 })
+        : json(r.me ?? { id: 'bot-1', username: 'Acme Updates' }),
+    '/users/@me/guilds': json(r.guilds ?? [{ id: 'g1', name: 'Friends' }]),
+    '/applications/@me': r.app === null ? new Response('no', { status: 403 }) : json(r.app ?? { flags: 1 << 18 }),
+    '/guilds/g1/channels': new Response('[]', { status: r.channelsStatus ?? 200 }),
+  };
   return vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-    const u = String(url);
     expect((init?.headers as Record<string, string>)['Authorization']).toBe(`Bot ${TOKEN}`);
-    if (u.endsWith('/users/@me')) {
-      return meRes === null ? new Response('no', { status: 401 }) : new Response(JSON.stringify(meRes));
-    }
-    if (u.endsWith('/users/@me/guilds')) {
-      return new Response(JSON.stringify(r.guilds ?? [{ id: 'g1', name: 'Friends' }]));
-    }
-    if (u.endsWith('/applications/@me')) {
-      return r.app === null
-        ? new Response('no', { status: 403 })
-        : new Response(JSON.stringify(r.app ?? { flags: 1 << 18 }));
-    }
-    if (u.endsWith('/guilds/g1/channels')) return new Response('[]', { status: r.channelsStatus ?? 200 });
-    return new Response('{}', { status: 404 });
+    const path = new URL(String(url)).pathname.replace('/api/v10', '');
+    return answers[path]?.clone() ?? new Response('{}', { status: 404 });
   });
 }
 

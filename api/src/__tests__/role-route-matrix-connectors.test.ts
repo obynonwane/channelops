@@ -170,6 +170,16 @@ roleMatrix({
       path: `/api/connectors/discord/connections/${connections['discord']}/sync`,
       body: audience(),
     }));
+    m.add('POST discord/own-bot/check', 'admin', true, async () => ({
+      method: 'POST',
+      path: '/api/connectors/discord/own-bot/check',
+      body: { token: 'x'.repeat(30) },
+    }));
+    m.add('POST discord/own-bot/connect', 'admin', true, async () => ({
+      method: 'POST',
+      path: '/api/connectors/discord/own-bot/connect',
+      body: { token: 'x'.repeat(30), guildId: 'g1' },
+    }));
     m.add('GET discord/connections/:id/channels', 'operator', false, async () => ({
       method: 'GET',
       path: `/api/connectors/discord/connections/${connections['discord']}/channels`,
