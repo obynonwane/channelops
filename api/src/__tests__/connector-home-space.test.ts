@@ -41,6 +41,7 @@ beforeAll(async () => {
   vi.stubEnv('SLACK_CLIENT_SECRET', 'secret');
   vi.stubEnv('DISCORD_CLIENT_ID', 'cid');
   vi.stubEnv('DISCORD_CLIENT_SECRET', 'secret');
+  vi.stubEnv('DISCORD_BOT_TOKEN', 'bot-token');
   const res = await app.fetch(
     new Request('http://localhost/api/auth/sign-up/email', {
       method: 'POST',

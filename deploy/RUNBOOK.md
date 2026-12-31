@@ -544,11 +544,24 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
 4. Own bot: in ChannelOps open **Settings**, **Integrations**, **Telegram** and paste the bot token. No server variable is needed;
    the webhook is registered for you at `https://<api domain>/webhooks/telegram/<connection id>`.
 
+### Discord
+
+1. Open `discord.com/developers/applications`, choose **New Application** and name it. On **General Information** copy the
+   Application ID and, under **OAuth2**, the Client Secret.
+2. Under **OAuth2**, **Redirects**, add `https://<api domain>/api/connectors/discord/callback`. It must equal the server's
+   `APP_URL` plus that path.
+3. Under **Bot**, choose **Reset Token** and copy it. Turn on **Message Content Intent** (needed to see replies). Keep
+   **Public Bot** on so customers can add it to their servers.
+4. Store the three values in `vault_api_extra_env` as `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN`. Run
+   the Ansible command above. One bot token serves every connected server; a server connected before this variable existed must
+   be connected again.
+
 ### Check it works
 
 - Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the
   channel and see the reply in ChannelOps.
 - Telegram: add the bot to a test group, send a test announcement, reply in the group and see the reply in ChannelOps.
+- Discord: connect a test server from **Settings**, **Integrations**, **Discord**, import its channels, send a test announcement and add a reaction to confirm it.
 - A workspace connected before `files:write` and `channels:join` were added must reconnect once. The Integrations page shows "Attachments and joining public channels need extra permissions" with a **Re-authorize** link for such a workspace.
 
 ---

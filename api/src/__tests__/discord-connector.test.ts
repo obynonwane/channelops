@@ -110,6 +110,7 @@ describe('exchangeDiscordCode', () => {
   beforeEach(() => {
     process.env['DISCORD_CLIENT_ID'] = 'test-client-id';
     process.env['DISCORD_CLIENT_SECRET'] = 'test-secret';
+    process.env['DISCORD_BOT_TOKEN'] = 'portal-bot-token';
     process.env['APP_URL'] = 'http://localhost:3001';
     vi.clearAllMocks();
   });
@@ -117,6 +118,7 @@ describe('exchangeDiscordCode', () => {
   afterEach(() => {
     delete process.env['DISCORD_CLIENT_ID'];
     delete process.env['DISCORD_CLIENT_SECRET'];
+    delete process.env['DISCORD_BOT_TOKEN'];
     delete process.env['APP_URL'];
     vi.restoreAllMocks();
   });
@@ -167,6 +169,51 @@ describe('exchangeDiscordCode', () => {
 
     await expect(exchangeDiscordCode(mockDb, 'code-xyz', 'org-1')).rejects.toThrow('MISSING_PERMISSIONS');
     fetchMock.mockRestore();
+  });
+
+  it("stores the application's bot token, never the OAuth access token", async () => {
+    const tokenPayload = { access_token: 'user-level-bearer', guild: { id: 'g1', name: 'Server' } };
+    const fetchMock = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(tokenPayload), { status: 200 }))
+      .mockResolvedValueOnce(new Response('[]', { status: 200 }));
+
+    await exchangeDiscordCode(mockDb, 'code', 'org-1');
+
+    const checkCall = fetchMock.mock.calls[1];
+    expect((checkCall?.[1]?.headers as Record<string, string>)['Authorization']).toBe('Bot portal-bot-token');
+    expect(createPlatformConnection).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({ meta: expect.objectContaining({ token: 'enc:portal-bot-token' }) }),
+    );
+  });
+
+  it('throws NOT_CONFIGURED when the server has no bot token', async () => {
+    delete process.env['DISCORD_BOT_TOKEN'];
+    const fetchMock = vi.spyOn(global, 'fetch');
+
+    await expect(exchangeDiscordCode(mockDb, 'code', 'org-1')).rejects.toThrow('NOT_CONFIGURED');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('throws BOT_TOKEN_REJECTED when Discord refuses the bot token or cannot find the server', async () => {
+    for (const status of [401, 404]) {
+      vi.spyOn(global, 'fetch')
+        .mockResolvedValueOnce(new Response(JSON.stringify({ guild: { id: 'g1', name: 'S' } }), { status: 200 }))
+        .mockResolvedValueOnce(new Response('nope', { status }));
+      await expect(exchangeDiscordCode(mockDb, 'code', 'org-1')).rejects.toThrow('BOT_TOKEN_REJECTED');
+      vi.restoreAllMocks();
+    }
+    expect(createPlatformConnection).not.toHaveBeenCalled();
+  });
+
+  it('throws NO_SERVER when Discord returns no server for the install', async () => {
+    const fetchMock = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'x' }), { status: 200 }));
+
+    await expect(exchangeDiscordCode(mockDb, 'code', 'org-1')).rejects.toThrow('NO_SERVER');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('stores mode=bot in connection meta', async () => {

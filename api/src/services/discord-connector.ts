@@ -16,6 +16,7 @@ import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
+const getBotToken = () => process.env['DISCORD_BOT_TOKEN'] ?? '';
 const getRedirectUri = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
 
 // Bot permission integer:
@@ -146,8 +147,7 @@ async function discordApi(path: string, options?: RequestInit): Promise<unknown>
   return res.json();
 }
 
-export async function exchangeDiscordCode(db: Db, code: string, orgId: string): Promise<{ connectionId: string }> {
-  // Exchange code for token.
+async function fetchInstalledGuild(code: string): Promise<{ guildId: string; guildName: string }> {
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -171,12 +171,18 @@ export async function exchangeDiscordCode(db: Db, code: string, orgId: string): 
   }
 
   const tokenData = (await tokenRes.json()) as Record<string, unknown>;
-  const botToken = String(tokenData['access_token'] ?? '');
-
-  // The OAuth response includes the guild object when the bot was added to a server.
   const guild = tokenData['guild'] as Record<string, unknown> | undefined;
   const guildId = String(guild?.['id'] ?? '');
-  const guildName = String(guild?.['name'] ?? 'Discord Server');
+  if (!guildId) throw new Error('NO_SERVER');
+  return { guildId, guildName: String(guild?.['name'] ?? 'Discord Server') };
+}
+
+export async function exchangeDiscordCode(db: Db, code: string, orgId: string): Promise<{ connectionId: string }> {
+  // The OAuth access token is a user-level Bearer token; Discord only accepts the application's own bot token as `Bot`.
+  const botToken = getBotToken();
+  if (!botToken) throw new Error('NOT_CONFIGURED');
+
+  const { guildId, guildName } = await fetchInstalledGuild(code);
 
   // Detect permission issues: try to list channels to verify "Manage Server" scope
   const channelTestRes = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
@@ -185,6 +191,7 @@ export async function exchangeDiscordCode(db: Db, code: string, orgId: string): 
   if (channelTestRes.status === 403) {
     throw new Error('MISSING_PERMISSIONS');
   }
+  if (!channelTestRes.ok) throw new Error('BOT_TOKEN_REJECTED');
 
   const connection = await createPlatformConnection(db, {
     orgId,
