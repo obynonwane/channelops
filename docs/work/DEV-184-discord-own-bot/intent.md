@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2026-12-31
 branch: feat/dev-184-discord-own-bot
@@ -46,14 +46,14 @@ rotated or revoked token breaks every customer at once.
 - No migration expected; no new plan, price or gate.
 
 ## Open questions
-- [ ] How does the customer add their bot to the server? Either ChannelOps builds the install link from their application id
+- [x] How does the customer add their bot to the server? Either ChannelOps builds the install link from their application id
   (they paste id and token), or they use the link from their own portal. Recommended: ChannelOps builds it, with the same
   permissions as the shared bot, so thread permissions are right. Owner: owner.
-- [ ] Which server? A bot can be in several. Recommended: list the servers the token is in and let the person choose one per
+- [x] Which server? A bot can be in several. Recommended: list the servers the token is in and let the person choose one per
   connection (a second server is a second connection). Owner: owner.
-- [ ] What happens to existing shared-bot connections? Recommended: nothing; an owner may connect again with their own bot.
+- [x] What happens to existing shared-bot connections? Recommended: nothing; an owner may connect again with their own bot.
   Owner: owner.
-- [ ] Reading replies by polling every 30 seconds stays as it is; a live Gateway connection is a separate later unit. Confirm. Owner: owner.
+- [x] Reading replies by polling every 30 seconds stays as it is; a live Gateway connection is a separate later unit. Confirm. Owner: owner.
 
 ## Acceptance
 - With a throwaway application, an admin pastes the token, picks a test server, syncs channels, and an announcement arrives
