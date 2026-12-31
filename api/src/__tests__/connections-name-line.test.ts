@@ -46,12 +46,12 @@ afterAll(async () => {
 }, 60_000);
 
 describe('the shared bot name line setting', () => {
-  it('is on until someone turns it off, and can be turned back on', async () => {
-    expect((await listed()).find((c) => c.id === sharedId)?.showNameLine).toBe(true);
-    expect((await put(sharedId, false)).status).toBe(200);
+  it('is off until someone turns it on, and can be turned off again', async () => {
     expect((await listed()).find((c) => c.id === sharedId)?.showNameLine).toBe(false);
     expect((await put(sharedId, true)).status).toBe(200);
     expect((await listed()).find((c) => c.id === sharedId)?.showNameLine).toBe(true);
+    expect((await put(sharedId, false)).status).toBe(200);
+    expect((await listed()).find((c) => c.id === sharedId)?.showNameLine).toBe(false);
   });
 
   it('is only for the shared ChannelOps bot', async () => {

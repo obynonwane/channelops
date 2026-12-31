@@ -129,7 +129,7 @@ describe('reminder branding', () => {
 
   it('Telegram gets the name for its first line', async () => {
     state.platform = 'telegram';
-    state.meta = { sharedBot: true };
+    state.meta = { sharedBot: true, showNameLine: true };
     await processReminder({ reminderId: 'r1' });
     expect(telegram).toHaveBeenCalled();
     expect(telegram.mock.calls[0]![3]).toMatchObject({ displayName: 'Acme Partners' });

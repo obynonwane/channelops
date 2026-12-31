@@ -14,10 +14,16 @@ describe('the bold name line that opens a Telegram message', () => {
     expect(telegramNameLine(shared, true, 'Silyo')).toBe('Silyo');
   });
 
-  it('is on for the shared ChannelOps bot unless the organisation turned it off', () => {
-    expect(telegramNameLine(shared, false, 'Silyo')).toBe('Silyo');
+  it('is off for the shared ChannelOps bot unless the organisation turned it on', () => {
+    expect(telegramNameLine(shared, false, 'Silyo')).toBeNull();
     expect(telegramNameLine({ ...shared, showNameLine: true }, false, 'Silyo')).toBe('Silyo');
     expect(telegramNameLine({ ...shared, showNameLine: false }, false, 'Silyo')).toBeNull();
+  });
+
+  it('is off when the connection has no settings, or a value that is not a plain true', () => {
+    expect(telegramNameLine(null, false, 'Silyo')).toBeNull();
+    expect(telegramNameLine(undefined, false, 'Silyo')).toBeNull();
+    expect(telegramNameLine({ ...shared, showNameLine: 'true' }, false, 'Silyo')).toBeNull();
   });
 
   it('is empty when there is no name to show', () => {

@@ -244,7 +244,10 @@ describe('channel-dispatch — whose name the message carries', () => {
 
   it('sends through the shared bot under the organisation name', async () => {
     answerTelegram({ ok: true, result: { status: 'member', message_id: 7 } });
-    setup({ ...announcement, viaConnections: {} }, { ...secondBot, id: 'pc-1', meta: { sharedBot: true } });
+    setup(
+      { ...announcement, viaConnections: {} },
+      { ...secondBot, id: 'pc-1', meta: { sharedBot: true, showNameLine: true } },
+    );
 
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
 
