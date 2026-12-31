@@ -28,10 +28,13 @@ function big(value: unknown): bigint {
 
 export function parseOverwrites(raw: unknown): Overwrite[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((o) => {
+  const out: Overwrite[] = [];
+  for (const o of raw) {
     const item = (o ?? {}) as Record<string, unknown>;
-    return { id: String(item['id']), allow: big(item['allow']), deny: big(item['deny']) };
-  });
+    if (typeof item['id'] === 'string')
+      out.push({ id: item['id'], allow: big(item['allow']), deny: big(item['deny']) });
+  }
+  return out;
 }
 
 function basePermissions(access: BotAccess): bigint {

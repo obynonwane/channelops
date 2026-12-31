@@ -101,6 +101,17 @@ describe('whether the bot can post in a channel', () => {
     ]);
   });
 
+  it('does not block anything when Discord refuses the permission lookups', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/channels')
+        ? new Response(JSON.stringify(SERVER), { status: 200 })
+        : new Response('no', { status: 403 }),
+    );
+    const list = await listDiscordChannels(db, { ...ours, leftOut: [] });
+    expect(list.every((c) => c.botCanPost)).toBe(true);
+  });
+
   it('does not block anything when Discord will not say what the bot may do', async () => {
     const list = await listDiscordChannels(db, { ...ours, leftOut: [] });
     expect(list.every((c) => c.botCanPost)).toBe(true);

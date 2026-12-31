@@ -256,13 +256,18 @@ async function fetchImportableChannels({
 async function fetchBotAccess({ guildId, botToken }: GuildAccess): Promise<BotAccess | null> {
   const headers = { Authorization: `Bot ${botToken}` };
   try {
-    const me = (await discordApi('/users/@me', { headers })) as Record<string, unknown>;
+    const [me, roles] = await Promise.all([
+      discordApi('/users/@me', { headers }) as Promise<Record<string, unknown>>,
+      discordApi(`/guilds/${guildId}/roles`, { headers }),
+    ]);
     const botId = typeof me['id'] === 'string' ? me['id'] : '';
-    const rolePermissions = parseRolePermissions(await discordApi(`/guilds/${guildId}/roles`, { headers }));
+    const rolePermissions = parseRolePermissions(roles);
+    if (!botId || !rolePermissions) return null;
     const member = (await discordApi(`/guilds/${guildId}/members/${botId}`, { headers })) as Record<string, unknown>;
-    if (!botId || !rolePermissions || !Array.isArray(member['roles'])) return null;
+    if (!Array.isArray(member['roles'])) return null;
     return { guildId, botId, botRoleIds: new Set(member['roles'].map(String)), rolePermissions };
-  } catch {
+  } catch (err) {
+    console.warn('[discord] could not read the bot permissions, so no channel is marked', err);
     return null;
   }
 }

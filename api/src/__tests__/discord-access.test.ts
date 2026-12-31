@@ -51,9 +51,22 @@ describe('botCanPost', () => {
   });
 });
 
+describe('which overwrite wins', () => {
+  it('a role allow beats the everyone deny, and the bot own overwrite beats a role deny', () => {
+    expect(botCanPost(access(), [ow('g', 0n, VIEW), ow('r', VIEW)], 'text')).toBe(true);
+    expect(botCanPost(access(), [ow('r', 0n, VIEW), ow('bot', VIEW)], 'text')).toBe(true);
+    expect(botCanPost(access(), [ow('r', VIEW), ow('bot', 0n, VIEW)], 'text')).toBe(false);
+  });
+
+  it('ignores an overwrite for a role the bot does not hold', () => {
+    expect(botCanPost(access(), [ow('other', 0n, VIEW | SEND)], 'text')).toBe(true);
+  });
+});
+
 describe('parsing Discord data', () => {
   it('reads overwrites and ignores a missing list', () => {
     expect(parseOverwrites(undefined)).toEqual([]);
+    expect(parseOverwrites([{ allow: '1' }])).toEqual([]);
     expect(parseOverwrites([{ id: '1', allow: '1024', deny: '0' }])).toEqual([{ id: '1', allow: 1024n, deny: 0n }]);
   });
 
