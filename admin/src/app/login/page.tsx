@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 
 const INPUT: React.CSSProperties = {
   display: 'block',
@@ -28,7 +27,6 @@ const BTN: React.CSSProperties = {
 };
 
 export default function LoginPage() {
-  const router = useRouter();
   const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,6 +40,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
+    let leaving = false;
     try {
       const body = email.trim() ? { email: email.trim(), password } : { password };
       const res = await fetch('/api/login', {
@@ -60,12 +59,13 @@ export default function LoginPage() {
         setStep('otp');
         setTimeout(() => codeRef.current?.focus(), 50);
       } else {
-        router.push('/orgs');
+        leaving = true;
+        window.location.assign('/orgs');
       }
     } catch {
       setError('Network error — check your connection');
     } finally {
-      setLoading(false);
+      if (!leaving) setLoading(false);
     }
   }
 
@@ -73,6 +73,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
+    let leaving = false;
     try {
       const res = await fetch('/api/login', {
         method: 'POST',
@@ -84,11 +85,12 @@ export default function LoginPage() {
         setError(data.error ?? 'Invalid code');
         return;
       }
-      router.push('/orgs');
+      leaving = true;
+      window.location.assign('/orgs');
     } catch {
       setError('Network error — check your connection');
     } finally {
-      setLoading(false);
+      if (!leaving) setLoading(false);
     }
   }
 

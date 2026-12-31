@@ -81,7 +81,7 @@ step, so they were merged into three.)
 cd api    && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
 cd worker && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
 cd web    && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
-cd admin  && npm run typecheck && npm run lint && npm run format:check && npm run duplicates
+cd admin  && npm run typecheck && npm test && npm run lint && npm run format:check && npm run duplicates
 python3 tools/ci/check-env-example.py api worker web admin   # every variable the code reads is in .env.example
 ```
 
@@ -108,7 +108,7 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 +-------------+--------------------------------------------------------------------------------------------------------+
 | web         | typecheck, tests                                                                                       |
 +-------------+--------------------------------------------------------------------------------------------------------+
-| admin       | typecheck                                                                                              |
+| admin       | typecheck, tests                                                                                       |
 +-------------+--------------------------------------------------------------------------------------------------------+
 | lint        | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits,      |
 |             | ceilings) and the Prettier format check                                                                |

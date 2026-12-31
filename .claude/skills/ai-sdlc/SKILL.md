@@ -144,7 +144,7 @@ Implementing:
 
 **Goal:** the session proves its own work before a human sees it.
 
-- For every app touched: `npm run typecheck` and `npm test` (admin has typecheck only). Paste the real
+- For every app touched: `npm run typecheck` and `npm test`. Paste the real
   output into the PR, not a claim.
 - Never run api tests against a hosted or production database; use a throwaway local Postgres.
 - A page changed: run it and check the golden path in a browser, light and dark mode.
