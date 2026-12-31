@@ -31,6 +31,13 @@ describe('DiscordSyncModal', () => {
     expect(onSync).toHaveBeenCalledWith([], 'test');
   });
 
+  it('draws the sync button with the shared primary style, not the pale accent colour', () => {
+    render(<DiscordSyncModal onSync={() => undefined} onClose={() => undefined} />);
+    const button = screen.getByRole('button', { name: 'Sync channels' });
+    expect(button).toHaveClass('btn', 'btn-primary');
+    expect(button.getAttribute('style') ?? '').not.toContain('--accent');
+  });
+
   it('closes on Cancel', () => {
     const onClose = vi.fn();
     render(<DiscordSyncModal onSync={() => undefined} onClose={onClose} />);

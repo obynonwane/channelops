@@ -40,13 +40,12 @@ export default function DiscordSyncModal({ onSync, onClose }: Props) {
         </p>
         <ChannelEnvAndAudience env={env} onEnvChange={setEnv} audienceNames={names} onAudienceNamesChange={setNames} />
         <div className="flex justify-end gap-2">
-          <button type="button" className="text-sm px-3 py-2" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
           <button
             type="button"
-            className="text-sm px-3 py-2 rounded-lg text-white disabled:opacity-50"
-            style={{ background: 'var(--accent)' }}
+            className="btn btn-primary"
             disabled={!audienceReady(env, names)}
             onClick={() => onSync(envAndAudiences(env, names).audiences, env)}
           >
