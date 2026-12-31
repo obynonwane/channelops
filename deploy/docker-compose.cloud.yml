@@ -82,9 +82,10 @@ services:
     init: true
     command: ["node", "dist/discord-gateway.js"]
     env_file: !override [env/discord-gateway.env]
+    # Needs the database schema, Redis and Discord, not the api, so an unhealthy api does not keep live replies down.
     depends_on: !override
       redis: { condition: service_healthy }
-      api: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
     stop_grace_period: 20s
     mem_limit: 256m
     logging: *logging

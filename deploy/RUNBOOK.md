@@ -572,7 +572,11 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    been down for 10 minutes, the Discord card says so under that server. Once the shared bot is in 100 servers, Discord
    requires you to verify the app and be approved for Message Content before it can join more; a customer's own bot is
    counted on its own. A deploy restarts the container and drops the connection for a few seconds. Check it with
-   `docker compose logs discord-gateway`: each bot logs `live` once connected.
+   `docker compose logs discord-gateway`: each bot logs `live` once connected. The container is limited to 256 MB; if
+   `docker stats` shows it near that or it is killed for memory, raise `mem_limit` for `discord-gateway` in
+   `docker-compose.cloud.yml`. It is idle, using almost nothing, while the setting is false. A rollback to a release from
+   before this one has no live-connection file in the image: set `channelops_discord_gateway: false` and remove the
+   `discord-gateway` service from the compose files before rolling back, or it restarts in a loop.
 
 ### Check it works
 
