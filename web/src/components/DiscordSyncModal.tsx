@@ -39,6 +39,11 @@ function ChannelRow({ ch, on, onToggle }: { ch: DiscordPickerChannel; on: boolea
       <span style={note}>{KIND_LABEL[ch.kind]}</span>
       {ch.connected && <span style={note}>Already connected</span>}
       {!ch.connected && ch.leftOut && <span style={note}>Left out earlier</span>}
+      {!ch.botCanPost && (
+        <span style={note} title="Add the bot to this channel in Discord, under the channel's Permissions.">
+          Bot has no access
+        </span>
+      )}
     </label>
   );
 }
@@ -109,7 +114,7 @@ function useDiscordChannels(connectionId: string) {
       .then(({ channels: list }) => {
         if (!live) return;
         setChannels(list);
-        setTicked(new Set(list.filter((c) => !c.connected && !c.leftOut).map((c) => c.id)));
+        setTicked(new Set(list.filter((c) => !c.connected && !c.leftOut && c.botCanPost).map((c) => c.id)));
       })
       .catch(() => live && setFailed(true));
     return () => {

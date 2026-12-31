@@ -74,6 +74,50 @@ describe('listing the channels of a server', () => {
   });
 });
 
+describe('whether the bot can post in a channel', () => {
+  const routed = (roles: unknown, channels: unknown[] = SERVER) =>
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/users/@me')) return new Response(JSON.stringify({ id: 'bot' }), { status: 200 });
+      if (u.endsWith('/roles')) return new Response(JSON.stringify(roles), { status: 200 });
+      if (u.endsWith('/members/bot')) return new Response(JSON.stringify({ roles: ['r'] }), { status: 200 });
+      return new Response(JSON.stringify(channels), { status: 200 });
+    });
+  const roles = [
+    { id: 'g1', permissions: '0' },
+    { id: 'r', permissions: String((1n << 10n) | (1n << 11n) | (1n << 35n)) },
+  ];
+
+  it('marks a private channel the bot was not let into', async () => {
+    const view = String(1n << 10n);
+    routed(roles, [
+      { id: 't1', name: 'general', type: 0 },
+      { id: 'p1', name: 'staff', type: 0, permission_overwrites: [{ id: 'g1', allow: '0', deny: view }] },
+    ]);
+    const list = await listDiscordChannels(db, { ...ours, leftOut: [] });
+    expect(list.map((c) => [c.id, c.botCanPost])).toEqual([
+      ['t1', true],
+      ['p1', false],
+    ]);
+  });
+
+  it('does not block anything when Discord refuses the permission lookups', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/channels')
+        ? new Response(JSON.stringify(SERVER), { status: 200 })
+        : new Response('no', { status: 403 }),
+    );
+    const list = await listDiscordChannels(db, { ...ours, leftOut: [] });
+    expect(list.every((c) => c.botCanPost)).toBe(true);
+  });
+
+  it('does not block anything when Discord will not say what the bot may do', async () => {
+    const list = await listDiscordChannels(db, { ...ours, leftOut: [] });
+    expect(list.every((c) => c.botCanPost)).toBe(true);
+  });
+});
+
 describe('syncing the ticked channels', () => {
   it('imports only the ticked channels and remembers the rest as left out', async () => {
     const result = await syncDiscordChannels(db, 'conn-1', 'org-1', {

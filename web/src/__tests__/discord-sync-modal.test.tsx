@@ -11,10 +11,11 @@ vi.mock('../lib/api', () => ({
 import DiscordSyncModal from '../components/DiscordSyncModal';
 
 const LIST = [
-  { id: 't1', name: 'general', kind: 'text', connected: true, leftOut: false },
-  { id: 'v1', name: 'lounge', kind: 'voice', connected: false, leftOut: false },
-  { id: 'f1', name: 'ideas', kind: 'forum', connected: false, leftOut: false },
-  { id: 'a1', name: 'news', kind: 'announcement', connected: false, leftOut: true },
+  { id: 't1', name: 'general', kind: 'text', connected: true, leftOut: false, botCanPost: true },
+  { id: 'v1', name: 'lounge', kind: 'voice', connected: false, leftOut: false, botCanPost: true },
+  { id: 'f1', name: 'ideas', kind: 'forum', connected: false, leftOut: false, botCanPost: true },
+  { id: 'p1', name: 'staff', kind: 'text', connected: false, leftOut: false, botCanPost: false },
+  { id: 'a1', name: 'news', kind: 'announcement', connected: false, leftOut: true, botCanPost: true },
 ];
 
 async function open(onSync = vi.fn(), onClose = vi.fn()) {
@@ -48,6 +49,12 @@ describe('DiscordSyncModal', () => {
     expect(screen.getByText('Forum')).toBeInTheDocument();
   });
 
+  it('marks a channel the bot cannot post in and leaves it unticked', async () => {
+    await open();
+    expect(screen.getByText('staff').closest('label')!.querySelector('input')!).not.toBeChecked();
+    expect(screen.getByText('Bot has no access')).toBeInTheDocument();
+  });
+
   it('sends only the newly ticked channels once an audience is picked', async () => {
     const { onSync } = await open();
     const button = screen.getByRole('button', { name: 'Connect 2 channels' });
@@ -64,7 +71,7 @@ describe('DiscordSyncModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select none' }));
     expect(screen.getByRole('button', { name: 'Connect 0 channels' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    expect(screen.getByRole('button', { name: 'Connect 3 channels' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect 4 channels' })).toBeInTheDocument();
   });
 
   it('can connect as a test channel with no audience', async () => {
