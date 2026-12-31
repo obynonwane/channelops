@@ -65,3 +65,5 @@ PR 3: replies from every type (worker).
 - Manual: on the test server with a text, voice, stage, forum and media channel: all five listed; one unticked and left out, and not offered again as new; an announcement lands in each connected one; a reply in each shows in ChannelOps.
 
 ## Deviations log
+
+- PR 2: the confirmation check (requirement 9) needs no stored kind. `pollDiscordReactions` asks with the channel id and, when Discord answers not found, asks again with the message id as the channel id (a forum or media post is its own channel). The worker lint ceiling goes from 60 to 59 because the sender was split into smaller functions.
