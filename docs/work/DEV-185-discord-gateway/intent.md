@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2026-12-31
 branch: feat/dev-185-discord-gateway
@@ -41,14 +41,14 @@ grows with the number of connected channels. Operators watching a send see Disco
 - Plain language in any UI text; no new plan or gate.
 
 ## Open questions
-- [ ] Where does the live client run: inside the existing worker process, or as a separate container? Recommended: a
+- [x] Where does the live client run: inside the existing worker process, or as a separate container? Recommended: a
   separate small process from the worker image, so a crash or restart of job processing never drops the connection and
   the reverse. Owner: owner.
-- [ ] Do the 30-second polls stay as a safety net at a slower rhythm (for example every 5 minutes), or go entirely once the
+- [x] Do the 30-second polls stay as a safety net at a slower rhythm (for example every 5 minutes), or go entirely once the
   live feed is trusted? Recommended: keep them slower for now. Owner: owner.
-- [ ] Is a "Not live" notice shown in the app, or only in the runbook and an alert? Recommended: a small note on the
+- [x] Is a "Not live" notice shown in the app, or only in the runbook and an alert? Recommended: a small note on the
   Discord connection only when it has been down for a while. Owner: owner.
-- [ ] Do reactions on a message that was sent before this ships still count? Recommended: yes, through the same polling
+- [x] Do reactions on a message that was sent before this ships still count? Recommended: yes, through the same polling
   catch-up. Owner: owner.
 
 ## Acceptance
