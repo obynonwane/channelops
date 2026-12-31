@@ -1064,6 +1064,29 @@ export const announcementAcks = pgTable(
   ],
 );
 
+// ─── ANNOUNCEMENT CONFIRMATIONS (one row per person who pressed Confirm) ────
+
+export const announcementConfirmations = pgTable(
+  'announcement_confirmations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    ackId: uuid('ack_id')
+      .notNull()
+      .references(() => announcementAcks.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    discordUserId: text('discord_user_id').notNull(),
+    displayName: text('display_name').notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('announcement_confirmations_person_uniq').on(t.ackId, t.discordUserId),
+    index('announcement_confirmations_ann_idx').on(t.announcementId),
+  ],
+);
+
 // ─── ACK CONFIGS (§19.8) ─────────────────────────────────────────────────────
 
 export const announcementAckConfigs = pgTable(

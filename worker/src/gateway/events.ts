@@ -1,11 +1,16 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { announcementAcks, deliveryLog } from '../db/index.js';
-import { ACK_REACTION } from '../senders/discord.js';
+import { ACK_REACTION, CONFIRM_PREFIX } from '../senders/discord.js';
+import { displayNameOf, recordConfirmation, REPLY_RETRY } from '../services/discord-confirm.js';
 import { markAcknowledged } from '../services/ack-mark.js';
 import { storeMessages, type Channel, type Db } from '../services/discord-ingest.js';
 
 const ACK_EMOJI = decodeURIComponent(ACK_REACTION);
 const MAX_PARENTS_KEPT = 5000;
+/** Discord wants an answer to a button press within 3 seconds. */
+const ANSWER_WITHIN_MS = 2500;
+const BUTTON_PRESS = 3;
+const PRIVATE = 64;
 
 /** What one bot's events are matched against: refreshed by the supervisor every minute. */
 export type BotContext = {
@@ -34,6 +39,18 @@ type ReactionEvent = {
   message_id?: string;
   emoji?: { name?: string | null };
   member?: { user?: { bot?: boolean } };
+};
+
+type InteractionEvent = {
+  id?: string;
+  token?: string;
+  type?: number;
+  guild_id?: string;
+  data?: { custom_id?: string };
+  member?: {
+    nick?: string | null;
+    user?: { id?: string; username?: string; global_name?: string | null; bot?: boolean };
+  };
 };
 
 async function parentOf(ctx: BotContext, channelId: string): Promise<string | null> {
@@ -88,12 +105,53 @@ async function onReaction(ctx: BotContext, ev: ReactionEvent): Promise<void> {
   for (const ack of acks) await markAcknowledged(ctx.db, ack.id, ack.announcementId, 'discord', now);
 }
 
+async function answer(ev: InteractionEvent, text: string): Promise<void> {
+  const res = await fetch(`https://discord.com/api/v10/interactions/${ev.id}/${ev.token}/callback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 4, data: { content: text, flags: PRIVATE } }),
+  });
+  if (!res.ok) console.error(`[discord-gateway] INTERACTION_CREATE answer refused (${res.status})`);
+}
+
+function confirmToken(ev: InteractionEvent): string | null {
+  const customId = ev.data?.custom_id ?? '';
+  if (ev.type !== BUTTON_PRESS || !ev.id || !ev.token || !customId.startsWith(CONFIRM_PREFIX)) return null;
+  return customId.slice(CONFIRM_PREFIX.length);
+}
+
+/** The person who pressed, when they are in one of the bot's servers and are not a bot. */
+function presser(ctx: BotContext, ev: InteractionEvent): { userId: string; name: string } | null {
+  const user = ev.member?.user;
+  if (!ev.guild_id || !ctx.guildIds.has(ev.guild_id) || !user?.id || user.bot) return null;
+  return { userId: user.id, name: displayNameOf(ev.member) };
+}
+
+async function withinTime(work: Promise<string>): Promise<string> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooSlow = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve(REPLY_RETRY), ANSWER_WITHIN_MS);
+  });
+  try {
+    return await Promise.race([work.catch(() => REPLY_RETRY), tooSlow]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function onInteraction(ctx: BotContext, ev: InteractionEvent): Promise<void> {
+  const token = confirmToken(ev);
+  const person = token ? presser(ctx, ev) : null;
+  if (token && person) await answer(ev, await withinTime(recordConfirmation(ctx.db, { token, ...person })));
+}
+
 /** A dispatch from the Gateway. One failure is logged and dropped; the slower poll picks the message up. */
 export async function handleDispatch(ctx: BotContext, event: string, data: unknown): Promise<void> {
   try {
     if (event === 'READY') ctx.botUserId = (data as { user?: { id?: string } }).user?.id ?? ctx.botUserId;
     else if (event === 'MESSAGE_CREATE') await onMessage(ctx, data as MessageEvent);
     else if (event === 'MESSAGE_REACTION_ADD') await onReaction(ctx, data as ReactionEvent);
+    else if (event === 'INTERACTION_CREATE') await onInteraction(ctx, data as InteractionEvent);
   } catch (err) {
     console.error(`[discord-gateway] ${event} failed:`, err instanceof Error ? err.message : 'unknown error');
   }

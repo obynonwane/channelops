@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -61,3 +61,9 @@ until the live connection is on), then the names and the docs. Servers that do n
 - Manual: fake Discord with a connected test server and the Gateway on; send, press twice, check the announcement page.
 
 ## Deviations log
+- 2027-01-01: Nothing set `requestAck` on the payload the Discord sender receives, so the bot never added its ✅ reaction. The
+  dispatchers now pass `requestAck` and `confirmToken` together (both come from the confirmation token), which also puts the
+  reaction back, as requirement 3 says. Their wiring has no unit test of its own (no dispatch test reaches a Discord send); the
+  sender tests cover what the sender does with the two fields and typecheck covers the wiring.
+- 2027-01-01: The confirmation is marked in the same transaction as the person's row, and `markAcknowledged` runs after it
+  commits, so the integration event `ack.completed` is never sent for a write that rolled back.
