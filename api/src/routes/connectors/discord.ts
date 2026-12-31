@@ -18,6 +18,7 @@ import {
   listDiscordChannels,
   connectDiscordWebhook,
 } from '../../services/discord-connector.js';
+import { gatewayStates } from '../../services/discord-gateway-state.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import { getUserById } from '../../repositories/users.js';
 import type { HonoEnv } from '../../hono-types.js';
@@ -143,7 +144,10 @@ discordRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'discord');
-  return c.json({ connections: connections.map(publicConnection) });
+  const gateway = await gatewayStates(connections.filter((conn) => conn.status === 'active').map((conn) => conn.id));
+  return c.json({
+    connections: connections.map((conn) => ({ ...publicConnection(conn), gateway: gateway.get(conn.id) })),
+  });
 });
 
 const botMeta = z.object({

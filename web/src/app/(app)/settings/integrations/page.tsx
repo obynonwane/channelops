@@ -32,6 +32,7 @@ import { useSpace } from '../../../../contexts/SpaceContext';
 import DiscordSyncModal from '../../../../components/DiscordSyncModal';
 import DiscordOwnBotModal from '../../../../components/DiscordOwnBotModal';
 import OwnBotNote from '../../../../components/OwnBotNote';
+import GatewayNote, { type GatewayShown } from '../../../../components/GatewayNote';
 import WhatsAppConnectForm from './whatsapp-connect-form';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -46,6 +47,7 @@ type Connection = {
   channels?: { id: string; disconnectedAt?: string | null | undefined }[];
   channelCount?: number;
   meta?: { connectedViaLink?: boolean; own?: boolean; botName?: string };
+  gateway?: GatewayShown;
 };
 
 type ModalStep = 'idle' | 'setup' | 'dns' | 'done';
@@ -2314,6 +2316,7 @@ function PlatformCard({
                     {conn.displayName ?? conn.name}
                     <ConnectedViaLinkNote viaLink={conn.meta?.connectedViaLink} />
                     <OwnBotNote meta={conn.meta} onReconnect={onReconnect} />
+                    <GatewayNote gateway={conn.gateway} />
                   </span>
                   {conn.status === 'revoked' && (
                     <span

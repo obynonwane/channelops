@@ -72,6 +72,8 @@ deploy and docs. Nothing changes for a server that does not switch the Gateway o
   true it skips a connection whose live state in Redis is `live` except once every 5 minutes (`DISCORD_POLL_EVERY_MS`). A bot
   whose feed is stopped, reconnecting or whose container is down (the key expires) is still polled every 30 seconds, so the
   poll never gets slower than today for a connection with no live feed. This replaces the changed repeat interval.
+- 2026-12-31: PR 2 reads the state through a note the api keeps when a record is missing (`discord-gateway:missing:<connection id>`,
+  one hour expiry), because a dead container leaves no record to carry a time.
 - 2026-12-31: Review of PR 1 also added: a stopped bot is retried after 5 minutes; a reaction must come from a server of the
   bot's connections; one channel id watched by two organisations is stored for each; inserting a reply ignores a duplicate
   (the unique index from migration 0121 already exists).
