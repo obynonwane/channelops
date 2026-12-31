@@ -6,7 +6,7 @@ import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.j
 
 let org: TestOrg;
 
-type Listed = { name: string; workspaceName?: string | null };
+type Listed = { name: string; workspaceName?: string | null; score?: number };
 
 beforeAll(async () => {
   org = await signUpTestOrg('wsname');
@@ -62,5 +62,11 @@ describe('GET /api/channels', () => {
     const { channels: rows } = (await res.json()) as { channels: Listed[] };
     expect(rows.find((r) => r.name === 'discord-bot')?.workspaceName).toBe('Test Server');
     expect(rows.find((r) => r.name === 'discord-hook')?.workspaceName ?? null).toBeNull();
+  });
+
+  it('gives no score to a channel that has never been sent to', async () => {
+    const res = await org.call('GET', '/api/channels');
+    const { channels: rows } = (await res.json()) as { channels: Listed[] };
+    expect(rows.find((r) => r.name === 'general')?.score).toBeUndefined();
   });
 });
