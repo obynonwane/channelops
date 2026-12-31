@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2026-12-31
 branch: feat/dev-183-discord-all-channel-types
@@ -37,9 +37,9 @@ skipped, so the owner cannot send to them or see replies there, and nothing says
 - Threads inside text channels, and categories and directories (not postable), stay out of scope.
 
 ## Open questions
-- [ ] Remember left-out channels? Recommended: yes, in the connection's meta, so a later sync does not re-offer them as new. Owner: owner.
-- [ ] Forum post title: the announcement title, else its first line. Recommended; confirm. Owner: owner.
-- [ ] Order of delivery: three PRs (1 list, pick and import; 2 send to voice, stage, forum and media; 3 watch replies in them). Confirm. Owner: owner.
+- [x] Remember left-out channels? Recommended: yes, in the connection's meta, so a later sync does not re-offer them as new. Owner: owner.
+- [x] Forum post title: the announcement title, else its first line. Recommended; confirm. Owner: owner.
+- [x] Order of delivery: three PRs (1 list, pick and import; 2 send to voice, stage, forum and media; 3 watch replies in them). Confirm. Owner: owner.
 
 ## Acceptance
 - A test server with a text, voice, stage, forum and media channel: the picker shows all five, an unticked one is not connected, and a second sync does not bring it back.
