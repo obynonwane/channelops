@@ -568,6 +568,13 @@ export type DiscordPickerChannel = {
   botCanPost: boolean;
 };
 
+export type DiscordOwnBotCheck = {
+  bot: { id: string; name: string };
+  servers: { id: string; name: string }[];
+  installUrl: string;
+  messageContentIntent: boolean | null;
+};
+
 export const connectors = {
   slack: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
@@ -647,6 +654,18 @@ export const connectors = {
   },
   discord: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
+    ownBot: {
+      check: (token: string) =>
+        req<DiscordOwnBotCheck>('/api/connectors/discord/own-bot/check', {
+          method: 'POST',
+          body: JSON.stringify({ token }),
+        }),
+      connect: (token: string, guildId: string) =>
+        req<{ connectionId: string }>('/api/connectors/discord/own-bot/connect', {
+          method: 'POST',
+          body: JSON.stringify(inActiveSpace({ token, guildId })),
+        }),
+    },
     channels: (connectionId: string) =>
       req<{ channels: DiscordPickerChannel[] }>(`/api/connectors/discord/connections/${connectionId}/channels`),
     sync: (connectionId: string, audiences: string[], env: 'live' | 'test' = 'live', channelIds?: string[]) =>
