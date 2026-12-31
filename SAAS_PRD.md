@@ -1679,7 +1679,7 @@ server, not just a webhook endpoint.
 ```
 
 Bot installed automatically. ✅ reaction polling for ack every 2.5 min (same as Slack).
-Inbound message monitoring via Gateway events. Send-only mode (no ack/monitoring needed):
+Inbound message monitoring by polling every 30 seconds, or live through a Gateway connection (below) when it is switched on. Send-only mode (no ack/monitoring needed):
 a lightweight webhook is used instead, requires only Manage Webhooks permission.
 
 **Permissions required:**
@@ -1703,6 +1703,12 @@ The server owner needs to either:
 The invite link for the server owner is a pre-authenticated URL — the owner clicks
 it, approves, and the bot is added under the connecting user's account. The owner
 does not need a ChannelOps account.
+
+**Live replies (Gateway):** a small `discord-gateway` process keeps one live connection per bot (the shared bot and each
+customer's own bot) and stores replies and confirmation reactions within seconds. Polling stays as a safety net, every 5
+minutes for a connection whose live feed is up and every 30 seconds otherwise. It needs Message Content Intent on each bot, and
+the shared bot needs Discord's approval for it at 100 servers. The Discord card tells an operator when the live feed has been
+down for 10 minutes or Message Content Intent is off. Switched on with `DISCORD_GATEWAY_ENABLED` (ADR 0042).
 
 **Discord shared bot — 100-server limit (important):**
 

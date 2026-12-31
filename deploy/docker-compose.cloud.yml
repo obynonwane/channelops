@@ -74,6 +74,21 @@ services:
     mem_limit: 1536m
     logging: *logging
 
+  # The worker image with its own entry point: one live Discord connection per bot. Idle unless DISCORD_GATEWAY_ENABLED=true.
+  # A restart or deploy drops the connection for a few seconds; the Discord poll covers the gap.
+  discord-gateway:
+    image: ${WORKER_IMAGE:?set WORKER_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    command: ["node", "dist/discord-gateway.js"]
+    env_file: !override [env/discord-gateway.env]
+    depends_on: !override
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
+    stop_grace_period: 20s
+    mem_limit: 256m
+    logging: *logging
+
   web:
     image: ${WEB_IMAGE:?set WEB_IMAGE (see .env.example)}
     pull_policy: missing

@@ -81,3 +81,8 @@ channelops_alert_email_to: ""            # for example your Mailtrap sandbox inb
 channelops_alert_email_from: "alerts@channelops.local"
 channelops_alert_smtp_host: ""           # for example sandbox.smtp.mailtrap.io
 channelops_alert_smtp_port: 2525
+
+# Live Discord replies and confirmations (ADR 0042). When true the discord-gateway container keeps a live connection, the worker
+# polls Discord only as a safety net, and the Discord card shows when the live feed is down. Needs Message Content Intent on
+# the bot (deploy/RUNBOOK.md, Discord).
+channelops_discord_gateway: false

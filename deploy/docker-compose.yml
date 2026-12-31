@@ -74,6 +74,19 @@ services:
       api: { condition: service_started }
     restart: unless-stopped
 
+  # Keeps a live Discord connection for replies and confirmations (ADR 0042). Idle unless DISCORD_GATEWAY_ENABLED=true.
+  discord-gateway:
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-worker:${GHCR_TAG:-set-GHCR_TAG}
+    pull_policy: always
+    command: ["node", "dist/discord-gateway.js"]
+    env_file: [backend.env]
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+      api: { condition: service_started }
+    restart: unless-stopped
+
   web:
     image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-web:${GHCR_TAG:-set-GHCR_TAG}
     pull_policy: always

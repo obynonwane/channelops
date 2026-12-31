@@ -564,13 +564,22 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    bot token, and choose a server. Messages then come from their bot, and the shared bot settings above are not used for that
    server. Their token is kept encrypted like the shared one. They turn on **Message Content Intent** in their portal for
    replies to be read.
+7. **Live replies (optional).** Replies and confirmation reactions are read by polling every 30 seconds. To get them within
+   seconds, set `channelops_discord_gateway: true` in `group_vars/all/main.yml` and run the Ansible command above. The
+   `discord-gateway` container (the worker image, 256 MB) then keeps one live Discord connection for the shared bot and one
+   for each customer's own bot. The worker polls a connection only every 5 minutes while its live connection is up, and every
+   30 seconds when it is not. **Message Content Intent** must be on for each bot. If it is off, or the live connection has
+   been down for 10 minutes, the Discord card says so under that server. Once the shared bot is in 100 servers, Discord
+   requires you to verify the app and be approved for Message Content before it can join more; a customer's own bot is
+   counted on its own. A deploy restarts the container and drops the connection for a few seconds. Check it with
+   `docker compose logs discord-gateway`: each bot logs `live` once connected.
 
 ### Check it works
 
 - Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the
   channel and see the reply in ChannelOps.
 - Telegram: add the bot to a test group, send a test announcement, reply in the group and see the reply in ChannelOps.
-- Discord: connect a test server from **Settings**, **Integrations**, **Discord**, import its channels, send a test announcement and add a reaction to confirm it.
+- Discord: connect a test server from **Settings**, **Integrations**, **Discord**, import its channels, send a test announcement and add a reaction to confirm it. With live replies on, a reply or reaction shows within seconds.
 - A workspace connected before `files:write` and `channels:join` were added must reconnect once. The Integrations page shows "Attachments and joining public channels need extra permissions" with a **Re-authorize** link for such a workspace.
 
 ---
