@@ -28,7 +28,7 @@ export default function ChannelStatus({ healthStatus, disconnectedAt, now, showR
       <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--color-error)' }} />
       {disconnectedAt ? `Disconnected ${timeSince(disconnectedAt, now)}` : 'Disconnected'}
       {showReconnect && (
-        <Link href="/settings/integrations" style={{ color: 'var(--color-brand)', fontWeight: 500 }}>
+        <Link href="/settings/integrations" className="btn btn-secondary" style={{ fontSize: 12, padding: '2px 10px' }}>
           Reconnect
         </Link>
       )}
