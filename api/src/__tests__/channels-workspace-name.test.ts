@@ -22,6 +22,24 @@ beforeAll(async () => {
     externalId: 'CWS1',
     name: 'general',
   });
+  const [bot] = await db
+    .insert(platformConnections)
+    .values({ orgId: org.orgId, platform: 'discord', name: 'Test Server', status: 'active', meta: { mode: 'bot' } })
+    .returning({ id: platformConnections.id });
+  const [hook] = await db
+    .insert(platformConnections)
+    .values({
+      orgId: org.orgId,
+      platform: 'discord',
+      name: 'Captain Hook',
+      status: 'active',
+      meta: { mode: 'webhook' },
+    })
+    .returning({ id: platformConnections.id });
+  await db.insert(channels).values([
+    { orgId: org.orgId, platformConnectionId: bot!.id, platform: 'discord', externalId: 'D1', name: 'discord-bot' },
+    { orgId: org.orgId, platformConnectionId: hook!.id, platform: 'discord', externalId: 'D2', name: 'discord-hook' },
+  ]);
 }, 60_000);
 
 afterAll(() => removeTestOrg(org));
@@ -37,5 +55,12 @@ describe('GET /api/channels', () => {
     const res = await org.call('GET', `/api/channels?spaceId=${org.spaceId}`);
     const { channels: rows } = (await res.json()) as { channels: Listed[] };
     expect(rows.find((r) => r.name === 'general')?.workspaceName).toBe('Acme Workspace');
+  });
+
+  it('names the Discord server for a bot install, but not for a webhook, whose name is the webhook', async () => {
+    const res = await org.call('GET', '/api/channels');
+    const { channels: rows } = (await res.json()) as { channels: Listed[] };
+    expect(rows.find((r) => r.name === 'discord-bot')?.workspaceName).toBe('Test Server');
+    expect(rows.find((r) => r.name === 'discord-hook')?.workspaceName ?? null).toBeNull();
   });
 });
