@@ -555,6 +555,10 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
 4. Store the three values in `vault_api_extra_env` as `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN`. Run
    the Ansible command above. One bot token serves every connected server; a server connected before this variable existed must
    be connected again.
+5. **Sync channels** lists every text, announcement, voice, stage, forum and media channel of the server; the owner ticks
+   the ones to connect and the rest are remembered as left out. Posting in forum and media channels creates a post, which
+   needs the bot's Create Public Threads and Send Messages in Threads permissions. A server connected before these were
+   asked for must be connected again (**Reconnect**) to grant them.
 
 ### Check it works
 
