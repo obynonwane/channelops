@@ -238,7 +238,7 @@ describe('exchangeDiscordCode', () => {
 describe('syncDiscordChannels', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('imports text channels (type 0) and ignores voice channels', async () => {
+  it('imports text and voice channels', async () => {
     const mockChannels = [
       { id: 'c1', name: 'general', type: 0 },
       { id: 'c2', name: 'voice', type: 2 },
@@ -252,11 +252,11 @@ describe('syncDiscordChannels', () => {
       audience: { ids: ['aud-1'], byChannel: new Map(), spaceId: 'space-1', assignedBy: 'user-1' },
     });
 
-    expect(result.imported).toBe(2);
-    expect(upsertChannel).toHaveBeenCalledTimes(2);
+    expect(result.imported).toBe(3);
+    expect(upsertChannel).toHaveBeenCalledTimes(3);
   });
 
-  it('imports announcement channels (type 5) and skips category, stage, forum and thread channels', async () => {
+  it('imports announcement, stage and forum channels and skips category and thread channels', async () => {
     const mockChannels = [
       { id: 'c1', name: 'general', type: 0 },
       { id: 'c2', name: 'news', type: 5 },
@@ -273,14 +273,14 @@ describe('syncDiscordChannels', () => {
       audience: { ids: ['aud-1'], byChannel: new Map(), spaceId: 'space-1', assignedBy: 'user-1' },
     });
 
-    expect(result.imported).toBe(2);
+    expect(result.imported).toBe(4);
     const ids = vi.mocked(upsertChannel).mock.calls.map((c) => c[1].externalId);
-    expect(ids).toEqual(['c1', 'c2']);
+    expect(ids).toEqual(['c1', 'c2', 'c4', 'c5']);
   });
 
-  it('returns imported=0 when no text channels', async () => {
+  it('returns imported=0 when the server has no channel that can take a post', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify([{ id: 'c1', name: 'voice', type: 2 }]), { status: 200 }),
+      new Response(JSON.stringify([{ id: 'c1', name: 'Info', type: 4 }]), { status: 200 }),
     );
 
     const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {

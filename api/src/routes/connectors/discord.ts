@@ -15,6 +15,7 @@ import {
   buildDiscordInstallUrl,
   exchangeDiscordCode,
   syncDiscordChannels,
+  listDiscordChannels,
   connectDiscordWebhook,
 } from '../../services/discord-connector.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
@@ -97,11 +98,42 @@ discordRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections: connections.map(publicConnection) });
 });
 
+const botMeta = z.object({
+  token: z.string().min(1),
+  guildId: z.string().min(1),
+  leftOut: z.array(z.string()).optional(),
+});
+
+const SENDER_ONLY = 'Only people who can send announcements can do this.';
+
+discordRoute.get('/connections/:id/channels', orgContext, requireSender(SENDER_ONLY), async (c) => {
+  const orgId = c.get('orgId');
+  const connectionId = c.req.param('id');
+  const db = getDb();
+
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+  const meta = botMeta.safeParse(connection.meta);
+  if (!meta.success) return c.json({ error: 'Missing token or guildId on connection' }, 400);
+
+  const channels = await listDiscordChannels(db, {
+    orgId,
+    connectionId,
+    guildId: meta.data.guildId,
+    botToken: decryptSecret(meta.data.token),
+    leftOut: meta.data.leftOut ?? [],
+  });
+  return c.json({ channels });
+});
+
 discordRoute.post(
   '/connections/:id/sync',
   orgContext,
-  requireSender('Only people who can send announcements can do this.'),
-  zValidator('json', audienceRule(z.object(envAndAudienceFields))),
+  requireSender(SENDER_ONLY),
+  zValidator(
+    'json',
+    audienceRule(z.object({ channelIds: z.array(z.string().min(1)).optional(), ...envAndAudienceFields })),
+  ),
   async (c) => {
     const orgId = c.get('orgId');
     const connectionId = c.req.param('id');
@@ -110,18 +142,18 @@ discordRoute.post(
     const connection = await getPlatformConnection(db, connectionId, orgId);
     if (!connection) return c.json({ error: 'Connection not found' }, 404);
 
-    const meta = connection.meta as Record<string, string> | null;
-    if (!meta?.['token'] || !meta?.['guildId']) {
-      return c.json({ error: 'Missing token or guildId on connection' }, 400);
-    }
+    const meta = botMeta.safeParse(connection.meta);
+    if (!meta.success) return c.json({ error: 'Missing token or guildId on connection' }, 400);
 
-    const botToken = decryptSecret(meta['token']);
-    const chosen = await resolveAudienceChoice(db, callerOf(c), c.req.valid('json'));
+    const { channelIds, ...picked } = c.req.valid('json');
+    const chosen = await resolveAudienceChoice(db, callerOf(c), picked);
     if (!chosen.ok) return c.json({ error: chosen.error }, chosen.status);
     const result = await syncDiscordChannels(db, connectionId, orgId, {
-      guildId: meta['guildId'],
-      botToken,
+      guildId: meta.data.guildId,
+      botToken: decryptSecret(meta.data.token),
       audience: chosen.choice,
+      channelIds,
+      leftOut: meta.data.leftOut,
     });
     return c.json(result);
   },

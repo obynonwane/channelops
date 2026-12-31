@@ -6,7 +6,8 @@
 import type { AddPlacement } from './audiences.js';
 import type { ChannelEnv } from '../types/index.js';
 import { safeFetch } from '../lib/safe-fetch.js';
-import { createPlatformConnection } from '../repositories/platform-connections.js';
+import { createPlatformConnection, mergePlatformConnectionMeta } from '../repositories/platform-connections.js';
+import { findAddedExternalIds } from '../repositories/connection-channels.js';
 import { upsertChannel } from '../repositories/channels.js';
 import { audienceIdsFor, type AudienceChoice } from './audiences.js';
 import type { Db } from '../db/index.js';
@@ -19,13 +20,9 @@ const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
 const getBotToken = () => process.env['DISCORD_BOT_TOKEN'] ?? '';
 const getRedirectUri = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
 
-// Bot permission integer:
-//   Send Messages      (0x800)   = 2048
-//   Read Message Hist  (0x10000) = 65536
-//   Add Reactions      (0x40)    = 64
-//   View Channel       (0x400)   = 1024
-// Total = 2048 + 65536 + 64 + 1024 = 68672
-const BOT_PERMISSIONS = '68672';
+// Bot permission integer: View Channel (1<<10), Send Messages (1<<11), Add Reactions (1<<6), Read Message History
+// (1<<16), Create Public Threads (1<<35, forum and media posts), Send Messages in Threads (1<<38).
+const BOT_PERMISSIONS = String((1n << 10n) | (1n << 11n) | (1n << 6n) | (1n << 16n) | (1n << 35n) | (1n << 38n));
 
 export function buildDiscordInstallUrl(state: string): string {
   const params = new URLSearchParams({
@@ -209,49 +206,126 @@ export async function exchangeDiscordCode(db: Db, code: string, orgId: string): 
   return { connectionId: connection.id };
 }
 
-const GUILD_TEXT = 0;
-const GUILD_ANNOUNCEMENT = 5;
-const POSTABLE_CHANNEL_TYPES: ReadonlySet<unknown> = new Set([GUILD_TEXT, GUILD_ANNOUNCEMENT]);
+const CHANNEL_KINDS = {
+  0: 'text',
+  2: 'voice',
+  5: 'announcement',
+  13: 'stage',
+  15: 'forum',
+  16: 'media',
+} as const;
 
-/** Fetch text and announcement channels from a Discord guild and upsert into our DB. */
+export type DiscordChannelKind = (typeof CHANNEL_KINDS)[keyof typeof CHANNEL_KINDS];
+
+export interface DiscordChannelOption {
+  id: string;
+  name: string;
+  kind: DiscordChannelKind;
+}
+
+export interface DiscordChannelListing extends DiscordChannelOption {
+  connected: boolean;
+  leftOut: boolean;
+}
+
+interface GuildAccess {
+  guildId: string;
+  botToken: string;
+}
+
+async function fetchImportableChannels({ guildId, botToken }: GuildAccess): Promise<DiscordChannelOption[]> {
+  const chList = (await discordApi(`/guilds/${guildId}/channels`, {
+    headers: { Authorization: `Bot ${botToken}` },
+  })) as Array<Record<string, unknown>>;
+  const out: DiscordChannelOption[] = [];
+  for (const ch of chList) {
+    const kind = CHANNEL_KINDS[ch['type'] as keyof typeof CHANNEL_KINDS];
+    if (!kind) continue;
+    const id = String(ch['id']);
+    out.push({ id, name: String(ch['name'] ?? id), kind });
+  }
+  return out;
+}
+
+/** Every channel of the server that can take a post, with whether it is already connected or was left out. */
+export async function listDiscordChannels(
+  db: Db,
+  opts: GuildAccess & { orgId: string; connectionId: string; leftOut: string[] },
+): Promise<DiscordChannelListing[]> {
+  const channels = await fetchImportableChannels(opts);
+  const connected = new Set(
+    await findAddedExternalIds(
+      db,
+      opts.orgId,
+      opts.connectionId,
+      channels.map((c) => c.id),
+    ),
+  );
+  const left = new Set(opts.leftOut);
+  return channels.map((c) => ({ ...c, connected: connected.has(c.id), leftOut: left.has(c.id) }));
+}
+
+/**
+ * Import channels of a Discord server. With `channelIds`, only those are imported and the other new channels are
+ * remembered as left out; without it, every channel not left out earlier is imported.
+ */
 export async function syncDiscordChannels(
   db: Db,
   connectionId: string,
   orgId: string,
-  { guildId, botToken, audience }: { guildId: string; botToken: string; audience: AudienceChoice },
-): Promise<{ imported: number }> {
-  const chList = (await discordApi(`/guilds/${guildId}/channels`, {
-    headers: { Authorization: `Bot ${botToken}` },
-  })) as Array<Record<string, unknown>>;
+  {
+    guildId,
+    botToken,
+    audience,
+    channelIds,
+    leftOut = [],
+  }: {
+    guildId: string;
+    botToken: string;
+    audience: AudienceChoice;
+    channelIds?: string[] | undefined;
+    leftOut?: string[] | undefined;
+  },
+): Promise<{ imported: number; leftOut: number }> {
+  const channels = await fetchImportableChannels({ guildId, botToken });
+  const ticked = channelIds ? new Set(channelIds) : null;
+  const skipped = new Set(leftOut);
+  const chosen = channels.filter((c) => (ticked ? ticked.has(c.id) : !skipped.has(c.id)));
 
-  const textChannels = chList.filter((ch) => POSTABLE_CHANNEL_TYPES.has(ch['type']));
-  let imported = 0;
   const importedIds: string[] = [];
-
-  for (const ch of textChannels) {
-    const id = String(ch['id']);
-    const name = String(ch['name'] ?? id);
+  for (const ch of chosen) {
     const row = await upsertChannel(
       db,
       {
         orgId,
         platformConnectionId: connectionId,
         platform: 'discord',
-        externalId: id,
-        name,
+        externalId: ch.id,
+        name: ch.name,
         env: audience.env ?? 'live',
       },
       {
-        audienceIds: audienceIdsFor(audience, id),
+        audienceIds: audienceIdsFor(audience, ch.id),
         spaceId: audience.spaceId,
         assignedBy: audience.assignedBy,
         keepEnv: true,
       },
     );
     importedIds.push(row.id);
-    imported++;
   }
-
   await placeConnectionChannelsInHomeSpace(db, orgId, connectionId, importedIds);
-  return { imported };
+
+  if (!ticked) return { imported: chosen.length, leftOut: leftOut.length };
+
+  const alreadyConnected = new Set(
+    await findAddedExternalIds(
+      db,
+      orgId,
+      connectionId,
+      channels.map((c) => c.id),
+    ),
+  );
+  const nowLeftOut = channels.filter((c) => !ticked.has(c.id) && !alreadyConnected.has(c.id)).map((c) => c.id);
+  await mergePlatformConnectionMeta(db, connectionId, orgId, { leftOut: nowLeftOut });
+  return { imported: chosen.length, leftOut: nowLeftOut.length };
 }
