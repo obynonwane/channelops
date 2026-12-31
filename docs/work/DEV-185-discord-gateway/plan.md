@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -63,4 +63,8 @@ deploy and docs. Nothing changes for a server that does not switch the Gateway o
 - Manual: local Redis, fake Discord, a connected test server; a reply and a reaction show in the app within seconds with polling off; stop the process and the note shows after 10 minutes (or after setting the threshold low in a test run).
 
 ## Deviations log
-- None yet.
+- 2026-12-31: The state in Redis is keyed by connection id (`discord-gateway:state:<connection id>`), not by a token hash, so the api
+  can read it without ever holding or hashing a token. Inside the process a bot is still known by a token hash only.
+- 2026-12-31: The poll schedule moved to `worker/src/lib/discord-poll-schedule.ts` and removes an older repeat with another
+  interval, because BullMQ keeps a repeat under its interval and the old 30 second schedule would otherwise keep running.
+- 2026-12-31: `ACK_REACTION` is exported from `senders/discord.ts` so the Gateway matches the same emoji as the poll.

@@ -4,7 +4,7 @@ import { decryptSecret } from '../db/index.js';
 // ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
 const EMBED_COLOR = 0xc84000;
 // Ack reaction emoji — white check mark (✅)
-const ACK_REACTION = '%E2%9C%85';
+export const ACK_REACTION = '%E2%9C%85';
 
 async function buildAttachmentForm(embed: Record<string, unknown>, attachments: string[]): Promise<FormData> {
   const form = new FormData();

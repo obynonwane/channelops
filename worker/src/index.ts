@@ -19,6 +19,7 @@ import {
 import { processAnnouncement } from './processors/announcement.js';
 import { processReminder } from './processors/reminder.js';
 import { pollDiscordChannels } from './processors/discord-monitor.js';
+import { discordPollEveryMs, scheduleDiscordPoll } from './lib/discord-poll-schedule.js';
 import { processEndpointMonitorCheck } from './processors/endpoint-monitor.js';
 import {
   processChannelHealth,
@@ -279,10 +280,10 @@ sandboxSetupWorker.on('failed', (job, err) => {
   console.error(`[sandbox-setup] failed ${job?.id}:`, err.message);
 });
 
-// Schedule a repeatable Discord poll every 30 seconds
-discordPollQueue
-  .add('poll', {}, { repeat: { every: 30_000 }, jobId: 'discord-poll-repeatable' })
-  .catch((err) => console.error('[discord-poll] failed to schedule repeatable job:', err));
+// Schedule the repeatable Discord poll: every 30 seconds, or every 5 minutes when the live Gateway process is on
+scheduleDiscordPoll(discordPollQueue, discordPollEveryMs()).catch((err) =>
+  console.error('[discord-poll] failed to schedule repeatable job:', err),
+);
 
 // Schedule channel health fanout every hour
 channelHealthQueue
