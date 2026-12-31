@@ -12,6 +12,7 @@ function fakeStore(initial: Record<string, string> = {}): StateStore & { data: M
     set: async (k, v, _m, _s, _nx) => {
       if (!data.has(k)) data.set(k, v);
     },
+    expire: async () => undefined,
     del: async (k) => void data.delete(k),
   };
 }
@@ -84,8 +85,28 @@ describe('gatewayStates', () => {
         throw new Error('down');
       },
       set: async () => undefined,
+      expire: async () => undefined,
       del: async () => undefined,
     };
     expect((await gatewayStates(['a'], NOW, broken)).size).toBe(0);
+  });
+
+  it('loses only the connection whose lookup failed', async () => {
+    vi.stubEnv('DISCORD_GATEWAY_ENABLED', 'true');
+    const store = fakeStore({
+      'discord-gateway:state:a': rec({ state: 'stopped', reason: 'needs-intent', since: NOW }),
+      'discord-gateway:state:b': '{not json',
+    });
+    const got = await gatewayStates(['a', 'b'], NOW, store);
+    expect(Object.fromEntries(got)).toEqual({ a: 'needs-intent' });
+  });
+
+  it('keeps the first-missed time alive while the record stays missing', async () => {
+    vi.stubEnv('DISCORD_GATEWAY_ENABLED', 'true');
+    const store = fakeStore();
+    const expire = vi.spyOn(store, 'expire');
+    await gatewayStates(['a'], NOW, store);
+    await gatewayStates(['a'], NOW + MIN, store);
+    expect(expire).toHaveBeenCalledWith('discord-gateway:missing:a', 86_400);
   });
 });

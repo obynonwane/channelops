@@ -144,7 +144,7 @@ discordRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'discord');
-  const gateway = await gatewayStates(connections.map((conn) => conn.id));
+  const gateway = await gatewayStates(connections.filter((conn) => conn.status === 'active').map((conn) => conn.id));
   return c.json({
     connections: connections.map((conn) => ({ ...publicConnection(conn), gateway: gateway.get(conn.id) })),
   });
