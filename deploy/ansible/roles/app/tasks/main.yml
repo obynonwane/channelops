@@ -96,6 +96,12 @@
   ansible.builtin.set_fact:
     release_started: false
 
+# Old releases stay tagged, so only `-a` removes them. Images a running container uses are kept, which includes the
+# previous release that a rollback needs. Done before the pull so a full disk cannot stop it.
+- name: Remove images no container uses
+  ansible.builtin.command: docker image prune -a -f
+  changed_when: false
+
 - name: Pull, migrate, then start the release
   block:
     - name: Pull the release images
@@ -206,6 +212,6 @@
     msg: "Smoke checks failed (output above). The containers are running; inspect with: docker compose ps / logs."
   when: smoke.rc != 0
 
-- name: Remove dangling images older than a week
-  ansible.builtin.command: docker image prune -f --filter "until=168h"
+- name: Remove unused images older than a week
+  ansible.builtin.command: docker image prune -a -f --filter "until=168h"
   changed_when: false
