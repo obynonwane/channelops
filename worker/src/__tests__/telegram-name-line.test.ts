@@ -20,6 +20,12 @@ describe('the bold name line that opens a Telegram message', () => {
     expect(telegramNameLine({ ...shared, showNameLine: false }, false, 'Silyo')).toBeNull();
   });
 
+  it('is off when the connection has no settings, or a value that is not a plain true', () => {
+    expect(telegramNameLine(null, false, 'Silyo')).toBeNull();
+    expect(telegramNameLine(undefined, false, 'Silyo')).toBeNull();
+    expect(telegramNameLine({ ...shared, showNameLine: 'true' }, false, 'Silyo')).toBeNull();
+  });
+
   it('is empty when there is no name to show', () => {
     expect(telegramNameLine(shared, false, null)).toBeNull();
     expect(telegramNameLine(shared, true, undefined)).toBeNull();
