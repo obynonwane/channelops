@@ -577,6 +577,11 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    `docker-compose.cloud.yml`. It is idle, using almost nothing, while the setting is false. A rollback to a release from
    before this one has no live-connection file in the image: set `channelops_discord_gateway: false` and remove the
    `discord-gateway` service from the compose files before rolling back, or it restarts in a loop.
+8. **Confirm button.** While the live connection is on, a Discord announcement that asks for confirmation also carries a
+   **Confirm** button, and the page shows who pressed it. Webhook connections and announcements sent before this release keep
+   the ✅ reaction and the link only. A customer's own bot must leave **Interactions Endpoint URL** empty in the Discord
+   developer portal: while one is set, Discord sends button presses there and nothing reaches ChannelOps, so a person sees
+   "interaction failed". No new permission or setting is needed.
 
 ### Check it works
 

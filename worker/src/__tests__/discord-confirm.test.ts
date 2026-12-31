@@ -23,6 +23,7 @@ let ack: Ack;
 let people: Set<string>;
 let updated: boolean;
 let failInsert = false;
+let alreadyMarked = false;
 
 const db = {
   query: { announcementAcks: { findFirst: async () => ack } },
@@ -42,7 +43,17 @@ const db = {
           }),
         }),
       }),
-      update: () => ({ set: () => ({ where: async () => void (updated = true) }) }),
+      update: () => ({
+        set: () => ({
+          where: () => ({
+            returning: async () => {
+              if (alreadyMarked) return [];
+              updated = true;
+              return [{ id: 'ack1' }];
+            },
+          }),
+        }),
+      }),
     };
     try {
       return await fn(tx);
@@ -60,6 +71,7 @@ beforeEach(() => {
   people = new Set();
   updated = false;
   failInsert = false;
+  alreadyMarked = false;
 });
 
 const press = (userId = 'u1') => recordConfirmation(db, { token: 't', userId, name: 'Ada' });
@@ -85,6 +97,13 @@ describe('recordConfirmation', () => {
     expect(await press('u2')).toBe(REPLY_THANKS);
     expect([...people]).toEqual(['u2']);
     expect(updated).toBe(false);
+    expect(marked).toEqual([]);
+  });
+
+  it('stores the person but does not confirm again when the reaction confirmed it first', async () => {
+    alreadyMarked = true;
+    expect(await press()).toBe(REPLY_THANKS);
+    expect([...people]).toEqual(['u1']);
     expect(marked).toEqual([]);
   });
 

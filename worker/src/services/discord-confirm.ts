@@ -44,16 +44,20 @@ export async function recordConfirmation(
       .returning({ id: announcementConfirmations.id });
     if (inserted.length === 0) return 'already' as const;
     if (ack.status === 'pending') {
-      await tx
+      const changed = await tx
         .update(announcementAcks)
         .set({ status: 'acknowledged', acknowledgedAt: now, platform: 'discord' })
-        .where(and(eq(announcementAcks.id, ack.id), eq(announcementAcks.status, 'pending')));
-      return 'marked' as const;
+        .where(and(eq(announcementAcks.id, ack.id), eq(announcementAcks.status, 'pending')))
+        .returning({ id: announcementAcks.id });
+      return changed.length > 0 ? ('marked' as const) : ('stored' as const);
     }
     return 'stored' as const;
   });
   if (result === 'already') return REPLY_ALREADY;
   // The same code the reaction uses; it also tells integrations when every confirmation is in.
-  if (result === 'marked') await markAcknowledged(db, ack.id, ack.announcementId, 'discord', now).catch(() => {});
+  if (result === 'marked')
+    await markAcknowledged(db, ack.id, ack.announcementId, 'discord', now).catch(() =>
+      console.error('[discord-gateway] a confirmation was stored but its completion check failed'),
+    );
   return REPLY_THANKS;
 }

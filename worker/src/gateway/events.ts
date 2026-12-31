@@ -109,6 +109,7 @@ async function answer(ev: InteractionEvent, text: string): Promise<void> {
   const res = await fetch(`https://discord.com/api/v10/interactions/${ev.id}/${ev.token}/callback`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(2000),
     body: JSON.stringify({ type: 4, data: { content: text, flags: PRIVATE } }),
   });
   if (!res.ok) console.error(`[discord-gateway] INTERACTION_CREATE answer refused (${res.status})`);
@@ -120,10 +121,10 @@ function confirmToken(ev: InteractionEvent): string | null {
   return customId.slice(CONFIRM_PREFIX.length);
 }
 
-/** The person who pressed, when they are in one of the bot's servers and are not a bot. */
-function presser(ctx: BotContext, ev: InteractionEvent): { userId: string; name: string } | null {
+/** The person who pressed, when they are not a bot. */
+function presser(ev: InteractionEvent): { userId: string; name: string } | null {
   const user = ev.member?.user;
-  if (!ev.guild_id || !ctx.guildIds.has(ev.guild_id) || !user?.id || user.bot) return null;
+  if (!user?.id || user.bot) return null;
   return { userId: user.id, name: displayNameOf(ev.member) };
 }
 
@@ -141,8 +142,11 @@ async function withinTime(work: Promise<string>): Promise<string> {
 
 async function onInteraction(ctx: BotContext, ev: InteractionEvent): Promise<void> {
   const token = confirmToken(ev);
-  const person = token ? presser(ctx, ev) : null;
-  if (token && person) await answer(ev, await withinTime(recordConfirmation(ctx.db, { token, ...person })));
+  const person = token ? presser(ev) : null;
+  if (!token || !person) return;
+  // A server added in the last minute is not loaded yet: ask the person to press again rather than leave them with a failure.
+  if (!ev.guild_id || !ctx.guildIds.has(ev.guild_id)) return answer(ev, REPLY_RETRY);
+  await answer(ev, await withinTime(recordConfirmation(ctx.db, { token, ...person })));
 }
 
 /** A dispatch from the Gateway. One failure is logged and dropped; the slower poll picks the message up. */

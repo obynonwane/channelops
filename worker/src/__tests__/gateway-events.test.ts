@@ -214,7 +214,6 @@ describe('INTERACTION_CREATE (Confirm button)', () => {
   it.each([
     ['another kind of interaction', { type: 2 }],
     ['a button that is not Confirm', { data: { custom_id: 'other:1' } }],
-    ['a server none of the bot connections cover', { guild_id: 'G2' }],
     ['a bot pressing', { member: { user: { id: 'b', username: 'bot', bot: true } } }],
     ['a press with no person', { member: undefined }],
   ])('ignores %s without answering', async (_n, over) => {
@@ -223,6 +222,14 @@ describe('INTERACTION_CREATE (Confirm button)', () => {
     await handleDispatch(ctx(), 'INTERACTION_CREATE', press(over));
     expect(seen).toEqual([]);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('asks a person in a server not loaded yet to press again, and stores nothing', async () => {
+    const seen: unknown[] = [];
+    confirmImpl = async (input) => (seen.push(input), 'x');
+    await handleDispatch(ctx(), 'INTERACTION_CREATE', press({ guild_id: 'G2' }));
+    expect(seen).toEqual([]);
+    expect(reply().data.content).toBe('Something went wrong. Please press Confirm again.');
   });
 
   it('shows the retry message when storing fails', async () => {

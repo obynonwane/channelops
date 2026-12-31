@@ -220,6 +220,7 @@ email_designs — saved email designs, one Space each, stored as validated data 
 email_images, email_signatures — a Space's uploaded design pictures (one row per upload, newest first), and a person's saved sign-off (one per user and org)
 reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement
 target_acknowledgments — per-target ack tracking for reminders
+announcement_confirmations — one row per person who pressed a Discord Confirm button (ack, Discord user id and name, time)
 ```
 
 Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.2.
