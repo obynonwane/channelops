@@ -142,9 +142,6 @@ async function storeMessages(db: Db, channel: Channel, messages: DiscordMessage[
 
     const { classification, confidence, priority, unpaid } = await classifyMessage(db, channel.orgId, msg.content);
 
-    // Drop noise on strict-threshold channels
-    if (!unpaid && classification === 'noise' && channel.noiseThreshold === 'strict') continue;
-
     await db.insert(monitoredMessages).values({
       orgId: channel.orgId,
       channelId: channel.id,
@@ -155,9 +152,15 @@ async function storeMessages(db: Db, channel: Channel, messages: DiscordMessage[
       classification,
       confidence,
       priority,
+      // Noise is kept as ignored, also on strict channels, so it is not classified again on the next poll.
       status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
     });
   }
+}
+
+/** Discord answers newest-first, so the last message stored is the newest one of the batch. */
+function oldestFirst(messages: DiscordMessage[]): DiscordMessage[] {
+  return [...messages].sort((a, b) => (BigInt(a.id) > BigInt(b.id) ? 1 : -1));
 }
 
 async function readMessages(url: URL, botToken: string, label: string): Promise<DiscordMessage[]> {
@@ -179,28 +182,73 @@ async function pollPlainChannel(db: Db, channel: Channel, botToken: string): Pro
   const url = new URL(`https://discord.com/api/v10/channels/${channel.externalId}/messages`);
   url.searchParams.set('limit', '20');
   if (lastStored?.externalMsgId) url.searchParams.set('after', lastStored.externalMsgId);
-  // Discord returns messages oldest-first when using `after` (ascending snowflake order)
-  await storeMessages(db, channel, await readMessages(url, botToken, `channel ${channel.id}`));
+  const messages = await readMessages(url, botToken, `channel ${channel.id}`);
+  await storeMessages(db, channel, oldestFirst(messages));
+}
+
+const POST_PAGE = 50;
+const MAX_POST_PAGES = 5;
+
+async function isStored(db: Db, channel: Channel, messageId: string): Promise<boolean> {
+  const row = await db.query.monitoredMessages.findFirst({
+    where: and(eq(monitoredMessages.channelId, channel.id), eq(monitoredMessages.externalMsgId, messageId)),
+  });
+  return Boolean(row);
+}
+
+async function anyStored(db: Db, channel: Channel, batch: DiscordMessage[]): Promise<boolean> {
+  for (const m of batch) if (await isStored(db, channel, m.id)) return true;
+  return false;
+}
+
+/** Pages back through a post until it reaches a message already stored, so a busy post loses nothing. */
+async function readPost(db: Db, channel: Channel, botToken: string, postId: string): Promise<DiscordMessage[]> {
+  const collected: DiscordMessage[] = [];
+  let before: string | null = null;
+  for (let page = 0; page < MAX_POST_PAGES; page++) {
+    const url = new URL(`https://discord.com/api/v10/channels/${postId}/messages`);
+    url.searchParams.set('limit', String(POST_PAGE));
+    if (before) url.searchParams.set('before', before);
+    const batch = await readMessages(url, botToken, `post ${postId}`);
+    collected.push(...batch);
+    const oldest = oldestFirst(batch)[0];
+    if (batch.length < POST_PAGE || !oldest || (await anyStored(db, channel, batch))) break;
+    before = oldest.id;
+  }
+  return oldestFirst(collected);
+}
+
+type ActiveThreads = Map<string, Promise<unknown>>;
+
+/** One guild-wide request per guild per poll, shared by every forum channel of that guild. */
+function activeThreads(cache: ActiveThreads, guildId: string, botToken: string): Promise<unknown> {
+  const known = cache.get(guildId);
+  if (known) return known;
+  const fetched = discordGet(`https://discord.com/api/v10/guilds/${guildId}/threads/active`, botToken).then(
+    async (res) => {
+      if (!res.ok) throw new Error(`active posts fetch failed: ${res.status}`);
+      return ((await res.json()) as { threads?: unknown }).threads;
+    },
+  );
+  cache.set(guildId, fetched);
+  return fetched;
 }
 
 /** A forum or media channel: replies in each recently active post, stored against the forum channel. */
-async function pollForum(db: Db, channel: Channel, botToken: string, guildId: string, now: number): Promise<void> {
-  const res = await discordGet(`https://discord.com/api/v10/guilds/${guildId}/threads/active`, botToken);
-  if (!res.ok) {
-    console.warn(`[discord-monitor] channel ${channel.id} active posts fetch failed: ${res.status}`);
-    return;
-  }
-  const { threads } = (await res.json()) as { threads?: unknown };
+async function pollForum(
+  db: Db,
+  channel: Channel,
+  botToken: string,
+  guild: { id: string; cache: ActiveThreads },
+  now: number,
+): Promise<void> {
+  const threads = await activeThreads(guild.cache, guild.id, botToken);
   for (const postId of recentPostIds(threads, channel.externalId, now)) {
-    const url = new URL(`https://discord.com/api/v10/channels/${postId}/messages`);
-    url.searchParams.set('limit', '20');
-    // Without `after`, Discord answers newest-first; store oldest-first, and skip what is already stored.
-    const messages = (await readMessages(url, botToken, `post ${postId}`)).reverse();
-    await storeMessages(db, channel, messages);
+    await storeMessages(db, channel, await readPost(db, channel, botToken, postId));
   }
 }
 
-async function pollOne(db: Db, channel: Channel, now: number): Promise<void> {
+async function pollOne(db: Db, channel: Channel, now: number, cache: ActiveThreads): Promise<void> {
   const conn = await db.query.platformConnections.findFirst({
     where: eq(platformConnections.id, channel.platformConnectionId),
   });
@@ -209,11 +257,14 @@ async function pollOne(db: Db, channel: Channel, now: number): Promise<void> {
   const botToken = decryptSecret(meta['token']);
 
   const kind = await channelKind(botToken, channel.externalId);
-  if ((kind === FORUM || kind === MEDIA) && meta['guildId']) {
-    await pollForum(db, channel, botToken, meta['guildId'], now);
-  } else {
-    await pollPlainChannel(db, channel, botToken);
+  // An unknown kind is skipped for this round rather than guessed to be a text channel.
+  if (kind === null) return;
+  if (kind !== FORUM && kind !== MEDIA) return pollPlainChannel(db, channel, botToken);
+  if (!meta['guildId']) {
+    console.warn(`[discord-monitor] forum channel ${channel.id} has no server id; connect the server again`);
+    return;
   }
+  await pollForum(db, channel, botToken, { id: meta['guildId'], cache }, now);
 }
 
 export async function pollDiscordChannels(): Promise<void> {
@@ -224,9 +275,10 @@ export async function pollDiscordChannels(): Promise<void> {
   });
 
   const now = Date.now();
+  const cache: ActiveThreads = new Map();
   for (const channel of discordChannels) {
     try {
-      await pollOne(db, channel, now);
+      await pollOne(db, channel, now, cache);
     } catch (err) {
       console.error(`[discord-monitor] error on channel ${channel.id}:`, err);
     }

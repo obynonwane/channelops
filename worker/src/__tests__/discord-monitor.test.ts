@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const inserted: Array<Record<string, unknown>> = [];
 const stored = new Set<string>();
@@ -12,8 +12,8 @@ const fakeDb = {
     monitoredMessages: {
       findFirst: async (arg: { where?: unknown }) => {
         // The duplicate check is the only lookup these tests need to answer; the cursor lookup finds nothing.
-        const text = JSON.stringify(arg.where ?? '');
-        return [...stored].some((id) => text.includes(id)) ? { id: 'x' } : undefined;
+        const parts = String(arg.where ?? '').split('|');
+        return parts.some((part) => stored.has(part)) ? { id: 'x' } : undefined;
       },
     },
   },
@@ -74,6 +74,8 @@ beforeEach(() => {
 });
 
 describe('Discord reply watcher', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('reads voice and stage chat like a text channel', async () => {
     monitored = [channel('V1')];
     route({
@@ -152,7 +154,6 @@ describe('Discord reply watcher', () => {
     const run = pollDiscordChannels();
     await vi.advanceTimersByTimeAsync(1000);
     await run;
-    vi.useRealTimers();
     expect(inserted.map((i) => i['externalMsgId'])).toEqual(['5']);
   });
 
@@ -167,5 +168,61 @@ describe('Discord reply watcher', () => {
     });
     await pollDiscordChannels();
     expect(inserted.map((i) => i['channelId'])).toEqual(['row-B']);
+  });
+
+  it('pages back through a busy post until it reaches a message already stored', async () => {
+    monitored = [channel('FP')];
+    stored.add('40');
+    const page = (from: number, count: number) =>
+      Array.from({ length: count }, (_, k) => msg(String(from - k), `m${from - k}`));
+    mockFetch.mockImplementation(async (url: string) => {
+      const u = new URL(url);
+      const path = u.pathname.replace('/api/v10', '');
+      if (path === '/channels/FP') return json({ type: 15 });
+      if (path === '/guilds/G1/threads/active')
+        return json({ threads: [{ id: 'PB', parent_id: 'FP', last_message_id: snowflake(Date.now()) }] });
+      return u.searchParams.get('before') ? json(page(60, 50).slice(0, 50)) : json(page(110, 50));
+    });
+    await pollDiscordChannels();
+    const asked = mockFetch.mock.calls.filter((c) => String(c[0]).includes('/channels/PB/messages')).length;
+    expect(asked).toBe(2);
+    expect(inserted).toHaveLength(99);
+    expect(inserted[0]!['externalMsgId']).toBe('11');
+  });
+
+  it('keeps noise as ignored on a strict channel, so it is not classified again', async () => {
+    monitored = [{ ...channel('S1'), noiseThreshold: 'strict' }];
+    route({ '/channels/S1': json({ type: 0 }), '/channels/S1/messages': json([msg('3', 'lol')]) });
+    await pollDiscordChannels();
+    expect(inserted.map((i) => [i['externalMsgId'], i['status']])).toEqual([['3', 'ignored']]);
+  });
+
+  it('stores a text channel batch oldest first', async () => {
+    monitored = [channel('O1')];
+    route({
+      '/channels/O1': json({ type: 0 }),
+      '/channels/O1/messages': json([msg('30', 'c'), msg('20', 'b'), msg('10', 'a')]),
+    });
+    await pollDiscordChannels();
+    expect(inserted.map((i) => i['externalMsgId'])).toEqual(['10', '20', '30']);
+  });
+
+  it('skips a channel whose kind cannot be read instead of guessing a text channel', async () => {
+    monitored = [channel('U1')];
+    route({ '/channels/U1': json({}, 500) });
+    await pollDiscordChannels();
+    expect(mockFetch.mock.calls.map((c) => new URL(String(c[0])).pathname)).toEqual(['/api/v10/channels/U1']);
+  });
+
+  it('asks for the active posts once for several forum channels of one server', async () => {
+    monitored = [channel('FA'), channel('FB')];
+    route({
+      '/channels/FA': json({ type: 15 }),
+      '/channels/FB': json({ type: 15 }),
+      '/guilds/G1/threads/active': json({ threads: [] }),
+    });
+    await pollDiscordChannels();
+    const guildCalls = mockFetch.mock.calls.filter((c) => String(c[0]).includes('/threads/active'));
+    expect(guildCalls).toHaveLength(1);
   });
 });
