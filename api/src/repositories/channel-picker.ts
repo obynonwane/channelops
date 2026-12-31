@@ -10,7 +10,7 @@ import {
 } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { ChannelEnv } from '../types/index.js';
-import { assignLooseChannelsToOnlySpace, channelInUse } from './channels.js';
+import { assignLooseChannelsToOnlySpace, channelInUse, workspaceNameColumn } from './channels.js';
 import { audiencesOfChannels } from './audiences.js';
 
 export type PickFilter = {
@@ -61,7 +61,7 @@ function pickBase(db: Db) {
       name: channels.name,
       sortName: sql<string>`lower(${channels.name})`,
       platform: channels.platform,
-      workspaceName: platformConnections.name,
+      workspaceName: workspaceNameColumn,
     })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))

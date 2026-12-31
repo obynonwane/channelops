@@ -11,7 +11,7 @@ import type { Db } from '../db/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
 import { audiencesOfChannels } from './audiences.js';
-import { channelInUse, healthColumns, withHealth } from './channels.js';
+import { channelInUse, healthColumns, withHealth, workspaceNameColumn } from './channels.js';
 
 export type ChannelListFilter = {
   scope: SpaceScope;
@@ -67,7 +67,7 @@ const sortName = sql<string>`lower(${channels.name})`;
 
 function base(db: Db) {
   return db
-    .select({ channel: channels, workspaceName: platformConnections.name, sortName, ...healthColumns() })
+    .select({ channel: channels, workspaceName: workspaceNameColumn, sortName, ...healthColumns() })
     .from(channels)
     .leftJoin(
       platformConnections,

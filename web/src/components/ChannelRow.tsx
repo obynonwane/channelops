@@ -10,6 +10,7 @@ import ChannelStatus from './ChannelStatus';
 import { RemoveControl } from './ConnectionChannels';
 import ManageMenu, { type ManageItem } from './ManageMenu';
 import { SharedTag } from './SharedTag';
+import { workspaceOf } from './PlatformWithWorkspace';
 
 const cell = { padding: '8px 16px' } as const;
 
@@ -25,9 +26,10 @@ type Props = {
   onPartnerKit: () => void;
 };
 
-function itemsOf(p: Props, ask: () => void): ManageItem[] {
+function itemsOf(p: Props, ask: () => void, editAudiences: () => void): ManageItem[] {
   const ch = p.channel;
   const items: ManageItem[] = [{ key: 'kit', label: 'Partner kit', onSelect: p.onPartnerKit }];
+  if (p.canRun) items.push({ key: 'audiences', label: 'Change audiences', onSelect: editAudiences });
   if (p.canRun && !ch.sendOnly && !p.repliesBusy) {
     items.push({
       key: 'replies',
@@ -51,7 +53,7 @@ function StatusNotes({ channel: ch }: { channel: Channel }) {
 
 function NameCell({ channel: ch }: { channel: Channel }) {
   const label = PLATFORM_LABELS[ch.platform] ?? ch.platform;
-  const workspace = ch.platform === 'slack' ? ch.workspaceName?.trim() : '';
+  const workspace = workspaceOf(ch.platform, ch.workspaceName);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span
@@ -77,6 +79,7 @@ function NameCell({ channel: ch }: { channel: Channel }) {
 export default function ChannelRow(p: Props) {
   const ch = p.channel;
   const [removing, setRemoving] = useState(false);
+  const [editingAudiences, setEditingAudiences] = useState(false);
   return (
     <>
       <tr className="table-row">
@@ -89,7 +92,8 @@ export default function ChannelRow(p: Props) {
             env={ch.env}
             audiences={ch.audiences ?? []}
             onChanged={p.onChanged}
-            canEdit={p.canRun}
+            editing={editingAudiences}
+            onDone={() => setEditingAudiences(false)}
           />
         </td>
         <td style={cell}>
@@ -109,7 +113,14 @@ export default function ChannelRow(p: Props) {
         <td style={{ ...cell, textAlign: 'right' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
             {p.badge}
-            <ManageMenu label="Actions" items={itemsOf(p, () => setRemoving(true))} />
+            <ManageMenu
+              label="Actions"
+              items={itemsOf(
+                p,
+                () => setRemoving(true),
+                () => setEditingAudiences(true),
+              )}
+            />
           </div>
         </td>
       </tr>

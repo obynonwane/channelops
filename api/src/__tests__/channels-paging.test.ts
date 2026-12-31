@@ -64,13 +64,14 @@ afterAll(async () => {
 }, 60_000);
 
 describe('GET /api/channels paging', () => {
-  it('returns the first page with a total, health, audiences and a score', async () => {
+  it('returns the first page with a total, health and audiences, and no score before any send', async () => {
     const { status, body } = await read('limit=5');
     expect(status).toBe(200);
     expect(body.channels).toHaveLength(5);
     expect(body.total).toBe(12);
     expect(body.nextCursor).toBeTruthy();
-    expect(body.channels[0]).toMatchObject({ healthStatus: 'disconnected', score: 60 });
+    expect(body.channels[0]).toMatchObject({ healthStatus: 'disconnected' });
+    expect(body.channels[0]?.score).toBeUndefined();
     expect(body.channels[0]?.audiences).toHaveLength(1);
   });
 
