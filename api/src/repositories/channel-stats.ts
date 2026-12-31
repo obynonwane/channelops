@@ -49,6 +49,7 @@ export async function channelScores(db: Db, channelIds: string[]): Promise<Map<s
   const confirmed = new Map(confirmations.map((r) => [r.channelId, Number(r.confirmed)]));
   for (const id of channelIds) {
     const row = stats.get(id);
+    if (!row || Number(row.total) === 0) continue;
     scores.set(id, effectivenessScore(Number(row?.total ?? 0), Number(row?.delivered ?? 0), confirmed.get(id) ?? 0));
   }
   return scores;

@@ -26,6 +26,11 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
+/** The name of the workspace or server a channel lives in. A Discord webhook is named after the webhook, not the server. */
+export const workspaceNameColumn = sql<
+  string | null
+>`case when ${platformConnections.platform} = 'discord' and coalesce(${platformConnections.meta}->>'mode', '') <> 'bot' then null else ${platformConnections.name} end`;
+
 export type SpacePlacement = { spaceId: string; assignedBy: string } | { spaceId?: undefined; assignedBy?: undefined };
 
 /** Without a Space the audiences only have to belong to the organisation. */
@@ -184,7 +189,7 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
   ];
 
   const rows = await db
-    .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
+    .select({ channel: channels, workspaceName: workspaceNameColumn, ...healthColumns() })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
     .leftJoin(
