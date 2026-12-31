@@ -1,6 +1,6 @@
 # 0042. Discord replies and reactions arrive over a Gateway connection kept by its own small process
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 - Issue: #860
 
