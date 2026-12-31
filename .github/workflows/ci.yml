@@ -170,6 +170,7 @@ jobs:
       # next-env.d.ts is git-ignored and created by next; generate it so CI typechecks like a local run does.
       - run: npx next typegen
       - run: npm run typecheck
+      - run: npm test
 
   # SAAS_PRD.html is generated from SAAS_PRD.md (python3 build_prd_html.py). Fail if the markdown changed and the
   # HTML was not regenerated. Pull requests only: a stale viewer must not block publishing a release.
