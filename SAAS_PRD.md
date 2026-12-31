@@ -1710,6 +1710,12 @@ minutes for a connection whose live feed is up and every 30 seconds otherwise. I
 the shared bot needs Discord's approval for it at 100 servers. The Discord card tells an operator when the live feed has been
 down for 10 minutes or Message Content Intent is off. Switched on with `DISCORD_GATEWAY_ENABLED` (ADR 0042).
 
+**Confirm button:** while the live connection is on, a Discord announcement that asks for confirmation also carries a
+**Confirm** button (bot connections only; a webhook cannot carry one). A person presses it, sees a private "Thanks, you are
+confirmed" within 3 seconds, and ChannelOps records their Discord name in `announcement_confirmations`. The first press marks
+the channel confirmed, as the ✅ reaction does; a second press by the same person changes nothing. The announcement page shows
+who confirmed. The ✅ reaction and the link keep working. A customer's own bot must leave Interactions Endpoint URL empty.
+
 **Discord shared bot — 100-server limit (important):**
 
 Discord limits unverified bots to 100 servers. ChannelOps uses a shared bot across

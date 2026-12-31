@@ -416,6 +416,9 @@ export type AnnouncementAck = {
   status: 'pending' | 'acknowledged' | 'opted_out';
   acknowledgedAt: string | null;
   platform: string | null;
+  /** People who pressed Confirm (Discord): how many, and the newest few by name. */
+  confirmedCount?: number;
+  confirmedBy?: Array<{ name: string; at: string }>;
 };
 
 export type TelegramChannelSummary = {
