@@ -25,80 +25,150 @@ async function buildAttachmentForm(embed: Record<string, unknown>, attachments: 
   return form;
 }
 
-export async function sendDiscordMessage(
-  encryptedTokenOrWebhookUrl: string,
-  channelExternalId: string,
-  payload: {
-    title: string;
-    text: string;
-    attachmentUrls?: string[];
-    requestAck?: boolean;
-    isWebhookMode?: boolean;
-  },
-): Promise<{ messageId: string }> {
-  const secret = decryptSecret(encryptedTokenOrWebhookUrl);
+const FORUM = 15;
+const MEDIA = 16;
+const POST_TITLE_MAX = 100;
+const NO_POST_PERMISSION =
+  'Forum posts need the ChannelOps bot to have permission to create posts. Connect this server again to grant it.';
+const TAG_REQUIRED = 'This forum needs a tag on every post, and ChannelOps cannot choose one yet.';
+
+type Payload = {
+  title: string;
+  text: string;
+  attachmentUrls?: string[];
+  requestAck?: boolean;
+  isWebhookMode?: boolean;
+};
+
+/** Discord's channel type (forum 15, media 16), or null when it cannot be read; the send then goes as a message. */
+async function channelType(botToken: string, channelId: string): Promise<number | null> {
+  try {
+    const res = await fetch(`https://discord.com/api/v10/channels/${channelId}`, {
+      headers: { Authorization: `Bot ${botToken}` },
+    });
+    if (res.status === 429 || res.status >= 500)
+      throw new Error(`Discord could not tell the channel type (${res.status})`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as Record<string, unknown>;
+    return typeof data['type'] === 'number' ? data['type'] : null;
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Discord could not')) throw err;
+    return null;
+  }
+}
+
+export function forumPostTitle(title: string, text: string): string {
+  const source = title.trim() || (text.split('\n').find((line) => line.trim()) ?? '').trim() || 'Announcement';
+  return Array.from(source).slice(0, POST_TITLE_MAX).join('');
+}
+
+async function postToBotEndpoint(
+  botToken: string,
+  url: string,
+  body: Record<string, unknown>,
+  embed: Record<string, unknown>,
+  attachments: string[],
+): Promise<Response> {
+  if (attachments.length === 0) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+      body: JSON.stringify(body),
+    });
+  }
+  const form = await buildAttachmentForm(embed, attachments);
+  const wrapped = 'message' in body ? { ...body, message: { embeds: [embed] } } : body;
+  form.set('payload_json', JSON.stringify(wrapped));
+  return fetch(url, { method: 'POST', headers: { Authorization: `Bot ${botToken}` }, body: form });
+}
+
+function refusal(status: number, text: string, isForum: boolean): Error {
+  if (isForum && status === 403) return new Error(NO_POST_PERMISSION);
+  if (isForum && status === 400 && text.includes('40067')) return new Error(TAG_REQUIRED);
+  return new Error(`Discord send error ${status}: ${text}`);
+}
+
+async function sendAsBot(
+  botToken: string,
+  channelId: string,
+  payload: Payload,
+  embed: Record<string, unknown>,
+): Promise<string> {
+  const type = await channelType(botToken, channelId);
+  const isForum = type === FORUM || type === MEDIA;
   const attachments = payload.attachmentUrls ?? [];
-
-  // Build Discord embed object (PRD §11.1: Discord destination = Embed)
-  const embed: Record<string, unknown> = {
-    color: EMBED_COLOR,
-    description: payload.text,
-  };
-  if (payload.title) embed['title'] = payload.title;
-
-  let res: Response;
-
-  if (payload.isWebhookMode) {
-    // Webhook mode: POST to the webhook URL directly (send-only, no bot token)
-    if (attachments.length > 0) {
-      const form = await buildAttachmentForm(embed, attachments);
-      res = await safeFetch(secret, { method: 'POST', body: form, maxBytes: 1_000_000 });
-    } else {
-      res = await safeFetch(secret, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ embeds: [embed], wait: true }),
-      });
-    }
-  } else {
-    // Full bot mode: POST to channel via bot token
-    const botToken = secret;
-    if (attachments.length > 0) {
-      const form = await buildAttachmentForm(embed, attachments);
-      res = await fetch(`https://discord.com/api/v10/channels/${channelExternalId}/messages`, {
-        method: 'POST',
-        headers: { Authorization: `Bot ${botToken}` },
-        body: form,
-      });
-    } else {
-      res = await fetch(`https://discord.com/api/v10/channels/${channelExternalId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
-        body: JSON.stringify({ embeds: [embed] }),
-      });
-    }
-  }
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Discord send error ${res.status}: ${text}`);
-  }
-
-  const data = (await res.json()) as Record<string, unknown>;
-  const messageId = String(data['id'] ?? '');
-
-  // Post ✅ reaction on the message so partners can ack by clicking it (bot mode only)
-  if (payload.requestAck && !payload.isWebhookMode && messageId && channelExternalId) {
-    const botToken = secret;
-    await fetch(
-      `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}/@me`,
-      { method: 'PUT', headers: { Authorization: `Bot ${botToken}` } },
-    ).catch(() => {
+  const url = `https://discord.com/api/v10/channels/${channelId}/${isForum ? 'threads' : 'messages'}`;
+  const body = isForum
+    ? { name: forumPostTitle(payload.title, payload.text), message: { embeds: [embed] } }
+    : { embeds: [embed] };
+  const res = await postToBotEndpoint(botToken, url, body, embed, attachments);
+  if (!res.ok) throw refusal(res.status, await res.text(), isForum);
+  const id = String(((await res.json()) as Record<string, unknown>)['id'] ?? '');
+  if (payload.requestAck && id) {
+    // A forum or media post is its own channel, and its id is also the id of its first message.
+    const target = isForum ? id : channelId;
+    await fetch(`https://discord.com/api/v10/channels/${target}/messages/${id}/reactions/${ACK_REACTION}/@me`, {
+      method: 'PUT',
+      headers: { Authorization: `Bot ${botToken}` },
+    }).catch(() => {
       // Non-fatal — ack reaction is best-effort
     });
   }
+  return id;
+}
 
-  return { messageId };
+async function sendViaWebhook(
+  webhookUrl: string,
+  embed: Record<string, unknown>,
+  attachments: string[],
+): Promise<string> {
+  let res: Response;
+  if (attachments.length > 0) {
+    const form = await buildAttachmentForm(embed, attachments);
+    res = await safeFetch(webhookUrl, { method: 'POST', body: form, maxBytes: 1_000_000 });
+  } else {
+    res = await safeFetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ embeds: [embed], wait: true }),
+    });
+  }
+  if (!res.ok) throw new Error(`Discord send error ${res.status}: ${await res.text()}`);
+  return String(((await res.json()) as Record<string, unknown>)['id'] ?? '');
+}
+
+export async function sendDiscordMessage(
+  encryptedTokenOrWebhookUrl: string,
+  channelExternalId: string,
+  payload: Payload,
+): Promise<{ messageId: string }> {
+  const secret = decryptSecret(encryptedTokenOrWebhookUrl);
+  // Build Discord embed object (PRD §11.1: Discord destination = Embed)
+  const embed: Record<string, unknown> = { color: EMBED_COLOR, description: payload.text };
+  if (payload.title) embed['title'] = payload.title;
+
+  if (payload.isWebhookMode) {
+    return { messageId: await sendViaWebhook(secret, embed, payload.attachmentUrls ?? []) };
+  }
+  return { messageId: await sendAsBot(secret, channelExternalId, payload, embed) };
+}
+
+/** Edit a sent message; a forum or media post is its own channel with the same id as its first message. */
+export async function editDiscordMessage(
+  botToken: string,
+  channelId: string,
+  messageId: string,
+  content: string,
+): Promise<void> {
+  const edit = (channel: string) =>
+    fetch(`https://discord.com/api/v10/channels/${channel}/messages/${messageId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+      body: JSON.stringify({ content }),
+    });
+  let res = await edit(channelId);
+  if (res.status === 404) res = await edit(messageId);
+  if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
 }
 
 /**
@@ -110,10 +180,13 @@ export async function pollDiscordReactions(
   channelExternalId: string,
   messageId: string,
 ): Promise<{ hasAck: boolean; reactorIds: string[] }> {
-  const res = await fetch(
-    `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}`,
-    { headers: { Authorization: `Bot ${botToken}` } },
-  );
+  const reactions = (channelId: string) =>
+    fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}/reactions/${ACK_REACTION}`, {
+      headers: { Authorization: `Bot ${botToken}` },
+    });
+  let res = await reactions(channelExternalId);
+  // A forum or media post is its own channel with the same id as its first message.
+  if (res.status === 404) res = await reactions(messageId);
 
   if (!res.ok) return { hasAck: false, reactorIds: [] };
 
