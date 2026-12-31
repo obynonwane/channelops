@@ -31,6 +31,7 @@ import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hos
 import { useSpace } from '../../../../contexts/SpaceContext';
 import DiscordSyncModal from '../../../../components/DiscordSyncModal';
 import DiscordOwnBotModal from '../../../../components/DiscordOwnBotModal';
+import OwnBotNote from '../../../../components/OwnBotNote';
 import WhatsAppConnectForm from './whatsapp-connect-form';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -2267,23 +2268,6 @@ function slackReauthNeeded(d: { hasMonitoring: boolean; hasUploads: boolean }): 
   return d.hasMonitoring ? null : 'monitoring';
 }
 
-function OwnBotNote({ conn, onReconnect }: { conn: Connection; onReconnect: (() => void) | undefined }) {
-  if (!conn.meta?.own) return null;
-  return (
-    <span className="block text-xs text-slate-500">
-      Your bot: {conn.meta.botName ?? 'unnamed'}
-      {onReconnect && (
-        <>
-          {' · '}
-          <button type="button" className="underline" onClick={onReconnect}>
-            Reconnect
-          </button>
-        </>
-      )}
-    </span>
-  );
-}
-
 function PlatformCard({
   id,
   name,
@@ -2329,7 +2313,7 @@ function PlatformCard({
                   <span className="text-slate-700 flex-1">
                     {conn.displayName ?? conn.name}
                     <ConnectedViaLinkNote viaLink={conn.meta?.connectedViaLink} />
-                    <OwnBotNote conn={conn} onReconnect={onReconnect} />
+                    <OwnBotNote meta={conn.meta} onReconnect={onReconnect} />
                   </span>
                   {conn.status === 'revoked' && (
                     <span

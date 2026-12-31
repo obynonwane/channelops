@@ -120,4 +120,42 @@ describe('DiscordOwnBotModal', () => {
     setup();
     expect(screen.getByLabelText('Bot token')).toHaveAttribute('type', 'password');
   });
+
+  it('shows no Message Content Intent warning when it is on, and a neutral line when Discord does not say', async () => {
+    setup();
+    paste();
+    fireEvent.click(screen.getByRole('button', { name: 'Check bot' }));
+    await screen.findByText('Acme Updates');
+    expect(screen.queryByText(/looks off/)).toBeNull();
+    expect(screen.queryByText(/could not check/)).toBeNull();
+  });
+
+  it('says it could not check, without a warning, when Discord does not report the setting', async () => {
+    check.mockResolvedValue({ ...FOUND, messageContentIntent: null });
+    setup();
+    paste();
+    fireEvent.click(screen.getByRole('button', { name: 'Check bot' }));
+    expect(await screen.findByText(/could not check Message Content Intent/)).toBeInTheDocument();
+    expect(screen.queryByText(/looks off/)).toBeNull();
+  });
+
+  it('does not open the next step when it was closed while connecting', async () => {
+    let finish: (v: { connectionId: string }) => void = () => undefined;
+    connect.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { onConnected } = setup();
+    paste();
+    fireEvent.click(screen.getByRole('button', { name: 'Check bot' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    finish({ connectionId: 'c9' });
+    await Promise.resolve();
+    expect(onConnected).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape and is marked as a modal dialog', () => {
+    const { onClose } = setup();
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
+  });
 });
