@@ -66,7 +66,7 @@ function RowStatus({ ch }: { ch: DiscordPickerChannel }) {
 function ChannelRow({ ch, on, onToggle }: { ch: DiscordPickerChannel; on: boolean; onToggle: (on: boolean) => void }) {
   return (
     <label
-      className="discord-row"
+      className={ch.connected ? undefined : 'discord-row'}
       style={{
         display: 'flex',
         alignItems: 'flex-start',
@@ -74,7 +74,6 @@ function ChannelRow({ ch, on, onToggle }: { ch: DiscordPickerChannel; on: boolea
         padding: '8px 12px',
         borderBottom: '1px solid var(--color-border)',
         cursor: ch.connected ? 'default' : 'pointer',
-        opacity: ch.connected ? 0.7 : 1,
       }}
     >
       <input
@@ -86,7 +85,7 @@ function ChannelRow({ ch, on, onToggle }: { ch: DiscordPickerChannel; on: boolea
       />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 500 }}>{ch.name}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, opacity: ch.connected ? 0.7 : 1 }}>{ch.name}</span>
           <span style={pill}>{KIND_LABEL[ch.kind]}</span>
           {!ch.botCanPost && <span style={warnPill}>Bot has no access</span>}
         </span>
@@ -105,7 +104,7 @@ function SelectBar({ picked, total, onSetAll }: { picked: number; total: number;
   return (
     <div className="flex items-center justify-between" style={{ paddingBottom: 6 }}>
       <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-        {picked} of {total} selected
+        {picked} of {total} to connect
       </span>
       <span className="flex gap-3">
         <button type="button" style={linkButton} onClick={() => onSetAll(true)}>
