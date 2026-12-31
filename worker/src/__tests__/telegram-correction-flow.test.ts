@@ -46,7 +46,7 @@ vi.mock('../db/index.js', () => ({
           partnerId: 'p1',
         }),
       },
-      platformConnections: { findFirst: async () => ({ meta: {} }) },
+      platformConnections: { findFirst: async () => ({ meta: { showNameLine: true } }) },
       announcementAcks: { findFirst: state.acks },
     },
     update: () => ({ set: (v: unknown) => ({ where: async () => state.updates.push(v) }) }),
