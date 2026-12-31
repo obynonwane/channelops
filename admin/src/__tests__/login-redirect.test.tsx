@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -11,10 +11,16 @@ const assign = vi.fn();
 
 const passwordField = () => document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
+const realLocation = window.location;
+
 beforeEach(() => {
   vi.resetAllMocks();
   Object.defineProperty(window, 'location', { value: { assign }, writable: true });
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
+});
+
+afterEach(() => {
+  Object.defineProperty(window, 'location', { value: realLocation, writable: true });
 });
 
 describe('after a successful sign-in', () => {
