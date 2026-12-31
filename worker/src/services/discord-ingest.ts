@@ -83,18 +83,21 @@ export async function storeMessages(db: Db, channel: Channel, messages: DiscordM
 
     const { classification, confidence, priority, unpaid } = await classifyMessage(db, channel.orgId, msg.content);
 
-    await db.insert(monitoredMessages).values({
-      orgId: channel.orgId,
-      channelId: channel.id,
-      externalMsgId: msg.id,
-      senderId: msg.author.id,
-      senderName: msg.author.username,
-      body: msg.content,
-      classification,
-      confidence,
-      priority,
-      // Noise is kept as ignored, also on strict channels, so it is not classified again on the next poll.
-      status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
-    });
+    await db
+      .insert(monitoredMessages)
+      .values({
+        orgId: channel.orgId,
+        channelId: channel.id,
+        externalMsgId: msg.id,
+        senderId: msg.author.id,
+        senderName: msg.author.username,
+        body: msg.content,
+        classification,
+        confidence,
+        priority,
+        // Noise is kept as ignored, also on strict channels, so it is not classified again on the next poll.
+        status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
+      })
+      .onConflictDoNothing();
   }
 }

@@ -182,6 +182,13 @@ describe('GatewayClient', () => {
     expect(last().closed).toBe(1000);
   });
 
+  it('does not connect when started after it was stopped', () => {
+    const c = client();
+    c.stop();
+    c.start();
+    expect(sockets).toHaveLength(0);
+  });
+
   it('ignores frames that are not JSON', () => {
     const c = client();
     c.start();

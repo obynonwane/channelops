@@ -9,7 +9,10 @@ const PUBLISH_EVERY_MS = 30_000;
 
 async function fetchGateway(token: string): ReturnType<SupervisorDeps['fetchGateway']> {
   try {
-    const res = await fetch('https://discord.com/api/v10/gateway/bot', { headers: { Authorization: `Bot ${token}` } });
+    const res = await fetch('https://discord.com/api/v10/gateway/bot', {
+      headers: { Authorization: `Bot ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
     if (res.status === 401) return { failure: 'bad-token' };
     if (!res.ok) return { failure: 'retry' };
     const data = (await res.json()) as { url?: string; shards?: number };
@@ -25,6 +28,10 @@ function main(): void {
     console.log('[discord-gateway] DISCORD_GATEWAY_ENABLED is not true; idle.');
     setInterval(() => undefined, 1 << 30);
     return;
+  }
+  if (!process.env['DATABASE_URL']) {
+    console.error('[discord-gateway] DATABASE_URL is not set; cannot start.');
+    process.exit(1);
   }
   const redis = new Redis(process.env['REDIS_URL'] ?? 'redis://localhost:6379');
   const supervisor = new Supervisor({

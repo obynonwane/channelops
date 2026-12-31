@@ -110,6 +110,82 @@ describe('Supervisor', () => {
     s.stopAll();
   });
 
+  it('does not open a second shard after the bot was closed before its start time', async () => {
+    gateway = { url: 'wss://gw.test', shards: 2 };
+    conns = [{ id: 'c1', meta: { token: 'enc:A' } }];
+    const s = build();
+    await s.reconcile();
+    vi.advanceTimersByTime(0);
+    s.stopAll();
+    vi.advanceTimersByTime(20_000);
+    expect(opened).toHaveLength(1);
+  });
+
+  it('does not open the same bot twice when a pass is still waiting on Discord', async () => {
+    conns = [{ id: 'c1', meta: { token: 'enc:A' } }];
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    const s = new Supervisor({
+      db: {
+        query: { platformConnections: { findMany: async () => conns }, channels: { findMany: async () => [] } },
+      } as never,
+      redis: { set: async () => undefined },
+      makeSocket: (url) => {
+        opened.push(url);
+        return { send: vi.fn(), close: vi.fn(), onopen: null, onmessage: null, onclose: null, onerror: null };
+      },
+      fetchGateway: async () => {
+        calls++;
+        await slow;
+        return { url: 'wss://gw.test', shards: 1 };
+      },
+    });
+    const first = s.reconcile();
+    await s.reconcile();
+    release();
+    await first;
+    expect(calls).toBe(1);
+    s.stopAll();
+  });
+
+  it('tries a stopped bot again after five minutes, for example once Message Content was switched on', async () => {
+    conns = [{ id: 'c1', meta: { token: 'enc:A' } }];
+    let clock = 1000;
+    const s = new Supervisor({
+      db: {
+        query: { platformConnections: { findMany: async () => conns }, channels: { findMany: async () => [] } },
+      } as never,
+      redis: { set: async () => undefined },
+      makeSocket: (url) => {
+        opened.push(url);
+        const sock = {
+          send: vi.fn(),
+          close: vi.fn(),
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+        } as SocketLike;
+        sockets.push(sock);
+        return sock;
+      },
+      fetchGateway: async () => gateway,
+      now: () => clock,
+    });
+    await s.reconcile();
+    vi.advanceTimersByTime(0);
+    sockets[0]!.onclose?.({ code: 4014 });
+    clock += 4 * 60_000;
+    await s.reconcile();
+    expect(opened).toHaveLength(1);
+    clock += 2 * 60_000;
+    await s.reconcile();
+    vi.advanceTimersByTime(0);
+    expect(opened).toHaveLength(2);
+    s.stopAll();
+  });
+
   it('closes a bot whose connections are gone', async () => {
     conns = [{ id: 'c1', meta: { token: 'enc:A' } }];
     const s = build();

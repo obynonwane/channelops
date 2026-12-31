@@ -12,7 +12,7 @@ export type BotContext = {
   db: Db;
   botToken: string;
   /** Monitored Discord channels of this bot's connections, by Discord channel id. */
-  channels: Map<string, Channel>;
+  channels: Map<string, Channel[]>;
   /** Server ids of those connections. Messages from other servers are never looked up. */
   guildIds: Set<string>;
   botUserId: string | null;
@@ -29,6 +29,7 @@ type MessageEvent = {
 };
 
 type ReactionEvent = {
+  guild_id?: string;
   user_id?: string;
   message_id?: string;
   emoji?: { name?: string | null };
@@ -49,23 +50,25 @@ async function parentOf(ctx: BotContext, channelId: string): Promise<string | nu
   return parent;
 }
 
-async function monitoredChannel(ctx: BotContext, ev: MessageEvent): Promise<Channel | null> {
+/** Every monitored channel row for the Discord channel, since two organisations can watch the same one. */
+async function monitoredChannels(ctx: BotContext, ev: MessageEvent): Promise<Channel[]> {
   const direct = ctx.channels.get(ev.channel_id ?? '');
   if (direct) return direct;
-  if (!ev.guild_id || !ev.channel_id || !ctx.guildIds.has(ev.guild_id)) return null;
+  if (!ev.guild_id || !ev.channel_id || !ctx.guildIds.has(ev.guild_id)) return [];
   const parent = await parentOf(ctx, ev.channel_id);
-  return parent ? (ctx.channels.get(parent) ?? null) : null;
+  return parent ? (ctx.channels.get(parent) ?? []) : [];
 }
 
 async function onMessage(ctx: BotContext, ev: MessageEvent): Promise<void> {
   if (!ev.id || !ev.author || ev.author.bot || !ev.content) return;
-  const channel = await monitoredChannel(ctx, ev);
-  if (!channel) return;
-  await storeMessages(ctx.db, channel, [{ id: ev.id, author: ev.author, content: ev.content }]);
+  for (const channel of await monitoredChannels(ctx, ev)) {
+    await storeMessages(ctx.db, channel, [{ id: ev.id, author: ev.author, content: ev.content }]);
+  }
 }
 
 function isPersonsConfirmation(ctx: BotContext, ev: ReactionEvent): boolean {
   if (ev.emoji?.name !== ACK_EMOJI || !ev.message_id || !ev.user_id) return false;
+  if (!ev.guild_id || !ctx.guildIds.has(ev.guild_id)) return false;
   return ev.user_id !== ctx.botUserId && !ev.member?.user?.bot;
 }
 

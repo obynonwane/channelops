@@ -17,7 +17,12 @@ const fakeDb = {
       },
     },
   },
-  insert: () => ({ values: async (v: Record<string, unknown>) => void inserted.push(v) }),
+  insert: () => ({
+    values: (v: Record<string, unknown>) => {
+      inserted.push(v);
+      return { onConflictDoNothing: async () => undefined };
+    },
+  }),
 };
 
 vi.mock('../db/index.js', () => ({

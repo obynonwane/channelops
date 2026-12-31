@@ -68,3 +68,10 @@ deploy and docs. Nothing changes for a server that does not switch the Gateway o
 - 2026-12-31: The poll schedule moved to `worker/src/lib/discord-poll-schedule.ts` and removes an older repeat with another
   interval, because BullMQ keeps a repeat under its interval and the old 30 second schedule would otherwise keep running.
 - 2026-12-31: `ACK_REACTION` is exported from `senders/discord.ts` so the Gateway matches the same emoji as the poll.
+- 2026-12-31: Review of PR 1 changed requirement 7. The poll job keeps its 30 second rhythm; while `DISCORD_GATEWAY_ENABLED` is
+  true it skips a connection whose live state in Redis is `live` except once every 5 minutes (`DISCORD_POLL_EVERY_MS`). A bot
+  whose feed is stopped, reconnecting or whose container is down (the key expires) is still polled every 30 seconds, so the
+  poll never gets slower than today for a connection with no live feed. This replaces the changed repeat interval.
+- 2026-12-31: Review of PR 1 also added: a stopped bot is retried after 5 minutes; a reaction must come from a server of the
+  bot's connections; one channel id watched by two organisations is stored for each; inserting a reply ignores a duplicate
+  (the unique index from migration 0121 already exists).

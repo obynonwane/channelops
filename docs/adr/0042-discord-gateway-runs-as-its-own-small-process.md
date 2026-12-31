@@ -33,3 +33,7 @@ drop, and use one connection per 2,500 servers for each bot. Our worker only run
 - **Keep polling and only shorten the interval:** rejected: more requests against Discord's rate limit for every connected channel,
   and still not live.
 - **A third-party Gateway library:** rejected: Node 22 has a built-in WebSocket, and the protocol part we need is small.
+
+## Later changes
+- 2026-12-31: Polling is not slowed for everyone while the Gateway is switched on. The poll skips a connection only while its
+  live state is `live`, except once every 5 minutes; every other connection is still polled every 30 seconds.

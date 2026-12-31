@@ -63,6 +63,7 @@ export class GatewayClient {
   }
 
   start(): void {
+    if (this.stopped) return;
     this.opts.onState('connecting');
     this.connect();
   }

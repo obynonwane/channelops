@@ -37,8 +37,9 @@ function ctx(): BotContext {
     } as unknown as BotContext['db'],
     botToken: 'T',
     channels: new Map([
-      ['100', { id: 'ch-100' } as never],
-      ['500', { id: 'forum-500' } as never],
+      ['100', [{ id: 'ch-100' } as never]],
+      ['500', [{ id: 'forum-500' } as never]],
+      ['600', [{ id: 'org-a-600' } as never, { id: 'org-b-600' } as never]],
     ]),
     guildIds: new Set(['G1']),
     botUserId: 'BOT',
@@ -78,6 +79,11 @@ describe('MESSAGE_CREATE', () => {
     await handleDispatch(ctx(), 'MESSAGE_CREATE', message(over));
     expect(stored).toEqual([]);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('stores the reply once for each organisation watching the same channel', async () => {
+    await handleDispatch(ctx(), 'MESSAGE_CREATE', message({ channel_id: '600' }));
+    expect(stored.map((s) => s.channelId)).toEqual(['org-a-600', 'org-b-600']);
   });
 
   it('stores a forum post reply against the forum, and looks the parent up once', async () => {
@@ -120,6 +126,7 @@ describe('MESSAGE_CREATE', () => {
 
 describe('MESSAGE_REACTION_ADD', () => {
   const reaction = (over: Record<string, unknown> = {}) => ({
+    guild_id: 'G1',
     user_id: 'u1',
     message_id: 'sent-1',
     emoji: { name: '✅' },
@@ -140,6 +147,7 @@ describe('MESSAGE_REACTION_ADD', () => {
     ['another emoji', { emoji: { name: '👍' } }],
     ['the bot itself', { user_id: 'BOT' }],
     ['another bot', { member: { user: { bot: true } } }],
+    ['a server this bot has no connection to', { guild_id: 'G9' }],
   ])('ignores %s', async (_n, over) => {
     await handleDispatch(ctx(), 'MESSAGE_REACTION_ADD', reaction(over));
     expect(marked).toEqual([]);

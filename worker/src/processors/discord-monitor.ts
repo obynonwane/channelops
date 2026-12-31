@@ -13,6 +13,7 @@
 
 import { eq, and, desc } from 'drizzle-orm';
 import { createDb, channels, platformConnections, monitoredMessages, decryptSecret } from '../db/index.js';
+import { connectionsToPoll } from '../lib/discord-gateway-live.js';
 import { storeMessages, type Channel, type Db, type DiscordMessage } from '../services/discord-ingest.js';
 
 const FORUM = 15;
@@ -179,7 +180,9 @@ export async function pollDiscordChannels(): Promise<void> {
 
   const now = Date.now();
   const cache: ActiveThreads = new Map();
+  const due = await connectionsToPoll([...new Set(discordChannels.map((c) => c.platformConnectionId))], now);
   for (const channel of discordChannels) {
+    if (!due.has(channel.platformConnectionId)) continue;
     try {
       await pollOne(db, channel, now, cache);
     } catch (err) {

@@ -8,6 +8,7 @@ import { GatewayClient, type GatewayState, type SocketLike, type StopReason } fr
 export const STATE_KEY = (connectionId: string) => `discord-gateway:state:${connectionId}`;
 export const STATE_TTL_SECONDS = 120;
 const SHARD_START_GAP_MS = 5000;
+const RETRY_STOPPED_AFTER_MS = 5 * 60_000;
 
 export type RedisLike = { set(key: string, value: string, mode: 'EX', seconds: number): Promise<unknown> };
 
@@ -20,7 +21,14 @@ export type SupervisorDeps = {
 };
 
 type Group = { key: string; token: string; connectionIds: string[]; guildIds: Set<string> };
-type Running = { group: Group; ctx: BotContext; clients: GatewayClient[]; shardStates: ShardState[]; since: number };
+type Running = {
+  group: Group;
+  ctx: BotContext;
+  clients: GatewayClient[];
+  shardStates: ShardState[];
+  since: number;
+  startTimers: ReturnType<typeof setTimeout>[];
+};
 type ShardState = { state: GatewayState; reason?: StopReason | undefined };
 
 /** The bot is known inside the process by a hash, so the token is never a map key or a log line. */
@@ -61,19 +69,28 @@ export function combine(shards: ShardState[]): ShardState {
 export class Supervisor {
   private readonly running = new Map<string, Running>();
   private readonly now: () => number;
+  private busy = false;
 
   constructor(private readonly deps: SupervisorDeps) {
     this.now = deps.now ?? Date.now;
   }
 
+  /** One pass at a time: a slow Discord answer must not let the next tick open the same bot twice. */
   async reconcile(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await this.reconcileOnce();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async reconcileOnce(): Promise<void> {
     const groups = await loadGroups(this.deps.db);
     const wanted = new Set(groups.map((g) => g.key));
     for (const [key, run] of this.running) {
-      if (!wanted.has(key)) {
-        run.clients.forEach((c) => c.stop());
-        this.running.delete(key);
-      }
+      if (!wanted.has(key) || this.shouldRetry(run)) this.close(key, run);
     }
     const monitored = await this.deps.db.query.channels.findMany({
       where: and(eq(channels.platform, 'discord'), eq(channels.monitor, true)),
@@ -85,9 +102,19 @@ export class Supervisor {
     }
   }
 
+  /** A bot stopped for a cause the customer can fix (a switch in the Discord portal) is tried again after a while. */
+  private shouldRetry(run: Running): boolean {
+    return combine(run.shardStates).state === 'stopped' && this.now() - run.since >= RETRY_STOPPED_AFTER_MS;
+  }
+
+  private close(key: string, run: Running): void {
+    run.startTimers.forEach(clearTimeout);
+    run.clients.forEach((c) => c.stop());
+    this.running.delete(key);
+  }
+
   stopAll(): void {
-    for (const run of this.running.values()) run.clients.forEach((c) => c.stop());
-    this.running.clear();
+    for (const [key, run] of [...this.running]) this.close(key, run);
   }
 
   /** Writes the state of every connection, so the api can read it; the keys expire if this process dies. */
@@ -121,13 +148,13 @@ export class Supervisor {
       botUserId: null,
       parents: new Map(),
     };
-    const run: Running = { group, ctx, clients: [], shardStates: [], since: this.now() };
+    const run: Running = { group, ctx, clients: [], shardStates: [], since: this.now(), startTimers: [] };
     this.running.set(group.key, run);
     for (let shard = 0; shard < found.shards; shard++) {
       run.shardStates.push({ state: 'connecting' });
       run.clients.push(this.client(run, found.url, [shard, found.shards]));
     }
-    run.clients.forEach((client, i) => setTimeout(() => client.start(), i * SHARD_START_GAP_MS));
+    run.clients.forEach((client, i) => run.startTimers.push(setTimeout(() => client.start(), i * SHARD_START_GAP_MS)));
   }
 
   private client(run: Running, url: string, shard: [number, number]): GatewayClient {
@@ -158,7 +185,11 @@ export class Supervisor {
   }
 }
 
-function channelMap(group: Group, monitored: Channel[]): Map<string, Channel> {
+function channelMap(group: Group, monitored: Channel[]): Map<string, Channel[]> {
   const mine = new Set(group.connectionIds);
-  return new Map(monitored.filter((c) => mine.has(c.platformConnectionId)).map((c) => [c.externalId, c]));
+  const byId = new Map<string, Channel[]>();
+  for (const c of monitored) {
+    if (mine.has(c.platformConnectionId)) byId.set(c.externalId, [...(byId.get(c.externalId) ?? []), c]);
+  }
+  return byId;
 }
