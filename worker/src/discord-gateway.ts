@@ -27,6 +27,8 @@ function main(): void {
   if (process.env['DISCORD_GATEWAY_ENABLED'] !== 'true') {
     console.log('[discord-gateway] DISCORD_GATEWAY_ENABLED is not true; idle.');
     setInterval(() => undefined, 1 << 30);
+    process.on('SIGTERM', () => process.exit(0));
+    process.on('SIGINT', () => process.exit(0));
     return;
   }
   if (!process.env['DATABASE_URL']) {
