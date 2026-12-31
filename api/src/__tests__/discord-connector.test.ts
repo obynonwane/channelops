@@ -278,9 +278,9 @@ describe('syncDiscordChannels', () => {
     expect(ids).toEqual(['c1', 'c2', 'c4', 'c5']);
   });
 
-  it('returns imported=0 when no text channels', async () => {
+  it('returns imported=0 when the server has no channel that can take a post', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify([{ id: 'c1', name: 'voice', type: 2 }]), { status: 200 }),
+      new Response(JSON.stringify([{ id: 'c1', name: 'Info', type: 4 }]), { status: 200 }),
     );
 
     const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
