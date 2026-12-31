@@ -80,33 +80,34 @@ the success path is proved against a faked Discord.
 | Consistent with SAAS_PRD.md (or the departure is stated)               | pass   | extends the Discord connector      |
 |                                                                        |        | (DEV-169)                          |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| Locked stack and accepted ADRs not contradicted, or a new ADR          | pass   | ADR 0033 and 0034 carried out, not |
+| Locked stack and accepted ADRs not contradicted, or a new ADR          | pass   | ADR 0033 and 0034 are carried out, |
+|                                                                        |        | not changed                        |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| CLAUDE.md product rules hold (plain language, env gate, UTC, one       | pass   | one Discord variant renders to     |
-| variant per platform)                                                  |        | every channel                      |
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one       | pass   | plain wording; one Discord variant |
+| variant per platform)                                                  |        |                                    |
 +------------------------------------------------------------------------+--------+------------------------------------+
 | Layering: routes HTTP only, services logic, repositories queries       | pass   | checking and connecting are in the |
 |                                                                        |        | service                            |
 +------------------------------------------------------------------------+--------+------------------------------------+
 | Migrations have a working DOWN and replay on an empty database         | n/a    | no migration                       |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| Tenant isolation: no query can return another org's rows               | pass   | the connection is saved and read w |
-|                                                                        |        | caller's orgId                     |
+| Tenant isolation: no query can return another org's rows               | pass   | the connection is saved and read   |
+|                                                                        |        | with the caller's orgId            |
 +------------------------------------------------------------------------+--------+------------------------------------+
 | Access: a role-by-route table names the role every changing route      | pass   | table above                        |
 | needs                                                                  |        |                                    |
 +------------------------------------------------------------------------+--------+------------------------------------+
 | Secrets stay out of code, logs, images, telemetry; new env vars in     | pass   | a pasted token is encrypted, never |
-| .env.example                                                           |        | new variable                       |
+| .env.example                                                           |        | returned or logged; no new         |
+|                                                                        |        | variable                           |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| API contract change: api and web released together                     | pass   | new routes only; the web needs the |
-|                                                                        |        | old web working                    |
+| API contract change: api and web released together                     | pass   | two new routes the web needs;      |
+|                                                                        |        | release together                   |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| CLAUDE.md, deploy docs and the PRD updated in this unit                | pass   | RUNBOOK Discord section; PRD Disco |
-|                                                                        |        | channel section                    |
+| CLAUDE.md, deploy docs and the PRD updated in this unit                | pass   | RUNBOOK Discord section; PRD       |
+|                                                                        |        | Discord rows                       |
 +------------------------------------------------------------------------+--------+------------------------------------+
-| Decision made or changed (write the ADR now)                           | no     | an extension, not a new            |
-|                                                                        |        | architecture                       |
+| Decision made or changed (write the ADR now)                           | no     | carries out ADR 0033 and 0034      |
 +------------------------------------------------------------------------+--------+------------------------------------+
 
 ## Flagged concerns
