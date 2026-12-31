@@ -40,7 +40,8 @@ import { getVersion, listVersions, saveVersion } from '../repositories/announcem
 import { listApprovalVotes } from '../repositories/approval-votes.js';
 import { createCorrection } from '../repositories/corrections.js';
 import { listLinkClicksForAnnouncement } from '../repositories/link-clicks.js';
-import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositories/ack.js';
+import { listPendingAcksWithPartner } from '../repositories/ack.js';
+import { listAcksWithPeople } from '../services/ack-people.js';
 import { getSpace } from '../repositories/spaces.js';
 import { sendAckReminders } from '../services/ack-reminders.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
@@ -1079,7 +1080,7 @@ announcementsRoute.get('/:id/acks', async (c) => {
   try {
     const seen = await announcementFor(c, id, false);
     if (seen.response) return seen.response;
-    const acks = await listAnnouncementAcks(db, orgId, id);
+    const acks = await listAcksWithPeople(db, orgId, id);
 
     return c.json({ acks });
   } catch {

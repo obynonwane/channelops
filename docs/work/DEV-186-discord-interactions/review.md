@@ -35,3 +35,26 @@ Range reviewed: `main..feat/dev-186-discord-interactions` (migration, sender, di
 ### Process
 
 - None. The ✅ reaction fix is logged in the plan's deviations.
+
+## PR #870: Show who pressed Confirm on the announcement page (2027-01-01)
+
+Range reviewed: `main..feat/dev-186-who-confirmed`.
+
+### Important
+
+- 1. `ack.ts`: one global newest-500 slice could leave a quiet channel with a count but no names. **fix**: a8b59530 ranks per channel
+  in the query (ten each) and drops the global limit.
+
+### Nits
+
+- 2. `ack-people.ts` filtered per channel and read three queries with no shared snapshot. **fix**: a8b59530 groups once; the snapshot
+  gap is **accept**, a press landing mid-request shows "and 1 other" for one refresh.
+- 3. Worker role and row-level security. **accept**: the worker sets no organisation and connects as the database owner, as it
+  does for `announcement_acks`; PR 1's real-database run confirmed it.
+- 4. Unseen-Space and RLS isolation tests. **accept**: `/:id/acks` is already in `announcement-routes-unseen-space.test.ts`, and
+  the table follows the `announcement_acks` policy.
+- 5. Long Discord names overflow the row. **fix**: a8b59530 the line sits outside the bold span and wraps.
+
+### Process
+
+- None.

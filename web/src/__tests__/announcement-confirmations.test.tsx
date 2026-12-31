@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import ConfirmationsList from '../components/ConfirmationsList';
+import ConfirmationsList, { confirmedByText } from '../components/ConfirmationsList';
 import { sendSummary } from '../lib/send-summary';
 
 const ack = (
@@ -53,6 +53,42 @@ describe('ConfirmationsList opt-outs', () => {
     );
     expect(screen.getByText('Opted out')).toBeTruthy();
     expect(screen.getByText('All 1 partner has confirmed')).toBeTruthy();
+  });
+});
+
+describe('ConfirmationsList names', () => {
+  const at = '2027-01-01T10:00:00Z';
+
+  it('names the people who pressed Confirm under the channel', () => {
+    render(
+      <ConfirmationsList
+        acks={[
+          {
+            ...ack('Open house', 'acknowledged', at),
+            confirmedCount: 5,
+            confirmedBy: [
+              { name: 'Ada', at },
+              { name: 'Ben', at },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Confirmed by Ada, Ben and 3 others')).toBeTruthy();
+  });
+
+  it('shows no names line for a channel nobody pressed on', () => {
+    render(<ConfirmationsList acks={[{ ...ack('Open house', 'pending'), confirmedCount: 0, confirmedBy: [] }]} />);
+    expect(screen.queryByText('Confirmed by', { exact: false })).toBeNull();
+  });
+
+  it.each([
+    [['Ada'], 1, 'Ada'],
+    [['Ada', 'Ben'], 2, 'Ada and Ben'],
+    [['Ada', 'Ben', 'Cy'], 3, 'Ada, Ben and Cy'],
+    [['Ada'], 2, 'Ada and 1 other'],
+  ])('writes %j of %i as "%s"', (names, total, text) => {
+    expect(confirmedByText(names, total)).toBe(text);
   });
 });
 

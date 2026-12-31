@@ -3,6 +3,14 @@ import type { AnnouncementAck } from '../lib/api';
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** "Ada", "Ada and Ben", "Ada, Ben and 3 others": the names shown, then how many more confirmed. */
+export function confirmedByText(names: string[], total: number): string {
+  const more = Math.max(total - names.length, 0);
+  if (more > 0) return `${names.join(', ')} and ${more} ${more === 1 ? 'other' : 'others'}`;
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 /** Who has confirmed an announcement and who has not. Shown only when partners were asked to confirm. */
 export default function ConfirmationsList({ acks }: { acks: AnnouncementAck[] }) {
   if (acks.length === 0) return null;
@@ -43,7 +51,18 @@ export default function ConfirmationsList({ acks }: { acks: AnnouncementAck[] })
               fontSize: 13,
             }}
           >
-            <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{a.partnerName}</span>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{a.partnerName}</span>
+              {a.confirmedBy && a.confirmedBy.length > 0 && (
+                <span style={{ display: 'block', color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                  Confirmed by{' '}
+                  {confirmedByText(
+                    a.confirmedBy.map((p) => p.name),
+                    a.confirmedCount ?? a.confirmedBy.length,
+                  )}
+                </span>
+              )}
+            </span>
             {a.status === 'acknowledged' ? (
               <span style={{ color: 'var(--color-success)' }}>
                 ✓ Confirmed{a.acknowledgedAt ? ` ${when(a.acknowledgedAt)}` : ''}

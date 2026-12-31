@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -67,3 +67,9 @@ until the live connection is on), then the names and the docs. Servers that do n
   sender tests cover what the sender does with the two fields and typecheck covers the wiring.
 - 2027-01-01: The confirmation is marked in the same transaction as the person's row, and `markAcknowledged` runs after it
   commits, so the integration event `ack.completed` is never sent for a write that rolled back.
+- 2027-01-01: Migration 0143 left the table without row-level security or a grant for the api's database role, so the api could
+  not read it. A new migration `0144_announcement_confirmations_access.sql` adds the policy (same rule as `announcement_acks`)
+  and the grant. 0143 is not edited because it is merged. Found when the api test for the names failed with "permission denied".
+- 2027-01-01: PR 2 is on a new branch `feat/dev-186-who-confirmed` because the unit branch was deleted when PR 1 merged.
+- 2027-01-01: The api reads the names through a service (`ack-people.ts`) with two repository queries, one for counts and one for
+  the newest 500 rows, from which ten per channel are taken.
