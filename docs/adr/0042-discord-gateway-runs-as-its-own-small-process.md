@@ -37,3 +37,5 @@ drop, and use one connection per 2,500 servers for each bot. Our worker only run
 ## Later changes
 - 2026-12-31: Polling is not slowed for everyone while the Gateway is switched on. The poll skips a connection only while its
   live state is `live`, except once every 5 minutes; every other connection is still polled every 30 seconds.
+- 2027-01-01: The same process also answers button presses (`INTERACTION_CREATE`) for the Confirm button on a Discord announcement
+  (issue #868). No new process or setting: the button is attached only while `DISCORD_GATEWAY_ENABLED` is true.

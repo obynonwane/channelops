@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /** The sender calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
 vi.mock('../lib/safe-fetch.js', () => ({
@@ -284,6 +284,57 @@ describe('Discord sender — every channel type', () => {
     routeByType(0, msgResponse('m9'));
     await sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B', requestAck: true });
     expect(writes()[1]![0]).toContain('/channels/C1/messages/m9/reactions/');
+  });
+
+  describe('Confirm button', () => {
+    const ask = { requestAck: true, confirmToken: 'tok123' };
+    const button = { type: 1, components: [{ type: 2, style: 3, label: 'Confirm', custom_id: 'confirm:tok123' }] };
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('is attached to a message when the live connection is on', async () => {
+      vi.stubEnv('DISCORD_GATEWAY_ENABLED', 'true');
+      routeByType(0);
+      await sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B', ...ask });
+      expect(JSON.parse(writes()[0]![1]!.body as string)).toMatchObject({ components: [button] });
+    });
+
+    it('is attached to a forum post inside its first message', async () => {
+      vi.stubEnv('DISCORD_GATEWAY_ENABLED', 'true');
+      routeByType(15);
+      await sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B', ...ask });
+      expect(JSON.parse(writes()[0]![1]!.body as string)).toMatchObject({ message: { components: [button] } });
+    });
+
+    it('is attached to a message sent with an attachment', async () => {
+      vi.stubEnv('DISCORD_GATEWAY_ENABLED', 'true');
+      mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === undefined && String(url).includes('f.test'))
+          return { ok: true, blob: async () => new Blob(['a']) };
+        return init?.method === undefined ? typeOf(0) : msgResponse('m5');
+      });
+      await sendDiscordMessage('enc:T', 'C1', {
+        title: 'T',
+        text: 'B',
+        attachmentUrls: ['https://f.test/a.png'],
+        ...ask,
+      });
+      const form = writes()[0]![1]!.body as FormData;
+      expect(JSON.parse(String(form.get('payload_json')))).toMatchObject({ components: [button] });
+    });
+
+    it.each([
+      ['the live connection is off', { ...ask }, ''],
+      ['no confirmation was asked for', { confirmToken: 'tok123' }, 'true'],
+      ['there is no token', { requestAck: true }, 'true'],
+      ['the connection is a webhook', { ...ask, isWebhookMode: true }, 'true'],
+    ])('is not attached when %s', async (_why, extra, gateway) => {
+      vi.stubEnv('DISCORD_GATEWAY_ENABLED', gateway);
+      routeByType(0);
+      mockFetch.mockResolvedValue(msgResponse());
+      await sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B', ...extra });
+      expect(JSON.parse(writes()[0]![1]!.body as string)).not.toHaveProperty('components');
+    });
   });
 
   it('says plainly that the bot cannot create posts, and does not fall back to a message', async () => {

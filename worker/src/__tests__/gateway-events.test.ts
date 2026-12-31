@@ -19,6 +19,12 @@ vi.mock('../services/ack-mark.js', () => ({
   markAcknowledged: async (_db: unknown, ackId: string) => void marked.push(ackId),
 }));
 
+let confirmImpl: (input: { token: string; userId: string; name: string }) => Promise<string>;
+vi.mock('../services/discord-confirm.js', async (orig) => ({
+  ...(await orig<typeof import('../services/discord-confirm.js')>()),
+  recordConfirmation: (_db: unknown, input: { token: string; userId: string; name: string }) => confirmImpl(input),
+}));
+
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
@@ -172,5 +178,89 @@ describe('READY', () => {
     c.botUserId = null;
     await handleDispatch(c, 'READY', { user: { id: 'B2' } });
     expect(c.botUserId).toBe('B2');
+  });
+});
+
+describe('INTERACTION_CREATE (Confirm button)', () => {
+  const press = (over: Record<string, unknown> = {}) => ({
+    id: 'i1',
+    token: 'itok',
+    type: 3,
+    guild_id: 'G1',
+    data: { custom_id: 'confirm:tok123' },
+    member: { nick: null, user: { id: 'u1', username: 'ada', global_name: 'Ada' } },
+    ...over,
+  });
+  const reply = () =>
+    JSON.parse((mockFetch.mock.calls[0]![1] as RequestInit).body as string) as {
+      type: number;
+      data: { content: string; flags: number };
+    };
+
+  beforeEach(() => {
+    mockFetch.mockResolvedValue({ ok: true });
+    confirmImpl = async () => 'Thanks, you are confirmed.';
+  });
+
+  it('records the person and answers them privately at the interaction callback', async () => {
+    const seen: unknown[] = [];
+    confirmImpl = async (input) => (seen.push(input), 'Thanks, you are confirmed.');
+    await handleDispatch(ctx(), 'INTERACTION_CREATE', press());
+    expect(seen).toEqual([{ token: 'tok123', userId: 'u1', name: 'Ada' }]);
+    expect(mockFetch.mock.calls[0]![0]).toBe('https://discord.com/api/v10/interactions/i1/itok/callback');
+    expect(reply()).toEqual({ type: 4, data: { content: 'Thanks, you are confirmed.', flags: 64 } });
+  });
+
+  it.each([
+    ['another kind of interaction', { type: 2 }],
+    ['a button that is not Confirm', { data: { custom_id: 'other:1' } }],
+    ['a bot pressing', { member: { user: { id: 'b', username: 'bot', bot: true } } }],
+    ['a press with no person', { member: undefined }],
+  ])('ignores %s without answering', async (_n, over) => {
+    const seen: unknown[] = [];
+    confirmImpl = async (input) => (seen.push(input), 'x');
+    await handleDispatch(ctx(), 'INTERACTION_CREATE', press(over));
+    expect(seen).toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('asks a person in a server not loaded yet to press again, and stores nothing', async () => {
+    const seen: unknown[] = [];
+    confirmImpl = async (input) => (seen.push(input), 'x');
+    await handleDispatch(ctx(), 'INTERACTION_CREATE', press({ guild_id: 'G2' }));
+    expect(seen).toEqual([]);
+    expect(reply().data.content).toBe('Something went wrong. Please press Confirm again.');
+  });
+
+  it('shows the retry message when storing fails', async () => {
+    confirmImpl = async () => {
+      throw new Error('db down');
+    };
+    await handleDispatch(ctx(), 'INTERACTION_CREATE', press());
+    expect(reply().data.content).toBe('Something went wrong. Please press Confirm again.');
+  });
+
+  it('answers with the retry message when storing takes longer than 2.5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      confirmImpl = () => new Promise(() => {});
+      const done = handleDispatch(ctx(), 'INTERACTION_CREATE', press());
+      await vi.advanceTimersByTimeAsync(2600);
+      await done;
+      expect(reply().data.content).toBe('Something went wrong. Please press Confirm again.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not stop the process when Discord refuses the answer, and logs no name or token', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    await expect(handleDispatch(ctx(), 'INTERACTION_CREATE', press())).resolves.toBeUndefined();
+    const text = JSON.stringify(log.mock.calls);
+    expect(text).not.toContain('Ada');
+    expect(text).not.toContain('tok123');
+    expect(text).not.toContain('itok');
+    log.mockRestore();
   });
 });

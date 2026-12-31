@@ -1,14 +1,17 @@
 import { safeFetch } from '../lib/safe-fetch.js';
 import { decryptSecret } from '../db/index.js';
+import { gatewayEnabled } from '../lib/discord-gateway-live.js';
 
 // ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
 const EMBED_COLOR = 0xc84000;
 // Ack reaction emoji — white check mark (✅)
 export const ACK_REACTION = '%E2%9C%85';
 
-async function buildAttachmentForm(embed: Record<string, unknown>, attachments: string[]): Promise<FormData> {
+type Message = { embeds: Array<Record<string, unknown>>; components?: unknown[] };
+
+async function buildAttachmentForm(message: Message, attachments: string[]): Promise<FormData> {
   const form = new FormData();
-  form.append('payload_json', JSON.stringify({ embeds: [embed] }));
+  form.append('payload_json', JSON.stringify(message));
   let idx = 0;
   for (const url of attachments) {
     try {
@@ -37,6 +40,8 @@ type Payload = {
   text: string;
   attachmentUrls?: string[];
   requestAck?: boolean;
+  /** The recipient's confirmation token; the Confirm button carries it. */
+  confirmToken?: string | null;
   isWebhookMode?: boolean;
 };
 
@@ -62,11 +67,20 @@ export function forumPostTitle(title: string, text: string): string {
   return Array.from(source).slice(0, POST_TITLE_MAX).join('');
 }
 
+export const CONFIRM_PREFIX = 'confirm:';
+
+/** The Confirm button, only where a person's press can reach us: a bot message while the live connection is on. */
+function confirmButtons(payload: Payload): unknown[] | undefined {
+  if (!payload.requestAck || !payload.confirmToken || payload.isWebhookMode || !gatewayEnabled()) return undefined;
+  const button = { type: 2, style: 3, label: 'Confirm', custom_id: `${CONFIRM_PREFIX}${payload.confirmToken}` };
+  return [{ type: 1, components: [button] }];
+}
+
 async function postToBotEndpoint(
   botToken: string,
   url: string,
   body: Record<string, unknown>,
-  embed: Record<string, unknown>,
+  message: Message,
   attachments: string[],
 ): Promise<Response> {
   if (attachments.length === 0) {
@@ -76,8 +90,8 @@ async function postToBotEndpoint(
       body: JSON.stringify(body),
     });
   }
-  const form = await buildAttachmentForm(embed, attachments);
-  const wrapped = 'message' in body ? { ...body, message: { embeds: [embed] } } : body;
+  const form = await buildAttachmentForm(message, attachments);
+  const wrapped = 'message' in body ? { ...body, message } : body;
   form.set('payload_json', JSON.stringify(wrapped));
   return fetch(url, { method: 'POST', headers: { Authorization: `Bot ${botToken}` }, body: form });
 }
@@ -86,6 +100,19 @@ function refusal(status: number, text: string, isForum: boolean): Error {
   if (isForum && status === 403) return new Error(NO_POST_PERMISSION);
   if (isForum && status === 400 && text.includes('40067')) return new Error(TAG_REQUIRED);
   return new Error(`Discord send error ${status}: ${text}`);
+}
+
+/** A forum or media post is its own channel, and its id is also the id of its first message. Best effort. */
+async function addAckReaction(botToken: string, channelId: string, messageId: string): Promise<void> {
+  await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}/reactions/${ACK_REACTION}/@me`, {
+    method: 'PUT',
+    headers: { Authorization: `Bot ${botToken}` },
+  }).catch(() => {});
+}
+
+function messageFor(payload: Payload, embed: Record<string, unknown>): Message {
+  const components = confirmButtons(payload);
+  return { embeds: [embed], ...(components && { components }) };
 }
 
 async function sendAsBot(
@@ -98,22 +125,12 @@ async function sendAsBot(
   const isForum = type === FORUM || type === MEDIA;
   const attachments = payload.attachmentUrls ?? [];
   const url = `https://discord.com/api/v10/channels/${channelId}/${isForum ? 'threads' : 'messages'}`;
-  const body = isForum
-    ? { name: forumPostTitle(payload.title, payload.text), message: { embeds: [embed] } }
-    : { embeds: [embed] };
-  const res = await postToBotEndpoint(botToken, url, body, embed, attachments);
+  const message = messageFor(payload, embed);
+  const body = isForum ? { name: forumPostTitle(payload.title, payload.text), message } : message;
+  const res = await postToBotEndpoint(botToken, url, body, message, attachments);
   if (!res.ok) throw refusal(res.status, await res.text(), isForum);
   const id = String(((await res.json()) as Record<string, unknown>)['id'] ?? '');
-  if (payload.requestAck && id) {
-    // A forum or media post is its own channel, and its id is also the id of its first message.
-    const target = isForum ? id : channelId;
-    await fetch(`https://discord.com/api/v10/channels/${target}/messages/${id}/reactions/${ACK_REACTION}/@me`, {
-      method: 'PUT',
-      headers: { Authorization: `Bot ${botToken}` },
-    }).catch(() => {
-      // Non-fatal — ack reaction is best-effort
-    });
-  }
+  if (payload.requestAck && id) await addAckReaction(botToken, isForum ? id : channelId, id);
   return id;
 }
 
@@ -124,7 +141,7 @@ async function sendViaWebhook(
 ): Promise<string> {
   let res: Response;
   if (attachments.length > 0) {
-    const form = await buildAttachmentForm(embed, attachments);
+    const form = await buildAttachmentForm({ embeds: [embed] }, attachments);
     res = await safeFetch(webhookUrl, { method: 'POST', body: form, maxBytes: 1_000_000 });
   } else {
     res = await safeFetch(webhookUrl, {

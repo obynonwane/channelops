@@ -333,6 +333,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     title: fill(rawPayload.title ?? '', channel),
     text: withConfirmLine(channel.platform, fill(trackedText, channel), ackToken),
     attachmentUrls,
+    requestAck: ackToken !== null,
+    confirmToken: ackToken,
   };
 
   // Fetch branded reach subscription once — non-critical, fall back gracefully on error

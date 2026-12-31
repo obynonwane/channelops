@@ -332,6 +332,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       ...rawPayload,
       title: fill(rawPayload.title ?? '', channel),
       text: withConfirmLine(channel.platform, fill(trackedText, channel), ackToken),
+      requestAck: ackToken !== null,
+      confirmToken: ackToken,
       ...(rawPayload.subject != null && { subject: fill(rawPayload.subject, channel) }),
     };
 
