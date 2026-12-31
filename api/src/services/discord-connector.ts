@@ -191,6 +191,7 @@ export async function exchangeDiscordCode(db: Db, code: string, orgId: string): 
   if (channelTestRes.status === 403) {
     throw new Error('MISSING_PERMISSIONS');
   }
+  if (!channelTestRes.ok) throw new Error('BOT_TOKEN_REJECTED');
 
   const connection = await createPlatformConnection(db, {
     orgId,

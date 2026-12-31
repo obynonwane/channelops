@@ -34,8 +34,14 @@ export const discordRoute = new Hono<HonoEnv>();
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 discordRoute.get('/install', orgContext, requireConnectorAdmin, zValidator('query', installQuery), async (c) => {
-  if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
-    return c.json({ error: 'Discord OAuth not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.' }, 503);
+  if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET'] || !process.env['DISCORD_BOT_TOKEN']) {
+    return c.json(
+      {
+        error:
+          'Discord is not set up on this server. Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and DISCORD_BOT_TOKEN.',
+      },
+      503,
+    );
   }
   const userId = c.get('userId');
   const { spaceId } = c.req.valid('query');
