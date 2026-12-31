@@ -1,6 +1,6 @@
 ---
 stage: review
-status: open
+status: closed
 plan: ./plan.md
 author: claude
 created: 2027-01-01
