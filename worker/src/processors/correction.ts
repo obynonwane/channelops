@@ -32,6 +32,7 @@ import {
 import { telegramNameLine } from '../lib/own-identity.js';
 import { sanitizeTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { editDiscordMessage, sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
 
 export type CorrectionJob = {
@@ -214,12 +215,7 @@ async function editMessage(
       target.telegram?.markup,
     );
   } else if (platform === 'discord') {
-    const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
-      body: JSON.stringify({ content: correctedSource }),
-    });
-    if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
+    await editDiscordMessage(token, channelId, messageId, correctedSource);
   } else if (platform === 'teams') {
     if (meta['authType'] === 'oauth' && meta['teamId'] && meta['channelId']) {
       // OAuth / Graph API path: update the message via Graph API
@@ -326,11 +322,7 @@ async function sendFollowUp(
       body: JSON.stringify({ receiver: channelId, type: 'text', text: message }),
     });
   } else if (platform === 'discord') {
-    await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
-      body: JSON.stringify({ content: message }),
-    });
+    await sendDiscordMessage(encryptedToken ?? '', channelId, { title: 'Correction', text: message });
   }
   // email corrections are handled via the email sender with a CORRECTION: prefix subject
 }

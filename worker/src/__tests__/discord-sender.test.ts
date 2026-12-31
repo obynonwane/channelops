@@ -12,7 +12,7 @@ vi.mock('../db/index.js', () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-import { sendDiscordMessage, pollDiscordReactions } from '../senders/discord.js';
+import { sendDiscordMessage, pollDiscordReactions, forumPostTitle, editDiscordMessage } from '../senders/discord.js';
 
 /** The calls that write to Discord; the read that finds the channel type is not one of them. */
 const writes = () =>
@@ -301,7 +301,7 @@ describe('Discord sender — every channel type', () => {
 
   it('sends as a message when the channel type cannot be read', async () => {
     mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
-      init?.method === undefined ? { ok: false, status: 500 } : msgResponse('m2'),
+      init?.method === undefined ? { ok: false, status: 403 } : msgResponse('m2'),
     );
     const result = await sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B' });
     expect(writes()[0]![0]).toContain('/channels/C1/messages');
@@ -315,5 +315,36 @@ describe('Discord sender — every channel type', () => {
     const result = await pollDiscordReactions('BOT', 'FORUM', 'post-1');
     expect(String(mockFetch.mock.calls[1]![0])).toContain('/channels/post-1/messages/post-1/reactions/');
     expect(result.hasAck).toBe(true);
+  });
+});
+
+describe('Discord sender — review fixes', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('does not guess a text channel when the channel type lookup is rate limited', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 429 });
+    await expect(sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B' })).rejects.toThrow('could not tell');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('cuts a post title by characters, not code units', () => {
+    expect(Array.from(forumPostTitle('', '😀'.repeat(150))).length).toBe(100);
+    expect(forumPostTitle('', '😀'.repeat(150))).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+  });
+
+  it('edits a message in its own channel, and a forum post through the post id', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'C1', 'M1', 'new');
+    expect(String(mockFetch.mock.calls[0]![0])).toContain('/channels/C1/messages/M1');
+
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 404 }).mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'FORUM', 'POST', 'new');
+    expect(String(mockFetch.mock.calls[1]![0])).toContain('/channels/POST/messages/POST');
+  });
+
+  it('fails an edit that Discord refuses', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 403 });
+    await expect(editDiscordMessage('T', 'C1', 'M1', 'x')).rejects.toThrow('403');
   });
 });

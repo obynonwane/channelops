@@ -46,17 +46,20 @@ async function channelType(botToken: string, channelId: string): Promise<number 
     const res = await fetch(`https://discord.com/api/v10/channels/${channelId}`, {
       headers: { Authorization: `Bot ${botToken}` },
     });
+    if (res.status === 429 || res.status >= 500)
+      throw new Error(`Discord could not tell the channel type (${res.status})`);
     if (!res.ok) return null;
     const data = (await res.json()) as Record<string, unknown>;
     return typeof data['type'] === 'number' ? data['type'] : null;
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Discord could not')) throw err;
     return null;
   }
 }
 
 export function forumPostTitle(title: string, text: string): string {
   const source = title.trim() || (text.split('\n').find((line) => line.trim()) ?? '').trim() || 'Announcement';
-  return source.slice(0, POST_TITLE_MAX);
+  return Array.from(source).slice(0, POST_TITLE_MAX).join('');
 }
 
 async function postToBotEndpoint(
@@ -148,6 +151,24 @@ export async function sendDiscordMessage(
     return { messageId: await sendViaWebhook(secret, embed, payload.attachmentUrls ?? []) };
   }
   return { messageId: await sendAsBot(secret, channelExternalId, payload, embed) };
+}
+
+/** Edit a sent message; a forum or media post is its own channel with the same id as its first message. */
+export async function editDiscordMessage(
+  botToken: string,
+  channelId: string,
+  messageId: string,
+  content: string,
+): Promise<void> {
+  const edit = (channel: string) =>
+    fetch(`https://discord.com/api/v10/channels/${channel}/messages/${messageId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+      body: JSON.stringify({ content }),
+    });
+  let res = await edit(channelId);
+  if (res.status === 404) res = await edit(messageId);
+  if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
 }
 
 /**
