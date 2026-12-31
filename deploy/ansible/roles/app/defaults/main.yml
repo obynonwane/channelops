@@ -38,6 +38,7 @@ app_env_api_base:
   AUTH_IP_HEADER: x-forwarded-for
   SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
   SMOKE_TEST_TOKEN: "{{ vault_smoke_test_token | default('') if app_smoke | bool else '' }}"
+  DISCORD_GATEWAY_ENABLED: "{{ 'true' if channelops_discord_gateway | default(false) | bool else '' }}"
 app_env_api: "{{ app_env_api_base | combine(channelops_api_env | default({}), vault_api_extra_env | default({})) }}"
 
 app_env_worker_base:
@@ -52,7 +53,17 @@ app_env_worker_base:
   APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
   WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
   SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
+  DISCORD_GATEWAY_ENABLED: "{{ 'true' if channelops_discord_gateway | default(false) | bool else '' }}"
 app_env_worker: "{{ app_env_worker_base | combine(channelops_worker_env | default({}), vault_worker_extra_env | default({})) }}"
+
+# The discord-gateway container reads and decrypts bot tokens, stores replies, and classifies them: the database, the key that
+# decrypts tokens, the AI key and the pooler settings, and nothing else of the worker's secrets.
+app_env_discord_gateway_base:
+  DATABASE_URL: "{{ vault_database_url }}"
+  BETTER_AUTH_SECRET: "{{ vault_better_auth_secret }}"
+  ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
+  DISCORD_GATEWAY_ENABLED: "{{ 'true' if channelops_discord_gateway | default(false) | bool else '' }}"
+app_env_discord_gateway: "{{ app_env_discord_gateway_base | combine((channelops_worker_env | default({})) | dict2items | selectattr('key', 'match', '^DB_') | list | items2dict) }}"
 
 # The web server process needs no secrets: INTERNAL_API_URL comes from compose, NEXT_PUBLIC_* are baked in.
 app_env_web_base:
@@ -69,5 +80,6 @@ app_env_files:
   - { name: migrate, vars: "{{ app_env_migrate }}" }
   - { name: api,     vars: "{{ app_env_api }}" }
   - { name: worker,  vars: "{{ app_env_worker }}" }
+  - { name: discord-gateway, vars: "{{ app_env_discord_gateway }}" }
   - { name: web,     vars: "{{ app_env_web }}" }
   - { name: admin,   vars: "{{ app_env_admin }}" }
