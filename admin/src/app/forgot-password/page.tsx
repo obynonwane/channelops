@@ -21,6 +21,7 @@ export default function ForgotPasswordPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
       });
+      // Show done whatever the API answers, so the page never reveals which emails are admin accounts.
       setDone(true);
     } catch {
       setError('Network error — check your connection.');

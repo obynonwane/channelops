@@ -112,6 +112,7 @@ function ReviewModal(p: {
   const { item } = p.modal;
   return (
     <Modal
+      onClose={p.onCancel}
       title={approve ? 'Approve request' : 'Decline request'}
       subtitle={
         <>

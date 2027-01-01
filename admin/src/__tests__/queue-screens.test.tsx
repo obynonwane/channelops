@@ -165,3 +165,14 @@ describe('sessions', () => {
     );
   });
 });
+
+describe('review dialog', () => {
+  it('closes on Escape', async () => {
+    data = { '/admin/approval-queue': { entries: [APPROVAL], total: 1, nextCursor: null } };
+    render(<ApprovalQueuePage />);
+    await userEvent.click(await screen.findByRole('button', { name: /Approve/ }));
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

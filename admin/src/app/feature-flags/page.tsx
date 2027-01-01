@@ -134,7 +134,14 @@ export default function FeatureFlagsPage() {
       </div>
     );
   }
-  if (error) return <Note message={{ ok: false, text: error }} />;
+  if (error) {
+    return (
+      <div className="ui-page">
+        <PageHead title="Feature flags" />
+        <Note message={{ ok: false, text: error }} />
+      </div>
+    );
+  }
   if (!data) return null;
 
   const { flags, tiers, flagNames } = data;

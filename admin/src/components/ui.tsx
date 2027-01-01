@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type {
   ButtonHTMLAttributes,
   ComponentPropsWithRef,
@@ -347,10 +348,21 @@ export function Toggle(p: { checked: boolean; onChange: (v: boolean) => void; di
   );
 }
 
-export function Modal(p: { title: string; subtitle?: ReactNode; children: ReactNode }) {
+export function Modal(p: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(p.onClose);
+  close.current = p.onClose;
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('textarea, input, select, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <div className="ui-overlay">
-      <div className="ui-modal" role="dialog" aria-label={p.title}>
+      <div ref={box} className="ui-modal" role="dialog" aria-modal="true" aria-label={p.title}>
         <h2 className="ui-card-title" style={{ fontSize: 17 }}>
           {p.title}
         </h2>

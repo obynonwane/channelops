@@ -289,7 +289,7 @@ export default function AdminUsersPage() {
       {error && <Note message={{ ok: false, text: error }} />}
       <Card title="Team">
         {loading && <EmptyState title="Loading team…" />}
-        {!loading && users.length === 0 && (
+        {!loading && !error && users.length === 0 && (
           <EmptyState title="No admin users yet">Invite someone above and they appear here.</EmptyState>
         )}
         {!loading && users.length > 0 && (
