@@ -72,7 +72,7 @@ describe('approval queue', () => {
     render(<ApprovalQueuePage />);
     await userEvent.click(await screen.findByRole('button', { name: /Approve/ }));
     const note = screen.getByLabelText(/Approval note/);
-    expect(note.tagName).toBe('TEXTAREA');
+    expect(note.tagName).toBe('INPUT');
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /Approve/ }));
     expect(await screen.findByText('A note is required to approve.')).toBeInTheDocument();

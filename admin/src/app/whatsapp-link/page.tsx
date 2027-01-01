@@ -148,7 +148,7 @@ function Actions({
   };
   return (
     <div>
-      <ReasonField value={reason} onChange={setReason} width={460} />
+      <ReasonField value={reason} onChange={setReason} />
       <div className="ui-blocks">
         <SendingBlock number={number} ctx={ctx} />
         {superAdmin && <ProxyBlock number={number} ctx={ctx} />}

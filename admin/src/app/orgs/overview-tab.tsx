@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
-import { Btn, FieldGrid, FormField, Note, ReasonField, Section, Select, TextArea, TextBox } from '@/components/ui';
+import { Btn, FieldGrid, FormField, Note, ReasonField, Section, Select, TextBox } from '@/components/ui';
 import { OrgEmailSending } from './email-sending';
 import { DangerZone } from './danger-zone';
 import { SupportAccess } from './support-access';
@@ -71,12 +71,7 @@ function LimitOverrides(p: {
           <TextBox type="date" value={p.expiry} onChange={(e) => p.setExpiry(e.target.value)} />
         </FormField>
         <FormField label="Override reason" wide>
-          <TextArea
-            rows={2}
-            placeholder="e.g. Sales commitment"
-            value={p.reason}
-            onChange={(e) => p.setReason(e.target.value)}
-          />
+          <TextBox placeholder="e.g. Sales commitment" value={p.reason} onChange={(e) => p.setReason(e.target.value)} />
         </FormField>
       </FieldGrid>
     </Section>

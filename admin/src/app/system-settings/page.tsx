@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Btn, Card, EmptyState, Group, Note, PageHead, TextArea, TextBox } from '@/components/ui';
+import { Btn, Card, EmptyState, Note, PageHead, SettingsSection, TextBox } from '@/components/ui';
 
 type SystemSetting = {
   key: string;
@@ -118,7 +118,7 @@ function useEditor(reload: () => Promise<void>): Editor {
     saved,
     start: (key, current) => {
       setEditing(key);
-      setValue(current);
+      setValue(LIST_KEYS.includes(key) ? current.replace(/\s*\n\s*/g, ',') : current);
       setError('');
     },
     cancel: () => {
@@ -131,16 +131,12 @@ function useEditor(reload: () => Promise<void>): Editor {
 
 function ValueEditor({ settingKey, ed }: { settingKey: string; ed: Editor }) {
   const keys = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !LIST_KEYS.includes(settingKey)) void ed.save(settingKey);
+    if (e.key === 'Enter') void ed.save(settingKey);
     if (e.key === 'Escape') ed.cancel();
   };
   return (
     <div style={{ marginTop: 8, maxWidth: 520 }}>
-      {LIST_KEYS.includes(settingKey) ? (
-        <TextArea autoFocus rows={2} value={ed.value} onChange={(e) => ed.setValue(e.target.value)} onKeyDown={keys} />
-      ) : (
-        <TextBox autoFocus value={ed.value} onChange={(e) => ed.setValue(e.target.value)} onKeyDown={keys} />
-      )}
+      <TextBox autoFocus value={ed.value} onChange={(e) => ed.setValue(e.target.value)} onKeyDown={keys} />
       {ed.error && <Note message={{ ok: false, text: ed.error }} />}
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
         <Btn small disabled={ed.saving} onClick={() => void ed.save(settingKey)}>
@@ -214,24 +210,27 @@ function DeveloperApi() {
     ],
   ];
   return (
-    <Card
+    <SettingsSection
       title="Developer API — MCP server"
-      hint="AI assistants (Claude, Cursor, etc.) can connect to ChannelOps through the Model Context Protocol endpoint below. Authenticate with a per-org API key created in the workspace settings."
-      footer={
-        <span className="ui-sub">
-          API keys are managed per-org in Workspace Settings → API Keys. Keys are never stored in plain text.
-        </span>
-      }
+      description="AI assistants (Claude, Cursor, etc.) can connect to ChannelOps through the Model Context Protocol endpoint below. Authenticate with a per-org API key created in the workspace settings."
     >
-      <div className="ui-card-body">
-        {rows.map(([k, v]) => (
-          <div key={k} className="ui-row" style={{ gridTemplateColumns: '140px minmax(0,1fr)' }}>
-            <div className="ui-row-label">{k}</div>
-            <div style={{ fontSize: 13.5, wordBreak: 'break-all' }}>{v}</div>
-          </div>
-        ))}
-      </div>
-    </Card>
+      <Card
+        footer={
+          <span className="ui-sub">
+            API keys are managed per-org in Workspace Settings → API Keys. Keys are never stored in plain text.
+          </span>
+        }
+      >
+        <div className="ui-card-body">
+          {rows.map(([k, v]) => (
+            <div key={k} className="ui-row" style={{ gridTemplateColumns: '140px minmax(0,1fr)' }}>
+              <div className="ui-row-label">{k}</div>
+              <div style={{ fontSize: 13.5, wordBreak: 'break-all' }}>{v}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </SettingsSection>
   );
 }
 
@@ -239,14 +238,15 @@ function SettingGroups(p: { byKey: Record<string, SystemSetting | undefined>; ed
   return (
     <>
       {SETTING_GROUPS.map((group) => (
-        <Card key={group.label}>
-          <div className="ui-card-body">
-            <Group title={group.label} />
-            {group.keys.map((key) => (
-              <SettingLine key={key} settingKey={key} row={p.byKey[key]} ed={p.ed} superAdmin={p.superAdmin} />
-            ))}
-          </div>
-        </Card>
+        <SettingsSection key={group.label} title={group.label}>
+          <Card>
+            <div className="ui-card-body">
+              {group.keys.map((key) => (
+                <SettingLine key={key} settingKey={key} row={p.byKey[key]} ed={p.ed} superAdmin={p.superAdmin} />
+              ))}
+            </div>
+          </Card>
+        </SettingsSection>
       ))}
     </>
   );

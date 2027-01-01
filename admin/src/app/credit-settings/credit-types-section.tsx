@@ -53,7 +53,6 @@ export function CreditTypesSection({ types, onDone }: { types: Settings['creditT
         <ReasonField
           value={reason}
           onChange={setReason}
-          width={380}
           label="Reason for the change you save (kept in the audit log)"
         />
       }

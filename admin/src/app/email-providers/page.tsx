@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, Table } from '@/components/ui';
+import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, SettingsSection, Table } from '@/components/ui';
 import { Result, errorText, useChange, whyOff } from '../credit-settings/shared';
 
 type Provider = { name: string; active: boolean; configured: boolean };
@@ -102,13 +102,14 @@ export default function EmailProvidersPage() {
         </Card>
       )}
       {providers && providers.length > 0 && (
-        <Card
+        <SettingsSection
           title="Providers"
-          hint="A provider can be chosen only when its key is set on this server."
-          footer={<ReasonField value={reason} onChange={setReason} width={380} />}
+          description="A provider can be chosen only when its key is set on this server."
         >
-          <ProviderTable providers={providers} reason={reason} canChange={superAdmin} onDone={load} />
-        </Card>
+          <Card footer={<ReasonField value={reason} onChange={setReason} />}>
+            <ProviderTable providers={providers} reason={reason} canChange={superAdmin} onDone={load} />
+          </Card>
+        </SettingsSection>
       )}
     </div>
   );

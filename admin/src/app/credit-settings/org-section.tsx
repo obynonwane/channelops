@@ -23,7 +23,6 @@ export function OrgSection({ onDone }: { onDone: () => Promise<void> }) {
     <Section
       title="One workspace"
       hint="Give one workspace a different monthly allowance for a set time, or a gift of credits for its reserve. Gifts never expire. Copy the workspace ID from the Orgs page."
-      footer={<ReasonField value={reason} onChange={setReason} width={380} />}
     >
       <FieldGrid>
         <Field label="Workspace ID">
@@ -31,6 +30,9 @@ export function OrgSection({ onDone }: { onDone: () => Promise<void> }) {
         </Field>
         <CreditTypeSelect value={creditType} onChange={setCreditType} />
       </FieldGrid>
+      <div style={{ marginTop: 16 }}>
+        <ReasonField value={reason} onChange={setReason} />
+      </div>
       <SubSection title="A different monthly allowance" hint="For a set time, for one credit type.">
         <FieldGrid>
           <Field label="Free credits per seat each month">

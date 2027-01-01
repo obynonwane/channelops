@@ -44,19 +44,19 @@ const LIMITS = {
 beforeEach(() => adminFetch.mockReset());
 
 describe('settings screens', () => {
-  it('says what is missing when no rate or pack exists, and a reason is a text area', async () => {
+  it('says what is missing when no rate or pack exists, and a reason is one line', async () => {
     adminFetch.mockResolvedValue(CREDITS);
     render(<CreditSettingsPage />);
     expect(await screen.findByText('No rate is set yet')).toBeInTheDocument();
     expect(screen.getByText('No pack yet')).toBeInTheDocument();
-    expect(screen.getAllByLabelText(/Reason/)[0]!.tagName).toBe('TEXTAREA');
+    expect(screen.getAllByLabelText(/Reason|Why are you/)[0]!.tagName).toBe('INPUT');
   });
 
   it('saves the billing values with the typed reason', async () => {
     adminFetch.mockResolvedValue(CREDITS);
     render(<CreditSettingsPage />);
     await screen.findByText('Price and billing');
-    const reasons = screen.getAllByLabelText(/Reason/);
+    const reasons = screen.getAllByLabelText(/Reason|Why are you/);
     await userEvent.type(reasons[0]!, 'New price');
     await userEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
     await waitFor(() =>
@@ -104,7 +104,7 @@ describe('settings screens', () => {
     );
   });
 
-  it('sends the Slack reactions as a comma list even when typed one per line', async () => {
+  it('sends the Slack reactions as a comma list, trimmed and without blanks', async () => {
     adminFetch.mockResolvedValue({
       settings: [
         { key: 'slack_ack_reactions', value: 'eyes', description: '', updatedBy: null, updatedAt: '2027-01-01' },
@@ -115,7 +115,7 @@ describe('settings screens', () => {
     await userEvent.click(edits[edits.length - 1]!);
     const box = screen.getByDisplayValue('eyes');
     await userEvent.clear(box);
-    await userEvent.type(box, 'white_check_mark{Enter}+1');
+    await userEvent.type(box, 'white_check_mark, ,+1');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(adminFetch).toHaveBeenCalledWith(
@@ -129,7 +129,7 @@ describe('settings screens', () => {
     adminFetch.mockResolvedValue(CREDITS);
     render(<CreditSettingsPage />);
     await screen.findByText('No rate is set yet');
-    const reasons = screen.getAllByLabelText(/Reason/) as HTMLTextAreaElement[];
+    const reasons = screen.getAllByLabelText(/Reason|Why are you/) as HTMLInputElement[];
     const rateReason = reasons[2]!;
     await userEvent.type(rateReason, 'Raise price');
     await userEvent.click(screen.getByRole('button', { name: 'Save rate' }));
