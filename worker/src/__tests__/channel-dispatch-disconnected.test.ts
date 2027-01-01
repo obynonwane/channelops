@@ -107,4 +107,13 @@ describe('channel-dispatch — disconnected connection', () => {
       expect.objectContaining({ status: 'failed', error: expect.stringContaining('disconnected') }),
     );
   });
+
+  it('skips the channel with a plain reason and finishes the announcement', async () => {
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
+
+    expect(deliverySet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'skipped', error: expect.stringContaining('disconnected') }),
+    );
+    expect(deliverySet).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
+  });
 });
