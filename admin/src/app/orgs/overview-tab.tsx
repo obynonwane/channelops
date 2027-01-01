@@ -111,7 +111,7 @@ function PlanForm({ ctx }: { ctx: OrgCtx }) {
   return (
     <>
       <Section title="Plan">
-        <FormField label="Plan">
+        <FormField label="Change plan to">
           <Select value={plan} onChange={(e) => setPlan(e.target.value)}>
             {Object.entries(PLANS)
               .filter(([p]) => ASSIGNABLE_PLANS.includes(p) || p === org.plan)
