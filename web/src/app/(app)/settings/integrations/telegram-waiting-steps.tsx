@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import PrivateChannelHelp from '@/components/PrivateChannelHelp';
 import { SUPPORT_EMAIL } from '@/lib/support-email';
 
 interface Props {
@@ -67,6 +68,7 @@ export function TelegramWaitingSteps({
     <div className="mt-2">
       <div className="rounded-lg p-4 text-sm space-y-3" style={BOX}>
         <p className="font-medium">Pick one of these:</p>
+        <PrivateChannelHelp platform="telegram" />
         <p className="text-xs text-slate-500 leading-relaxed">
           Anyone who is allowed to add members to the group can add the bot. Only a group admin can make the bot an
           admin, and a bot that is not an admin may not be able to post if the group limits who can write.

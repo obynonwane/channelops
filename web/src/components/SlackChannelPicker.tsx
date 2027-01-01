@@ -1,5 +1,6 @@
 'use client';
 
+import PrivateChannelHelp from './PrivateChannelHelp';
 import { useEffect, useState } from 'react';
 import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
 import ShowMore from './ShowMore';
@@ -267,10 +268,9 @@ export default function SlackChannelPicker({
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
             Only the channels you select will be imported.
           </p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 4 }}>
-            Slack only shows a private or shared channel that the app is already in. Don&apos;t see one? In Slack, open
-            the channel, choose Integrations, then Add apps, add this app, and choose channels again.
-          </p>
+          <div style={{ marginTop: 6 }}>
+            <PrivateChannelHelp platform="slack" />
+          </div>
           <div style={{ marginTop: 10 }}>
             <SlackSetupCheck connectionId={connectionId} />
           </div>

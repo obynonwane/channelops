@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import ChannelEnvAndAudience, { audienceReady, envAndAudiences, type ChannelEnv } from './ChannelEnvAndAudience';
+import PrivateChannelHelp from './PrivateChannelHelp';
 import { connectors, type DiscordChannelKind, type DiscordPickerChannel } from '../lib/api';
 
 type Props = {
@@ -252,6 +253,7 @@ export default function DiscordSyncModal({ connectionId, onSync, onClose }: Prop
           onSetAll={setAll}
           onRetry={retry}
         />
+        <PrivateChannelHelp platform="discord" />
         <ChannelEnvAndAudience env={env} onEnvChange={setEnv} audienceNames={names} onAudienceNamesChange={setNames} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
