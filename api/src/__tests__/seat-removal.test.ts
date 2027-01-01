@@ -85,9 +85,12 @@ beforeAll(async () => {
   org = await signUpTestOrg('removal-owner');
   leaver = await addTestMember(org, 'removal-leaver', 'space_operator');
   heir = await addTestMember(org, 'removal-heir', 'space_operator');
+  // The billing period in these tests ends on a fixed date, so the clock is held before it (the date only; timers stay real).
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 
 afterAll(async () => {
+  vi.useRealTimers();
   await db.delete(invoices).where(eq(invoices.orgId, org.orgId));
   await db.delete(reminderConfigs).where(eq(reminderConfigs.orgId, org.orgId));
   await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
