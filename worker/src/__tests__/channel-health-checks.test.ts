@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-import { checkSlackChannel, checkTelegramChat } from '../lib/channel-health-checks.js';
+import { checkDiscordToken, checkSlackChannel, checkTelegramChat } from '../lib/channel-health-checks.js';
 
 const answer = (body: Record<string, unknown>) => ({ ok: true, status: 200, json: async () => body });
 
@@ -102,5 +102,29 @@ describe('checkTelegramChat', () => {
       },
     });
     await expect(checkTelegramChat('TOKEN', '-100')).resolves.toBe('unknown');
+  });
+});
+
+describe('checkDiscordToken', () => {
+  it('is healthy for a working bot token and gone when Discord rejects it', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
+    await expect(checkDiscordToken('BOT')).resolves.toBe('healthy');
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 401 });
+    await expect(checkDiscordToken('BOT')).resolves.toBe('gone');
+  });
+
+  it('is unknown for a rate limit, a server error or a network failure', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 429 });
+    await expect(checkDiscordToken('BOT')).resolves.toBe('unknown');
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 502 });
+    await expect(checkDiscordToken('BOT')).resolves.toBe('unknown');
+    mockFetch.mockRejectedValueOnce(new Error('timeout'));
+    await expect(checkDiscordToken('BOT')).resolves.toBe('unknown');
+  });
+
+  it('checks a webhook address itself and calls a deleted webhook gone', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
+    await expect(checkDiscordToken('https://discord.com/api/webhooks/1/x')).resolves.toBe('gone');
+    expect(String(mockFetch.mock.calls[0]![0])).toBe('https://discord.com/api/webhooks/1/x');
   });
 });

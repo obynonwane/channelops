@@ -78,3 +78,22 @@ export async function checkTelegramBot(botToken: string): Promise<'ok' | 'revoke
     return 'unknown';
   }
 }
+
+/**
+ * Asks Discord whether a bot token, or a webhook address, still works. `gone` only when Discord says it is rejected or
+ * deleted; a rate limit, a server error or a timeout is `unknown`, so a working channel is not shown as disconnected.
+ */
+export async function checkDiscordToken(secret: string): Promise<'healthy' | 'gone' | 'unknown'> {
+  const webhook = secret.startsWith('https://');
+  try {
+    await pace();
+    const res = await fetch(webhook ? secret : 'https://discord.com/api/v10/users/@me', {
+      ...(!webhook && { headers: { Authorization: `Bot ${secret}` } }),
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    if (res.ok) return 'healthy';
+    return res.status === 401 || (webhook && res.status === 404) ? 'gone' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
