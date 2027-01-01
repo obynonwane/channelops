@@ -119,6 +119,9 @@ Each change by staff is audited and takes effect without a deploy.
 
 - No headless browser. A library that runs a browser for each session (whatsapp-web.js, or anything built on
   Puppeteer) is out, because each session would cost far more memory than a multi-tenant worker can afford.
+- Every new package is free ($0) under an open-source licence (MIT, Apache-2.0, BSD, ISC or BlueOak), and so is
+  everything it pulls in. No paid edition of a package is used (BullMQ's paid group feature, for example). The only
+  running cost the method adds is the server memory for the sessions, and a proxy if staff choose to use one.
 - The library runs inside our own worker image, in TypeScript, with no second database and no second set of
   secrets. A separate WhatsApp service (Evolution API, WAHA) is not used unless the spec shows a reason.
 - The locked stack and the repository layers hold. The send goes through the existing dispatcher, not around it.
@@ -141,7 +144,8 @@ Each change by staff is audited and takes effect without a deploy.
   recommendation, given in chat, was not to ship it in the hosted product. The owner chose to build it, so the spec
   treats the guardrails above as the minimum.
 - [ ] Hosted and self-run, or self-run only? Owner: owner.
-- [ ] Which library? The owner's brief lists four options. Baileys runs in our TypeScript worker and is the candidate.
+- [ ] Which library? The owner's brief lists four options. Baileys runs in our TypeScript worker and is the candidate (MIT, checked against the npm registry on the day of
+  writing; the spec lists every dependency's licence).
   whatsmeow is Go, so it would need a second runtime. Evolution API and WAHA are separate services with their own
   storage and secrets, and Evolution API is itself built on Baileys, so they add a service boundary without a
   different engine. The spec gives the architecture note and confirms the licence, release history and the memory cost

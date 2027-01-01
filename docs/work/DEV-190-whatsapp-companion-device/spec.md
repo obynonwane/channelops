@@ -93,10 +93,35 @@ worker dispatcher -- enqueue "wal-send" job -------------+
   hours, the burst window and the daily cap, shows "typing" if on, sends, writes the delivery (`sent` or `failed`),
   records the send in the window and the counter, waits the random pause, then releases the lock. Any check that
   fails re-queues the job with a delay and sets the delivery to `held` with the reason.
-- **Library.** The official `@whiskeysockets/baileys` package, pinned to one exact version, installed only in the
-  worker image. Its licence is MIT on the sources I found; the plan must confirm it from the repository and the
-  published package before the first commit, and must check the package name against look-alike forks. It is the
-  only new runtime dependency.
+- **Library, free and open source ($0).** The official `@whiskeysockets/baileys` package, pinned to one exact version
+  (7.4.0 was current in the npm registry when this was written; the plan re-checks on the day). It is installed only
+  in the worker image and is the only new runtime dependency. Licences read from the npm registry:
+
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | Package                   | Licence       | Use                                                           |
+  +===========================+===============+===============================================================+
+  | @whiskeysockets/baileys   | MIT           | The WhatsApp engine                                           |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | libsignal, baileys-core,  | MIT           | Encryption and protocol parts of Baileys                      |
+  | protococktail             |               |                                                               |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | ws, pino,                 | MIT           | WebSocket, logging, cache                                     |
+  | @cacheable/node-cache     |               |                                                               |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | long                      | Apache-2.0    | 64-bit numbers                                                |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | @hapi/boom                | BSD-3-Clause  | Error objects                                                 |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | lru-cache                 | BlueOak-1.0.0 | Cache                                                         |
+  +---------------------------+---------------+---------------------------------------------------------------+
+  | bullmq, ioredis           | MIT           | Already in use                                                |
+  +---------------------------+---------------+---------------------------------------------------------------+
+
+  Baileys' optional peers (sharp, jimp, audio-decode, better-sqlite3, link-preview-js) are not installed in this
+  unit, because the method sends text and links only. They are free too (Apache-2.0 or MIT) if media thumbnails are
+  added later. The plan confirms every licence again with a licence check on the lockfile, and must check the
+  package name against look-alike forks. No paid edition of any package is used: BullMQ's group feature is
+  avoided for that reason.
 - **Redis keys** (all prefixed `wal:{orgId}:{connectionId}:`): `session` (lease), `lock:send`, `batch` (sorted set),
   `daily:{YYYY-MM-DD}`, `errors` (10 minute expiry), `circuit`, `heartbeat`, `auth:creds`, `auth:keys:{type}:{id}`. The
   constants live in one file in the worker and one in the api, as the apps share no code.
@@ -269,7 +294,7 @@ Each answer below is the assistant's proposal. The owner confirms or changes it 
 - Legal advice -> not resolved (Flagged concern 1). Owner.
 - Hosted and self-run, or self-run only -> both, behind the two switches, off by default; staff enable per
   organisation.
-- Which library -> `@whiskeysockets/baileys`, exact version pinned; licence to be confirmed in the plan.
+- Which library -> `@whiskeysockets/baileys`, exact version pinned, MIT and free with every dependency free (table in Design).
 - Starting values -> as seeded in the migration above.
 - Typing state and proxy -> both included, both staff-controlled; typing default off, proxy unset.
 - Staff roles and a second person -> `super_admin` changes limits and the switch; the support role may view, pause
