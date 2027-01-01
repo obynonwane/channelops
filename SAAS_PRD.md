@@ -4148,34 +4148,20 @@ flow that handles the reality of each platform.
 
 **Initiating a correction:**
 
-```
-Announcements → "SDK v4 Upgrade" → [⋯ More] → [Send correction]
+Announcements → "SDK v4 Upgrade" → [Send correction]. The dialog opens with the same editor as a new announcement
+(toolbar, links, character counts), filled with the text that was sent. Below it the operator chooses how to send:
 
-  ⚠ This announcement has already been sent to 23 partner channels.
+- Edit the message, or send a new one where it cannot be edited (default)
+- Only edit the message (platforms that cannot be edited are left out)
+- Only send a new message
 
-  Choose correction type:
-  ○ Edit in-place   — update the original message where the platform supports it
-                       (Slack, Telegram, Discord, Teams, Google Chat)
-  ○ Send correction — send a new "CORRECTION:" message as a reply/follow-up
-                       (WhatsApp, SMS, Email, Line, Viber, Mattermost)
-  ● Both            — edit where possible, follow-up where not
+A list then shows, per platform the announcement reached, what will happen: "Edited in place", "New message" or "Not sent".
+Send is disabled until the text changes, and when the text is over a platform's limit.
 
-  [Continue →]
-```
-
-**Composer for the correction:**
-
-The correction composer opens with the original message pre-loaded. The
-operator edits the content. A diff is shown:
-
-```
-Original:          Deadline: Friday 14 November
-Corrected:         Deadline: Friday 21 November
-                   ↑ Change highlighted
-
-What recipients will see (Slack / Telegram):  [edited] tag on the message
-What recipients will see (WhatsApp / SMS):    New message — "CORRECTION: ..."
-```
+**Formatting:** the correction is converted to each platform's own format by fixed rules (Slack, Telegram, Discord), with no
+AI call, so it costs no credits and is never blocked by a balance. Other platforms receive the text as typed. A Discord
+edit replaces the text inside the embed the announcement went out in and leaves its Confirm button. No "Corrected" note is
+added; the operator can write one in the text.
 
 **Per-platform correction behaviour:**
 
