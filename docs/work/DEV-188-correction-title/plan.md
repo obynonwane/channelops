@@ -53,7 +53,7 @@ first (nothing visible changes except edits keeping their title), then the dialo
 - Teams and Google Chat edits look different (bold line instead of a card) -> accepted in the spec; stated in the PR body.
 - Changing the saved title before the dispatch would break Telegram's search for the old message -> it is set after the loop.
 - The worker and api share a table but not code -> the column is added to both inlined schemas in PR 1, and a test reads it.
-- A partial failure (some channels edited, then a crash) leaves the saved title unchanged -> acceptable and repeatable: running the correction again sets it; noted in the spec's risks.
+- A partial failure (some channels edited, then a crash) leaves the saved title unchanged -> acceptable and repeatable: running the correction again sets it; stated in the PR body.
 
 ### Proof
 - Tests: requirements 2 and 3 by the api test; 5 by the api test; 6 by the failing-first worker tests; 7 and 8 by processor and Discord sender tests; 10 by a processor test that checks the order; 1, 11, 12 and 13 by the dialog and plan tests.
