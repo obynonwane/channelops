@@ -22,52 +22,72 @@ source libraries use the same mechanism to send and receive as that account with
 
 The owner has decided to offer both methods and let the operator choose. WhatsApp's own pages say unofficial clients
 and automated bulk sending break its rules, that accounts doing it get restricted or banned, and that it may take
-legal action against people who assist. So the companion-device method must ship with guardrails and must not be
-presented as equivalent to the official route.
+legal action against people who assist. So this method must ship with guardrails, must be limited to what an operator
+owns, and must not be presented as equivalent to the official route.
 
 ## Proposed outcome
 
-- When an operator adds WhatsApp they choose between two methods, described in plain words:
-  "Official WhatsApp Business" and "Link my phone". The second carries a clear risk notice.
-- "Link my phone": the operator scans a QR code in ChannelOps with WhatsApp on the phone. The number then appears as a
-  WhatsApp connection and can be used as a channel like any other.
-- An announcement sent to that connection goes through the same pipeline as every other platform: the env gate,
-  credits, the delivery log with a plain-English reason when a send fails, and a skip when the connection is
-  disconnected.
-- A reply to a sent announcement arrives in Conversations.
-- Guardrails hold without the operator doing anything:
-  - the operator must accept the risk notice, and who accepted it and when is recorded;
-  - sends are paced and capped per connection per day;
-  - the connection pauses itself when WhatsApp logs the device out or shows signs of restriction, and shows
-    Disconnected with a one-tap way to link again;
-  - a platform setting, managed by staff in the admin app, switches the method off for everyone or for one
-    organisation, and switching it off stops the sends;
-  - the session secrets are encrypted at rest and deleted when the connection is removed.
-- Method 1, the official route, keeps working as DEV-189 defines it. Neither method changes the other.
+- When an operator adds WhatsApp they choose between "Official WhatsApp Business" and "Link my phone". The second
+  carries a plain risk notice, and who accepted it and when is recorded.
+- "Link my phone": the operator scans a QR code in ChannelOps. The linked number then offers its groups,
+  community announcement groups and channels as targets, like any other platform's channels.
+- Targets are only those the linked account owns or administers, or is explicitly allowed to post in. Other
+  chats are not offered. ChannelOps never sends a first message to an individual, and never adds or removes group
+  members.
+- A send goes through the same pipeline as every other platform: the env gate, credits, the delivery log with a
+  plain-English reason when it fails, and the existing rule that a disconnected connection is skipped or held.
+- The link survives restarts of the worker and a loss of Redis without a new QR scan. Session secrets are encrypted
+  at rest, are never given a time limit while valid, and are deleted when the connection is removed or WhatsApp logs
+  the device out.
+- A dropped network reconnects by itself with growing waits. When WhatsApp logs the device out, the connection shows
+  "Link again", its queued sends are held rather than lost, admins are told, and a new scan releases them.
+- The operator is reminded to open WhatsApp on the phone when no activity has been seen for 10 days, because WhatsApp
+  unlinks a companion device after a long stretch of phone inactivity. (The 14-day figure comes from the owner's
+  brief and is not verified.)
+- Sending is slow and gentle by design, per linked number:
+  - one send at a time, across every worker copy;
+  - a random pause between sends;
+  - a rolling cool-down after a burst of sends, a daily cap, and a lower cap for a new link while it warms up;
+  - no sends in quiet hours in the organisation's time zone, unless the operator marks a message urgent.
+- A circuit breaker stops sending for a number after repeated errors or a rate-limit answer from WhatsApp, alerts
+  the admins, and after a wait tries one test send before resuming.
+- A message can use the existing per-target variables (for example the target's name and the date), and the composer
+  warns about public link shorteners.
+- Outside production, a send is refused unless the target is on a list of allowed test targets, so a development copy
+  can never post to a real group.
+- A platform setting, managed by staff in the admin app, switches the method off for everyone or for one
+  organisation, and switching it off stops the sends.
+- The official route keeps working as DEV-189 defines it. Neither method changes the other.
 
 ## Affected users and systems
 
-- Users: operator and org admin who connect a number and send; partners who receive and reply; the owner and staff
-  who switch the method on or off.
-- Systems: worker (a long-running process that holds one WhatsApp session per linked number, in the way the Discord
-  Gateway does, ADR 0042), api (connect and pair routes, status, the send and reply paths), web (the method choice, the
-  QR screen, the risk notice, the status), admin (the platform switch and a view of linked numbers), new tables
-  (linked sessions, the recorded risk acceptance, a daily send count), new env vars in each app's `.env.example`,
-  `deploy/` (one more process or a setting on an existing one), `SAAS_PRD.md` §5.5 and §8.
-- Governing ADRs: 0042 (a long-running process for a live connection), 0017 (tenant scope), 0020 and 0021 (credits and
-  seats), 0029 (no feature is held back by plan). The spec decides whether a new ADR is needed; a new runtime
+- Users: operator and org admin who link a number and send; the people in the groups; the owner and staff who
+  switch the method on or off.
+- Systems: worker (a long-running process holding one WhatsApp session per linked number, in the way the Discord
+  Gateway does, ADR 0042; the send job; Redis for locks, counters and breaker state through the existing ioredis and
+  BullMQ setup), api (connect and pair routes, status, target list), web (method choice, risk notice, QR screen,
+  status), admin (platform switch, view of linked numbers), new tables (encrypted sessions, recorded risk acceptance,
+  target permissions), Redis key names prefixed by organisation and linked number, new env vars in each app's
+  `.env.example` (including the allowed test targets), `deploy/` (another process or a setting), `SAAS_PRD.md` §5.5
+  and §8.
+- Governing ADRs: 0042 (a long-running process for a live connection), 0017 (tenant scope), 0020 and 0021 (credits
+  and seats), 0029 (no feature held back by plan). The spec decides whether a new ADR is needed; a new runtime
   dependency and a new kind of stored credential probably need one.
 
 ## Constraints
 
 - The locked stack and the repository layers hold. The send goes through the existing dispatcher, not around it.
+- The unit is the linked number, not only the organisation: one organisation can link several numbers, so keys,
+  locks, caps and breakers belong to the number.
+- Only one live session per number at any time, even with several worker copies.
 - Plain language in the UI. The risk notice says in ordinary words that WhatsApp can ban the number and that this is
-  against WhatsApp's rules. It does not bury this.
-- Only one live session per number: two worker copies must never hold the same session.
-- Secrets never appear in logs or responses. The session stored for a number is as sensitive as a password.
-- No live WhatsApp calls in tests.
-- The library chosen must have a licence compatible with this product. The spec names it and its version.
-- Anything that sends on its own schedule (reminders) obeys the same caps as an announcement.
+  against WhatsApp's rules.
+- Secrets never appear in logs or responses. A stored session is as sensitive as a password.
+- Redis holds coordination state (locks, counters, breaker). The encrypted session is kept in PostgreSQL as well, so
+  it survives a Redis failover. The spec decides the exact split.
+- No live WhatsApp calls in tests. Lock, cool-down, cap, breaker and relink are tested against a real Redis.
+- The library's licence must be compatible with this product. The spec names it and its version.
+- Reminders and any other scheduled send obey the same limits as an announcement.
 - api, worker, web and admin are released together.
 
 ## Open questions
@@ -75,24 +95,37 @@ presented as equivalent to the official route.
 - [ ] Has the owner taken legal advice on offering a method WhatsApp's terms forbid? Owner: owner. The assistant's
   recommendation, given in chat, was not to ship it in the hosted product. The owner chose to build it, so the spec
   treats the guardrails above as the minimum.
-- [ ] Hosted and self-run, or self-run only? Shipping it only in a copy the customer runs themselves moves who
-  operates the forbidden activity. The guardrails above apply in both. Owner: owner.
-- [ ] Which library, and who maintains it? Unofficial libraries can break when WhatsApp changes its protocol. Owner:
-  spec, with the licence and release history cited.
-- [ ] Groups. A linked phone can reach WhatsApp groups, which the official route cannot. Are groups in this unit or
-  a later one? Owner: owner.
-- [ ] What are the daily cap and the pacing? They depend on what WhatsApp tolerates and cannot be verified here.
-  Owner: owner, from advice or testing on a spare number.
+- [ ] Hosted and self-run, or self-run only? Owner: owner.
+- [ ] Which library? Only a TypeScript library fits our stack (Baileys is the candidate). whatsmeow is Go and Evolution
+  API is a separate service, so neither is considered. The spec cites the licence, release history and what it says
+  about being banned. Owner: spec.
+- [ ] Numbers for the daily cap, warm-up, burst size, pauses and quiet hours. The owner's brief proposes 15 sends in
+  15 minutes then a 2 to 5 minute wait, a daily cap of 50 to 100, a 3 to 10 second pause between sends, and quiet
+  hours 00:00 to 06:00. None of these can be verified here. Owner: owner, from testing on a spare number.
+- [ ] Should a "typing" presence be shown before a send and a per-number fixed proxy be supported? Both imitate
+  ordinary use and a steady location, but a proxy adds cost and another secret to store. Owner: owner.
+- [ ] Do replies in groups belong in Conversations, and who may see them? Owner: owner.
+- [ ] Held sends or skipped sends when the link is lost? The rule in #892 skips a disconnected channel; the owner's
+  brief holds them and releases them on a new scan. Owner: owner.
 - [ ] What does a send cost in credits, and is it the same as the official route? Owner: owner.
-- [ ] Should a recipient have to have written to the number first? This lowers the ban risk and matches the
-  official route's 24-hour rule. Owner: owner.
 - [ ] How many numbers can one worker hold before it needs another process? Owner: spec.
+- [ ] Does the queue need a per-number limit of one? BullMQ's group feature may be a paid edition only, so the spec
+  checks and otherwise uses a lock or a queue per number. Owner: spec.
+
+## Not taken from the owner's brief
+
+- whatsmeow and Evolution API, because they do not fit the TypeScript worker.
+- The word "tenant" as the key, because the linked number is the right unit here.
+- Sending direct messages and changing group membership, which the brief itself bans.
 
 ## Acceptance
 
-- On a spare test number, an operator links the phone by QR code, sends an announcement to a test recipient, and the
-  recipient's reply appears in Conversations.
-- Logging the device out from the phone turns the connection to Disconnected, later sends show as skipped with a plain
-  reason, and linking again restores it.
+- On a spare test number, an operator links the phone by QR code, sees only the groups and channels they administer,
+  sends an announcement to a test group, and the post appears there.
+- Logging the device out from the phone shows "Link again", holds later sends, alerts the admins, and a new scan
+  releases them.
+- Two worker copies never send from the same number at once, a burst triggers the cool-down, the daily cap holds,
+  and repeated errors open the breaker. Each has a passing test against a real Redis.
+- In a development copy, a send to a target not on the allowed list is refused.
 - A staff member switches the method off in the admin app and no send goes through it.
-- The risk acceptance is recorded with the person and the time, and no secret appears in a log or an API answer.
+- No secret appears in a log or an API answer.
