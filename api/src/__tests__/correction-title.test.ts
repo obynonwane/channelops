@@ -60,6 +60,25 @@ describe('a correction with a title', () => {
     expect(row?.title).toBe('Old title');
   });
 
+  it('is refused when the announcement title has per-partner variables', async () => {
+    const [row] = await db
+      .insert(announcements)
+      .values({
+        orgId: org.orgId,
+        spaceId: org.spaceId,
+        title: 'Hi {{name}}',
+        source: 'x',
+        createdBy: org.userId,
+        status: 'sent',
+      })
+      .returning({ id: announcements.id });
+    const res = await org.call('POST', `/api/announcements/${row!.id}/correct`, {
+      correctedSource: 'fixed',
+      correctedTitle: 'Plain',
+    });
+    expect(res.status).toBe(400);
+  });
+
   it.each([
     ['is empty', '   '],
     ['is over 200 characters', 'x'.repeat(201)],

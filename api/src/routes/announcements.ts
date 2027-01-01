@@ -987,6 +987,9 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
   }
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
+  if (correctedTitle && announcement.title.includes('{{')) {
+    return c.json({ error: 'This title has per-partner variables, so it cannot be changed here.' }, 400);
+  }
 
   const correction = await createCorrection(db, {
     orgId,

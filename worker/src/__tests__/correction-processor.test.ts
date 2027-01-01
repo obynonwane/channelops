@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   platform: 'slack',
   messageId: '10' as string | null,
   correctedTitle: null as string | null,
+  announcementTitle: 'Old title',
   update: vi.fn(),
   post: vi.fn(),
   sets: vi.fn(),
@@ -18,8 +19,8 @@ vi.mock('@slack/web-api', () => ({
     chat = { update: state.update, postMessage: state.post };
   },
 }));
-vi.mock('../db/index.js', () => ({
-  createDb: () => ({
+vi.mock('../db/index.js', () => {
+  const fakeDb = {
     query: {
       correctionLog: {
         findFirst: async () => ({
@@ -31,7 +32,13 @@ vi.mock('../db/index.js', () => ({
         }),
       },
       announcements: {
-        findFirst: async () => ({ id: 'a1', orgId: 'o1', title: 'Old title', source: 'old', requestAck: false }),
+        findFirst: async () => ({
+          id: 'a1',
+          orgId: 'o1',
+          title: state.announcementTitle,
+          source: 'old',
+          requestAck: false,
+        }),
       },
       deliveryLog: {
         findMany: async () => [{ channelId: 'c1', messageId: state.messageId, messageIds: null }],
@@ -48,23 +55,27 @@ vi.mock('../db/index.js', () => ({
       platformConnections: { findFirst: async () => ({ meta: {} }) },
       variants: { findMany: async () => [{ id: 'v1', payload: { title: 'Old title', text: 'x' } }] },
     },
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(fakeDb),
     update: () => ({
       set: (values: unknown) => {
         state.sets(values);
         return { where: async () => undefined };
       },
     }),
-  }),
-  announcements: {},
-  orgs: {},
-  variants: {},
-  channels: {},
-  deliveryLog: {},
-  platformConnections: {},
-  correctionLog: {},
-  announcementAcks: {},
-  decryptSecret: (v: string) => v,
-}));
+  };
+  return {
+    createDb: () => fakeDb,
+    announcements: {},
+    orgs: {},
+    variants: {},
+    channels: {},
+    deliveryLog: {},
+    platformConnections: {},
+    correctionLog: {},
+    announcementAcks: {},
+    decryptSecret: (v: string) => v,
+  };
+});
 vi.mock('../lib/safe-fetch.js', () => ({ safeFetch: (...args: unknown[]) => mockFetch(...args) }));
 vi.mock('../lib/telegram-token.js', () => ({ connectionToken: () => 'tok' }));
 vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: async () => false, READ_ONLY_FAILED_REASON: 'x' }));
@@ -89,6 +100,7 @@ beforeEach(() => {
   state.platform = 'slack';
   state.messageId = '10';
   state.correctedTitle = null;
+  state.announcementTitle = 'Old title';
   state.sets.mockReset();
 });
 
@@ -161,7 +173,7 @@ describe('correction dispatch', () => {
     it.each([
       ['mattermost', '#### New title\n\nFixed **date** see [docs](https://d.test)'],
       ['rocketchat', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
-      ['google_chat', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
+      ['google_chat', '*New title*\n\nFixed **date** see [docs](https://d.test)'],
       ['teams', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
     ])('puts the corrected title above the text when %s is edited', async (platform, expected) => {
       state.platform = platform;
@@ -218,5 +230,19 @@ describe('correction dispatch', () => {
   it('leaves the saved titles alone when the title was not changed', async () => {
     await run();
     expect(state.sets).not.toHaveBeenCalledWith({ title: expect.anything() });
+  });
+  it('leaves the title line out of an edit when the sent title has per-partner variables', async () => {
+    state.announcementTitle = 'Hello {{name}}';
+    await run();
+    expect(state.update).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Fixed *date* see <https://d.test|docs>' }),
+    );
+  });
+
+  it('keeps the saved title when an edit failed on some channel', async () => {
+    state.correctedTitle = 'New title';
+    state.update.mockRejectedValue(new Error('boom'));
+    await run();
+    expect(state.sets).not.toHaveBeenCalledWith({ title: 'New title' });
   });
 });

@@ -60,4 +60,11 @@ first (nothing visible changes except edits keeping their title), then the dialo
 - Manual: the browser check (step 7) and the local end-to-end (step 8). Real Discord, Slack and Telegram are not exercised here; that is stated in the PR.
 
 ## Deviations log
-- None yet.
+- 2027-01-01 (PR 1, from the code review): a new message with a corrected title reads "Correction: <title>" instead of the
+  bare title (spec requirement 8 said "in place of Correction"), so partners still see it is a correction.
+- 2027-01-01: the saved titles are set only when no channel failed, and inside one transaction; a failed channel keeps the old title
+  so a retry can still find what was sent.
+- 2027-01-01: an edit leaves the title line out when the sent title has per-partner variables and no corrected title is given; the
+  route refuses a corrected title when the announcement title has variables.
+- 2027-01-01: Teams (Graph, plain text) gets the title as a plain first line, Google Chat a single-star bold line, and markdown
+  characters are removed from titles on the bold platforms.

@@ -1,17 +1,9 @@
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { safeFetch } from '../lib/safe-fetch.js';
+import { safeTitle } from '../lib/title-line.js';
 import { deadSlackChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
-
-export const safeTitle = (title: string) =>
-  title
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
 
 const SECTION_LIMIT = 3000;
 

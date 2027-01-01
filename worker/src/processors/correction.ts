@@ -114,7 +114,8 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
       messageId: row.messageId,
     };
     try {
-      const title = correction.correctedTitle ?? target.announcement.title;
+      const sent = target.announcement.title;
+      const title = correction.correctedTitle ?? (sent.includes('{{') ? '' : sent);
       await editMessage({ ...edit, telegram, slackAck }, correction.correctedSource, meta, {
         title,
         changed: correction.correctedTitle,
@@ -185,6 +186,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
   let editedCount = 0;
   let followUpCount = 0;
   let skippedCount = 0;
+  let failedCount = 0;
 
   for (const row of deliveryRows) {
     const channel = await db.query.channels.findFirst({ where: eq(channels.id, row.channelId) });
@@ -201,32 +203,46 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
       else if (outcome === 'follow_up') followUpCount++;
       else skippedCount++;
     } catch (err) {
+      failedCount++;
       console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
       await noteDeadChannel(db, channel, err);
       // Continue to other channels — partial failures are acceptable
     }
   }
 
-  if (correction.correctedTitle) await saveCorrectedTitle(db, announcement.id, correction.correctedTitle);
-  await db.update(correctionLog).set({ status: 'sent' }).where(eq(correctionLog.id, correctionId));
+  await finishCorrection(db, correction, { announcementId: announcement.id, failedCount });
 
   console.log(
     `Correction ${correctionId} dispatched: ${editedCount} edited, ${followUpCount} follow-ups, ${skippedCount} skipped`,
   );
 }
 
+/** The saved title changes only when every channel took the correction, so a retry still finds what was sent. */
+async function finishCorrection(
+  db: Db,
+  correction: { id: string; correctedTitle: string | null },
+  outcome: { announcementId: string; failedCount: number },
+): Promise<void> {
+  if (correction.correctedTitle && outcome.failedCount === 0) {
+    await saveCorrectedTitle(db, outcome.announcementId, correction.correctedTitle);
+  }
+  await db.update(correctionLog).set({ status: 'sent' }).where(eq(correctionLog.id, correction.id));
+}
+
 /** Set after the dispatch: the edits above rebuild what was sent from the titles stored here. */
 async function saveCorrectedTitle(db: Db, announcementId: string, title: string): Promise<void> {
-  await db.update(announcements).set({ title }).where(eq(announcements.id, announcementId));
-  const rows = await db.query.variants.findMany({ where: eq(variants.announcementId, announcementId) });
-  for (const row of rows) {
-    const payload = row.payload as Record<string, unknown>;
-    if (typeof payload['title'] !== 'string') continue;
-    await db
-      .update(variants)
-      .set({ payload: { ...payload, title } })
-      .where(eq(variants.id, row.id));
-  }
+  await db.transaction(async (tx) => {
+    await tx.update(announcements).set({ title }).where(eq(announcements.id, announcementId));
+    const rows = await tx.query.variants.findMany({ where: eq(variants.announcementId, announcementId) });
+    for (const row of rows) {
+      const payload = row.payload as Record<string, unknown>;
+      if (typeof payload['title'] !== 'string') continue;
+      await tx
+        .update(variants)
+        .set({ payload: { ...payload, title } })
+        .where(eq(variants.id, row.id));
+    }
+  });
 }
 
 async function editTeamsMessage(target: {
@@ -299,7 +315,9 @@ async function editMessage(
   } else if (platform === 'discord') {
     await editDiscordMessage(token, channelId, messageId, toDiscord(correctedSource), title.changed ?? undefined);
   } else if (platform === 'teams') {
-    await editTeamsMessage({ token, meta, channelId, messageId, text: body(correctedSource) });
+    const graph = meta['authType'] === 'oauth' && meta['teamId'] && meta['channelId'];
+    const text = graph ? withTitle('teams-text', title.title, correctedSource) : body(correctedSource);
+    await editTeamsMessage({ token, meta, channelId, messageId, text });
   } else if (platform === 'mattermost') {
     const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
     const res = await safeFetch(`${serverUrl}/api/v4/posts/${messageId}`, {
@@ -349,6 +367,7 @@ async function sendFollowUp(target: {
 }): Promise<void> {
   const { platform, encryptedToken, channelId, correctedSource, meta, title } = target;
   const text = followUpText(platform, correctedSource);
+  const corrected = title ? `Correction: ${title}` : null;
   const message = `CORRECTION: ${title ? `${title}\n\n` : ''}${text}`;
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
@@ -361,8 +380,8 @@ async function sendFollowUp(target: {
     });
   } else if (platform === 'telegram') {
     await sendTelegramMessage(encryptedToken || undefined, channelId, {
-      title: title ?? '',
-      text: sanitizeTelegramHtml(title ? text : message),
+      title: corrected ?? '',
+      text: sanitizeTelegramHtml(corrected ? text : message),
     });
   } else if (platform === 'whatsapp') {
     const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
