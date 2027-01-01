@@ -156,7 +156,7 @@ export default function FeatureFlagsPage() {
         {flagNames.length === 0 ? (
           <EmptyState title="No feature flags are set up yet" />
         ) : (
-          <Table headers={['Feature', ...tiers.map((t) => t.charAt(0).toUpperCase() + t.slice(1))]}>
+          <Table centerColumns headers={['Feature', ...tiers.map((t) => t.charAt(0).toUpperCase() + t.slice(1))]}>
             {flagNames.map((flag) => (
               <FlagMatrixRow
                 key={flag}

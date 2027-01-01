@@ -75,8 +75,8 @@ const CSS = `
 .ui-scroll{max-height:340px;overflow-y:auto}
 .ui-split{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:20px;align-items:start}
 .ui-split-one{grid-template-columns:minmax(0,1fr)}
-.ui-tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 16px;border-bottom:1px solid var(--ui-line)}
-.ui-tab{padding:12px 12px;font-size:13px;font-weight:550;color:var(--ui-muted);cursor:pointer;background:none;border:0;border-bottom:2px solid transparent}
+.ui-tabs{display:flex;gap:0;padding:0 8px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ui-line)}
+.ui-tab{flex:none;padding:12px 8px;white-space:nowrap;font-size:13px;font-weight:550;color:var(--ui-muted);cursor:pointer;background:none;border:0;border-bottom:2px solid transparent}
 .ui-tab:hover{color:var(--ui-ink)}
 .ui-tab-on{font-weight:650;color:var(--ui-accent);border-bottom-color:var(--ui-accent)}
 .ui-banner{margin:0 0 14px;padding:10px 14px;font-size:13px;line-height:1.5;border:1px solid;border-radius:10px}
@@ -174,6 +174,7 @@ const CSS = `
 .ui-rf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
 .ui-rf>.ui-fieldhint{grid-column:1/-1}
 .ui-table-wrap{overflow-x:auto}
+.ui-table-c th:nth-child(n+2){text-align:center}
 @media(max-width:900px){.ui-ss{grid-template-columns:minmax(0,1fr)}}
 `;
 
@@ -329,10 +330,10 @@ export function EmptyState(p: { title: string; children?: ReactNode }) {
   );
 }
 
-export function Table(p: { headers: string[]; children: ReactNode }) {
+export function Table(p: { headers: string[]; children: ReactNode; centerColumns?: boolean }) {
   return (
     <div className="ui-table-wrap">
-      <table className="ui-table">
+      <table className={`ui-table${p.centerColumns ? ' ui-table-c' : ''}`}>
         <thead>
           <tr>
             {p.headers.map((h, i) => (

@@ -53,6 +53,20 @@ describe('settings layout', () => {
     expect(container.querySelector('.ui-table-wrap > table.ui-table')).not.toBeNull();
   });
 
+  it('centres the columns after the first when asked, so headers line up with switches', () => {
+    const { container } = render(
+      <Table centerColumns headers={['Feature', 'Pro']}>
+        <tr>
+          <td>a</td>
+          <td>b</td>
+        </tr>
+      </Table>,
+    );
+    expect(container.querySelector('table.ui-table.ui-table-c')).not.toBeNull();
+    const css = render(<AdminStyles />).container.textContent ?? '';
+    expect(css).toMatch(/\.ui-table-c th:nth-child\(n\+2\)\{text-align:center/);
+  });
+
   it('lets the field grid fall to one column in a narrow panel', () => {
     const { container } = render(<AdminStyles />);
     expect(container.textContent).toMatch(/\.ui-grid\{[^}]*auto-fit,minmax\(260px/);
