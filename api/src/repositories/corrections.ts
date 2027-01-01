@@ -7,13 +7,14 @@ export async function createCorrection(
     orgId: string;
     announcementId: string;
     correctedSource: string;
+    correctedTitle?: string | undefined;
     correctionType: 'edit' | 'follow_up' | 'both';
     correctedBy: string;
   },
 ) {
   const [row] = await db
     .insert(correctionLog)
-    .values({ ...data, status: 'pending' })
+    .values({ ...data, correctedTitle: data.correctedTitle ?? null, status: 'pending' })
     .returning({ id: correctionLog.id, status: correctionLog.status });
   return row;
 }

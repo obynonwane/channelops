@@ -43,6 +43,13 @@ const ROUTES: Route[] = [
     body: { correctedSource: 'fixed' },
     allowed: 201,
   },
+  {
+    name: 'correction with a new title',
+    status: 'sent',
+    path: (id) => `/api/announcements/${id}/correct`,
+    body: { correctedSource: 'fixed', correctedTitle: 'Better title' },
+    allowed: 201,
+  },
   { name: 'SMS retry', status: 'sent', path: (id) => `/api/announcements/${id}/retry-sms-failed`, allowed: 200 },
 ];
 
