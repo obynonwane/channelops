@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   type: 'both',
   platform: 'slack',
   messageId: '10' as string | null,
+  correctedTitle: null as string | null,
   update: vi.fn(),
   post: vi.fn(),
 }));
@@ -25,9 +26,12 @@ vi.mock('../db/index.js', () => ({
           announcementId: 'a1',
           correctedSource: 'Fixed **date** see [docs](https://d.test)',
           correctionType: state.type,
+          correctedTitle: state.correctedTitle,
         }),
       },
-      announcements: { findFirst: async () => ({ id: 'a1', orgId: 'o1', source: 'old', requestAck: false }) },
+      announcements: {
+        findFirst: async () => ({ id: 'a1', orgId: 'o1', title: 'Old title', source: 'old', requestAck: false }),
+      },
       deliveryLog: {
         findMany: async () => [{ channelId: 'c1', messageId: state.messageId, messageIds: null }],
       },
@@ -54,6 +58,7 @@ vi.mock('../db/index.js', () => ({
   announcementAcks: {},
   decryptSecret: (v: string) => v,
 }));
+vi.mock('../lib/safe-fetch.js', () => ({ safeFetch: (...args: unknown[]) => mockFetch(...args) }));
 vi.mock('../lib/telegram-token.js', () => ({ connectionToken: () => 'tok' }));
 vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: async () => false, READ_ONLY_FAILED_REASON: 'x' }));
 vi.mock('../lib/channel-disconnect.js', () => ({ noteDeadChannel: async () => undefined }));
@@ -76,6 +81,7 @@ beforeEach(() => {
   state.type = 'both';
   state.platform = 'slack';
   state.messageId = '10';
+  state.correctedTitle = null;
 });
 
 describe('correction dispatch', () => {
@@ -127,5 +133,68 @@ describe('correction dispatch', () => {
     state.platform = 'whatsapp';
     await run();
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+  describe('the title in a correction', () => {
+    it('keeps the title when Slack is edited', async () => {
+      await run();
+      expect(state.update).toHaveBeenCalledWith(
+        expect.objectContaining({ text: '*Old title*\n\nFixed *date* see <https://d.test|docs>' }),
+      );
+    });
+
+    it('shows the corrected title when Slack is edited', async () => {
+      state.correctedTitle = 'New title';
+      await run();
+      expect(state.update).toHaveBeenCalledWith(
+        expect.objectContaining({ text: '*New title*\n\nFixed *date* see <https://d.test|docs>' }),
+      );
+    });
+
+    it.each([
+      ['mattermost', '#### New title\n\nFixed **date** see [docs](https://d.test)'],
+      ['rocketchat', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
+      ['google_chat', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
+      ['teams', '**New title**\n\nFixed **date** see [docs](https://d.test)'],
+    ])('puts the corrected title above the text when %s is edited', async (platform, expected) => {
+      state.platform = platform;
+      state.correctedTitle = 'New title';
+      mockFetch.mockResolvedValue({ ok: true, status: 200 });
+      await run();
+      const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+      const sent = JSON.parse(init.body as string) as Record<string, unknown>;
+      expect(JSON.stringify(sent)).toContain(JSON.stringify(expected).slice(1, -1));
+    });
+
+    it('sets the Discord embed title only when the title changed', async () => {
+      state.platform = 'discord';
+      state.correctedTitle = 'New title';
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ embeds: [{ title: 'Old title' }] }),
+      });
+      mockFetch.mockResolvedValueOnce({ ok: true });
+      await run();
+      const [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+      expect(JSON.parse(init.body as string)).toEqual({
+        embeds: [expect.objectContaining({ title: 'New title' })],
+      });
+    });
+
+    it('uses the corrected title for a new message on Slack and Discord', async () => {
+      state.type = 'follow_up';
+      state.correctedTitle = 'New title';
+      await run();
+      expect(state.post).toHaveBeenCalledWith(
+        expect.objectContaining({ text: '*New title*\n\nFixed *date* see <https://d.test|docs>' }),
+      );
+      state.platform = 'discord';
+      await run();
+      expect(sendDiscordMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        'CH',
+        expect.objectContaining({ title: 'New title' }),
+      );
+    });
   });
 });
