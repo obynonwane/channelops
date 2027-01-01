@@ -167,5 +167,16 @@ export async function scheduleChannelHealthChecks(queue: import('bullmq').Queue<
     where: and(eq(channels.env, 'live'), isNull(channels.removedAt)),
   });
 
-  await Promise.all(liveChannels.map((ch) => queue.add('check', { channelId: ch.id }, { jobId: `health-${ch.id}` })));
+  // The job id changes each hour and finished jobs are removed: BullMQ drops an add whose id already exists, so a fixed id
+  // would mean each channel is checked only once.
+  const hour = Math.floor(Date.now() / 3_600_000);
+  await Promise.all(
+    liveChannels.map((ch) =>
+      queue.add(
+        'check',
+        { channelId: ch.id },
+        { jobId: `health-${ch.id}-${hour}`, removeOnComplete: true, removeOnFail: true },
+      ),
+    ),
+  );
 }

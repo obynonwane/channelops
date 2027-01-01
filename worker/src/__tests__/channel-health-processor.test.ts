@@ -276,8 +276,16 @@ describe('scheduleChannelHealthChecks', () => {
     await scheduleChannelHealthChecks(mockQueue as unknown as import('bullmq').Queue<{ channelId: string }>);
 
     expect(mockQueue.add).toHaveBeenCalledTimes(2);
-    expect(mockQueue.add).toHaveBeenCalledWith('check', { channelId: 'ch-1' }, { jobId: 'health-ch-1' });
-    expect(mockQueue.add).toHaveBeenCalledWith('check', { channelId: 'ch-2' }, { jobId: 'health-ch-2' });
+    expect(mockQueue.add).toHaveBeenCalledWith(
+      'check',
+      { channelId: 'ch-1' },
+      expect.objectContaining({ removeOnComplete: true }),
+    );
+    expect(mockQueue.add).toHaveBeenCalledWith(
+      'check',
+      { channelId: 'ch-2' },
+      expect.objectContaining({ removeOnComplete: true }),
+    );
   });
 
   it('enqueues nothing when no live channels exist', async () => {
