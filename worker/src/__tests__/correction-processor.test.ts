@@ -209,14 +209,14 @@ describe('correction dispatch', () => {
       state.correctedTitle = 'New title';
       await run();
       expect(state.post).toHaveBeenCalledWith(
-        expect.objectContaining({ text: '*New title*\n\nFixed *date* see <https://d.test|docs>' }),
+        expect.objectContaining({ text: '*Correction: New title*\n\nFixed *date* see <https://d.test|docs>' }),
       );
       state.platform = 'discord';
       await run();
       expect(sendDiscordMessage).toHaveBeenCalledWith(
         expect.anything(),
         'CH',
-        expect.objectContaining({ title: 'New title' }),
+        expect.objectContaining({ title: 'Correction: New title' }),
       );
     });
   });

@@ -375,7 +375,7 @@ async function sendFollowUp(target: {
     const client = new WebClient(token);
     await client.chat.postMessage({
       channel: channelId,
-      text: title ? withTitle('slack', title, text) : message,
+      text: slackText,
       mrkdwn: true,
     });
   } else if (platform === 'telegram') {
@@ -417,8 +417,8 @@ async function sendFollowUp(target: {
     });
   } else if (platform === 'discord') {
     await sendDiscordMessage(encryptedToken ?? '', channelId, {
-      title: title ?? 'Correction',
-      text: title ? text : message,
+      title: corrected ?? 'Correction',
+      text: plainText,
     });
   }
   // email corrections are handled via the email sender with a CORRECTION: prefix subject

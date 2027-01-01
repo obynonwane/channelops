@@ -170,11 +170,6 @@ export async function sendDiscordMessage(
   return { messageId: await sendAsBot(secret, channelExternalId, payload, embed) };
 }
 
-/**
- * Edit a sent announcement: its embed keeps the title and colour it went out with and gets the new text. When the bot may
- * not read the message, the embed is sent without its title; a message with no embed gets the text as its content. A forum or media
- * post is its own channel with the same id as its first message. The message's button is left as it is.
- */
 function editBody(input: {
   rich: Array<Record<string, unknown>>;
   unreadable: boolean;
@@ -190,6 +185,11 @@ function editBody(input: {
   return { content: title ? `**${title}**\n\n${text}` : text };
 }
 
+/**
+ * Edit a sent announcement: its embed keeps the title and colour it went out with and gets the new text. When the bot may
+ * not read the message, the embed is sent without its title; a message with no embed gets the text as its content. A forum or media
+ * post is its own channel with the same id as its first message. The message's button is left as it is.
+ */
 export async function editDiscordMessage(
   botToken: string,
   channelId: string,
