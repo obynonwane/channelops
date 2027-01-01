@@ -1,6 +1,6 @@
 # 0043. WhatsApp linked-phone sessions run as their own small process, behind one engine interface and staff-set limits
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-01
 - Issue: #904
 
