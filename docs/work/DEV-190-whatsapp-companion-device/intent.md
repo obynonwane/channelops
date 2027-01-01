@@ -55,19 +55,47 @@ owns, and must not be presented as equivalent to the official route.
   warns about public link shorteners.
 - Outside production, a send is refused unless the target is on a list of allowed test targets, so a development copy
   can never post to a real group.
-- A platform setting, managed by staff in the admin app, switches the method off for everyone or for one
-  organisation, and switching it off stops the sends.
+- Staff control the safety settings in the admin app, and operators cannot raise them (see "Who controls what").
 - The official route keeps working as DEV-189 defines it. Neither method changes the other.
+
+## Who controls what
+
+The settings that protect the platform's standing with WhatsApp belong to staff, not to operators, and not to code.
+Each change by staff is audited and takes effect without a deploy.
+
+- **Staff only, in the admin app (`super_admin` and staff roles as the admin app already defines them):**
+  - the switch for the method: on or off for everyone, or for one organisation;
+  - the default daily cap, the warm-up length and its lower cap, the burst size and cool-down, the pause between
+    sends, and the default quiet hours;
+  - the circuit breaker's error threshold, wait and test-send rule;
+  - the inactivity reminder's day count;
+  - a per-organisation override of any of the above, with a reason recorded;
+  - a fixed proxy for a linked number, if the owner wants proxies (the address is a secret);
+  - a view of every linked number: status, sends today, breaker state, last activity, and a button to pause or
+    unlink one.
+- **Org admin or operator, in the web app:**
+  - link and unlink their own number by QR code;
+  - accept the risk notice;
+  - choose which of their administered groups and channels are targets;
+  - set the organisation's time zone, which decides its quiet hours, and mark a message urgent;
+  - see their number's status and today's sends against the cap, read only.
+  - They can lower a limit for their own numbers but never raise it above the staff value.
+- **Deploy configuration, in environment variables, not in any screen:**
+  - the encryption key for stored sessions;
+  - the list of allowed test targets, because the rule that keeps a development copy from posting to real groups
+    must not be something a person can switch off in a page;
+  - whether the session process is switched on in that copy.
 
 ## Affected users and systems
 
 - Users: operator and org admin who link a number and send; the people in the groups; the owner and staff who
   switch the method on or off.
-- Systems: worker (a long-running process holding one WhatsApp session per linked number, in the way the Discord
+- Systems: admin (the switch, the limits, the per-organisation overrides, the proxy, the linked-numbers view and an
+  audit entry for every change), worker (a long-running process holding one WhatsApp session per linked number, in the way the Discord
   Gateway does, ADR 0042; the send job; Redis for locks, counters and breaker state through the existing ioredis and
-  BullMQ setup), api (connect and pair routes, status, target list), web (method choice, risk notice, QR screen,
-  status), admin (platform switch, view of linked numbers), new tables (encrypted sessions, recorded risk acceptance,
-  target permissions), Redis key names prefixed by organisation and linked number, new env vars in each app's
+  BullMQ setup), api (connect and pair routes, status, target list, reading the staff limits on every send), web
+  (method choice, risk notice, QR screen, status), new tables (encrypted sessions, recorded risk acceptance,
+  target permissions, the staff settings and their overrides), Redis key names prefixed by organisation and linked number, new env vars in each app's
   `.env.example` (including the allowed test targets), `deploy/` (another process or a setting), `SAAS_PRD.md` §5.5
   and §8.
 - Governing ADRs: 0042 (a long-running process for a live connection), 0017 (tenant scope), 0020 and 0021 (credits
@@ -99,9 +127,11 @@ owns, and must not be presented as equivalent to the official route.
 - [ ] Which library? Only a TypeScript library fits our stack (Baileys is the candidate). whatsmeow is Go and Evolution
   API is a separate service, so neither is considered. The spec cites the licence, release history and what it says
   about being banned. Owner: spec.
-- [ ] Numbers for the daily cap, warm-up, burst size, pauses and quiet hours. The owner's brief proposes 15 sends in
-  15 minutes then a 2 to 5 minute wait, a daily cap of 50 to 100, a 3 to 10 second pause between sends, and quiet
-  hours 00:00 to 06:00. None of these can be verified here. Owner: owner, from testing on a spare number.
+- [ ] The starting values for the staff limits. The owner's brief proposes 15 sends in 15 minutes then a 2 to 5
+  minute wait, a daily cap of 50 to 100, a 3 to 10 second pause between sends, and quiet hours 00:00 to 06:00. None of
+  these can be verified here. They become the defaults staff can change in the admin app. Owner: owner, from testing
+  on a spare number.
+- [ ] Which staff roles may change these settings, and does a change to a limit need a second person? Owner: owner.
 - [ ] Should a "typing" presence be shown before a send and a per-number fixed proxy be supported? Both imitate
   ordinary use and a steady location, but a proxy adds cost and another secret to store. Owner: owner.
 - [ ] Do replies in groups belong in Conversations, and who may see them? Owner: owner.
@@ -127,5 +157,8 @@ owns, and must not be presented as equivalent to the official route.
 - Two worker copies never send from the same number at once, a burst triggers the cool-down, the daily cap holds,
   and repeated errors open the breaker. Each has a passing test against a real Redis.
 - In a development copy, a send to a target not on the allowed list is refused.
+- A staff member changes the daily cap in the admin app and the next send obeys it without a deploy, and the change
+  is in the audit log.
+- An operator cannot raise a limit above the staff value.
 - A staff member switches the method off in the admin app and no send goes through it.
 - No secret appears in a log or an API answer.
