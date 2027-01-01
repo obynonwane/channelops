@@ -48,13 +48,14 @@ const NAMES = [...Object.values(NUMBER_SETTINGS).map(([name]) => name), 'typing_
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function positive(raw: string | undefined, fallback: number): number {
-  const n = Number(raw);
-  return raw !== undefined && Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+  const text = raw?.trim();
+  return text !== undefined && /^\d+$/.test(text) ? Number(text) : fallback;
 }
 
 /** Where a value is looked up: the organisation's own row first, then the staff default, then the built-in one. */
 function lookup(rows: Map<string, string>, orgId: string, name: string): string | undefined {
-  return rows.get(`wal_org_${orgId}_${name}`) ?? rows.get(`wal_${name}`);
+  const own = rows.get(`wal_org_${orgId}_${name}`);
+  return own !== undefined && own.trim() !== '' ? own : rows.get(`wal_${name}`);
 }
 
 /** Every key that can apply to one organisation, so one query reads them all. */

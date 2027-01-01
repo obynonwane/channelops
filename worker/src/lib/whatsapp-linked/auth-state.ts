@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { whatsappLinkedKeys, whatsappLinkedSessions } from '../../db/schema.js';
+import { platformConnections, whatsappLinkedKeys, whatsappLinkedSessions } from '../../db/schema.js';
 import type { createDb } from '../../db/client.js';
 import { decryptSecret, encryptSecret } from '../../db/lib/secrets.js';
 import { walKeys } from './keys.js';
@@ -18,8 +18,18 @@ export interface AuthPersistence {
 }
 
 export function createPgPersistence(db: Db): AuthPersistence {
-  const ensureSession = (orgId: string, connectionId: string) =>
-    db.insert(whatsappLinkedSessions).values({ connectionId, orgId }).onConflictDoNothing();
+  const verified = new Set<string>();
+  /** The session row takes its organisation from the connection, and a caller that names another organisation is refused. */
+  async function ensureSession(orgId: string, connectionId: string): Promise<void> {
+    if (verified.has(connectionId)) return;
+    const conn = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, connectionId),
+      columns: { orgId: true },
+    });
+    if (!conn || conn.orgId !== orgId) throw new Error('The connection does not belong to this organisation');
+    await db.insert(whatsappLinkedSessions).values({ connectionId, orgId }).onConflictDoNothing();
+    verified.add(connectionId);
+  }
   const keyMatch = (connectionId: string, type: string, id: string) =>
     and(
       eq(whatsappLinkedKeys.connectionId, connectionId),
@@ -78,11 +88,14 @@ export interface AuthStore {
   /** A `null` value removes the key. */
   setKey(type: string, id: string, value: string | null): Promise<void>;
   clear(): Promise<void>;
+  /** Drops every cached value, so the next read comes from PostgreSQL. Called when a session starts. */
+  resetCache(): Promise<void>;
 }
 
 /**
  * The session of one linked number. Values arrive already serialised by the engine and are encrypted here. PostgreSQL is
  * written first and is the source of truth; Redis is a cache written after it, and a key in it never has an expiry.
+ * When a cache write or delete fails the cache can no longer be trusted, so reads go to PostgreSQL until the process restarts.
  */
 export function createAuthStore(opts: {
   orgId: string;
@@ -90,29 +103,42 @@ export function createAuthStore(opts: {
   redis: Redis;
   persistence: AuthPersistence;
 }): AuthStore {
+  if (!process.env['BETTER_AUTH_SECRET']) {
+    throw new Error('BETTER_AUTH_SECRET is empty: a WhatsApp session would be stored under a key anyone can derive');
+  }
   const { orgId, connectionId, redis, persistence } = opts;
   const keys = walKeys(orgId, connectionId);
+  let cacheTrusted = true;
 
-  const cacheSet = async (key: string, enc: string) => {
-    await redis.set(key, enc).catch(() => undefined);
-  };
+  async function cacheOp(op: () => Promise<unknown>): Promise<void> {
+    await op().catch(() => {
+      cacheTrusted = false;
+    });
+  }
 
   async function read(cacheKey: string, fromDb: () => Promise<string | null>): Promise<string | null> {
-    const cached = await redis.get(cacheKey).catch(() => null);
-    if (cached !== null) return decryptSecret(cached);
+    if (cacheTrusted) {
+      const cached = await redis.get(cacheKey).catch(() => null);
+      if (cached !== null) {
+        try {
+          return decryptSecret(cached);
+        } catch {
+          await cacheOp(() => redis.del(cacheKey));
+        }
+      }
+    }
     const stored = await fromDb();
     if (stored === null) return null;
-    await cacheSet(cacheKey, stored);
+    if (cacheTrusted) await cacheOp(() => redis.set(cacheKey, stored));
     return decryptSecret(stored);
   }
 
-  async function clearCache(): Promise<void> {
+  async function sweepCache(): Promise<void> {
     let cursor = '0';
     do {
-      const page = await redis.scan(cursor, 'MATCH', keys.authPattern, 'COUNT', 200).catch(() => null);
-      if (!page) return;
+      const page = await redis.scan(cursor, 'MATCH', keys.authPattern, 'COUNT', 200);
       cursor = page[0];
-      if (page[1].length > 0) await redis.del(...page[1]).catch(() => undefined);
+      if (page[1].length > 0) await redis.del(...page[1]);
     } while (cursor !== '0');
   }
 
@@ -121,22 +147,27 @@ export function createAuthStore(opts: {
     async setCreds(value) {
       const enc = encryptSecret(value);
       await persistence.putCreds(orgId, connectionId, enc);
-      await cacheSet(keys.authCreds, enc);
+      await cacheOp(() => redis.set(keys.authCreds, enc));
     },
     getKey: (type, id) => read(keys.authKey(type, id), () => persistence.getKey(connectionId, type, id)),
     async setKey(type, id, value) {
       if (value === null) {
         await persistence.deleteKey(connectionId, type, id);
-        await redis.del(keys.authKey(type, id)).catch(() => undefined);
+        await cacheOp(() => redis.del(keys.authKey(type, id)));
         return;
       }
       const enc = encryptSecret(value);
       await persistence.putKey(orgId, connectionId, type, id, enc);
-      await cacheSet(keys.authKey(type, id), enc);
+      await cacheOp(() => redis.set(keys.authKey(type, id), enc));
     },
     async clear() {
       await persistence.deleteAll(connectionId);
-      await clearCache();
+      await cacheOp(sweepCache);
+    },
+    async resetCache() {
+      await sweepCache().catch(() => {
+        cacheTrusted = false;
+      });
     },
   };
 }

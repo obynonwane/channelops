@@ -55,4 +55,27 @@ describe('resolveSettings', () => {
     expect(keys).toContain(`wal_org_${org}_burst_size`);
     expect(keys.some((k) => k.includes(otherOrg))).toBe(false);
   });
+  it('treats a blank or non-numeric staff value as unset, so a cleared field never switches a limit off', () => {
+    const rows = [
+      { key: 'wal_pause_min_seconds', value: '' },
+      { key: 'wal_pause_max_seconds', value: '   ' },
+      { key: 'wal_default_daily_cap', value: '' },
+      { key: 'wal_warmup_days', value: '-3' },
+      { key: 'wal_burst_size', value: '1e3' },
+    ];
+    const s = resolveSettings(rows, org, true);
+    expect(s.pauseMinSeconds).toBe(3);
+    expect(s.pauseMaxSeconds).toBe(10);
+    expect(s.defaultDailyCap).toBe(50);
+    expect(s.warmupDays).toBe(7);
+    expect(s.burstSize).toBe(15);
+  });
+
+  it('does not let a blank organisation row hide a valid staff value', () => {
+    const rows = [
+      { key: 'wal_default_daily_cap', value: '80' },
+      { key: `wal_org_${org}_default_daily_cap`, value: '' },
+    ];
+    expect(resolveSettings(rows, org, true).defaultDailyCap).toBe(80);
+  });
 });

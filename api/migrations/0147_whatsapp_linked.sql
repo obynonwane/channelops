@@ -3,7 +3,7 @@ CREATE TABLE whatsapp_linked_sessions (
   connection_id  UUID PRIMARY KEY REFERENCES platform_connections(id) ON DELETE CASCADE,
   org_id         UUID NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
   creds_enc      TEXT,
-  status         TEXT NOT NULL DEFAULT 'linking',
+  status         TEXT NOT NULL DEFAULT 'linking' CHECK (status IN ('linking', 'active', 'needs_relink', 'logged_out', 'paused')),
   linked_number  TEXT,
   proxy_enc      TEXT,
   last_seen_at   TIMESTAMPTZ,
@@ -38,7 +38,7 @@ CREATE TABLE whatsapp_linked_targets (
   connection_id  UUID NOT NULL REFERENCES platform_connections(id) ON DELETE CASCADE,
   org_id         UUID NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
   jid            TEXT NOT NULL,
-  kind           TEXT NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN ('group', 'community_announcement', 'newsletter')),
   can_post       BOOLEAN NOT NULL DEFAULT false,
   checked_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );

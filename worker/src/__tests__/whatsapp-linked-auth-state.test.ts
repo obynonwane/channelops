@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Redis } from 'ioredis';
-import { createAuthStore, type AuthPersistence } from '../lib/whatsapp-linked/auth-state.js';
+import { createAuthStore, createPgPersistence, type AuthPersistence } from '../lib/whatsapp-linked/auth-state.js';
 import { walKeys } from '../lib/whatsapp-linked/keys.js';
 
 function memoryPersistence(): AuthPersistence & { creds: Map<string, string>; keys: Map<string, string> } {
@@ -39,6 +39,11 @@ beforeEach(() => {
   orgId = randomUUID();
   connectionId = randomUUID();
   persistence = memoryPersistence();
+});
+
+afterEach(async () => {
+  const found = await redis.keys(`wal:${orgId}:*`);
+  if (found.length > 0) await redis.del(...found);
 });
 
 const store = () => createAuthStore({ orgId, connectionId, redis, persistence });
@@ -120,5 +125,91 @@ describe('WhatsApp linked auth state', () => {
   it('refuses a key that is not built from an organisation and a connection id', () => {
     expect(() => walKeys('not-a-uuid', connectionId)).toThrow();
     expect(() => walKeys(orgId, '*')).toThrow();
+  });
+  it('refuses to start without the encryption secret', () => {
+    vi.stubEnv('BETTER_AUTH_SECRET', '');
+    expect(() => store()).toThrow(/BETTER_AUTH_SECRET/);
+    vi.stubEnv('BETTER_AUTH_SECRET', 'test-secret-for-auth-state');
+  });
+
+  it('reads from the database, not a stale cached value, after a cache write fails', async () => {
+    const s = store();
+    await s.setCreds('{"v":1}');
+    const failing = new Proxy(redis, {
+      get: (target, prop) =>
+        prop === 'set' ? () => Promise.reject(new Error('redis error')) : (target as never)[prop as never],
+    });
+    const degraded = createAuthStore({ orgId, connectionId, redis: failing, persistence });
+    await degraded.setCreds('{"v":2}');
+    expect(await degraded.getCreds()).toBe('{"v":2}');
+  });
+
+  it('falls back to the database when a cached value cannot be decrypted', async () => {
+    const s = store();
+    await s.setCreds('{"real":true}');
+    await redis.set(walKeys(orgId, connectionId).authCreds, 'not:valid:ciphertext');
+    expect(await s.getCreds()).toBe('{"real":true}');
+  });
+
+  it('does not bring a cleared session back from Redis when the Redis sweep fails', async () => {
+    const s = store();
+    await s.setCreds('{"x":1}');
+    const failing = new Proxy(redis, {
+      get: (target, prop) =>
+        prop === 'scan' ? () => Promise.reject(new Error('redis error')) : (target as never)[prop as never],
+    });
+    const degraded = createAuthStore({ orgId, connectionId, redis: failing, persistence });
+    await degraded.clear();
+    expect(await degraded.getCreds()).toBeNull();
+  });
+
+  it('drops the cache when a session starts, so the next read comes from the database', async () => {
+    const s = store();
+    await s.setCreds('{"fresh":true}');
+    await redis.set(walKeys(orgId, connectionId).authCreds, 'stale');
+    await s.resetCache();
+    expect(await s.getCreds()).toBe('{"fresh":true}');
+  });
+});
+
+describe('createPgPersistence', () => {
+  const inserts: unknown[] = [];
+  const fakeDb = (connOrg: string | null) =>
+    ({
+      query: {
+        platformConnections: { findFirst: vi.fn().mockResolvedValue(connOrg ? { orgId: connOrg } : undefined) },
+      },
+      insert: () => ({
+        values: (v: unknown) => ({
+          onConflictDoNothing: async () => void inserts.push(v),
+          onConflictDoUpdate: async () => void inserts.push(v),
+        }),
+      }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+    }) as never;
+
+  beforeEach(() => {
+    inserts.length = 0;
+  });
+
+  it('refuses a session row for a connection that belongs to another organisation', async () => {
+    const p = createPgPersistence(fakeDb(randomUUID()));
+    await expect(p.putCreds(orgId, connectionId, 'enc')).rejects.toThrow(/does not belong/);
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('refuses a connection that does not exist', async () => {
+    const p = createPgPersistence(fakeDb(null));
+    await expect(p.putKey(orgId, connectionId, 'pre-key', '1', 'enc')).rejects.toThrow(/does not belong/);
+  });
+
+  it('checks the connection once and then writes without asking again', async () => {
+    const db = fakeDb(orgId);
+    const p = createPgPersistence(db);
+    await p.putCreds(orgId, connectionId, 'a');
+    await p.putCreds(orgId, connectionId, 'b');
+    const findFirst = (db as unknown as { query: { platformConnections: { findFirst: ReturnType<typeof vi.fn> } } })
+      .query.platformConnections.findFirst;
+    expect(findFirst).toHaveBeenCalledTimes(1);
   });
 });
