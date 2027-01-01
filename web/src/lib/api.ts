@@ -1856,7 +1856,10 @@ export const announcementVersions = {
 };
 
 export const announcementCorrections = {
-  send: (announcementId: string, body: { correctedSource: string; correctionType?: 'edit' | 'follow_up' | 'both' }) =>
+  send: (
+    announcementId: string,
+    body: { correctedSource: string; correctedTitle?: string; correctionType?: 'edit' | 'follow_up' | 'both' },
+  ) =>
     req<{ correctionId: string; status: string }>(`/api/announcements/${announcementId}/correct`, {
       method: 'POST',
       body: JSON.stringify(body),

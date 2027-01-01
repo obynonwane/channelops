@@ -6,6 +6,7 @@ import {
   correctionPlan,
   METHOD_CHOICES,
   cannotSend,
+  titleState,
   tooLongFor,
   type CorrectionMethod,
   type PlanRow,
@@ -63,33 +64,120 @@ function PlanList({ plan }: { plan: PlanRow[] }) {
   );
 }
 
+const FIELD_LABEL = {
+  display: 'block',
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: '0.07em',
+  textTransform: 'uppercase',
+  color: 'var(--color-text-secondary)',
+  marginBottom: 6,
+} as const;
+
+function Notices({ plan, tooLong, error }: { plan: PlanRow[]; tooLong: PlanRow | undefined; error: string }) {
+  return (
+    <>
+      {plan.length > 0 && plan.every((row) => row.label === 'Not sent') && (
+        <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
+          This method reaches none of the channels. Choose another way to send it.
+        </p>
+      )}
+      {tooLong && (
+        <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
+          This is too long for {tooLong.name} (up to {CHAR_LIMITS[tooLong.platform]?.toLocaleString('en-US')}{' '}
+          characters). Shorten it, or choose a method that leaves {tooLong.name} out.
+        </p>
+      )}
+      {error && <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+    </>
+  );
+}
+
+function TitleField(props: { value: string; onChange: (value: string) => void; problem: string | null }) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <label htmlFor="correction-title-input" style={FIELD_LABEL}>
+        Title
+      </label>
+      <input
+        id="correction-title-input"
+        type="text"
+        value={props.value}
+        maxLength={200}
+        onChange={(e) => props.onChange(e.target.value)}
+        style={{
+          width: '100%',
+          padding: '9px 12px',
+          boxSizing: 'border-box',
+          border: `1.5px solid ${props.problem ? 'var(--color-error)' : 'var(--color-border)'}`,
+          borderRadius: 9,
+          fontSize: 14,
+          fontWeight: 500,
+          color: 'var(--color-text)',
+          background: 'var(--color-surface)',
+          outline: 'none',
+          fontFamily: 'inherit',
+        }}
+        onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--color-brand)')}
+        onBlur={(e) =>
+          (e.currentTarget.style.borderColor = props.problem ? 'var(--color-error)' : 'var(--color-border)')
+        }
+      />
+      {props.problem && <p style={{ color: 'var(--color-error)', fontSize: 12, marginTop: 6 }}>{props.problem}</p>}
+    </div>
+  );
+}
+
+function TitleOrNote(props: {
+  editable: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  problem: string | null;
+}) {
+  if (props.editable) return <TitleField value={props.value} onChange={props.onChange} problem={props.problem} />;
+  return (
+    <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
+      This title has per-partner details, so it cannot be changed here. The text can.
+    </p>
+  );
+}
+
 export default function CorrectionDialog({
   announcementId,
+  originalTitle,
   original,
   delivery,
   onClose,
   onSent,
 }: {
   announcementId: string;
+  originalTitle: string;
   original: string;
   delivery: DeliveryRow[];
   onClose: () => void;
   onSent: () => void;
 }) {
   const [source, setSource] = useState(original);
+  const [title, setTitle] = useState(originalTitle);
   const [method, setMethod] = useState<CorrectionMethod>('both');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const plan = correctionPlan(delivery, method);
-  const unchanged = source.trim() === original.trim();
-  const tooLong = tooLongFor(plan, source.length);
-  const blocked = sending || cannotSend(source, original, plan);
+  const titleInfo = titleState(originalTitle, title);
+  const { editable: canEditTitle, changed: titleChanged } = titleInfo;
+  const plan = correctionPlan(delivery, method, titleChanged);
+  const unchanged = source.trim() === original.trim() && !titleChanged;
+  const tooLong = tooLongFor(plan, source.length, titleInfo.length);
+  const blocked = sending || cannotSend(source, original, plan, titleInfo);
 
   async function send() {
     setSending(true);
     setError('');
     try {
-      await announcementCorrections.send(announcementId, { correctedSource: source, correctionType: method });
+      await announcementCorrections.send(announcementId, {
+        correctedSource: source,
+        correctionType: method,
+        ...(titleChanged && { correctedTitle: title.trim() }),
+      });
       onSent();
     } catch (err) {
       setError(messageOf(err));
@@ -129,9 +217,11 @@ export default function CorrectionDialog({
           Send a correction
         </h3>
         <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16, lineHeight: 1.6 }}>
-          This announcement has already been sent. Change the text below and it is formatted for each platform, as a new
-          announcement would be.
+          This announcement has already been sent. Change the title or the text below and it is formatted for each
+          platform, as a new announcement would be.
         </p>
+
+        <TitleOrNote editable={canEditTitle} value={title} onChange={setTitle} problem={titleInfo.problem} />
 
         <MessageEditor
           rows={5}
@@ -165,18 +255,7 @@ export default function CorrectionDialog({
         <span style={SECTION_LABEL}>What will happen</span>
         <PlanList plan={plan} />
 
-        {plan.length > 0 && plan.every((row) => row.label === 'Not sent') && (
-          <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
-            This method reaches none of the channels. Choose another way to send it.
-          </p>
-        )}
-        {tooLong && (
-          <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
-            This is too long for {tooLong.name} (up to {CHAR_LIMITS[tooLong.platform]?.toLocaleString('en-US')}{' '}
-            characters). Shorten it, or choose a method that leaves {tooLong.name} out.
-          </p>
-        )}
-        {error && <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+        <Notices plan={plan} tooLong={tooLong} error={error} />
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button
@@ -196,7 +275,7 @@ export default function CorrectionDialog({
           <button
             onClick={send}
             disabled={blocked}
-            title={unchanged ? 'Change the text first' : undefined}
+            title={titleInfo.problem ?? (unchanged ? 'Change the title or the text first' : undefined)}
             style={{
               padding: '8px 20px',
               borderRadius: 6,
