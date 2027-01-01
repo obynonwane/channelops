@@ -123,7 +123,7 @@ const CSS = `
 .ui-card-pad .ui-section{margin:20px -24px 0;padding:18px 24px 6px}
 .ui-section-title{margin:0 0 2px;font-size:14px;font-weight:600;color:var(--ui-ink)}
 .ui-section-hint{margin:0 0 12px;font-size:13px;line-height:1.45;color:var(--ui-muted)}
-.ui-auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.ui-auth{min-height:100vh;background:var(--ui-bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .ui-auth-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--ui-line);border-radius:14px;padding:32px;box-shadow:0 2px 12px rgba(15,14,12,.06)}
 .ui-auth-brand{font-weight:800;font-size:18px;color:var(--ui-accent);letter-spacing:-.02em;margin:0 0 4px}
 .ui-auth-sub{margin:0 0 24px;font-size:13px;color:#667085}
@@ -150,7 +150,7 @@ const CSS = `
 .ui-side-avatar{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#FFF1EA;color:var(--ui-accent);font-size:12px;font-weight:600}
 .ui-btn-block{width:100%}
 .ui-more{display:block;margin-top:12px;font-size:13px;color:var(--ui-accent);font-weight:600;text-decoration:none}
-.ui-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px}
+.ui-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:start;margin-bottom:20px}
 .ui-bar{height:8px;border-radius:4px;background:#EBEEF1;overflow:hidden}
 .ui-bar>span{display:block;height:100%;border-radius:4px;background:var(--ui-accent)}
 .ui-bar-row{margin-bottom:14px}

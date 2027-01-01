@@ -10,7 +10,11 @@ type Page = { items: Rejection[]; nextCursor: string | null };
 
 const REASONS: Record<string, string> = {
   unknown_address: 'Sent to an address we never made',
+  deleted_thread: 'The conversation it answered was deleted',
+  too_large: 'The message was too large',
+  signature: 'It could not be checked as genuine',
   spam: 'Marked as spam by the sender check',
+  unreadable: 'The message could not be read',
 };
 
 export default function InboundRejectionsPage() {
