@@ -130,6 +130,23 @@ const CSS = `
 .ui-auth-sub{margin:0 0 24px;font-size:13px;color:#667085}
 .ui-auth-link{display:block;margin-top:12px;text-align:center;font-size:13px;color:#667085;text-decoration:none}
 .ui-auth-stack{display:grid;gap:16px}
+.ui-side{position:fixed;top:0;left:0;bottom:0;width:240px;z-index:50;display:flex;flex-direction:column;background:#111110}
+.ui-side-brand{display:flex;align-items:center;gap:10px;padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,.07);text-decoration:none;flex-shrink:0}
+.ui-side-brand strong{display:block;font-size:14px;color:#F9FAFB;line-height:1.2}
+.ui-side-brand small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B7280}
+.ui-side-logo{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:#C84000;color:#fff;font-weight:800;font-size:15px}
+.ui-side-nav{flex:1;overflow-y:auto;padding:14px 10px 8px;scrollbar-width:thin;scrollbar-color:#2A2927 transparent}
+.ui-side-group{margin-bottom:18px}
+.ui-side-title{padding:0 10px 6px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B7280}
+.ui-side-link{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;margin-bottom:1px;border:0;border-radius:8px;background:none;font:inherit;font-size:13.5px;font-weight:500;color:#A8A29E;text-decoration:none;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.ui-side-link:hover{background:rgba(255,255,255,.07);color:#F9FAFB}
+.ui-side-link.active{background:rgba(200,64,0,.2);color:#FDBA74}
+.ui-side-icon{width:17px;height:17px;flex-shrink:0}
+.ui-side-foot{flex-shrink:0;padding:10px;border-top:1px solid rgba(255,255,255,.07)}
+.ui-side-who{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:4px}
+.ui-side-who strong{display:block;font-size:12.5px;color:#F9FAFB;line-height:1.3}
+.ui-side-who small{font-size:11px;color:#6B7280}
+.ui-side-avatar{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#C84000;color:#fff;font-size:12px;font-weight:700}
 .ui-btn-block{width:100%}
 .ui-more{display:block;margin-top:12px;font-size:13px;color:#C84000;font-weight:600;text-decoration:none}
 .ui-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px}
