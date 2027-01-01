@@ -135,6 +135,21 @@ describe('processHeldSends', () => {
     expect(h.notify.mock.calls[0]![1]).toMatch(/payment overdue/i);
     expect(h.notify.mock.calls[0]![2]).not.toMatch(/credits/i);
   });
+  it('says the linked WhatsApp number could not send it, when that is why an old send was held', async () => {
+    h.rows
+      .mockResolvedValueOnce([
+        {
+          ...row('old'),
+          error: 'Waiting to send from the linked WhatsApp number: This number reached its limit of 50 messages today.',
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    await processHeldSends();
+    expect(h.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/linked WhatsApp number.*7 days/i) }),
+    );
+    expect(h.notify.mock.calls[0]![2]).not.toMatch(/credits/i);
+  });
 });
 
 function createDbStub() {

@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm';
-import { systemSettings } from '../../db/schema.js';
+import { systemSettings } from '../../db/index.js';
 import type { createDb } from '../../db/client.js';
 
 type Db = ReturnType<typeof createDb>;
@@ -19,6 +19,7 @@ export type LinkedSettings = {
   typingEnabled: boolean;
   quietStart: string;
   quietEnd: string;
+  timeZone: string;
   breakerErrors: number;
   breakerWindowMinutes: number;
   breakerOpenMinutes: number;
@@ -43,13 +44,30 @@ const NUMBER_SETTINGS = {
   heldMaxDays: ['held_max_days', 7],
 } as const;
 
-const NAMES = [...Object.values(NUMBER_SETTINGS).map(([name]) => name), 'typing_enabled', 'quiet_start', 'quiet_end'];
+const NAMES = [
+  ...Object.values(NUMBER_SETTINGS).map(([name]) => name),
+  'typing_enabled',
+  'quiet_start',
+  'quiet_end',
+  'time_zone',
+];
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function positive(raw: string | undefined, fallback: number): number {
   const text = raw?.trim();
   return text !== undefined && /^\d+$/.test(text) ? Number(text) : fallback;
+}
+
+function zone(raw: string | undefined): string {
+  const name = raw?.trim();
+  if (!name) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: name });
+    return name;
+  } catch {
+    return 'UTC';
+  }
 }
 
 /** Where a value is looked up: the organisation's own row first, then the staff default, then the built-in one. */
@@ -103,6 +121,7 @@ export function resolveSettings(rows: SettingRow[], orgId: string, deploySwitchO
     typingEnabled: lookup(map, orgId, 'typing_enabled') === 'true',
     quietStart: time('quiet_start', '00:00'),
     quietEnd: time('quiet_end', '06:00'),
+    timeZone: zone(lookup(map, orgId, 'time_zone')),
     breakerErrors: Math.max(1, n('breakerErrors')),
     breakerWindowMinutes: Math.max(1, n('breakerWindowMinutes')),
     breakerOpenMinutes: Math.max(1, n('breakerOpenMinutes')),

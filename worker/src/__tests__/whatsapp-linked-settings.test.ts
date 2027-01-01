@@ -50,6 +50,14 @@ describe('resolveSettings', () => {
     expect(s.cooldownMaxSeconds).toBe(400);
   });
 
+  it('uses the organisation time zone for quiet hours, and UTC when it is missing or not a zone', () => {
+    expect(resolveSettings([], org, true).timeZone).toBe('UTC');
+    expect(resolveSettings([{ key: `wal_org_${org}_time_zone`, value: 'Africa/Lagos' }], org, true).timeZone).toBe(
+      'Africa/Lagos',
+    );
+    expect(resolveSettings([{ key: 'wal_time_zone', value: 'Not/AZone' }], org, true).timeZone).toBe('UTC');
+  });
+
   it('asks only for keys that can apply to this organisation', () => {
     const keys = settingKeysFor(org);
     expect(keys).toContain(`wal_org_${org}_burst_size`);

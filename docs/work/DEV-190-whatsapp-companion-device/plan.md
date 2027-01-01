@@ -128,4 +128,10 @@ PR 5 (staff screens)
 
 ## Deviations log
 
-- (none yet)
+- PR 1 did not add the Baileys dependency (it moves wholly to PR 3, with the real engine), so the `@whiskeysockets/baileys`
+  lint rule was proven with a probe file instead.
+- PR 2 added `showTyping` to the engine interface (the optional typing presence needs it), a `time_zone` staff setting
+  (organisations have no time zone column, so quiet hours read `wal_time_zone` or `wal_org_<id>_time_zone`, default UTC), and
+  `lib/whatsapp-linked/handoff.ts` and `job.ts` so the dispatcher can queue a send without importing the processor.
+  `completeIfDone` is exported from `channel-dispatch.ts` for the `wal-send` processor. The `wal-send` worker itself is wired
+  into the `whatsapp-linked` process in PR 3.
