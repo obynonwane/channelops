@@ -48,6 +48,19 @@ describe('CorrectionDialog', () => {
     expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('does not show the generic platform warnings', () => {
+    render(
+      <CorrectionDialog
+        announcementId="a1"
+        original="[a](https://b.test)"
+        delivery={delivery}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/plain URLs on WhatsApp/)).toBeNull();
+  });
+
   it('shows what will happen per platform and follows the chosen method', () => {
     open();
     expect(screen.getByText('Edited in place')).toBeTruthy();

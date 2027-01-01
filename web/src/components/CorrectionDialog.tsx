@@ -135,6 +135,8 @@ export default function CorrectionDialog({
 
         <MessageEditor
           rows={5}
+          minHeight={130}
+          showWarnings={false}
           source={source}
           setSource={setSource}
           platforms={[...new Set(plan.map((p) => p.platform))]}
