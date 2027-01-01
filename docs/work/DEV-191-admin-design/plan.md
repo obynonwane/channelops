@@ -51,3 +51,4 @@ Five PRs, one per step 1 to 5, each branched from the latest `main` (`feat/dev-1
 ## Deviations log
 
 - 2027-01-01 (PR 1): the spec names `FieldRow` and CSS variables for tokens. The module exports `SettingRow` (label, hint and control in a row) and `FormField` (label above a control), and keeps the colours in one style block as plain values; variables are not needed while there is one theme. Later PRs use these names.
+- 2027-01-01 (PR 4): the forgot-password and reset-password pages moved from PR 5 into PR 4. PR 4 shortens the admin code, which raised the share of copied lines above the threshold, and the only copies left were in those two pages. They now sit on a shared `AuthShell`; login and setup follow in PR 5. The public layout also mounts `AdminStyles`.

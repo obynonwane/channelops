@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { flagLabel } from '@/lib/constants';
+import { Banner, Card, EmptyState, Note, PageHead, Table, Toggle } from '@/components/ui';
 
 type FlagMatrix = Record<string, Record<string, boolean>>;
 
@@ -12,49 +13,62 @@ type FlagsResponse = {
   flagNames: string[];
 };
 
-function Toggle({
-  checked,
-  onChange,
-  disabled,
-}: {
-  checked: boolean;
+type MatrixRowProps = {
+  flag: string;
+  tiers: string[];
+  enabled: (tier: string) => boolean;
+  saving: string | null;
+  messages: Record<string, string>;
+  superAdmin: boolean;
+  onToggle: (tier: string, v: boolean) => void;
+};
+
+function FlagCell(p: {
+  cellKey: string;
+  label: string;
+  on: boolean;
+  saving: boolean;
+  msg: string;
+  disabled: boolean;
   onChange: (v: boolean) => void;
-  disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => !disabled && onChange(!checked)}
-      title={disabled ? 'Read-only' : checked ? 'Click to disable' : 'Click to enable'}
-      style={{
-        width: 36,
-        height: 20,
-        borderRadius: 10,
-        border: 'none',
-        background: checked ? '#10b981' : '#D1CEC9',
-        cursor: disabled ? 'default' : 'pointer',
-        position: 'relative',
-        transition: 'background 0.15s',
-        opacity: disabled ? 0.6 : 1,
-        padding: 0,
-        flexShrink: 0,
-      }}
-    >
-      <span
-        style={{
-          display: 'block',
-          width: 14,
-          height: 14,
-          borderRadius: '50%',
-          background: '#fff',
-          position: 'absolute',
-          top: 3,
-          left: checked ? 19 : 3,
-          transition: 'left 0.15s',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
-        }}
-      />
-    </button>
+    <td style={{ textAlign: 'center' }}>
+      <div style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
+        {p.saving ? (
+          <span className="ui-sub">Saving…</span>
+        ) : (
+          <Toggle label={p.label} checked={p.on} disabled={p.disabled} onChange={p.onChange} />
+        )}
+        {p.msg && <span className={`ui-sub ${p.msg.startsWith('✓') ? 'ui-ok' : 'ui-err'}`}>{p.msg}</span>}
+      </div>
+    </td>
+  );
+}
+
+function FlagMatrixRow(p: MatrixRowProps) {
+  return (
+    <tr className="ui-tr">
+      <td>
+        <div style={{ fontWeight: 600 }}>{flagLabel(p.flag)}</div>
+        <div className="ui-mono">{p.flag}</div>
+      </td>
+      {p.tiers.map((tier) => {
+        const cellKey = `${p.flag}:${tier}`;
+        return (
+          <FlagCell
+            key={tier}
+            cellKey={cellKey}
+            label={`${flagLabel(p.flag)} on ${tier}`}
+            on={p.enabled(tier)}
+            saving={p.saving === cellKey}
+            msg={p.messages[cellKey] ?? ''}
+            disabled={!p.superAdmin}
+            onChange={(v) => p.onToggle(tier, v)}
+          />
+        );
+      })}
+    </tr>
   );
 }
 
@@ -112,138 +126,45 @@ export default function FeatureFlagsPage() {
     }
   };
 
-  if (loading)
+  if (loading) {
     return (
-      <div>
-        <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div
-            style={{
-              width: 18,
-              height: 18,
-              border: '3px solid #E5E3DF',
-              borderTopColor: '#C84000',
-              borderRadius: '50%',
-              animation: '_spin 0.8s linear infinite',
-              flexShrink: 0,
-            }}
-          />
-          Loading feature flags…
-        </div>
+      <div className="ui-page">
+        <PageHead title="Feature flags" />
+        <EmptyState title="Loading feature flags…" />
       </div>
     );
-  if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
+  }
+  if (error) return <Note message={{ ok: false, text: error }} />;
   if (!data) return null;
 
   const { flags, tiers, flagNames } = data;
 
   return (
-    <div>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-        <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Feature flags</h1>
-        <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
-          Controls which features are available on each plan tier. Changes take effect immediately.
-        </p>
-      </div>
-
-      {!superAdmin && (
-        <div
-          style={{
-            background: '#FFF8F5',
-            border: '1px solid #FECACA',
-            borderRadius: 8,
-            padding: '0.75rem 1rem',
-            marginBottom: '1.25rem',
-            fontSize: 13,
-            color: '#92400E',
-          }}
-        >
-          <strong>Read-only view.</strong> Super Admin access required to toggle flags.
-        </div>
-      )}
-
-      <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr style={{ background: '#F9F8F6', borderBottom: '1px solid #E5E3DF' }}>
-              <th
-                style={{
-                  padding: '0.75rem 1rem',
-                  fontWeight: 600,
-                  color: '#555',
-                  textAlign: 'left',
-                  whiteSpace: 'nowrap',
-                  minWidth: 220,
-                }}
-              >
-                Feature
-              </th>
-              {tiers.map((tier) => (
-                <th
-                  key={tier}
-                  style={{
-                    padding: '0.75rem 1rem',
-                    fontWeight: 600,
-                    color: '#555',
-                    textAlign: 'center',
-                    whiteSpace: 'nowrap',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {tier}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {flagNames.map((flag, i) => (
-              <tr key={flag} style={{ borderBottom: i < flagNames.length - 1 ? '1px solid #E5E3DF' : 'none' }}>
-                <td style={{ padding: '0.75rem 1rem', fontWeight: 500, color: '#0F0E0C' }}>
-                  {flagLabel(flag)}
-                  <div style={{ fontSize: 11, color: '#aaa', fontFamily: 'monospace', marginTop: 1 }}>{flag}</div>
-                </td>
-                {tiers.map((tier) => {
-                  const cellKey = `${flag}:${tier}`;
-                  const enabled = flags[flag]?.[tier] ?? false;
-                  const isSaving = savingCell === cellKey;
-                  const msg = cellMsg[cellKey] ?? '';
-                  return (
-                    <td key={tier} style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                        {isSaving ? (
-                          <span style={{ fontSize: 11, color: '#aaa' }}>…</span>
-                        ) : (
-                          <Toggle
-                            checked={enabled}
-                            onChange={(v) => void handleToggle(flag, tier, v)}
-                            disabled={!superAdmin}
-                          />
-                        )}
-                        {msg && (
-                          <span style={{ fontSize: 10, color: msg.startsWith('✓') ? '#059669' : '#DC2626' }}>
-                            {msg}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  );
-                })}
-              </tr>
+    <div className="ui-page" style={{ maxWidth: 1200 }}>
+      <PageHead title="Feature flags">
+        Controls which features are available on each plan tier. Changes take effect immediately.
+      </PageHead>
+      {!superAdmin && <Banner tone="warn">Read-only view. Super Admin access is needed to switch flags.</Banner>}
+      <Card>
+        {flagNames.length === 0 ? (
+          <EmptyState title="No feature flags are set up yet" />
+        ) : (
+          <Table headers={['Feature', ...tiers.map((t) => t.charAt(0).toUpperCase() + t.slice(1))]}>
+            {flagNames.map((flag) => (
+              <FlagMatrixRow
+                key={flag}
+                flag={flag}
+                tiers={tiers}
+                enabled={(tier) => flags[flag]?.[tier] ?? false}
+                saving={savingCell}
+                messages={cellMsg}
+                superAdmin={superAdmin}
+                onToggle={(tier, v) => void handleToggle(flag, tier, v)}
+              />
             ))}
-            {flagNames.length === 0 && (
-              <tr>
-                <td
-                  colSpan={tiers.length + 1}
-                  style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}
-                >
-                  No feature flags configured yet
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </Table>
+        )}
+      </Card>
     </div>
   );
 }
