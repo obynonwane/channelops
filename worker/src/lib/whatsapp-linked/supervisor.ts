@@ -85,6 +85,10 @@ export class LinkedSupervisor {
         console.error('[whatsapp-linked] could not reconcile a number:', err),
       );
     }
+    const wanted = new Set(rows.map((r) => r.connectionId));
+    for (const [connectionId, entry] of this.known) {
+      if (!wanted.has(connectionId)) await this.stopOne(connectionId, entry).catch(() => undefined);
+    }
   }
 
   private async reconcileOne(row: { connectionId: string; orgId: string; status: string }): Promise<void> {
@@ -94,6 +98,7 @@ export class LinkedSupervisor {
     if (!(await this.settings(orgId)).enabled) return this.stopOne(connectionId, entry);
     if (!(await this.hold(orgId, connectionId))) return this.stopOne(connectionId, entry);
     await this.deps.redis.set(walKeys(orgId, connectionId).heartbeat, String(this.now()), 'EX', 120);
+    if (entry.live) await this.publishTargets(orgId, connectionId);
     if (entry.live || this.now() < entry.retryAt) return;
     entry.live = true;
     const options = entry.resume ?? (await this.startOptions(orgId, connectionId, row.status));
@@ -108,6 +113,15 @@ export class LinkedSupervisor {
       entry.resume = options;
       console.error('[whatsapp-linked] could not start a number:', err instanceof Error ? err.message : err);
     });
+  }
+
+  /** The screen cannot ask the socket, so it leaves a request key; this process lists the groups and keeps the answer for ten minutes. */
+  private async publishTargets(orgId: string, connectionId: string): Promise<void> {
+    const keys = walKeys(orgId, connectionId);
+    if (this.deps.engine.state(connectionId) !== 'active') return;
+    if ((await this.deps.redis.getdel(keys.targetsRequest)) === null) return;
+    const targets = await this.deps.engine.listTargets(connectionId);
+    await this.deps.redis.set(keys.targets, JSON.stringify(targets), 'EX', 600);
   }
 
   private async stopOne(connectionId: string, entry: Known): Promise<void> {
