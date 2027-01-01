@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, Note } from '@/components/ui';
 import { ShowMore } from '@/components/ShowMore';
 import { usePagedFetch } from '@/lib/use-paged-fetch';
 
@@ -14,51 +15,37 @@ type OverrideHistoryItem = {
   createdAt: string;
 };
 
+function HistoryItem({ item }: { item: OverrideHistoryItem }) {
+  return (
+    <div className="ui-section">
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <span className="ui-row-label">{item.field}</span>
+        <span className="ui-sub">{new Date(item.createdAt).toLocaleDateString()}</span>
+      </div>
+      <div style={{ fontSize: 13.5, marginTop: 4 }}>
+        <span style={{ color: '#B42318' }}>{item.oldValue ?? 'plan default'}</span>
+        {' → '}
+        <span style={{ color: '#067647' }}>{item.newValue ?? 'plan default'}</span>
+      </div>
+      {item.reason && <div className="ui-sub">{item.reason}</div>}
+      {item.expiresAt && <div className="ui-sub">Expires {new Date(item.expiresAt).toLocaleDateString()}</div>}
+      {item.actorEmail && <div className="ui-sub">by {item.actorEmail}</div>}
+    </div>
+  );
+}
+
 export function OverrideHistoryTab({ orgId }: { orgId: string }) {
   const history = usePagedFetch<OverrideHistoryItem>(`/admin/orgs/${orgId}/overrides`, 'history');
-  const overrideHistory = history.rows;
+  if (history.loading) return <EmptyState title="Loading history…" />;
+  if (history.error) return <Note message={{ ok: false, text: history.error }} />;
+  if (history.rows.length === 0) return <EmptyState title="No override history for this organisation" />;
   return (
     <div>
-      {history.loading ? (
-        <p style={{ fontSize: 13, color: '#666' }}>Loading history…</p>
-      ) : history.error ? (
-        <p style={{ fontSize: 13, color: '#C84000' }}>{history.error}</p>
-      ) : overrideHistory.length === 0 ? (
-        <p style={{ fontSize: 13, color: '#aaa' }}>No override history for this organisation.</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          {overrideHistory.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                borderBottom: '1px solid #E5E3DF',
-                paddingBottom: '0.75rem',
-                marginBottom: '0.75rem',
-                fontSize: 12,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                <span style={{ fontWeight: 700, color: '#0F0E0C' }}>{item.field}</span>
-                <span style={{ color: '#aaa', fontSize: 11 }}>{new Date(item.createdAt).toLocaleDateString()}</span>
-              </div>
-              <div style={{ color: '#555', marginBottom: 2 }}>
-                <span style={{ color: '#DC2626' }}>{item.oldValue ?? 'plan default'}</span>
-                {' → '}
-                <span style={{ color: '#059669' }}>{item.newValue ?? 'plan default'}</span>
-              </div>
-              {item.reason && <div style={{ color: '#888', fontStyle: 'italic', marginBottom: 2 }}>{item.reason}</div>}
-              {item.expiresAt && (
-                <div style={{ color: '#aaa', fontSize: 11 }}>
-                  Expires {new Date(item.expiresAt).toLocaleDateString()}
-                </div>
-              )}
-              {item.actorEmail && <div style={{ color: '#aaa', fontSize: 11 }}>by {item.actorEmail}</div>}
-            </div>
-          ))}
-        </div>
-      )}
+      {history.rows.map((item) => (
+        <HistoryItem key={item.id} item={item} />
+      ))}
       <ShowMore
-        shown={overrideHistory.length}
+        shown={history.rows.length}
         total={history.total}
         hasMore={history.hasMore}
         loading={history.loadingMore}

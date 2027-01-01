@@ -71,6 +71,25 @@ const CSS = `
 .ui-org-name{min-width:240px;font-size:14px;font-weight:600;color:#1A1814}
 .ui-org-id{font-size:12px;font-weight:400;color:#8A857D}
 .ui-scroll{max-height:340px;overflow-y:auto}
+.ui-split{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:20px;align-items:start}
+.ui-split-one{grid-template-columns:minmax(0,1fr)}
+.ui-tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 16px;border-bottom:1px solid #EFECE7}
+.ui-tab{padding:12px 12px;font-size:13px;font-weight:550;color:#6B6862;cursor:pointer;background:none;border:0;border-bottom:2px solid transparent}
+.ui-tab:hover{color:#1A1814}
+.ui-tab-on{font-weight:650;color:#C84000;border-bottom-color:#C84000}
+.ui-banner{margin:0 0 14px;padding:10px 14px;font-size:13px;line-height:1.5;border:1px solid;border-radius:10px}
+.ui-banner-good{color:#067647;background:#ECFDF3;border-color:#ABEFC6}
+.ui-banner-warn{color:#B54708;background:#FFFAEB;border-color:#FEDF89}
+.ui-banner-bad{color:#B42318;background:#FEF3F2;border-color:#FECDCA}
+.ui-banner-idle{color:#3B3832;background:#F7F6F3;border-color:#E7E4DF}
+.ui-stack{display:grid;gap:12px}
+.ui-danger{background:#FFFBFA;border:1px solid #FECDCA;border-radius:10px;padding:14px 16px}
+.ui-clickrow{cursor:pointer}
+.ui-selected td{background:#FFF8F4!important}
+.ui-search{width:260px}
+.ui-kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;font-size:13.5px}
+.ui-kv dt{color:#7A756D}
+.ui-kv dd{margin:0;color:#1A1814}
 .ui-textarea{box-sizing:border-box;width:100%;min-height:72px;padding:8px 10px;font:inherit;font-size:14px;line-height:1.45;color:#0F0E0C;resize:vertical;background:#fff;border:1px solid #D8D4CC;border-radius:8px}
 .ui-textarea:focus{outline:none;border-color:#C84000;box-shadow:0 0 0 3px rgba(200,64,0,.14)}
 .ui-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 20px}
@@ -242,4 +261,27 @@ export function Stat(p: { label: string; value: ReactNode; sub?: ReactNode }) {
       {p.sub && <div className="ui-stat-sub">{p.sub}</div>}
     </div>
   );
+}
+
+export function Tabs<T extends string>(p: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
+  return (
+    <div className="ui-tabs" role="tablist">
+      {p.tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.id === p.value}
+          className={`ui-tab${tab.id === p.value ? ' ui-tab-on' : ''}`}
+          onClick={() => p.onChange(tab.id)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Banner(p: { tone: Tone; children: ReactNode }) {
+  return <div className={`ui-banner ui-banner-${p.tone}`}>{p.children}</div>;
 }
