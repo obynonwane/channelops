@@ -64,7 +64,7 @@ describe('settings layout', () => {
     );
     expect(container.querySelector('table.ui-table.ui-table-c')).not.toBeNull();
     const css = render(<AdminStyles />).container.textContent ?? '';
-    expect(css).toMatch(/\.ui-table-c th:nth-child\(n\+2\)\{text-align:center/);
+    expect(css).toMatch(/\.ui-table-c th:nth-child\(n\+2\),\.ui-table-c td:nth-child\(n\+2\)\{text-align:center/);
   });
 
   it('lets the field grid fall to one column in a narrow panel', () => {

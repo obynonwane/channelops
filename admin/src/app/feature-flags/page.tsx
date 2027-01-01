@@ -33,7 +33,7 @@ function FlagCell(p: {
   onChange: (v: boolean) => void;
 }) {
   return (
-    <td style={{ textAlign: 'center' }}>
+    <td>
       <div style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
         {p.saving ? (
           <span className="ui-sub">Saving…</span>
