@@ -1,11 +1,45 @@
 'use client';
 
 import { useState } from 'react';
-import { CREDIT_TYPE_LABELS, Field, Result, Section, button, dollars, input, useChange, type Settings } from './shared';
-
-const cell = { padding: '6px 8px', fontSize: 13, textAlign: 'left' as const, borderBottom: '1px solid #F0EEEA' };
+import { Btn, EmptyState, FieldGrid, Pill, Section as SubSection, Table, TextBox } from '@/components/ui';
+import {
+  CREDIT_TYPE_LABELS,
+  CreditTypeSelect,
+  Field,
+  Result,
+  SaveFooter,
+  Section,
+  dollars,
+  useChange,
+  whyOff,
+  type Settings,
+} from './shared';
 
 type Pack = Settings['packs'][number];
+
+function PackRow(p: { pack: Pack; disabled: boolean; reason: string; toggle: (p: Pack) => void }) {
+  const { pack } = p;
+  return (
+    <tr className="ui-tr">
+      <td>{CREDIT_TYPE_LABELS[pack.creditType] ?? pack.creditType}</td>
+      <td>{pack.name}</td>
+      <td className="ui-num">{pack.credits} credits</td>
+      <td className="ui-num">${dollars(pack.priceCents)}</td>
+      <td>{pack.active ? <Pill tone="good">On sale</Pill> : <Pill tone="idle">Hidden</Pill>}</td>
+      <td style={{ textAlign: 'right' }}>
+        <Btn
+          variant="secondary"
+          small
+          disabled={p.disabled}
+          title={whyOff({ ready: !!p.reason.trim() })}
+          onClick={() => p.toggle(pack)}
+        >
+          {pack.active ? 'Hide' : 'Show'}
+        </Btn>
+      </td>
+    </tr>
+  );
+}
 
 export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => Promise<void> }) {
   const [creditType, setCreditType] = useState('sms');
@@ -13,12 +47,8 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
   const [credits, setCredits] = useState('');
   const [price, setPrice] = useState('');
   const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+  const { send, busy, message } = useChange(onDone, () => setReason(''));
   const disabled = busy || !reason.trim();
-
-  const clearIfSaved = async (saved: Promise<boolean>) => {
-    if (await saved) setReason('');
-  };
 
   const toggle = (p: Pack) =>
     send('PUT', `/admin/credit-settings/packs/${p.id}`, {
@@ -34,33 +64,13 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
     <Section
       title="Credit packs"
       hint="Packs that workspaces can buy. Hide a pack to stop selling it. Past purchases are not touched."
-    >
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', marginBottom: 16 }}>
-        <Field label="Credit type">
-          <select style={input} value={creditType} onChange={(e) => setCreditType(e.target.value)}>
-            {Object.entries(CREDIT_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Name">
-          <input style={input} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label="Credits">
-          <input style={{ ...input, width: 90 }} value={credits} onChange={(e) => setCredits(e.target.value)} />
-        </Field>
-        <Field label="Price (US dollars)">
-          <input style={{ ...input, width: 90 }} value={price} onChange={(e) => setPrice(e.target.value)} />
-        </Field>
-        <Field label="Reason (kept in the audit log)">
-          <input style={{ ...input, width: 200 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-        <button
-          style={{ ...button, opacity: disabled ? 0.5 : 1 }}
-          disabled={disabled}
-          onClick={() =>
+      footer={
+        <SaveFooter
+          reason={reason}
+          setReason={setReason}
+          busy={busy}
+          label="Add pack"
+          onSave={() =>
             void send('POST', '/admin/credit-settings/packs', {
               creditType,
               name,
@@ -69,32 +79,33 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
               reason,
             })
           }
-        >
-          Add pack
-        </button>
-      </div>
+        />
+      }
+    >
+      <FieldGrid>
+        <CreditTypeSelect value={creditType} onChange={setCreditType} />
+        <Field label="Name">
+          <TextBox value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Credits">
+          <TextBox value={credits} onChange={(e) => setCredits(e.target.value)} />
+        </Field>
+        <Field label="Price (US dollars)">
+          <TextBox value={price} onChange={(e) => setPrice(e.target.value)} />
+        </Field>
+      </FieldGrid>
       <Result message={message} />
-      <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 720 }}>
-        <tbody>
-          {packs.map((p) => (
-            <tr key={p.id} style={{ opacity: p.active ? 1 : 0.55 }}>
-              <td style={cell}>{CREDIT_TYPE_LABELS[p.creditType] ?? p.creditType}</td>
-              <td style={cell}>{p.name}</td>
-              <td style={cell}>{p.credits} credits</td>
-              <td style={cell}>${dollars(p.priceCents)}</td>
-              <td style={cell}>
-                <button
-                  style={{ ...button, background: '#6B7280', opacity: disabled ? 0.5 : 1 }}
-                  disabled={disabled}
-                  onClick={() => void clearIfSaved(toggle(p))}
-                >
-                  {p.active ? 'Hide' : 'Show'}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SubSection title="Packs" hint="Hiding or showing a pack needs the reason below.">
+        {packs.length === 0 ? (
+          <EmptyState title="No pack yet">Add one above and workspaces can buy it.</EmptyState>
+        ) : (
+          <Table headers={['Type', 'Name', 'Credits', 'Price', 'Status', '']}>
+            {packs.map((p) => (
+              <PackRow key={p.id} pack={p} disabled={disabled} reason={reason} toggle={(x) => void toggle(x)} />
+            ))}
+          </Table>
+        )}
+      </SubSection>
     </Section>
   );
 }

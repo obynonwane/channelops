@@ -21,7 +21,7 @@ const CSS = `
 .ui-row{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:24px;align-items:center;padding:14px 0;border-top:1px solid #F1EEE9}
 .ui-row-label{font-size:14px;font-weight:550;color:#1A1814}
 .ui-row-hint{margin-top:2px;font-size:12.5px;line-height:1.45;color:#7A756D}
-.ui-field{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:#3B3832}
+.ui-field{display:grid;align-content:start;gap:6px;font-size:12.5px;font-weight:600;color:#3B3832}
 .ui-input,.ui-select{box-sizing:border-box;width:100%;height:36px;padding:0 10px;font-size:14px;color:#0F0E0C;background:#fff;border:1px solid #D8D4CC;border-radius:8px}
 .ui-input:focus,.ui-select:focus{outline:none;border-color:#C84000;box-shadow:0 0 0 3px rgba(200,64,0,.14)}
 .ui-input:disabled,.ui-select:disabled{background:#F7F6F3;color:#8A857D}
@@ -60,6 +60,8 @@ const CSS = `
 .ui-block-title{margin:0 0 2px;font-size:13px;font-weight:650;color:#0F0E0C}
 .ui-block-hint{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:#7A756D}
 .ui-inline{display:flex;gap:8px}
+.ui-row-wide{grid-template-columns:minmax(0,1fr) 320px;padding:12px 0}
+.ui-row-wide:first-child{border-top:0}
 .ui-empty{padding:44px 24px;font-size:14px;text-align:center;color:#7A756D}
 .ui-note{margin:0;font-size:13px}
 .ui-ok{color:#067647}
@@ -85,6 +87,7 @@ const CSS = `
 .ui-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:#3B3832}
 .ui-section{padding:18px 24px;border-top:1px solid #EFECE7}
 .ui-section:first-child{border-top:0}
+.ui-card-pad .ui-section{margin:20px -24px 0;padding:18px 24px 6px}
 .ui-section-title{margin:0 0 2px;font-size:13.5px;font-weight:650;color:#0F0E0C}
 .ui-section-hint{margin:0 0 12px;font-size:12.5px;line-height:1.45;color:#7A756D}
 `;

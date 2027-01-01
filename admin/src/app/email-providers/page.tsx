@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Result, Section, button, errorText, input, useChange, whyOff } from '../credit-settings/shared';
+import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, Table } from '@/components/ui';
+import { Result, errorText, useChange, whyOff } from '../credit-settings/shared';
 
 type Provider = { name: string; active: boolean; configured: boolean };
 
@@ -20,14 +21,17 @@ function ProviderRow({
   const { send, busy, message } = useChange(onDone);
   const blocked = busy || !reason.trim() || !canChange || !provider.configured;
   return (
-    <tr style={{ borderTop: '1px solid #E5E3DF' }}>
-      <td style={{ padding: '8px 4px', fontWeight: 600 }}>{provider.name}</td>
-      <td style={{ padding: '8px 4px' }}>{provider.active ? 'Used for new domains' : ''}</td>
-      <td style={{ padding: '8px 4px' }}>{provider.configured ? 'Set up' : 'Not set up: add its key first'}</td>
-      <td style={{ padding: '8px 4px' }}>
+    <tr className="ui-tr">
+      <td style={{ fontWeight: 600 }}>{provider.name}</td>
+      <td>{provider.active && <Pill tone="good">Used for new domains</Pill>}</td>
+      <td>
+        {provider.configured ? <Pill tone="good">Set up</Pill> : <Pill tone="warn">Not set up: add its key first</Pill>}
+      </td>
+      <td style={{ textAlign: 'right' }}>
         {!provider.active && (
-          <button
-            style={{ ...button, opacity: blocked ? 0.5 : 1 }}
+          <Btn
+            variant="secondary"
+            small
             disabled={blocked}
             title={
               provider.configured
@@ -37,7 +41,7 @@ function ProviderRow({
             onClick={() => void send('PUT', '/admin/email-providers/active', { provider: provider.name, reason })}
           >
             Use for new domains
-          </button>
+          </Btn>
         )}
         <Result message={message} />
       </td>
@@ -53,21 +57,11 @@ function ProviderTable(props: {
 }) {
   const { providers, reason, canChange, onDone } = props;
   return (
-    <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-      <thead>
-        <tr style={{ textAlign: 'left', color: '#6B7280' }}>
-          <th style={{ padding: '4px' }}>Provider</th>
-          <th style={{ padding: '4px' }}>New domains</th>
-          <th style={{ padding: '4px' }}>Status</th>
-          <th style={{ padding: '4px' }}></th>
-        </tr>
-      </thead>
-      <tbody>
-        {providers.map((p) => (
-          <ProviderRow key={p.name} provider={p} reason={reason} canChange={canChange} onDone={onDone} />
-        ))}
-      </tbody>
-    </table>
+    <Table headers={['Provider', 'New domains', 'Status', '']}>
+      {providers.map((p) => (
+        <ProviderRow key={p.name} provider={p} reason={reason} canChange={canChange} onDone={onDone} />
+      ))}
+    </Table>
   );
 }
 
@@ -92,26 +86,29 @@ export default function EmailProvidersPage() {
   }, [load]);
 
   return (
-    <div>
-      <h1 style={{ margin: '0 0 0.25rem', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Email providers</h1>
-      <p style={{ margin: '0 0 1.5rem', fontSize: 13, color: '#6B7280' }}>
+    <div className="ui-page">
+      <PageHead title="Email providers">
         The email company that new sending domains are registered with, and that sends platform email such as invites. A
         domain that already exists stays with the company that holds it, so changing this moves nothing. Every change is
         recorded in the audit log.
         {!superAdmin && ' Only a super admin can change this.'}
-      </p>
-      {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
+      </PageHead>
+      {error && <Note message={{ ok: false, text: error }} />}
       {providers && providers.length === 0 && (
-        <p style={{ fontSize: 13, color: '#6B7280' }}>No email provider is set up on this server yet.</p>
+        <Card>
+          <EmptyState title="No email provider is set up">
+            Add a provider key to this server to choose one here.
+          </EmptyState>
+        </Card>
       )}
       {providers && providers.length > 0 && (
-        <Section title="Providers" hint="A provider can be chosen only when its key is set on this server.">
-          <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 12 }}>
-            Reason (kept in the audit log)
-            <input style={{ ...input, width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
+        <Card
+          title="Providers"
+          hint="A provider can be chosen only when its key is set on this server."
+          footer={<ReasonField value={reason} onChange={setReason} width={380} />}
+        >
           <ProviderTable providers={providers} reason={reason} canChange={superAdmin} onDone={load} />
-        </Section>
+        </Card>
       )}
     </div>
   );
