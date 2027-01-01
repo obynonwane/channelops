@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2027-01-02
 branch: feat/dev-192-admin-design-stripe
@@ -43,9 +43,9 @@ The admin pages follow the Stripe dashboard's structure and feel:
 - Each PR is judged at full size with sample data. A local script seeds a few rows (audit entries, rejected replies, approvals, sessions, requests) so the tables are not empty.
 
 ## Open questions
-- [ ] Sidebar: Stripe's is light with a quiet active state. Switch to a light sidebar, or keep the dark one? Proposed: light, to match. Owner: Obinna.
-- [ ] Accent: keep the burnt orange (proposed), or use a Stripe-like violet? Owner: Obinna.
-- [ ] Sample data: may I insert a few rows into the local dev database for review (never the hosted one)? Proposed: yes. Owner: Obinna.
+- [x] Sidebar (accepted: light): Stripe's is light with a quiet active state. Switch to a light sidebar, or keep the dark one? Proposed: light, to match. Owner: Obinna.
+- [x] Accent (accepted: keep the orange): keep the burnt orange (proposed), or use a Stripe-like violet? Owner: Obinna.
+- [x] Sample data (accepted: local only): may I insert a few rows into the local dev database for review (never the hosted one)? Proposed: yes. Owner: Obinna.
 
 ## Acceptance
 - On every settings page the description/form two-column layout, the aligned reason and Save, and one content width are visible at full size.
