@@ -11,7 +11,7 @@ export function OrgSection({ onDone }: { onDone: () => Promise<void> }) {
   const [until, setUntil] = useState('');
   const [gift, setGift] = useState('');
   const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+  const { send, busy, message } = useChange(onDone, () => setReason(''));
   const ready = !busy && Boolean(reason.trim() && orgId.trim());
   const action = (label: string, enabled: boolean, run: () => void) => (
     <Btn disabled={!enabled} title={whyOff({ busy, ready: enabled })} onClick={run}>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { Btn, EmptyState, FieldGrid, Note, PageHead, Select, Table, TextArea, TextBox } from '@/components/ui';
-import { Field, Result, SaveFooter, Section, errorText, useChange } from '../credit-settings/shared';
+import { Field, Result, SaveFooter, Section, errorText, useChange, whyOff } from '../credit-settings/shared';
 
 type LimitSettings = {
   startPerDay: number;
@@ -142,7 +142,7 @@ function OrgLimitRow(p: {
           variant="secondary"
           small
           disabled={p.busy || !p.reason.trim()}
-          title="Removing a limit needs a reason."
+          title={whyOff({ busy: p.busy, ready: !!p.reason.trim() })}
           onClick={() => p.remove(p.limit.orgId)}
         >
           Remove
@@ -156,7 +156,7 @@ function OrgLimitsSection({ limits, onDone }: { limits: LimitSettings['orgLimits
   const [orgId, setOrgId] = useState('');
   const [perDay, setPerDay] = useState('');
   const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+  const { send, busy, message } = useChange(onDone, () => setReason(''));
   const ready = Boolean(orgId.trim() && Number(perDay) > 0);
   return (
     <Section

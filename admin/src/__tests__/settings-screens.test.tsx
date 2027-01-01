@@ -103,4 +103,36 @@ describe('settings screens', () => {
       ),
     );
   });
+
+  it('sends the Slack reactions as a comma list even when typed one per line', async () => {
+    adminFetch.mockResolvedValue({
+      settings: [
+        { key: 'slack_ack_reactions', value: 'eyes', description: '', updatedBy: null, updatedAt: '2027-01-01' },
+      ],
+    });
+    render(<SystemSettingsPage />);
+    const edits = await screen.findAllByRole('button', { name: 'Edit' });
+    await userEvent.click(edits[edits.length - 1]!);
+    const box = screen.getByDisplayValue('eyes');
+    await userEvent.clear(box);
+    await userEvent.type(box, 'white_check_mark{Enter}+1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(adminFetch).toHaveBeenCalledWith(
+        '/admin/system-settings/slack_ack_reactions',
+        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ value: 'white_check_mark,+1' }) }),
+      ),
+    );
+  });
+
+  it('clears the reason after a rate is saved so the next change needs its own', async () => {
+    adminFetch.mockResolvedValue(CREDITS);
+    render(<CreditSettingsPage />);
+    await screen.findByText('No rate is set yet');
+    const reasons = screen.getAllByLabelText(/Reason/) as HTMLTextAreaElement[];
+    const rateReason = reasons[2]!;
+    await userEvent.type(rateReason, 'Raise price');
+    await userEvent.click(screen.getByRole('button', { name: 'Save rate' }));
+    await waitFor(() => expect(rateReason.value).toBe(''));
+  });
 });

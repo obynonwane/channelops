@@ -46,7 +46,7 @@ export function RatesSection({ rates, onDone }: { rates: Settings['rates']; onDo
   const [category, setCategory] = useState('default');
   const [credits, setCredits] = useState('1');
   const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+  const { send, busy, message } = useChange(onDone, () => setReason(''));
   const key = { creditType, country: country.toUpperCase(), category };
   const remove = (r: Rate) =>
     void send(

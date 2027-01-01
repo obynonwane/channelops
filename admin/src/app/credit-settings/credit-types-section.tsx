@@ -4,10 +4,16 @@ import { useState } from 'react';
 import { Btn, ReasonField, TextBox } from '@/components/ui';
 import { CREDIT_TYPE_LABELS, Result, Section, useChange, whyOff, type Settings } from './shared';
 
-function AllowanceRow(p: { type: string; value: number; reason: string; onDone: () => Promise<void> }) {
+function AllowanceRow(p: {
+  type: string;
+  value: number;
+  reason: string;
+  onDone: () => Promise<void>;
+  onSaved: () => void;
+}) {
   const [allowance, setAllowance] = useState(String(p.value));
-  const { send, busy, message } = useChange(p.onDone);
-  const ready = !!p.reason.trim();
+  const { send, busy, message } = useChange(p.onDone, p.onSaved);
+  const ready = !!p.reason.trim() && allowance !== String(p.value);
   return (
     <div className="ui-row ui-row-wide">
       <div>
@@ -59,6 +65,7 @@ export function CreditTypesSection({ types, onDone }: { types: Settings['creditT
           value={t.allowancePerSeatMonthly}
           reason={reason}
           onDone={onDone}
+          onSaved={() => setReason('')}
         />
       ))}
     </Section>

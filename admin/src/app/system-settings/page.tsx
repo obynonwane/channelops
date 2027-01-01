@@ -80,7 +80,14 @@ function useEditor(reload: () => Promise<void>): Editor {
   const [saved, setSaved] = useState<string | null>(null);
 
   const save = async (key: string) => {
-    if (!value.trim()) {
+    const clean = LIST_KEYS.includes(key)
+      ? value
+          .split(/[,\n]/)
+          .map((v) => v.trim())
+          .filter(Boolean)
+          .join(',')
+      : value.trim();
+    if (!clean) {
       setError('Value cannot be empty.');
       return;
     }
@@ -89,7 +96,7 @@ function useEditor(reload: () => Promise<void>): Editor {
     try {
       await adminFetch<unknown>(`/admin/system-settings/${key}`, {
         method: 'PATCH',
-        body: JSON.stringify({ value: value.trim() }),
+        body: JSON.stringify({ value: clean }),
       });
       setEditing(null);
       setSaved(key);

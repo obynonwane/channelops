@@ -77,7 +77,7 @@ export function Section(p: { title: string; hint?: string; footer?: ReactNode; c
 export const Field = FormField;
 
 /** Sends one staff change and reports the result. Every change needs a reason, which goes to the audit log. */
-export function useChange(onDone: () => Promise<void>) {
+export function useChange(onDone: () => Promise<void>, onSaved?: () => void) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -92,6 +92,7 @@ export function useChange(onDone: () => Promise<void>) {
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
       toast({ ok: true, text: success });
+      onSaved?.();
       await onDone().catch(() => toast({ ok: false, text: 'Saved, but the page could not refresh. Reload it.' }));
       return true;
     } catch (e) {

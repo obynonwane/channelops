@@ -47,12 +47,8 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
   const [credits, setCredits] = useState('');
   const [price, setPrice] = useState('');
   const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+  const { send, busy, message } = useChange(onDone, () => setReason(''));
   const disabled = busy || !reason.trim();
-
-  const clearIfSaved = async (saved: Promise<boolean>) => {
-    if (await saved) setReason('');
-  };
 
   const toggle = (p: Pack) =>
     send('PUT', `/admin/credit-settings/packs/${p.id}`, {
@@ -105,13 +101,7 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
         ) : (
           <Table headers={['Type', 'Name', 'Credits', 'Price', 'Status', '']}>
             {packs.map((p) => (
-              <PackRow
-                key={p.id}
-                pack={p}
-                disabled={disabled}
-                reason={reason}
-                toggle={(x) => void clearIfSaved(toggle(x))}
-              />
+              <PackRow key={p.id} pack={p} disabled={disabled} reason={reason} toggle={(x) => void toggle(x)} />
             ))}
           </Table>
         )}
