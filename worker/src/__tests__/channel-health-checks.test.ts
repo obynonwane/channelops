@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
+vi.mock('../lib/safe-fetch.js', () => ({ safeFetch: (url: string) => fetch(url) }));
+
 import { checkDiscordToken, checkSlackChannel, checkTelegramChat } from '../lib/channel-health-checks.js';
 
 const answer = (body: Record<string, unknown>) => ({ ok: true, status: 200, json: async () => body });
@@ -124,7 +126,7 @@ describe('checkDiscordToken', () => {
 
   it('checks a webhook address itself and calls a deleted webhook gone', async () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
-    await expect(checkDiscordToken('https://discord.com/api/webhooks/1/x')).resolves.toBe('gone');
+    await expect(checkDiscordToken('https://discord.com/api/webhooks/1/x', 'webhook')).resolves.toBe('gone');
     expect(String(mockFetch.mock.calls[0]![0])).toBe('https://discord.com/api/webhooks/1/x');
   });
 });

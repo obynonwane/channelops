@@ -14,6 +14,8 @@ vi.mock('../db/index.js', () => ({
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
 
+vi.mock('../lib/safe-fetch.js', () => ({ safeFetch: (url: string) => fetch(url) }));
+
 import { processChannelHealth } from '../processors/channel-health.js';
 import { createDb } from '../db/index.js';
 
@@ -82,6 +84,26 @@ describe('Discord channel health', () => {
     mockFetch.mockResolvedValue({ ok: false, status: code });
     await processChannelHealth({ channelId: 'ch-1' });
     expect(status()).toBe('connected');
+  });
+
+  it('checks the webhook address of a webhook connection, which has no token', async () => {
+    mockDb.query.platformConnections.findFirst.mockResolvedValue({
+      id: 'conn-1',
+      meta: { webhookUrl: 'enc:https://discord.com/api/webhooks/1/x' },
+    });
+    mockFetch.mockResolvedValue({ ok: true, status: 200, headers: new Headers(), text: async () => '{}' });
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(status()).toBe('connected');
+  });
+
+  it('leaves the state alone when the secret cannot be decrypted', async () => {
+    const { decryptSecret } = await import('../db/index.js');
+    vi.mocked(decryptSecret).mockImplementationOnce(() => {
+      throw new Error('bad key');
+    });
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(written).toHaveLength(0);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('does not bring a disconnected channel back on an unclear answer', async () => {

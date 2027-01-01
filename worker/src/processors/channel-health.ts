@@ -65,7 +65,19 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       }
       isHealthy = true;
     } else if (channel.platform === 'discord') {
-      const answer = await checkDiscordToken(token ? decryptSecret(token) : '');
+      const webhook = !token && !!meta?.['webhookUrl'];
+      const stored = webhook ? meta?.['webhookUrl'] : token;
+      let secret = '';
+      try {
+        secret = stored ? decryptSecret(stored) : '';
+      } catch (err) {
+        console.error(
+          '[channel-health] a Discord secret could not be decrypted:',
+          err instanceof Error ? err.message : err,
+        );
+        return;
+      }
+      const answer = await checkDiscordToken(secret, webhook ? 'webhook' : 'bot');
       if (answer === 'unknown' && (await wasDisconnected(db, channel.id))) return;
       isHealthy = answer !== 'gone';
     } else if (channel.platform === 'teams') {
