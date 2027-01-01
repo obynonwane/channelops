@@ -66,15 +66,10 @@ app_env_discord_gateway_base:
   DISCORD_GATEWAY_ENABLED: "{{ 'true' if channelops_discord_gateway | default(false) | bool else '' }}"
 app_env_discord_gateway: "{{ app_env_discord_gateway_base | combine((channelops_worker_env | default({})) | dict2items | selectattr('key', 'match', '^DB_') | list | items2dict) }}"
 
-# The whatsapp-linked container holds the encrypted WhatsApp sessions of linked phones (ADR 0043): the database, the key that
-# decrypts them and the pooler settings, and nothing else of the worker's secrets.
-app_env_whatsapp_linked_base:
-  DATABASE_URL: "{{ vault_database_url }}"
-  BETTER_AUTH_SECRET: "{{ vault_better_auth_secret }}"
-  APP_NAME: "{{ channelops_app_name }}"
-  WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
-  WHATSAPP_LINKED_ENABLED: "{{ 'true' if channelops_whatsapp_linked | default(false) | bool else '' }}"
-app_env_whatsapp_linked: "{{ app_env_whatsapp_linked_base | combine((channelops_worker_env | default({})) | dict2items | selectattr('key', 'match', '^DB_') | list | items2dict) }}"
+# The whatsapp-linked container holds the encrypted WhatsApp sessions of linked phones (ADR 0043). It also emails the admins
+# when a phone needs linking again and sends held messages through the dispatcher once it is linked, so it gets the worker's
+# settings.
+app_env_whatsapp_linked: "{{ app_env_worker }}"
 
 # The web server process needs no secrets: INTERNAL_API_URL comes from compose, NEXT_PUBLIC_* are baked in.
 app_env_web_base:

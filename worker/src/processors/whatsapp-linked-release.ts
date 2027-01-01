@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, like } from 'drizzle-orm';
-import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
+import { channels, createDb, deliveryLog } from '../db/index.js';
 import { LINKED_HOLD_NOTE } from '../lib/whatsapp-linked/job.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
@@ -21,7 +21,6 @@ export async function releaseHeldForConnection(db: Db, connectionId: string): Pr
       })
       .from(deliveryLog)
       .innerJoin(channels, eq(channels.id, deliveryLog.channelId))
-      .innerJoin(announcements, eq(announcements.id, deliveryLog.announcementId))
       .where(
         and(
           eq(deliveryLog.status, 'held'),
@@ -33,12 +32,18 @@ export async function releaseHeldForConnection(db: Db, connectionId: string): Pr
       .orderBy(asc(deliveryLog.id))
       .limit(BATCH);
     for (const row of rows) {
-      await processChannelDispatch({
+      const ok = await processChannelDispatch({
         announcementId: row.announcementId,
         channelId: row.channelId,
         env: row.env,
-      }).catch((err) => console.error('[whatsapp-linked] could not release a held message:', err));
-      released++;
+      }).then(
+        () => true,
+        (err) => {
+          console.error('[whatsapp-linked] could not release a held message:', err);
+          return false;
+        },
+      );
+      if (ok) released++;
     }
     if (rows.length < BATCH) return released;
     after = rows[rows.length - 1]!.id;

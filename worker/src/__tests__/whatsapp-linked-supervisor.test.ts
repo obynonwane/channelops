@@ -242,6 +242,72 @@ describe.skipIf(!local || !redisUrl)('the linked-phone supervisor, against a rea
     await s.sup.onQueuedEvent({ type: 'state', connectionId: n.connId, state: 'active' });
   });
 
+  it('does not turn a logged-out number active again when a late message event arrives', async () => {
+    const n = await numberOf('logged_out', new Date(Date.UTC(2027, 0, 1)));
+    const s = supervisorFor(n);
+    await s.sup.onQueuedEvent({
+      type: 'receipt',
+      connectionId: n.connId,
+      jid: 'g@g.us',
+      messageId: 'm',
+      at: '2027-01-05T08:00:00.000Z',
+    });
+    const row = await session(n.connId);
+    expect(row.status).toBe('logged_out');
+    expect(row.lastSeenAt?.toISOString()).toBe('2027-01-01T00:00:00.000Z');
+  });
+
+  it('starts a number once when two reconciles run together', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    await Promise.all([s.sup.reconcile(), s.sup.reconcile(), s.sup.reconcile()]);
+    expect(startedOf(s, n)).toHaveLength(1);
+  });
+
+  it('stops its connection when another process has taken the number', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    await s.sup.reconcile();
+    const stopped: string[] = [];
+    s.engine.stop = async (id) => void stopped.push(id);
+    await redis.set(n.keys.session, 'another-process');
+    await s.sup.reconcile();
+    expect(stopped).toEqual([n.connId]);
+    expect(await redis.get(n.keys.session)).toBe('another-process');
+  });
+
+  it('keeps the link request when starting fails, and tries again', async () => {
+    const n = await numberOf('linking');
+    const s = supervisorFor(n);
+    await redis.set(n.keys.linkRequest, JSON.stringify({ method: 'code', phoneNumber: '2348000000000' }));
+    const real = s.engine.start.bind(s.engine);
+    let fail = true;
+    s.engine.start = async (o) => {
+      if (o.connectionId === n.connId && fail) throw new Error('database dropped');
+      return real(o);
+    };
+    await s.sup.reconcile();
+    fail = false;
+    await s.sup.reconcile();
+    expect(startedOf(s, n)).toEqual([{ connectionId: n.connId, method: 'code', phoneNumber: '2348000000000' }]);
+  });
+
+  it('writes one sign of life in five minutes for a busy number', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    await s.sup.reconcile();
+    for (let i = 0; i < 5; i++)
+      s.engine.emit({
+        type: 'message',
+        connectionId: n.connId,
+        jid: 'g@g.us',
+        messageId: `m${i}`,
+        at: '2027-01-05T08:00:00.000Z',
+      });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(s.calls.published).toEqual(['message']);
+  });
+
   it('reminds the admins once a day about a phone not seen for the staff-set days', async () => {
     const quiet = await numberOf('active', new Date(Date.UTC(2027, 0, 1)));
     const recent = await numberOf('active', new Date(Date.UTC(2027, 0, 9)));

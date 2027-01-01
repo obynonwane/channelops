@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { createDb, whatsappLinkedSessions } from '../../db/index.js';
 import { reconnectDelayMs } from './backoff.js';
@@ -92,16 +92,20 @@ export class LinkedSupervisor {
     const entry = this.known.get(connectionId) ?? { orgId, attempt: 0, retryAt: 0, live: false };
     this.known.set(connectionId, entry);
     if (!(await this.settings(orgId)).enabled) return this.stopOne(connectionId, entry);
-    if (!(await this.hold(orgId, connectionId))) return;
+    if (!(await this.hold(orgId, connectionId))) return this.stopOne(connectionId, entry);
     await this.deps.redis.set(walKeys(orgId, connectionId).heartbeat, String(this.now()), 'EX', 120);
     if (entry.live || this.now() < entry.retryAt) return;
+    entry.live = true;
     const options = entry.resume ?? (await this.startOptions(orgId, connectionId, row.status));
-    if (!options) return;
+    if (!options) {
+      entry.live = false;
+      return;
+    }
     entry.resume = undefined;
     entry.last = options;
-    entry.live = true;
     await this.deps.engine.start(options).catch((err) => {
       entry.live = false;
+      entry.resume = options;
       console.error('[whatsapp-linked] could not start a number:', err instanceof Error ? err.message : err);
     });
   }
@@ -131,11 +135,17 @@ export class LinkedSupervisor {
     const entry = this.known.get(event.connectionId);
     if (!entry) return;
     const keys = walKeys(entry.orgId, event.connectionId);
+    if ((event.type === 'message' || event.type === 'receipt') && !(await this.firstSeenLately(keys.prefix))) return;
     if (event.type === 'qr') await this.deps.redis.set(keys.qr, event.qr, 'EX', QR_SECONDS);
     else if (event.type === 'pairing_code') await this.deps.redis.set(keys.code, event.code, 'EX', CODE_SECONDS);
     else if (event.type === 'state') await this.onState(event, entry);
     else if (event.type === 'closed') await this.onClosed(event, entry);
     else await this.deps.publish(event);
+  }
+
+  /** One sign of life per number every 5 minutes is enough: a busy number would otherwise write once per message. */
+  private async firstSeenLately(prefix: string): Promise<boolean> {
+    return (await this.deps.redis.set(`${prefix}:seen`, '1', 'EX', 300, 'NX')) === 'OK';
   }
 
   private async setStatus(connectionId: string, status: string, more: Record<string, unknown> = {}): Promise<void> {
@@ -192,7 +202,12 @@ export class LinkedSupervisor {
   /** Consumes an event the engine published: a message or receipt proves the phone is alive. */
   async onQueuedEvent(event: LinkedEvent): Promise<void> {
     if (event.type !== 'message' && event.type !== 'receipt') return;
-    await this.setStatus(event.connectionId, 'active', { lastSeenAt: new Date(event.at) });
+    await this.deps.db
+      .update(whatsappLinkedSessions)
+      .set({ lastSeenAt: new Date(event.at) })
+      .where(
+        and(eq(whatsappLinkedSessions.connectionId, event.connectionId), eq(whatsappLinkedSessions.status, 'active')),
+      );
   }
 
   /** Once a day at most per number: tells the admins when the phone has not been seen for the staff-set number of days. */
@@ -205,13 +220,7 @@ export class LinkedSupervisor {
         seen: whatsappLinkedSessions.lastSeenAt,
       })
       .from(whatsappLinkedSessions)
-      .where(
-        and(
-          eq(whatsappLinkedSessions.status, 'active'),
-          isNotNull(whatsappLinkedSessions.lastSeenAt),
-          lt(whatsappLinkedSessions.lastSeenAt, new Date(this.now())),
-        ),
-      );
+      .where(and(eq(whatsappLinkedSessions.status, 'active'), isNotNull(whatsappLinkedSessions.lastSeenAt)));
     for (const row of rows) {
       const settings = await this.settings(row.orgId);
       if (!settings.enabled || !row.seen || this.now() - row.seen.getTime() < settings.inactivityDays * 86_400_000)

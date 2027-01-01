@@ -161,7 +161,7 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     });
     const run: Running = { socket, state: 'linking', store, stopping: false };
     this.running.set(connectionId, run);
-    socket.ev.on('creds.update', (() => void saveCreds().catch(() => undefined)) as never);
+    socket.ev.on('creds.update', (() => void this.saveOrEnd(connectionId, run, saveCreds)) as never);
     socket.ev.on('connection.update', ((u: ConnectionUpdate) =>
       this.onConnection(connectionId, run, u, opts, state.creds.registered)) as never);
     socket.ev.on('messages.upsert', ((u: MessagesUpsert) => this.onMessages(connectionId, u)) as never);
@@ -217,6 +217,19 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     await run.socket.sendPresenceUpdate('composing', jid);
     await new Promise((resolve) => setTimeout(resolve, ms));
     await run.socket.sendPresenceUpdate('paused', jid);
+  }
+
+  /** A credentials write that fails is logged and the socket is ended, so the supervisor reconnects from what was last saved. */
+  private async saveOrEnd(connectionId: string, run: Running, save: () => Promise<void>): Promise<void> {
+    try {
+      await save();
+    } catch (err) {
+      console.error(
+        `[whatsapp-linked] could not save the credentials of ${connectionId}:`,
+        err instanceof Error ? err.message : err,
+      );
+      run.socket.end(undefined);
+    }
   }
 
   private active(connectionId: string): Running {
@@ -277,12 +290,13 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
       const code = await run.socket.requestPairingCode(phoneNumber.replace(/\D/g, ''));
       this.emit({ type: 'pairing_code', connectionId, code });
     } catch {
-      this.emit({ type: 'closed', connectionId, reason: 'lost' });
+      run.codeAsked = false;
+      run.socket.end(undefined);
     }
   }
 
   private onMessages(connectionId: string, u: MessagesUpsert): void {
-    if (u.type !== 'notify') return;
+    if (u.type !== 'notify' || !this.running.has(connectionId)) return;
     for (const m of u.messages) {
       if (m.key.fromMe || !m.key.remoteJid || !m.key.id) continue;
       this.emit({
@@ -296,6 +310,7 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
   }
 
   private onReceipts(connectionId: string, updates: ReceiptUpdate[]): void {
+    if (!this.running.has(connectionId)) return;
     for (const u of updates) {
       if (!u.key.remoteJid || !u.key.id) continue;
       this.emit({

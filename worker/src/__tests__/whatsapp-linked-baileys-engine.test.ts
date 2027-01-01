@@ -222,4 +222,34 @@ describe('the engine, with the library replaced by a fake socket', () => {
     expect(calls.ended).toBe(1);
     expect(events).toEqual([]);
   });
+
+  it('logs and ends the socket when credentials cannot be saved, so the supervisor reconnects', async () => {
+    const { socket, calls, store } = await started();
+    store.setCreds = async () => {
+      throw new Error('pooler error');
+    };
+    socket.fire('creds.update', {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.ended).toBe(1);
+  });
+
+  it('ends the socket and allows another try when the pairing code cannot be requested', async () => {
+    const { socket, calls } = await started('code', '2348000000000');
+    socket.requestPairingCode = async () => {
+      throw new Error('boom');
+    };
+    socket.fire('connection.update', { qr: 'qr-1' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.ended).toBe(1);
+  });
+
+  it('ignores messages from a socket that was stopped', async () => {
+    const { engine, socket, events } = await started();
+    await engine.stop(CONN);
+    socket.fire('messages.upsert', {
+      type: 'notify',
+      messages: [{ key: { remoteJid: 'g@g.us', id: 'm1', fromMe: false } }],
+    });
+    expect(events).toEqual([]);
+  });
 });
