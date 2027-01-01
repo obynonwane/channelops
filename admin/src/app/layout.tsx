@@ -109,7 +109,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         style={{
           margin: 0,
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          background: '#F6F9FC',
+          background: 'var(--ui-bg)',
           display: 'flex',
           minHeight: '100vh',
         }}

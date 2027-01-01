@@ -49,3 +49,4 @@ Four PRs, one per step 1 to 4, each branched from the latest `main` (`feat/dev-1
 - Manual: each page at full size in light mode, with rows, checked against requirements 1 to 11; screenshots kept in the PR notes (13).
 
 ## Deviations log
+- 2027-01-02 (PR 1): the sidebar styles live in `ui.tsx`, so `sidebar.tsx` is unchanged. The content column is 1120px plus 36px gutters each side, set as a 1192px `main` in `layout.tsx`. Long selects are not spanned two columns: in the two-column (auto-fit, 260px minimum) form grid each column is wide enough for the longest option, so requirement 6 is met by column width; the test checks the grid rule, not pixel widths. Colour tokens are CSS variables (`--ui-bg`, `--ui-line`, `--ui-ink`, `--ui-body`, `--ui-muted`, `--ui-accent`) for the core palette; the rarer tints stay literal.

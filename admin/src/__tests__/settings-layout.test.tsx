@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Card, ReasonFooter, SettingsSection } from '../components/ui';
+import { AdminStyles, Card, ReasonFooter, SettingsSection, Table } from '../components/ui';
 
 describe('settings layout', () => {
   it('puts the title and description beside the form', () => {
@@ -38,5 +38,23 @@ describe('settings layout', () => {
     expect(footer).toContainElement(screen.getByRole('button', { name: 'Save' }));
     await userEvent.type(reason, 'x');
     expect(onChange).toHaveBeenCalledWith('x');
+  });
+
+  it('scrolls a wide table inside its card instead of clipping it', () => {
+    const { container } = render(
+      <Card>
+        <Table headers={['A']}>
+          <tr>
+            <td>1</td>
+          </tr>
+        </Table>
+      </Card>,
+    );
+    expect(container.querySelector('.ui-table-wrap > table.ui-table')).not.toBeNull();
+  });
+
+  it('lets the field grid fall to one column in a narrow panel', () => {
+    const { container } = render(<AdminStyles />);
+    expect(container.textContent).toMatch(/\.ui-grid\{[^}]*auto-fit,minmax\(260px/);
   });
 });
