@@ -123,13 +123,24 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
     await markChannelDisconnected(db, channel);
     return;
   }
-  if (verdict === 'unknown' && (await wasDisconnected(db, channel.id))) return;
+  if (await staysDisconnected(db, channel.platform, channel.id, verdict)) return;
 
   const now = new Date();
   await db
     .insert(channelHealth)
     .values({ channelId: channel.id, status: 'connected', lastCheckedAt: now })
     .onConflictDoUpdate({ target: channelHealth.channelId, set: { status: 'connected', lastCheckedAt: now } });
+}
+
+/** A Telegram group stays disconnected until the user reconnects it, however reachable it still is. Any platform keeps it on an unclear answer. */
+async function staysDisconnected(
+  db: ReturnType<typeof createDb>,
+  platform: string,
+  channelId: string,
+  verdict: ChannelVerdict,
+): Promise<boolean> {
+  if (verdict !== 'unknown' && platform !== 'telegram') return false;
+  return wasDisconnected(db, channelId);
 }
 
 async function wasDisconnected(db: ReturnType<typeof createDb>, channelId: string): Promise<boolean> {
