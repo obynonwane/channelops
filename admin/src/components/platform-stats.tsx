@@ -26,8 +26,8 @@ export function Stats({ data }: { data: AnalyticsData }) {
       <Stat label="Paid orgs" value={orgs.paid} sub={conversion} />
       <Stat label="On trial" value={orgs.trial} />
       <Stat label="Total users" value={data.users.total} />
-      <Stat label="Suspended" value={orgs.suspended} />
-      <Stat label="Emergency stop" value={orgs.emergencyStop} />
+      <Stat label="Suspended" value={orgs.suspended} alert={orgs.suspended > 0} />
+      <Stat label="Emergency stop" value={orgs.emergencyStop} alert={orgs.emergencyStop > 0} />
     </div>
   );
 }

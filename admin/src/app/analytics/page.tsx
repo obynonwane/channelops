@@ -122,15 +122,12 @@ export default function AnalyticsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      adminFetch<AnalyticsData & { recentTrialActivity: TrialEvent[] }>('/admin/analytics'),
-      adminFetch<ModerationData>('/admin/moderation/signals'),
-    ])
-      .then(([a, m]) => {
-        setData(a);
-        setModData(m);
-      })
+    adminFetch<AnalyticsData & { recentTrialActivity: TrialEvent[] }>('/admin/analytics')
+      .then(setData)
       .catch((e) => setError(String(e)));
+    adminFetch<ModerationData>('/admin/moderation/signals')
+      .then(setModData)
+      .catch(() => setModData(null));
   }, []);
 
   return (

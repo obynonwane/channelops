@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { useToast } from '@/components/Toast';
 import { Btn, Card, FormField, Note, ReasonField, Select } from '@/components/ui';

@@ -35,7 +35,7 @@ function RecentSignups({ orgs }: { orgs: AnalyticsData['recentOrgs'] }) {
               <Pill tone={org.plan === 'trial' ? 'idle' : 'good'}>{org.plan}</Pill>
             </div>
           ))}
-          <a href="/orgs" className="ui-auth-link" style={{ textAlign: 'left' }}>
+          <a href="/orgs" className="ui-more">
             View all organisations →
           </a>
         </div>

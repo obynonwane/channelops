@@ -165,3 +165,13 @@ describe('sign in and setup', () => {
     expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeInTheDocument();
   });
 });
+
+describe('analytics when the moderation read fails', () => {
+  it('still shows the platform numbers', async () => {
+    adminFetch.mockImplementation((path: string) =>
+      path.startsWith('/admin/moderation') ? Promise.reject(new Error('down')) : Promise.resolve(ANALYTICS),
+    );
+    render(<AnalyticsPage />);
+    expect(await screen.findByText('Recently created organisations')).toBeInTheDocument();
+  });
+});
