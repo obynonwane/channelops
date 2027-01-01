@@ -16,4 +16,7 @@ export function selfHostedDisconnectNotice(platform: keyof typeof SELF_HOSTED_NA
   return `Disconnected. If you set up an outgoing webhook in ${SELF_HOSTED_NAMES[platform]}, delete it so it stops calling ChannelOps.`;
 }
 
+export const DISCORD_DISCONNECTED =
+  'Disconnected. The bot stays in your Discord server until you remove it there: open Server Settings, then Integrations, and remove it.';
+
 export const DISCONNECT_FAILED = 'Could not disconnect. Try again.';
