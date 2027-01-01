@@ -1043,7 +1043,10 @@ method is off by default, is switched on per organisation by staff, and shows a 
 only to groups and channels the number may post in, never to individual people, and never adds or removes members. A separate
 `whatsapp-linked` process holds the connections; every send goes through limits staff set in the admin app (one at a time per
 number, a rest after a burst, a daily cap with a warm-up, quiet hours, a circuit breaker). Messages that cannot go out wait and
-are sent when the phone is linked again, or given up after 7 days. Details and the decision are in ADR 0043 and
+are sent when the phone is linked again, or given up after 7 days. In the admin app staff switch the method on for an
+organisation or for everyone, change every limit, give one organisation its own value, and see every linked number, each with a
+reason and an audit entry: any staff member can pause or resume a number, and a super admin can set its proxy or unlink it.
+Details and the decision are in ADR 0043 and
 `docs/work/DEV-190-whatsapp-companion-device/`.
 
 #### 5.5.1 Connection Flow

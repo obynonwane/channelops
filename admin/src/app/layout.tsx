@@ -100,6 +100,7 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
       items: [
         { href: '/analytics', label: 'Analytics', icon: '📊' },
         { href: '/deliverability', label: 'Email deliverability', icon: '📬' },
+        { href: '/whatsapp-link', label: 'WhatsApp linked phones', icon: '📱' },
         { href: '/audit-log', label: 'Audit log', icon: '📜' },
       ],
     },
@@ -113,6 +114,7 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
               { href: '/email-providers', label: 'Email providers', icon: '✉️' },
               { href: '/inbound-rejections', label: 'Rejected replies', icon: '🚫' },
               { href: '/deliverability-settings', label: 'Email sending limits', icon: '📈' },
+              { href: '/whatsapp-link/settings', label: 'WhatsApp phone limits', icon: '🐢' },
               { href: '/system-settings', label: 'Settings', icon: '⚙️' },
             ],
           },

@@ -51,3 +51,12 @@ export async function clearAuthCache(store: LinkedStore, orgId: string, connecti
     cursor = next;
   } while (cursor !== '0');
 }
+
+/** True for the errors the Redis client gives when it cannot reach the server in time. */
+export function isRedisFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === 'MaxRetriesPerRequestError' ||
+    /^(Connection is closed|Command timed out|connect ECONNREFUSED)/i.test(err.message)
+  );
+}

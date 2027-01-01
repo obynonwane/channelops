@@ -7,6 +7,7 @@ import { createAuthStore, createPgPersistence } from './lib/whatsapp-linked/auth
 import { BaileysEngine } from './lib/whatsapp-linked/baileys-engine.js';
 import { requeueLinkedSend } from './lib/whatsapp-linked/handoff.js';
 import { WAL_EVENTS_QUEUE, WAL_SEND_QUEUE } from './lib/whatsapp-linked/keys.js';
+import { proxyAgentFor } from './lib/whatsapp-linked/proxy.js';
 import { LinkedSupervisor } from './lib/whatsapp-linked/supervisor.js';
 import { notifyOrgAdmins } from './lib/notify-org.js';
 import type { LinkedEvent } from './lib/whatsapp-linked/engine.js';
@@ -43,7 +44,7 @@ function main(): void {
     if (!conn) throw new Error('connection not found');
     return createAuthStore({ orgId: conn.orgId, connectionId, redis, persistence });
   };
-  const engine = new BaileysEngine({ authFor });
+  const engine = new BaileysEngine({ authFor, agentFor: (id) => proxyAgentFor(db, id) });
   const events = new Queue<LinkedEvent>(WAL_EVENTS_QUEUE, { connection });
   const supervisor = new LinkedSupervisor({
     db,

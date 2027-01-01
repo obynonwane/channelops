@@ -594,9 +594,13 @@ records the decision.
    container (the worker image, 512 MB) then keeps each linked phone connected and sends its queued messages. The worker also
    reads the setting, so the dispatcher holds a linked send while it is off. Exactly one copy must run: a number must have one
    connection, and the container takes a lease per number as a second guard.
-2. In the admin app, switch the method on for each organisation (and set the limits; the defaults are starting values, not
-   advice from WhatsApp). While the setting is false the container is idle and every linked send is held, then given up after
-   7 days.
+2. In the admin app (super admin), open **WhatsApp phone limits**: switch the method on for one organisation, under **One
+   organisation**, or for everyone with **Switch for everyone**, and set the limits (the defaults are starting values, not
+   advice from WhatsApp). Each change needs a reason and is written to the audit log. **WhatsApp linked phones** lists every
+   linked number with its state, today's sends and whether its breaker has stopped it; any staff member can pause or resume a
+   number there, and a super admin can set a proxy (an `http://` or `https://` address, used when the number next connects, so
+   pause and resume it to apply at once) or unlink it. While the setting is false the container is idle and every linked send is
+   held, then given up after 7 days.
 3. Outside production the container only sends to groups listed in `ALLOWED_TEST_JIDS` (comma-separated group ids ending
    `@g.us`). Production ignores it.
 4. The sessions are encrypted in the database with a key derived from `BETTER_AUTH_SECRET`: changing that secret makes every
