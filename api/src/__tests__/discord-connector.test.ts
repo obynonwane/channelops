@@ -256,6 +256,27 @@ describe('syncDiscordChannels', () => {
     expect(upsertChannel).toHaveBeenCalledTimes(3);
   });
 
+  it('stores each channel with its kind, so the Channels page can name a forum or a stage', async () => {
+    vi.mocked(upsertChannel).mockClear();
+    const mockChannels = [
+      { id: 'c1', name: 'general', type: 0 },
+      { id: 'c2', name: 'ideas', type: 15 },
+      { id: 'c3', name: 'town-hall', type: 13 },
+    ];
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(mockChannels), { status: 200 }));
+    await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+      guildId: 'guild-1',
+      botToken: 'bot-token',
+      audience: { ids: ['aud-1'], byChannel: new Map(), spaceId: 'space-1', assignedBy: 'user-1' },
+    });
+    const kinds = vi.mocked(upsertChannel).mock.calls.map(([, data]) => [data.externalId, data.kind]);
+    expect(kinds).toEqual([
+      ['c1', 'text'],
+      ['c2', 'forum'],
+      ['c3', 'stage'],
+    ]);
+  });
+
   it('imports announcement, stage and forum channels and skips category and thread channels', async () => {
     const mockChannels = [
       { id: 'c1', name: 'general', type: 0 },
