@@ -130,7 +130,8 @@ const CSS = `
 .ui-auth-sub{margin:0 0 24px;font-size:13px;color:#667085}
 .ui-auth-link{display:block;margin-top:12px;text-align:center;font-size:13px;color:#667085;text-decoration:none}
 .ui-auth-stack{display:grid;gap:16px}
-.ui-side{position:fixed;top:0;left:0;bottom:0;width:240px;z-index:50;display:flex;flex-direction:column;background:#111110}
+:root{--ui-side-w:240px}
+.ui-side{position:fixed;top:0;left:0;bottom:0;width:var(--ui-side-w);z-index:50;display:flex;flex-direction:column;background:#111110}
 .ui-side-brand{display:flex;align-items:center;gap:10px;padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,.07);text-decoration:none;flex-shrink:0}
 .ui-side-brand strong{display:block;font-size:14px;color:#F9FAFB;line-height:1.2}
 .ui-side-brand small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B7280}

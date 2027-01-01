@@ -117,7 +117,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <Sidebar appName={APP_NAME} pathname={pathname} isSuper={isSuper} roleLabel={roleLabel} />
 
         {/* ── Main area ── */}
-        <div style={{ flex: 1, marginLeft: 240, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <div
+          style={{
+            flex: 1,
+            marginLeft: 'var(--ui-side-w)',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: '100vh',
+          }}
+        >
           {/* Bootstrap banner */}
           {isBootstrap && (
             <div

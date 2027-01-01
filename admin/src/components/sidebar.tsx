@@ -18,6 +18,7 @@ const ICONS: Record<string, ReactNode> = {
   bank: <path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18" />,
   inbox: <path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5" />,
   stop: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8" />,
+  clock: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />,
   gauge: <path d="M4 16a8 8 0 1 1 16 0M12 16l4-5" />,
   gear: (
     <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" />
@@ -45,7 +46,7 @@ function Icon({ name }: { name: string }) {
 type NavItem = { href: string; label: string; icon: string };
 type NavGroup = { title: string; items: NavItem[] };
 
-export function buildNav(isSuper: boolean): NavGroup[] {
+function buildNav(isSuper: boolean): NavGroup[] {
   const groups: (NavGroup | false)[] = [
     {
       title: 'Data',
@@ -86,7 +87,7 @@ export function buildNav(isSuper: boolean): NavGroup[] {
         { href: '/email-providers', label: 'Email providers', icon: 'inbox' },
         { href: '/inbound-rejections', label: 'Rejected replies', icon: 'stop' },
         { href: '/deliverability-settings', label: 'Email sending limits', icon: 'gauge' },
-        { href: '/whatsapp-link/settings', label: 'WhatsApp phone limits', icon: 'gauge' },
+        { href: '/whatsapp-link/settings', label: 'WhatsApp phone limits', icon: 'clock' },
         { href: '/system-settings', label: 'Settings', icon: 'gear' },
       ],
     },

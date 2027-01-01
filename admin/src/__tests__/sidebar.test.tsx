@@ -16,6 +16,14 @@ describe('sidebar', () => {
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('shows every group to a Super Admin', () => {
+    render(<Sidebar {...props} pathname="/" />);
+    for (const title of ['Data', 'Platform', 'Access', 'Reports', 'System']) {
+      expect(screen.getByText(title)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: 'Approvals' })).toBeInTheDocument();
+  });
+
   it('hides the Super Admin groups from other roles', () => {
     render(<Sidebar {...props} isSuper={false} roleLabel="Growth" pathname="/" />);
     expect(screen.queryByText('Access')).not.toBeInTheDocument();
