@@ -57,6 +57,8 @@ import { completesAnnouncement } from '../lib/announcement-completion.js';
 import { failUnsendable } from '../lib/fail-unsendable.js';
 import { trackLinks } from '../lib/link-tracking.js';
 
+const SKIPPED_DISCONNECTED = 'Skipped: this channel is disconnected. Reconnect it to send here.';
+
 export type ChannelDispatchJob = {
   announcementId: string;
   channelId: string;
@@ -221,8 +223,16 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   // Circuit breaker check — skip channels that have been tripped open
   const health = await db.query.channelHealth.findFirst({
     where: eq(channelHealth.channelId, channelId),
-    columns: { circuitOpen: true },
+    columns: { circuitOpen: true, status: true },
   });
+  if (health?.status === 'disconnected') {
+    await db
+      .update(deliveryLog)
+      .set({ status: 'skipped', error: SKIPPED_DISCONNECTED })
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    await completeIfDone(db, data, announcement);
+    return;
+  }
   if (health?.circuitOpen) {
     await db
       .update(deliveryLog)
@@ -252,8 +262,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   if (conn.status === 'disconnected') {
     await db
       .update(deliveryLog)
-      .set({ status: 'failed', error: 'This connection was disconnected. Connect it again to send here.' })
+      .set({
+        status: 'skipped',
+        error: SKIPPED_DISCONNECTED,
+      })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    await completeIfDone(db, data, announcement);
     return;
   }
 
