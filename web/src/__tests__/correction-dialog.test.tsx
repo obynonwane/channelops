@@ -189,4 +189,28 @@ describe('CorrectionDialog', () => {
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(send.mock.calls[0]![1]).not.toHaveProperty('correctedTitle');
   });
+  it('lets the text of an announcement with no title be corrected', async () => {
+    render(
+      <CorrectionDialog
+        announcementId="a1"
+        originalTitle=""
+        original="Old text"
+        delivery={delivery}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Enter a title, or leave it as it is.')).toBeNull();
+    fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'New text' } });
+    fireEvent.click(screen.getByText('Send correction'));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0]![1]).not.toHaveProperty('correctedTitle');
+  });
+
+  it('will not send a new title with per-partner details', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello {{name}}' } });
+    expect(screen.getByText(/cannot contain per-partner details/)).toBeTruthy();
+    expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

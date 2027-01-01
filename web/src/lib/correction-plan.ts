@@ -62,25 +62,42 @@ export function cannotSend(
   source: string,
   original: string,
   plan: PlanRow[],
-  title: { changed: boolean; blank: boolean } = { changed: false, blank: false },
+  title: { changed: boolean; problem: string | null; extraLength: number } = {
+    changed: false,
+    problem: null,
+    extraLength: 0,
+  },
 ): boolean {
   const empty = !source.trim();
   const unchanged = source.trim() === original.trim() && !title.changed;
   return (
     empty ||
     unchanged ||
-    title.blank ||
+    title.problem !== null ||
     plan.every((row) => row.label === 'Not sent') ||
-    tooLongFor(plan, source.length) !== undefined
+    tooLongFor(plan, source.length + title.extraLength) !== undefined
   );
 }
 
-/** Whether the title can be changed, has been, or has been emptied. A title with per-partner details cannot be changed. */
-export function titleState(original: string, current: string): { editable: boolean; changed: boolean; blank: boolean } {
+const CORRECTION_PREFIX = 'Correction: ';
+
+export type TitleState = {
+  editable: boolean;
+  changed: boolean;
+  problem: string | null;
+  /** Characters the new title adds to a message: its own length and the marker a new message carries. */
+  extraLength: number;
+};
+
+/** Whether the title can be changed, has been, and whether what is typed can be sent. */
+export function titleState(original: string, current: string): TitleState {
+  const typed = current.trim();
   const editable = !original.includes('{{');
-  return {
-    editable,
-    changed: editable && !!current.trim() && current.trim() !== original.trim(),
-    blank: editable && !current.trim(),
-  };
+  const blank = editable && !typed && !!original.trim();
+  const variable = editable && typed.includes('{{');
+  const changed = editable && !!typed && typed !== original.trim();
+  let problem: string | null = null;
+  if (blank) problem = 'Enter a title, or leave it as it is.';
+  else if (variable) problem = 'A title cannot contain per-partner details ({{ }}) here.';
+  return { editable, changed, problem, extraLength: changed ? typed.length + CORRECTION_PREFIX.length : 0 };
 }

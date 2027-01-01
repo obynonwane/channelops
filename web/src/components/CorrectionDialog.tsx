@@ -93,7 +93,7 @@ function Notices({ plan, tooLong, error }: { plan: PlanRow[]; tooLong: PlanRow |
   );
 }
 
-function TitleField(props: { value: string; onChange: (value: string) => void; blank: boolean }) {
+function TitleField(props: { value: string; onChange: (value: string) => void; problem: string | null }) {
   return (
     <div style={{ marginBottom: 18 }}>
       <label htmlFor="correction-title-input" style={FIELD_LABEL}>
@@ -109,7 +109,7 @@ function TitleField(props: { value: string; onChange: (value: string) => void; b
           width: '100%',
           padding: '9px 12px',
           boxSizing: 'border-box',
-          border: `1.5px solid ${props.blank ? 'var(--color-error)' : 'var(--color-border)'}`,
+          border: `1.5px solid ${props.problem ? 'var(--color-error)' : 'var(--color-border)'}`,
           borderRadius: 9,
           fontSize: 14,
           fontWeight: 500,
@@ -119,17 +119,22 @@ function TitleField(props: { value: string; onChange: (value: string) => void; b
           fontFamily: 'inherit',
         }}
         onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--color-brand)')}
-        onBlur={(e) => (e.currentTarget.style.borderColor = props.blank ? 'var(--color-error)' : 'var(--color-border)')}
+        onBlur={(e) =>
+          (e.currentTarget.style.borderColor = props.problem ? 'var(--color-error)' : 'var(--color-border)')
+        }
       />
-      {props.blank && (
-        <p style={{ color: 'var(--color-error)', fontSize: 12, marginTop: 6 }}>Enter a title, or leave it as it is.</p>
-      )}
+      {props.problem && <p style={{ color: 'var(--color-error)', fontSize: 12, marginTop: 6 }}>{props.problem}</p>}
     </div>
   );
 }
 
-function TitleOrNote(props: { editable: boolean; value: string; onChange: (value: string) => void; blank: boolean }) {
-  if (props.editable) return <TitleField value={props.value} onChange={props.onChange} blank={props.blank} />;
+function TitleOrNote(props: {
+  editable: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  problem: string | null;
+}) {
+  if (props.editable) return <TitleField value={props.value} onChange={props.onChange} problem={props.problem} />;
   return (
     <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
       This title has per-partner details, so it cannot be changed here. The text can.
@@ -157,11 +162,12 @@ export default function CorrectionDialog({
   const [method, setMethod] = useState<CorrectionMethod>('both');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const { editable: canEditTitle, changed: titleChanged, blank: titleBlank } = titleState(originalTitle, title);
+  const titleInfo = titleState(originalTitle, title);
+  const { editable: canEditTitle, changed: titleChanged } = titleInfo;
   const plan = correctionPlan(delivery, method, titleChanged);
   const unchanged = source.trim() === original.trim() && !titleChanged;
-  const tooLong = tooLongFor(plan, source.length);
-  const blocked = sending || cannotSend(source, original, plan, { changed: titleChanged, blank: titleBlank });
+  const tooLong = tooLongFor(plan, source.length + titleInfo.extraLength);
+  const blocked = sending || cannotSend(source, original, plan, titleInfo);
 
   async function send() {
     setSending(true);
@@ -215,7 +221,7 @@ export default function CorrectionDialog({
           platform, as a new announcement would be.
         </p>
 
-        <TitleOrNote editable={canEditTitle} value={title} onChange={setTitle} blank={titleBlank} />
+        <TitleOrNote editable={canEditTitle} value={title} onChange={setTitle} problem={titleInfo.problem} />
 
         <MessageEditor
           rows={5}
