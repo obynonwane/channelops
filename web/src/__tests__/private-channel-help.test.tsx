@@ -4,12 +4,19 @@ import PrivateChannelHelp, { PRIVATE_HELP_TITLE } from '../components/PrivateCha
 
 describe('PrivateChannelHelp', () => {
   it.each([
-    ['discord', /Edit Channel.*Permissions.*View Channel/],
-    ['slack', /Integrations, then Add apps/],
-    ['telegram', /private channel, first make the bot an admin/],
-  ] as const)('tells a %s user how to add a private channel', (platform, text) => {
-    render(<PrivateChannelHelp platform={platform} />);
+    ['discord', 5, /Edit Channel/],
+    ['slack', 4, /Integrations tab/],
+    ['telegram', 4, /chat ID/],
+  ] as const)('gives a %s user numbered steps for a private channel', (platform, count, text) => {
+    const { container } = render(<PrivateChannelHelp platform={platform} />);
     expect(screen.getByText(PRIVATE_HELP_TITLE)).toBeTruthy();
+    expect(container.querySelectorAll('ol li')).toHaveLength(count);
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('splits Telegram into a private group and a private channel', () => {
+    render(<PrivateChannelHelp platform="telegram" />);
+    expect(screen.getByText('Private group')).toBeTruthy();
+    expect(screen.getByText('Private channel')).toBeTruthy();
   });
 });
