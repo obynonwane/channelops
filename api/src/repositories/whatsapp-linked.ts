@@ -132,7 +132,7 @@ export async function setConnectionActive(db: Db, where: { orgId: string; connec
     .where(and(eq(platformConnections.id, where.connectionId), eq(platformConnections.orgId, where.orgId)));
 }
 
-/** Deletes the stored session and its keys and marks the session logged out; the row stays for the audit trail. */
+/** Deletes the stored session and its keys and marks the session logged out; the row goes with its connection if that is deleted. */
 export async function wipeSession(db: Db, where: { orgId: string; connectionId: string }): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
