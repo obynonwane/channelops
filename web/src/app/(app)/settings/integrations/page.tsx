@@ -738,7 +738,7 @@ export default function IntegrationsPage() {
         <PlatformCard
           id="discord"
           name="Discord"
-          desc="Add the bot to a server to post in its channels. Includes reaction-based acknowledgement tracking."
+          desc="Add the bot to a server to post in its channels. People can confirm with a button."
           connections={discordConns}
           connectHref={`${API_URL}/api/connectors/discord/install${withSpace}`}
           onSync={(id) => setDiscordSyncFor(id)}
