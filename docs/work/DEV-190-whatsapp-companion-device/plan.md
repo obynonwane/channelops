@@ -135,3 +135,10 @@ PR 5 (staff screens)
   `lib/whatsapp-linked/handoff.ts` and `job.ts` so the dispatcher can queue a send without importing the processor.
   `completeIfDone` is exported from `channel-dispatch.ts` for the `wal-send` processor. The `wal-send` worker itself is wired
   into the `whatsapp-linked` process in PR 3.
+- PR 3 installed `@whiskeysockets/baileys` 7.4.0 (exact, MIT; every new package in the lockfile is MIT, BSD, ISC, Apache-2.0 or
+  BlueOak). The engine lists groups and community announcement groups only: WhatsApp channels cannot be listed reliably, so a
+  channel is not offered as a target yet (the send job still accepts a channel id). The staff proxy is accepted as an optional
+  `agentFor` hook but no proxy library is installed, so the proxy setting takes effect in PR 5 once a proxy library is chosen
+  and its licence checked. The engine emits `qr`, `pairing_code` and `closed` events, and the screen asks for a link through a
+  `link-request` Redis key. Step 11's spare-number check and the memory per linked phone could not be run without a live
+  phone; the process alone measures about 55 MB after loading the library.

@@ -1035,6 +1035,17 @@ audiences, stopping the old system.
 The biggest reach gap but also the most operational constraints. Understanding all of
 them upfront prevents silent failures in production.
 
+#### 5.5.0 Linked-phone method (unofficial, optional)
+
+Besides the official Meta Cloud API route, an organisation can link a phone as a WhatsApp companion device (QR code or pairing
+code). It is unofficial: WhatsApp's terms forbid unofficial clients and bulk automation, and it can ban the number, so the
+method is off by default, is switched on per organisation by staff, and shows a plain risk notice the owner accepts. It sends
+only to groups and channels the number may post in, never to individual people, and never adds or removes members. A separate
+`whatsapp-linked` process holds the connections; every send goes through limits staff set in the admin app (one at a time per
+number, a rest after a burst, a daily cap with a warm-up, quiet hours, a circuit breaker). Messages that cannot go out wait and
+are sent when the phone is linked again, or given up after 7 days. Details and the decision are in ADR 0043 and
+`docs/work/DEV-190-whatsapp-companion-device/`.
+
 #### 5.5.1 Connection Flow
 
 ```

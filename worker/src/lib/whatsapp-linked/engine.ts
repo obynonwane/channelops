@@ -8,7 +8,13 @@ export type LinkedEvent =
   | { type: 'state'; connectionId: string; state: LinkState }
   | { type: 'message'; connectionId: string; jid: string; messageId: string; at: string }
   | { type: 'receipt'; connectionId: string; jid: string; messageId: string; at: string }
-  | { type: 'logout'; connectionId: string; at: string };
+  | { type: 'logout'; connectionId: string; at: string }
+  | { type: 'qr'; connectionId: string; qr: string }
+  | { type: 'pairing_code'; connectionId: string; code: string }
+  | { type: 'closed'; connectionId: string; reason: CloseReason };
+
+/** Why a connection ended: `restart` and `lost` can be opened again, the others need the person to act. */
+export type CloseReason = 'restart' | 'lost' | 'logged_out' | 'replaced' | 'refused';
 
 export type StartOptions = { connectionId: string; method: 'qr' | 'code'; phoneNumber?: string };
 
