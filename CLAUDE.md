@@ -221,6 +221,7 @@ email_images, email_signatures — a Space's uploaded design pictures (one row p
 reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement
 target_acknowledgments — per-target ack tracking for reminders
 announcement_confirmations — one row per person who pressed a Discord Confirm button (ack, Discord user id and name, time)
+whatsapp_linked_sessions, whatsapp_linked_keys, whatsapp_linked_targets, whatsapp_linked_risk_acceptances — the unofficial linked-phone WhatsApp method (ADR 0043): an encrypted session and its keys for each linked number (held by the `whatsapp-linked` process, off unless `WHATSAPP_LINKED_ENABLED`), the groups it may post in, and who accepted the risk notice
 ```
 
 Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.2.

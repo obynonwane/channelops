@@ -583,6 +583,35 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    developer portal: while one is set, Discord sends button presses there and nothing reaches ChannelOps, so a person sees
    "interaction failed". No new permission or setting is needed.
 
+### WhatsApp: linked phone (optional, unofficial, owner)
+
+Read this before turning it on. Linking a phone as a companion device is **not** an official WhatsApp route. WhatsApp's terms
+forbid unofficial clients and bulk automation, and it can ban a linked number, so use it only for numbers a customer is
+willing to lose. The official route (Meta Cloud API, **Settings**, **Integrations**, **WhatsApp**) is unchanged. ADR 0043
+records the decision.
+
+1. Set `channelops_whatsapp_linked: true` in `group_vars/all/main.yml` and run the Ansible command. The `whatsapp-linked`
+   container (the worker image, 512 MB) then keeps each linked phone connected and sends its queued messages. The worker also
+   reads the setting, so the dispatcher holds a linked send while it is off. Exactly one copy must run: a number must have one
+   connection, and the container takes a lease per number as a second guard.
+2. In the admin app, switch the method on for each organisation (and set the limits; the defaults are starting values, not
+   advice from WhatsApp). While the setting is false the container is idle and every linked send is held, then given up after
+   7 days.
+3. Outside production the container only sends to groups listed in `ALLOWED_TEST_JIDS` (comma-separated group ids ending
+   `@g.us`). Production ignores it.
+4. The sessions are encrypted in the database with a key derived from `BETTER_AUTH_SECRET`: changing that secret makes every
+   linked phone need linking again.
+5. Logs: `docker compose logs whatsapp-linked`. A phone logged out from WhatsApp's **Linked devices** screen shows as
+   "needs linking again" and its messages wait; linking again releases them. The process alone, with no phone, uses about
+   55 MB after loading the library; memory per linked phone is not yet measured, so watch `docker stats` and raise `mem_limit`
+   for `whatsapp-linked` in `docker-compose.cloud.yml` as numbers are added.
+6. A rollback to a release from before this one has no `whatsapp-linked` entry point: set `channelops_whatsapp_linked: false`
+   and remove the `whatsapp-linked` service from the compose files before rolling back, or it restarts in a loop.
+
+**Trying it safely (spare number):** use a spare SIM and a WhatsApp account you can lose. Create a group with only you and a
+second phone, note its group id, set `ALLOWED_TEST_JIDS` to it and `WHATSAPP_LINKED_ENABLED=true` for the local worker, start
+`node dist/whatsapp-linked.js`, link the phone from the screen, and send a test announcement to that group.
+
 ### Check it works
 
 - Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the
