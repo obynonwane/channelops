@@ -29,15 +29,20 @@ const NOT_FOUND = { error: 'Connection not found' } as const;
 const UNAVAILABLE = { error: 'Linking a phone is not available right now. Please try again in a moment.' } as const;
 const uuid = z.string().uuid();
 
+function isRedisFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === 'MaxRetriesPerRequestError' ||
+    /^(Connection is closed|Command timed out|connect ECONNREFUSED)/i.test(err.message)
+  );
+}
+
 /** Redis holds the QR code and the requests to the linking process; when it is down the person is told plainly. */
 async function withStore(c: Context<HonoEnv>, run: () => Promise<Response>): Promise<Response> {
   try {
     return await run();
   } catch (err) {
-    if (
-      err instanceof Error &&
-      /Redis|ECONNREFUSED|timed out|Connection is closed/i.test(`${err.name} ${err.message}`)
-    ) {
+    if (isRedisFailure(err)) {
       return c.json(UNAVAILABLE, 503);
     }
     throw err;

@@ -60,7 +60,9 @@ function pairingProblem(
   method: 'qr' | 'code',
   digits: string,
 ): string | null {
-  if (!acceptance || acceptance.noticeVersion !== NOTICE_VERSION) return 'Please read and accept the notice first.';
+  if (!acceptance || acceptance.noticeVersion !== NOTICE_VERSION) {
+    return 'Please read and accept the notice first.';
+  }
   if (method === 'code' && (digits.length < 8 || digits.length > 15)) {
     return 'Enter the phone number with its country code, for example 2348012345678.';
   }
@@ -81,6 +83,7 @@ async function connectionForPairing(
   }
   const existing = await getLinkedConnection(db, orgId, connectionId);
   if (!existing || existing.status === 'disconnected') return null;
+  if (existing.session === 'active') return null;
   await setSessionStatus(db, { orgId, connectionId }, 'linking');
   return connectionId;
 }
@@ -92,6 +95,9 @@ export async function startPairing(db: Db, store: LinkedStore, input: PairInput)
   const acceptance = await findAcceptance(db, { orgId, userId, id: acceptanceId });
   const problem = pairingProblem(acceptance, method, digits);
   if (problem) return { ok: false, status: 400, error: problem };
+  if (acceptance?.connectionId && acceptance.connectionId !== input.connectionId) {
+    return { ok: false, status: 400, error: 'Please read and accept the notice again.' };
+  }
   const connectionId = await connectionForPairing(db, { orgId, connectionId: input.connectionId, digits });
   if (!connectionId) return { ok: false, status: 404, error: 'Connection not found' };
   await attachAcceptance(db, { orgId, id: acceptanceId, connectionId });
@@ -134,11 +140,11 @@ export async function targetsView(
   connectionId: string,
 ): Promise<TargetsView | null> {
   const conn = await getLinkedConnection(db, orgId, connectionId);
-  if (!conn) return null;
+  if (!conn || conn.status === 'disconnected') return null;
   const keys = walKeys(orgId, connectionId);
   const raw = await store.get(keys.targets);
   if (raw) return { loading: false, targets: JSON.parse(raw) as LinkedTarget[] };
-  await store.set(keys.targetsRequest, '1', 'EX', 120);
+  await store.set(keys.targetsRequest, '1', 'EX', 120, 'NX');
   return { loading: true };
 }
 
@@ -159,7 +165,8 @@ export async function addTargets(
 ): Promise<AddTargetsResult> {
   const { orgId, connectionId } = input;
   const conn = await getLinkedConnection(db, orgId, connectionId);
-  if (!conn) return { ok: false, status: 404, error: 'Connection not found' };
+  if (!conn || conn.status === 'disconnected') return { ok: false, status: 404, error: 'Connection not found' };
+  if (conn.session !== 'active') return { ok: false, status: 409, error: 'This phone is not linked right now.' };
   const raw = await store.get(walKeys(orgId, connectionId).targets);
   if (!raw)
     return { ok: false, status: 409, error: 'The list of groups has expired. Open it again and choose once more.' };
@@ -231,6 +238,9 @@ export async function statusView(
 
 export async function listNumbers(db: Db, orgId: string) {
   const rows = await listLinkedConnections(db, orgId);
+  for (const r of rows) {
+    if (r.session === 'active' && r.status !== 'active') await setConnectionActive(db, { orgId, connectionId: r.id });
+  }
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -240,16 +250,28 @@ export async function listNumbers(db: Db, orgId: string) {
   }));
 }
 
+/** The process that holds a number closes it within one reconcile round once the session is logged out; its lease key then goes. */
+async function waitUntilGone(store: LinkedStore, key: string, wait: { timeoutMs: number; everyMs: number }) {
+  for (let waited = 0; waited < wait.timeoutMs && (await store.exists(key)) === 1; waited += wait.everyMs) {
+    await new Promise((r) => setTimeout(r, wait.everyMs));
+  }
+}
+
 /** Unlinks: the stored session and its keys are deleted, the process closes the socket, and the connection is disconnected. */
 export async function unlink(
   db: Db,
   store: LinkedStore,
   orgId: string,
   connectionId: string,
+  wait = { timeoutMs: 20_000, everyMs: 500 },
 ): Promise<'not_found' | 'ok'> {
   if (!(await getLinkedConnection(db, orgId, connectionId))) return 'not_found';
+  const keys = walKeys(orgId, connectionId);
+  await setSessionStatus(db, { orgId, connectionId }, 'logged_out');
+  await waitUntilGone(store, keys.session, wait);
   await wipeSession(db, { orgId, connectionId });
   await clearAuthCache(store, orgId, connectionId);
+  await store.del(keys.targets, keys.targetsRequest, keys.linkRequest, keys.qr, keys.code);
   const result = await disconnectConnection(db, orgId, 'whatsapp', connectionId);
   return result === 'not_found' ? 'not_found' : 'ok';
 }

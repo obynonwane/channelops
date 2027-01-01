@@ -46,6 +46,9 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
       onDone(res.channelIds.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add the groups. Please try again.');
+      setPicked([]);
+      setGroups(null);
+      load().catch(() => undefined);
       setBusy(false);
     }
   }

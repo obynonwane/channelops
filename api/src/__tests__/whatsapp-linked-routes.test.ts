@@ -226,6 +226,91 @@ describe('groups, status and unlinking', () => {
   });
 });
 
+describe('review fixes', () => {
+  it('lists a number whose session went active before the screen noticed, and keeps it off the official list', async () => {
+    const { connectionId } = await json<{ connectionId: string }>(await pair(org));
+    await getDb()
+      .update(whatsappLinkedSessions)
+      .set({ status: 'active' })
+      .where(eq(whatsappLinkedSessions.connectionId, connectionId));
+    const list = await json<{ numbers: { id: string; status: string }[] }>(org.call('GET', `${BASE}/numbers`));
+    expect(list.numbers.find((n) => n.id === connectionId)?.status).toBe('active');
+    const [conn] = await getDb().select().from(platformConnections).where(eq(platformConnections.id, connectionId));
+    expect(conn?.status).toBe('active');
+    const official = await json<{ connections: { id: string }[] }>(
+      org.call('GET', '/api/connectors/whatsapp/connections'),
+    );
+    expect(official.connections.map((c) => c.id)).not.toContain(connectionId);
+
+    const refused = await org.call(
+      'POST',
+      `${BASE}/pair`,
+      {
+        acceptanceId: (
+          await json<{ acceptanceId: string }>(
+            org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+          )
+        ).acceptanceId,
+        method: 'qr',
+        connectionId,
+      },
+      fresh(),
+    );
+    expect(refused.status).toBe(404);
+
+    await linkedStore().set(
+      walKeys(org.orgId, connectionId).targets,
+      JSON.stringify([{ jid: GROUP, kind: 'group', name: 'G', canPost: true }]),
+      'EX',
+      60,
+    );
+    expect((await org.call('DELETE', `${BASE}/${connectionId}`)).status).toBe(200);
+    expect(await linkedStore().get(walKeys(org.orgId, connectionId).targets)).toBeNull();
+    const after = await org.call(
+      'POST',
+      `${BASE}/${connectionId}/targets`,
+      { env: 'test', audiences: ['G'], spaceId: org.spaceId, jids: [GROUP] },
+      fresh(),
+    );
+    expect(after.status).toBe(404);
+  });
+
+  it('will not add groups while the phone is not linked', async () => {
+    const { connectionId } = await json<{ connectionId: string }>(await pair(org));
+    await linkedStore().set(
+      walKeys(org.orgId, connectionId).targets,
+      JSON.stringify([{ jid: GROUP, kind: 'group', name: 'G', canPost: true }]),
+      'EX',
+      60,
+    );
+    const res = await org.call(
+      'POST',
+      `${BASE}/${connectionId}/targets`,
+      { env: 'test', audiences: ['G'], spaceId: org.spaceId, jids: [GROUP] },
+      fresh(),
+    );
+    expect(res.status).toBe(409);
+    await org.call('DELETE', `${BASE}/${connectionId}`);
+  });
+
+  it('will not let an acceptance that belongs to one phone start another', async () => {
+    const accepted = await json<{ acceptanceId: string }>(
+      org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+    );
+    const first = await json<{ connectionId: string }>(
+      org.call('POST', `${BASE}/pair`, { acceptanceId: accepted.acceptanceId, method: 'qr' }, fresh()),
+    );
+    const again = await org.call(
+      'POST',
+      `${BASE}/pair`,
+      { acceptanceId: accepted.acceptanceId, method: 'qr' },
+      fresh(),
+    );
+    expect(again.status).toBe(400);
+    await org.call('DELETE', `${BASE}/${first.connectionId}`);
+  });
+});
+
 describe('who may call', () => {
   it('lets a Viewer read the list but not link or unlink', async () => {
     expect((await viewer.call('GET', `${BASE}/numbers`)).status).toBe(200);

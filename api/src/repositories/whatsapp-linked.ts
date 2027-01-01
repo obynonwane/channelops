@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, or } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import {
   platformConnections,
@@ -88,18 +88,26 @@ export async function getLinkedConnection(db: Db, orgId: string, connectionId: s
   return row ?? null;
 }
 
-export async function listLinkedConnections(db: Db, orgId: string) {
+/** A link that was started and never finished is left out of the list after an hour. */
+export async function listLinkedConnections(db: Db, orgId: string, abandonedBefore = new Date(Date.now() - 3_600_000)) {
   return db
     .select({
       id: platformConnections.id,
       name: platformConnections.name,
+      status: platformConnections.status,
       session: whatsappLinkedSessions.status,
       linkedNumber: whatsappLinkedSessions.linkedNumber,
       lastSeenAt: whatsappLinkedSessions.lastSeenAt,
     })
     .from(platformConnections)
     .innerJoin(whatsappLinkedSessions, eq(whatsappLinkedSessions.connectionId, platformConnections.id))
-    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.status, 'active')))
+    .where(
+      and(
+        eq(platformConnections.orgId, orgId),
+        ne(platformConnections.status, 'disconnected'),
+        or(ne(whatsappLinkedSessions.status, 'linking'), gt(whatsappLinkedSessions.updatedAt, abandonedBefore)),
+      ),
+    )
     .orderBy(desc(whatsappLinkedSessions.createdAt))
     .limit(50);
 }

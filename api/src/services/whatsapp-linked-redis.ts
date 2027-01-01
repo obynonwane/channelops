@@ -8,6 +8,7 @@ export function walKeys(orgId: string, connectionId: string) {
   const prefix = `wal:${orgId}:${connectionId}`;
   return {
     prefix,
+    session: `${prefix}:session`,
     daily: (day: string) => `${prefix}:daily:${day}`,
     circuit: `${prefix}:circuit`,
     qr: `${prefix}:qr`,
@@ -21,7 +22,7 @@ export function walKeys(orgId: string, connectionId: string) {
 
 export type LinkedStore = {
   get(key: string): Promise<string | null>;
-  set(key: string, value: string, mode: 'EX', seconds: number): Promise<unknown>;
+  set(key: string, value: string, mode: 'EX', seconds: number, nx?: 'NX'): Promise<unknown>;
   del(...keys: string[]): Promise<unknown>;
   scan(cursor: string, match: 'MATCH', pattern: string, count: 'COUNT', n: number): Promise<[string, string[]]>;
   exists(key: string): Promise<number>;

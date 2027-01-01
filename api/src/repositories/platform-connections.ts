@@ -6,6 +6,9 @@ import type { Platform } from '../types/index.js';
 /** A disconnected connection is kept only as history; lists and lookups for sending leave it out. */
 const IN_USE = ne(platformConnections.status, 'disconnected');
 
+/** A linked phone is a WhatsApp connection of its own kind: the official route never lists or looks it up. */
+const NOT_LINKED_PHONE = sql`coalesce(${platformConnections.meta}->>'method', '') <> 'linked'`;
+
 export type NewPlatformConnection = {
   orgId: string;
   platform: Platform;
@@ -68,7 +71,7 @@ export async function getPlatformConnection(db: Db, id: string, orgId: string) {
 export async function getPlatformConnectionsByOrg(db: Db, orgId: string, platform?: Platform) {
   return db.query.platformConnections.findMany({
     where: platform
-      ? and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE)
+      ? and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE, NOT_LINKED_PHONE)
       : and(eq(platformConnections.orgId, orgId), IN_USE),
   });
 }
@@ -211,14 +214,18 @@ export async function findConnectionForPlatform(db: Db, orgId: string, platform:
 
 /** Cross-organisation: every organisation's connections on a platform. Inbound webhooks carry no organisation, so the caller must work out whose the message is. */
 export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
-  return db.query.platformConnections.findMany({ where: and(eq(platformConnections.platform, platform), IN_USE) });
+  return db.query.platformConnections.findMany({
+    where: and(eq(platformConnections.platform, platform), IN_USE, NOT_LINKED_PHONE),
+  });
 }
 
 export async function listConnectionSummariesByOrg(db: Db, orgId: string, platform: Platform) {
   return db
     .select({ id: platformConnections.id, name: platformConnections.name, meta: platformConnections.meta })
     .from(platformConnections)
-    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE));
+    .where(
+      and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE, NOT_LINKED_PHONE),
+    );
 }
 
 export async function renamePlatformConnectionWithMeta(
