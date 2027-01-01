@@ -53,3 +53,7 @@ Range reviewed: `main..feat/dev-187-dialog` (web dialog, preview, PRD).
 - 5. No Escape to close or focus handling. **accept**: same gap as the old modal; a shared dialog fix is a separate change.
 - 6. Empty delivery list right after page load shows "nothing to correct". **accept**: the page loads delivery with the
   announcement, and the button only shows once the announcement is loaded.
+
+## PR #881: Correction dialog fits one screen (2027-01-01)
+
+Range reviewed: `main..fix/dev-187-dialog-height`. `/code-review low` found nothing.
