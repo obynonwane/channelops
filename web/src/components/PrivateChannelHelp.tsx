@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+
 export type HelpPlatform = 'discord' | 'slack' | 'telegram';
 
 type Guide = { heading?: string; steps: string[] };
@@ -41,24 +45,133 @@ const GUIDES: Record<HelpPlatform, Guide[]> = {
 
 export const PRIVATE_HELP_TITLE = "Don't see a private channel?";
 
-const LIST = { margin: '6px 0 0', paddingLeft: 22, lineHeight: 1.7, listStyle: 'decimal' } as const;
+function LockIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      aria-hidden="true"
+    >
+      <rect x="3" y="7" width="10" height="7" rx="2" />
+      <path d="M5.5 7V5a2.5 2.5 0 015 0v2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ marginLeft: 'auto', transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'none' }}
+    >
+      <path d="M3 5l4 4 4-4" />
+    </svg>
+  );
+}
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {steps.map((step, i) => (
+        <li key={step} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', lineHeight: 1.55 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              flex: 'none',
+              width: 22,
+              height: 22,
+              borderRadius: 999,
+              background: 'var(--color-brand-light)',
+              color: 'var(--color-brand)',
+              fontSize: 12,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {i + 1}
+          </span>
+          <span style={{ paddingTop: 1 }}>{step}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function PrivateChannelHelp({ platform }: { platform: HelpPlatform }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-      <summary style={{ cursor: 'pointer', color: 'var(--color-brand)', fontWeight: 500 }}>
+    <details
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      style={{
+        fontSize: 13,
+        color: 'var(--color-text-secondary)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 10,
+        background: 'var(--color-surface-subtle)',
+      }}
+    >
+      <summary
+        style={{
+          cursor: 'pointer',
+          listStyle: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '10px 14px',
+          color: 'var(--color-text)',
+          fontWeight: 500,
+        }}
+      >
+        <span style={{ color: 'var(--color-brand)', display: 'flex' }}>
+          <LockIcon />
+        </span>
         {PRIVATE_HELP_TITLE}
+        <Chevron open={open} />
       </summary>
-      {GUIDES[platform].map((guide) => (
-        <div key={guide.heading ?? 'steps'} style={{ marginTop: 8 }}>
-          {guide.heading && <p style={{ fontWeight: 600, color: 'var(--color-text)' }}>{guide.heading}</p>}
-          <ol style={LIST}>
-            {guide.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        </div>
-      ))}
+      <div
+        style={{
+          padding: '4px 14px 14px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14,
+          borderTop: '1px solid var(--color-border)',
+          paddingTop: 12,
+        }}
+      >
+        {GUIDES[platform].map((guide) => (
+          <div key={guide.heading ?? 'steps'}>
+            {guide.heading && (
+              <p
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: 'var(--color-text-muted)',
+                  marginBottom: 8,
+                }}
+              >
+                {guide.heading}
+              </p>
+            )}
+            <Steps steps={guide.steps} />
+          </div>
+        ))}
+      </div>
     </details>
   );
 }
