@@ -15,7 +15,7 @@ import {
   Pill,
   Segmented,
   Table,
-  TextArea,
+  TextBox,
   type Tone,
 } from '@/components/ui';
 
@@ -127,8 +127,7 @@ function ReviewModal(p: {
       }
     >
       <FormField label={approve ? 'Approval note (required)' : 'Reason for declining (required)'}>
-        <TextArea
-          rows={3}
+        <TextBox
           value={p.note}
           onChange={(e) => p.setNote(e.target.value)}
           placeholder={approve ? 'Reason for approving…' : 'Why is this being declined?'}

@@ -170,7 +170,7 @@ const CSS = `
 .ui-ss-title{margin:0;font-size:16px;font-weight:600;color:var(--ui-ink)}
 .ui-ss-text{margin:6px 0 0;font-size:14px;line-height:1.55;color:var(--ui-muted)}
 .ui-ss-body>.ui-card:last-child{margin-bottom:0}
-.ui-foot>.ui-rf{flex:1}
+.ui-foot>.ui-rf,.ui-foot>.ui-field{flex:1}
 .ui-rf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
 .ui-rf>.ui-fieldhint{grid-column:1/-1}
 .ui-table-wrap{overflow-x:auto}
@@ -299,11 +299,11 @@ export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
 
 export const ReasonField = (p: { value: string; onChange: (v: string) => void; width?: number; label?: string }) => (
   <FormField
-    label={p.label ?? 'Reason (kept in the audit log)'}
-    hint="Say why, so the next person can follow it."
+    label={p.label ?? 'Why are you making this change?'}
+    hint="Kept in the audit log, so the next person can follow it."
     width={p.width}
   >
-    <TextArea rows={2} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
+    <TextBox value={p.value} onChange={(e) => p.onChange(e.target.value)} />
   </FormField>
 );
 
@@ -312,11 +312,11 @@ export function ReasonFooter(p: { value: string; onChange: (v: string) => void; 
   return (
     <div className="ui-rf">
       <label className="ui-field">
-        Reason (kept in the audit log)
-        <TextArea rows={2} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
+        Why are you making this change?
+        <TextBox value={p.value} onChange={(e) => p.onChange(e.target.value)} />
       </label>
       <div>{p.children}</div>
-      <span className="ui-fieldhint">Say why, so the next person can follow it.</span>
+      <span className="ui-fieldhint">Kept in the audit log, so the next person can follow it.</span>
     </div>
   );
 }

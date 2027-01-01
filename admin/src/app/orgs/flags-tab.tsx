@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { FLAG_LABELS } from '@/lib/constants';
-import { Banner, Btn, EmptyState, Pill, TextArea, TextBox } from '@/components/ui';
+import { Banner, Btn, EmptyState, Pill, TextBox } from '@/components/ui';
 import type { GlobalFlags, OrgCtx, OrgFeatureOverride } from './types';
 
 type FlagData = { global: GlobalFlags; overrides: OrgFeatureOverride[] };
@@ -53,8 +53,7 @@ function FlagControls(p: RowProps) {
   const [expiry, setExpiry] = useState('');
   return (
     <div className="ui-stack" style={{ marginTop: 10 }}>
-      <TextArea
-        rows={2}
+      <TextBox
         placeholder="Reason for override (required)"
         aria-label={`Reason for override, ${p.flag}`}
         value={reason}

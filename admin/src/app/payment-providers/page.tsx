@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, Table } from '@/components/ui';
+import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, SettingsSection, Table } from '@/components/ui';
 import { Result, errorText, useChange } from '../credit-settings/shared';
 
 type Provider = { name: string; active: boolean; enabled: boolean; subscriptions: number };
@@ -131,17 +131,18 @@ export default function PaymentProvidersPage() {
         </Card>
       )}
       {providers && providers.length > 0 && (
-        <Card
+        <SettingsSection
           title="Providers"
-          hint="Switching off is allowed only for a provider that is not used for new payments."
-          footer={<ReasonField value={reason} onChange={setReason} width={380} />}
+          description="Switching off is allowed only for a provider that is not used for new payments."
         >
-          <Table headers={['Provider', 'New payments', 'Status', 'Subscriptions', '']}>
-            {providers.map((p) => (
-              <ProviderRow key={p.name} provider={p} reason={reason} canChange={superAdmin} onDone={load} />
-            ))}
-          </Table>
-        </Card>
+          <Card footer={<ReasonField value={reason} onChange={setReason} />}>
+            <Table headers={['Provider', 'New payments', 'Status', 'Subscriptions', '']}>
+              {providers.map((p) => (
+                <ProviderRow key={p.name} provider={p} reason={reason} canChange={superAdmin} onDone={load} />
+              ))}
+            </Table>
+          </Card>
+        </SettingsSection>
       )}
     </div>
   );

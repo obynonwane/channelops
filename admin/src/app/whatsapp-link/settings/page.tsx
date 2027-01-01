@@ -14,6 +14,8 @@ import {
   SettingRow,
   EmptyState,
   ReasonField,
+  ReasonFooter,
+  SettingsSection,
 } from '@/components/ui';
 
 type Setting = {
@@ -48,32 +50,33 @@ function SwitchCard({ on, onDone }: { on: boolean; onDone: () => Promise<void> }
   const [reason, setReason] = useState('');
   const { send, busy, message } = useChange(onDone);
   return (
-    <Card
+    <SettingsSection
       title="Switch for everyone"
-      hint="The method also needs the deploy setting on the server. An organisation's own switch, further down, decides for that organisation when it has one."
-      footer={
-        <>
-          <Note message={message} />
-          <div style={{ flex: 1 }} />
-          <ReasonField width={360} value={reason} onChange={setReason} />
-          <SaveButton
-            label={on ? 'Turn off' : 'Turn on'}
-            busy={busy}
-            ready={!!reason.trim()}
-            onClick={() => void send('PUT', `${BASE}/switch`, { enabled: !on, reason })}
-          />
-        </>
-      }
+      description="The method also needs the deploy setting on the server. An organisation's own switch, further down, decides for that organisation when it has one."
     >
-      <div className="ui-card-pad">
-        <Pill tone={on ? 'good' : 'idle'}>{on ? 'On' : 'Off'}</Pill>{' '}
-        <span style={{ fontSize: 14, marginLeft: 6 }}>
-          {on
-            ? 'On for every organisation without its own switch'
-            : 'Off for every organisation without its own switch'}
-        </span>
-      </div>
-    </Card>
+      <Card
+        footer={
+          <ReasonFooter value={reason} onChange={setReason}>
+            <SaveButton
+              label={on ? 'Turn off' : 'Turn on'}
+              busy={busy}
+              ready={!!reason.trim()}
+              onClick={() => void send('PUT', `${BASE}/switch`, { enabled: !on, reason })}
+            />
+          </ReasonFooter>
+        }
+      >
+        <div className="ui-card-pad">
+          <Pill tone={on ? 'good' : 'idle'}>{on ? 'On' : 'Off'}</Pill>{' '}
+          <span style={{ fontSize: 14, marginLeft: 6 }}>
+            {on
+              ? 'On for every organisation without its own switch'
+              : 'Off for every organisation without its own switch'}
+          </span>
+          <Note message={message} />
+        </div>
+      </Card>
+    </SettingsSection>
   );
 }
 
@@ -108,42 +111,43 @@ function DefaultsCard({ settings, onDone }: { settings: Setting[]; onDone: () =>
       reason,
     }).then((ok) => ok && setEdited({}));
   return (
-    <Card
+    <SettingsSection
       title="Limits for every organisation"
-      hint="These are the defaults. They take effect on the next send, with no restart. An organisation can have its own value further down."
-      footer={
-        <>
-          <Note message={message} />
-          <div style={{ flex: 1 }} />
-          <span style={{ fontSize: 13, color: '#6B6862', alignSelf: 'center' }}>
-            {changed.length === 0
-              ? 'No changes yet'
-              : `${changed.length} ${changed.length === 1 ? 'change' : 'changes'}`}
-          </span>
-          <ReasonField width={360} value={reason} onChange={setReason} />
-          <SaveButton label="Save" busy={busy} ready={changed.length > 0 && !!reason.trim()} onClick={save} />
-        </>
-      }
+      description="These are the defaults. They take effect on the next send, with no restart. An organisation can have its own value further down."
     >
-      <div className="ui-card-body">
-        {GROUPS.map((group) => (
-          <div key={group}>
-            <Group title={group} />
-            {settings
-              .filter((s) => s.group === group)
-              .map((s) => (
-                <SettingRow key={s.name} label={s.label} hint={s.hint}>
-                  <SettingInput
-                    setting={s}
-                    value={edited[s.name] ?? s.value}
-                    onChange={(v) => setEdited({ ...edited, [s.name]: v })}
-                  />
-                </SettingRow>
-              ))}
-          </div>
-        ))}
-      </div>
-    </Card>
+      <Card
+        footer={
+          <ReasonFooter value={reason} onChange={setReason}>
+            <span className="ui-fieldhint" style={{ marginRight: 12 }}>
+              {changed.length === 0
+                ? 'No changes yet'
+                : `${changed.length} ${changed.length === 1 ? 'change' : 'changes'}`}
+            </span>
+            <SaveButton label="Save" busy={busy} ready={changed.length > 0 && !!reason.trim()} onClick={save} />
+          </ReasonFooter>
+        }
+      >
+        <div className="ui-card-body">
+          {GROUPS.map((group) => (
+            <div key={group}>
+              <Group title={group} />
+              {settings
+                .filter((s) => s.group === group)
+                .map((s) => (
+                  <SettingRow key={s.name} label={s.label} hint={s.hint}>
+                    <SettingInput
+                      setting={s}
+                      value={edited[s.name] ?? s.value}
+                      onChange={(v) => setEdited({ ...edited, [s.name]: v })}
+                    />
+                  </SettingRow>
+                ))}
+            </div>
+          ))}
+          <Note message={message} />
+        </div>
+      </Card>
+    </SettingsSection>
   );
 }
 
@@ -231,7 +235,7 @@ function OrgForm({ s }: { s: OrgShared }) {
         </select>
       </LabelledField>
       {what === 'switch' ? (
-        <LabelledField label="Switch" width={230}>
+        <LabelledField label="Switch" width={290}>
           <select className="ui-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
             {SWITCH_CHOICES.map((c) => (
               <option key={c.value} value={c.value}>
@@ -255,30 +259,30 @@ function OrgCard({ answer, onDone }: { answer: Answer; onDone: () => Promise<voi
   const { send, busy, message } = useChange(onDone);
   const shared: OrgShared = { send, busy, reason, settings: answer.settings };
   return (
-    <Card
+    <SettingsSection
       title="One organisation"
-      hint="Switch the method on for a single organisation, or give it its own value for a limit. Copy the organisation id from its page."
-      footer={
-        <>
-          <ReasonField
-            width={360}
-            value={reason}
-            onChange={setReason}
-            label="Reason for the change below (kept in the audit log)"
-          />
-          <OrgForm s={shared} />
-        </>
-      }
+      description="Switch the method on for a single organisation, or give it its own value for a limit. Copy the organisation id from its page."
     >
-      <div className="ui-card-body">
-        <OrgRows orgs={answer.orgs} s={shared} />
-        {message && (
-          <div style={{ paddingBottom: 14 }}>
-            <Note message={message} />
-          </div>
-        )}
-      </div>
-    </Card>
+      <Card
+        footer={
+          <>
+            <div style={{ flex: '1 1 100%' }}>
+              <ReasonField value={reason} onChange={setReason} />
+            </div>
+            <OrgForm s={shared} />
+          </>
+        }
+      >
+        <div className="ui-card-body">
+          <OrgRows orgs={answer.orgs} s={shared} />
+          {message && (
+            <div style={{ paddingBottom: 14 }}>
+              <Note message={message} />
+            </div>
+          )}
+        </div>
+      </Card>
+    </SettingsSection>
   );
 }
 

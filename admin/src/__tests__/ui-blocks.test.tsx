@@ -24,11 +24,11 @@ describe('admin building blocks', () => {
     expect(screen.getByText('Acme')).toBeTruthy();
   });
 
-  it('makes the reason a text area and reports what is typed', async () => {
+  it('makes the reason a single line and reports what is typed', async () => {
     const onChange = vi.fn();
     render(<ReasonField value="" onChange={onChange} />);
-    const box = screen.getByLabelText(/Reason/);
-    expect(box.tagName).toBe('TEXTAREA');
+    const box = screen.getByLabelText(/Reason|Why are you/);
+    expect(box.tagName).toBe('INPUT');
     await userEvent.type(box, 'a');
     expect(onChange).toHaveBeenCalledWith('a');
   });

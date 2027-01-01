@@ -18,7 +18,7 @@ describe('settings layout', () => {
     expect(section.children[1]).toHaveTextContent('form');
   });
 
-  it('keeps the reason and the save button in the card footer, reason as a text area', async () => {
+  it('keeps the reason and the save button in the card footer, reason as a single line', async () => {
     const onChange = vi.fn();
     const { container } = render(
       <Card
@@ -32,8 +32,8 @@ describe('settings layout', () => {
       </Card>,
     );
     const footer = container.querySelector('footer.ui-foot')!;
-    const reason = screen.getByLabelText(/^Reason/);
-    expect(reason.tagName).toBe('TEXTAREA');
+    const reason = screen.getByLabelText(/^(Reason|Why are you)/);
+    expect(reason.tagName).toBe('INPUT');
     expect(footer).toContainElement(reason);
     expect(footer).toContainElement(screen.getByRole('button', { name: 'Save' }));
     await userEvent.type(reason, 'x');

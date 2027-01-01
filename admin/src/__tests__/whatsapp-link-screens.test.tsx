@@ -61,7 +61,7 @@ describe('the linked phones page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Manage' }));
     const pause = screen.getByRole('button', { name: 'Pause sending' });
     expect(pause).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/Reason/), 'Customer asked');
+    await userEvent.type(screen.getByLabelText(/Reason|Why are you/), 'Customer asked');
     await userEvent.click(pause);
     await waitFor(() =>
       expect(adminFetch).toHaveBeenCalledWith(
@@ -96,7 +96,7 @@ describe('the limits page', () => {
     await userEvent.type(cap, '30');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    await userEvent.type(screen.getAllByLabelText(/Reason/)[1]!, 'Lower for the trial');
+    await userEvent.type(screen.getAllByLabelText(/Reason|Why are you/)[1]!, 'Lower for the trial');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(adminFetch).toHaveBeenCalledWith(

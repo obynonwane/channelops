@@ -46,13 +46,13 @@ describe('organisations and users screens', () => {
     expect(await screen.findByText('Email sending')).toBeInTheDocument();
   });
 
-  it('asks for a reason before pausing a trial, as a text area', async () => {
+  it('asks for a reason before pausing a trial, as a single line', async () => {
     render(<OrgsPage />);
     await userEvent.click(await screen.findByText('Acme Logistics'));
     await userEvent.click(await screen.findByRole('tab', { name: 'Trial' }));
     expect(await screen.findByText('14 days left')).toBeInTheDocument();
     const reason = screen.getByLabelText(/Reason for pausing/);
-    expect(reason.tagName).toBe('TEXTAREA');
+    expect(reason.tagName).toBe('INPUT');
     const pause = screen.getByRole('button', { name: 'Pause trial' });
     expect(pause).toBeDisabled();
     await userEvent.type(reason, 'Waiting on approval');
@@ -133,7 +133,7 @@ describe('organisations and users screens', () => {
     await userEvent.click(await screen.findByText('Acme Logistics'));
     await userEvent.click(await screen.findByRole('button', { name: 'Delete organisation…' }));
     await userEvent.type(screen.getByLabelText(/Type Acme Logistics to confirm/), 'Acme Logistics');
-    const reasons = screen.getAllByLabelText(/^Reason/);
+    const reasons = screen.getAllByLabelText(/^(Reason|Why are you)/);
     await userEvent.type(reasons[reasons.length - 1]!, 'Customer left');
     await userEvent.click(screen.getByRole('button', { name: 'Queue deletion' }));
     expect(await screen.findByText(/Try again later/)).toBeInTheDocument();
