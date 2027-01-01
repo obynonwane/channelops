@@ -100,15 +100,24 @@ beforeEach(() => {
 });
 
 describe('channel-dispatch — disconnected connection', () => {
-  it('marks the delivery failed with a clear reason, not left pending', async () => {
+  it('skips the channel with a plain reason and finishes the announcement', async () => {
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
 
     expect(deliverySet).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', error: expect.stringContaining('disconnected') }),
+      expect.objectContaining({ status: 'skipped', error: expect.stringContaining('disconnected') }),
     );
+    expect(deliverySet).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
   });
+  it('skips a channel its own health record says is disconnected, as Telegram groups are', async () => {
+    const rows = [
+      announcement,
+      org,
+      { ...channel, platform: 'telegram' },
+      { status: 'disconnected', circuitOpen: false },
+    ];
+    let n = 0;
+    mockFindFirst.mockImplementation(() => Promise.resolve(rows[n++] ?? null));
 
-  it('skips the channel with a plain reason and finishes the announcement', async () => {
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
 
     expect(deliverySet).toHaveBeenCalledWith(
