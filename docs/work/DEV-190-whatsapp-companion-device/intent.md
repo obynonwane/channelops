@@ -3,6 +3,7 @@ stage: intent
 status: accepted
 author: claude
 created: 2027-01-01
+amended: 2027-01-01 (owner added the library boundary, pairing code, event handling and local setup)
 branch: feat/dev-190-whatsapp-companion-device
 adr: none
 implements: []
@@ -29,12 +30,20 @@ owns, and must not be presented as equivalent to the official route.
 
 - When an operator adds WhatsApp they choose between "Official WhatsApp Business" and "Link my phone". The second
   carries a plain risk notice, and who accepted it and when is recorded.
-- "Link my phone": the operator scans a QR code in ChannelOps. The linked number then offers its groups,
-  community announcement groups and channels as targets, like any other platform's channels.
+- "Link my phone": the operator scans a QR code in ChannelOps, or enters a pairing code on the phone when scanning
+  is not possible. The linked number then offers its groups, community announcement groups and channels as targets,
+  like any other platform's channels.
+- A linked number is always in one plain state: waiting for the scan or code, connected, needs linking again, or
+  logged out. The operator sees the state in words, and every part of the product reads the same state.
 - Targets are only those the linked account owns or administers, or is explicitly allowed to post in. Other
   chats are not offered. ChannelOps never sends a first message to an individual, and never adds or removes group
   members.
-- A send goes through the same pipeline as every other platform: the env gate, credits, the delivery log with a
+- The WhatsApp library sits behind one internal interface: start a session, give the QR or pairing code, report the
+  state, list the targets with whether the account may post in each, send, and hand incoming events on. The rest of the
+  product calls only that interface, so the library can be replaced without touching the dispatcher, the web app or
+  the admin app.
+- A send can carry text, the existing attachment behaviour, and a reply to an earlier message. A send goes through
+  the same pipeline as every other platform: the env gate, credits, the delivery log with a
   plain-English reason when it fails, and the existing rule that a disconnected connection is skipped or held.
 - The link survives restarts of the worker and a loss of Redis without a new QR scan. Session secrets are encrypted
   at rest, are never given a time limit while valid, and are deleted when the connection is removed or WhatsApp logs
@@ -53,8 +62,12 @@ owns, and must not be presented as equivalent to the official route.
   the admins, and after a wait tries one test send before resuming.
 - A message can use the existing per-target variables (for example the target's name and the date), and the composer
   warns about public link shorteners.
+- Events arriving from the linked account (new messages, receipts, logout) are turned into one normal shape and
+  handed to the queue. This unit uses them for the state, the activity time and the reminder. What is stored from
+  messages or shown to operators is a separate decision (see the open questions).
 - Outside production, a send is refused unless the target is on a list of allowed test targets, so a development copy
-  can never post to a real group.
+  can never post to a real group. A documented local setup lets a developer link a spare number and run the whole
+  method on their machine against only those targets.
 - Staff control the safety settings in the admin app, and operators cannot raise them (see "Who controls what").
 - The official route keeps working as DEV-189 defines it. Neither method changes the other.
 
@@ -104,6 +117,10 @@ Each change by staff is audited and takes effect without a deploy.
 
 ## Constraints
 
+- No headless browser. A library that runs a browser for each session (whatsapp-web.js, or anything built on
+  Puppeteer) is out, because each session would cost far more memory than a multi-tenant worker can afford.
+- The library runs inside our own worker image, in TypeScript, with no second database and no second set of
+  secrets. A separate WhatsApp service (Evolution API, WAHA) is not used unless the spec shows a reason.
 - The locked stack and the repository layers hold. The send goes through the existing dispatcher, not around it.
 - The unit is the linked number, not only the organisation: one organisation can link several numbers, so keys,
   locks, caps and breakers belong to the number.
@@ -124,9 +141,14 @@ Each change by staff is audited and takes effect without a deploy.
   recommendation, given in chat, was not to ship it in the hosted product. The owner chose to build it, so the spec
   treats the guardrails above as the minimum.
 - [ ] Hosted and self-run, or self-run only? Owner: owner.
-- [ ] Which library? Only a TypeScript library fits our stack (Baileys is the candidate). whatsmeow is Go and Evolution
-  API is a separate service, so neither is considered. The spec cites the licence, release history and what it says
-  about being banned. Owner: spec.
+- [ ] Which library? The owner's brief lists four options. Baileys runs in our TypeScript worker and is the candidate.
+  whatsmeow is Go, so it would need a second runtime. Evolution API and WAHA are separate services with their own
+  storage and secrets, and Evolution API is itself built on Baileys, so they add a service boundary without a
+  different engine. The spec gives the architecture note and confirms the licence, release history and the memory cost
+  per session (the brief's 40 to 60 MB figure for Baileys is not verified). Owner: spec.
+- [ ] Should incoming messages from linked groups be stored or shown in Conversations, or only used for state and
+  activity? Owner: owner.
+- [ ] Is the pairing code (entering a code on the phone instead of scanning) needed in the first version? Owner: owner.
 - [ ] The starting values for the staff limits. The owner's brief proposes 15 sends in 15 minutes then a 2 to 5
   minute wait, a daily cap of 50 to 100, a 3 to 10 second pause between sends, and quiet hours 00:00 to 06:00. None of
   these can be verified here. They become the defaults staff can change in the admin app. Owner: owner, from testing
@@ -144,7 +166,9 @@ Each change by staff is audited and takes effect without a deploy.
 
 ## Not taken from the owner's brief
 
-- whatsmeow and Evolution API, because they do not fit the TypeScript worker.
+- whatsmeow, Evolution API and WAHA as the first choice, for the reasons in the open question on the library.
+- Per-tenant naming of Redis keys by `tenant_id` alone, and the session states `PENDING_QR` and the like as literal
+  names. The product uses its own words for states.
 - The word "tenant" as the key, because the linked number is the right unit here.
 - Sending direct messages and changing group membership, which the brief itself bans.
 
@@ -156,7 +180,10 @@ Each change by staff is audited and takes effect without a deploy.
   releases them.
 - Two worker copies never send from the same number at once, a burst triggers the cool-down, the daily cap holds,
   and repeated errors open the breaker. Each has a passing test against a real Redis.
-- In a development copy, a send to a target not on the allowed list is refused.
+- In a development copy, a send to a target not on the allowed list is refused, and the local setup steps work from a
+  clean checkout.
+- Tests cover each state change of a session, the target list filtering to what the account may post in, a send
+  refused outside the test list, and an incoming event turned into the normal shape.
 - A staff member changes the daily cap in the admin app and the next send obeys it without a deploy, and the change
   is in the audit log.
 - An operator cannot raise a limit above the staff value.
