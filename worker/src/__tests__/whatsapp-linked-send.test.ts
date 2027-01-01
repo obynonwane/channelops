@@ -259,6 +259,7 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send, against a real dat
     expect(s.engine.sent).toHaveLength(0);
     expect(s.requeue).toHaveBeenCalledTimes(1);
     expect((await s.delivery()).status).toBe('pending');
+    expect((s.requeue.mock.calls[0] as unknown as [unknown])[0]).toMatchObject({ round: 1 });
   });
 
   it('lets an urgent message through quiet hours', async () => {
@@ -322,6 +323,49 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send, against a real dat
     expect(d.status).toBe('failed');
     expect(d.error).toMatch(/within 7 days/);
     expect(s.engine.sent).toHaveLength(0);
+  });
+
+  it('sends a test message at once, even in quiet hours, and again after it was sent', async () => {
+    const s = await scenario();
+    const quiet = () => Date.UTC(2027, 0, 5, 2, 0, 0);
+    const test = { ...s.job, env: 'test' };
+    const run = () =>
+      processLinkedSend(test, {
+        db,
+        redis,
+        engine: s.engine,
+        requeue: s.requeue,
+        sleep: async () => undefined,
+        random: () => 0,
+        environment: production,
+        now: quiet,
+      });
+    await run();
+    await run();
+    expect(s.engine.sent).toHaveLength(2);
+    expect(s.requeue).not.toHaveBeenCalled();
+  });
+
+  it('keeps a message marked sent when only its counts could not be saved', async () => {
+    const s = await scenario();
+    const broken = {
+      ...redis,
+      multi: () => {
+        throw new Error('redis down');
+      },
+    } as unknown as Redis;
+    const real = Object.create(redis, { multi: { value: broken.multi } }) as Redis;
+    await processLinkedSend(s.job, {
+      db,
+      redis: real,
+      engine: s.engine,
+      requeue: s.requeue,
+      sleep: async () => undefined,
+      random: () => 0,
+      environment: production,
+    });
+    expect(s.engine.sent).toHaveLength(1);
+    expect((await s.delivery()).status).toBe('sent');
   });
 
   describe('handing a message over from the dispatcher', () => {

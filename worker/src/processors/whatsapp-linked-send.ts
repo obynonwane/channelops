@@ -116,9 +116,12 @@ async function isWaiting(db: Db, job: LinkedSendJob): Promise<boolean> {
   return row !== undefined && WAITING.includes(row.status);
 }
 
+/** A test send always goes; a live one only while its delivery still waits, so a repeated job never sends twice. */
+const mayRun = async (db: Db, job: LinkedSendJob): Promise<boolean> => job.env === 'test' || isWaiting(db, job);
+
 export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps): Promise<void> {
   const { db, redis } = deps;
-  if (!(await isWaiting(db, job))) return;
+  if (!(await mayRun(db, job))) return;
 
   const setup = await setupFor(db, job, deps.environment ?? process.env);
   if ('stop' in setup) {
@@ -139,8 +142,8 @@ export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps
     );
   } else {
     const keys = walKeys(announcement.orgId, setup.connectionId);
-    const token = await takeSendLock(redis, keys);
-    if (!token) return deps.requeue(job, between(5, 15, deps.random) * 1000);
+    const token = await takeSendLock(redis, keys, (settings.pauseMaxSeconds + 40) * 1000);
+    if (!token) return deps.requeue({ ...job, round: (job.round ?? 0) + 1 }, between(5, 15, deps.random) * 1000);
     try {
       await sendUnderLock(job, { ...setup, keys }, deps);
     } finally {
@@ -168,9 +171,9 @@ async function waitOrHold(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps): 
 }
 
 async function sendUnderLock(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps): Promise<void> {
-  if (!(await isWaiting(deps.db, job))) return;
+  if (!(await mayRun(deps.db, job))) return;
   if (deps.engine.state(s.connectionId) !== 'active') return hold(deps.db, job, NOT_LINKED);
-  if (await waitOrHold(job, s, deps)) return;
+  if (job.env !== 'test' && (await waitOrHold(job, s, deps))) return;
   const charged: { charge: Charge | null } = { charge: null };
   try {
     await deliver(job, s, deps, charged);
@@ -197,11 +200,19 @@ async function deliver(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, char
   });
   charged.charge = null;
   await db.update(deliveryLog).set(sentUpdate(sent.messageId)).where(DELIVERY(job));
-  await recordSuccess(redis, s.keys);
-  await recordSend(redis, s.keys, s.settings, nowOf(deps), deps.random);
-  await recordPartner(db, job, s);
+  await recordAfterSend(job, s, deps);
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   await sleep(between(s.settings.pauseMinSeconds, s.settings.pauseMaxSeconds, deps.random) * 1000);
+}
+
+async function recordAfterSend(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps): Promise<void> {
+  try {
+    await recordSuccess(deps.redis, s.keys);
+    await recordSend(deps.redis, s.keys, s.settings, nowOf(deps), deps.random);
+    await recordPartner(deps.db, job, s);
+  } catch (err) {
+    console.error('[whatsapp-linked] the message was sent but its counts could not be saved:', err);
+  }
 }
 
 async function recordPartner(db: Db, job: LinkedSendJob, s: Locked): Promise<void> {

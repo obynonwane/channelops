@@ -22,9 +22,9 @@ export const between = (min: number, max: number, random: () => number = Math.ra
   Math.floor(min + random() * (max - min + 1));
 
 /** One send at a time per number: the lock is held by a token and only its owner can release it. */
-export async function takeSendLock(redis: Redis, keys: Keys): Promise<string | null> {
+export async function takeSendLock(redis: Redis, keys: Keys, ttlMs: number = LOCK_MS): Promise<string | null> {
   const token = randomUUID();
-  const got = await redis.set(keys.sendLock, token, 'PX', LOCK_MS, 'NX');
+  const got = await redis.set(keys.sendLock, token, 'PX', Math.max(ttlMs, LOCK_MS), 'NX');
   return got === 'OK' ? token : null;
 }
 
@@ -32,7 +32,10 @@ export async function releaseSendLock(redis: Redis, keys: Keys, token: string): 
   await redis.eval(RELEASE_IF_OWNER, 1, keys.sendLock, token);
 }
 
-const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+const dayOf = (now: number, timeZone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(now),
+  );
 
 function minutesOfDay(now: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -72,12 +75,15 @@ async function burstWait(redis: Redis, keys: Keys): Promise<number> {
   return left > 0 ? left : 0;
 }
 
-async function dailyWait(redis: Redis, keys: Keys, cap: number, now: number): Promise<number> {
-  const sent = Number((await redis.get(keys.daily(utcDay(now)))) ?? 0);
+async function dailyWait(
+  redis: Redis,
+  keys: Keys,
+  cap: number,
+  at: { now: number; timeZone: string },
+): Promise<number> {
+  const sent = Number((await redis.get(keys.daily(dayOf(at.now, at.timeZone)))) ?? 0);
   if (sent < cap) return 0;
-  const midnight = new Date(now);
-  midnight.setUTCHours(24, 0, 0, 0);
-  return midnight.getTime() - now;
+  return (1440 - minutesOfDay(at.now, at.timeZone)) * 60_000;
 }
 
 /** Whether the next message may go now, and if not how long to wait and why, in words the operator can read. */
@@ -93,7 +99,7 @@ export async function checkTurn(redis: Redis, keys: Keys, settings: LinkedSettin
   if (cooldown > 0)
     return { ok: false, retryAfterMs: cooldown, reason: 'Resting this number briefly between batches.' };
   const cap = dailyCapFor(settings, ctx.warmupUntil, ctx.now);
-  const wait = await dailyWait(redis, keys, cap, ctx.now);
+  const wait = await dailyWait(redis, keys, cap, { now: ctx.now, timeZone: settings.timeZone });
   if (wait > 0)
     return { ok: false, retryAfterMs: wait, reason: `This number reached its limit of ${cap} messages today.` };
   return { ok: true };
@@ -107,7 +113,7 @@ export async function recordSend(
   now: number,
   random: () => number = Math.random,
 ): Promise<void> {
-  const day = keys.daily(utcDay(now));
+  const day = keys.daily(dayOf(now, settings.timeZone));
   await redis
     .multi()
     .incr(day)

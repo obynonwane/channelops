@@ -100,6 +100,18 @@ describe.skipIf(!url)('limits against a real Redis', () => {
     }
   });
 
+  it('counts the day in the organisation time zone', async () => {
+    const auckland = { ...settings, defaultDailyCap: 1, burstSize: 100, timeZone: 'Pacific/Auckland' };
+    const tenLocal = Date.UTC(2027, 0, 4, 21, 0, 0);
+    await recordSend(redis, keys, auckland, tenLocal);
+    const turn = await checkTurn(redis, keys, auckland, { ...ctx, now: tenLocal });
+    expect(turn.ok).toBe(false);
+    if (!turn.ok) expect(turn.retryAfterMs).toBe(14 * 3600 * 1000);
+    expect(
+      (await checkTurn(redis, keys, auckland, { ...ctx, urgent: true, now: tenLocal + 14 * 3600 * 1000 })).ok,
+    ).toBe(true);
+  });
+
   it('counts the warm-up cap during the first days', async () => {
     const warm = { ...ctx, warmupUntil: new Date(noon + 86_400_000) };
     const big = { ...settings, burstSize: 100 };

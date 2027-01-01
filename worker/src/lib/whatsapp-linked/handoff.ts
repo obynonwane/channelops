@@ -41,7 +41,7 @@ export async function handOffLinkedSend(
   await walSendQueue.add('send', job, {
     jobId: `wal:${job.announcementId}:${job.channelId}:${job.env}`,
     removeOnComplete: true,
-    removeOnFail: 1000,
+    removeOnFail: true,
   });
 }
 
@@ -51,6 +51,6 @@ export async function requeueLinkedSend(job: LinkedSendJob, delayMs: number): Pr
     jobId: `wal:${job.announcementId}:${job.channelId}:${job.env}:r${job.round ?? 0}`,
     delay: delayMs,
     removeOnComplete: true,
-    removeOnFail: 1000,
+    removeOnFail: true,
   });
 }
