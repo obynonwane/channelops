@@ -212,6 +212,7 @@ describe('CorrectionDialog', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello {{name}}' } });
     expect(screen.getByText(/cannot contain per-partner details/)).toBeTruthy();
     expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText('Edited in place, new title')).toBeNull();
   });
   it('counts the title toward the message limit', () => {
     const long = 'T'.repeat(150);
