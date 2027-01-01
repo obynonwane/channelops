@@ -85,7 +85,7 @@ function Steps({ steps }: { steps: string[] }) {
   return (
     <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {steps.map((step, i) => (
-        <li key={step} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', lineHeight: 1.55 }}>
+        <li key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', lineHeight: 1.55 }}>
           <span
             aria-hidden="true"
             style={{
@@ -115,6 +115,7 @@ export default function PrivateChannelHelp({ platform }: { platform: HelpPlatfor
   const [open, setOpen] = useState(false);
   return (
     <details
+      open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
       style={{
         fontSize: 13,
