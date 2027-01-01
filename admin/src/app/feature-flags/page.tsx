@@ -33,7 +33,7 @@ function FlagCell(p: {
   onChange: (v: boolean) => void;
 }) {
   return (
-    <td style={{ textAlign: 'center' }}>
+    <td>
       <div style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
         {p.saving ? (
           <span className="ui-sub">Saving…</span>
@@ -156,7 +156,7 @@ export default function FeatureFlagsPage() {
         {flagNames.length === 0 ? (
           <EmptyState title="No feature flags are set up yet" />
         ) : (
-          <Table headers={['Feature', ...tiers.map((t) => t.charAt(0).toUpperCase() + t.slice(1))]}>
+          <Table centerColumns headers={['Feature', ...tiers.map((t) => t.charAt(0).toUpperCase() + t.slice(1))]}>
             {flagNames.map((flag) => (
               <FlagMatrixRow
                 key={flag}
