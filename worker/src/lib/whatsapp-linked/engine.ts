@@ -21,6 +21,8 @@ export interface LinkedWhatsAppEngine {
   state(connectionId: string): LinkState;
   listTargets(connectionId: string): Promise<LinkedTarget[]>;
   send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }>;
+  /** Shows "typing…" in a chat for a moment before a message, as a person would. */
+  showTyping(connectionId: string, jid: string, ms: number): Promise<void>;
   onEvent(handler: (event: LinkedEvent) => void): void;
 }
 

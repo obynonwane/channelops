@@ -1,4 +1,5 @@
 import { Queue } from 'bullmq';
+import { WAL_SEND_QUEUE } from '../lib/whatsapp-linked/keys.js';
 
 const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' };
 
@@ -74,3 +75,6 @@ export const smsNumberExpiryQueue = new Queue('sms-number-expiry', { connection 
 
 // Deployment smoke test: a no-side-effect ping answered by processSmokePing.
 export const smokeQueue = new Queue('smoke-ping', { connection });
+
+// Linked WhatsApp sends: one job per message, taken by the whatsapp-linked process
+export const walSendQueue = new Queue(WAL_SEND_QUEUE, { connection });

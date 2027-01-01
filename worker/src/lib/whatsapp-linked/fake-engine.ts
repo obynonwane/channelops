@@ -14,6 +14,7 @@ export type SentRecord = { connectionId: string; msg: OutgoingMessage; messageId
 export class FakeEngine implements LinkedWhatsAppEngine {
   readonly sent: SentRecord[] = [];
   readonly started: StartOptions[] = [];
+  readonly typing: Array<{ connectionId: string; jid: string; ms: number }> = [];
   targets: LinkedTarget[] = [];
   failNextSendWith: LinkedSendError | null = null;
   private states = new Map<string, LinkState>();
@@ -46,6 +47,10 @@ export class FakeEngine implements LinkedWhatsAppEngine {
     const messageId = `fake-${this.sent.length + 1}`;
     this.sent.push({ connectionId, msg, messageId });
     return { messageId };
+  }
+
+  async showTyping(connectionId: string, jid: string, ms: number): Promise<void> {
+    this.typing.push({ connectionId, jid, ms });
   }
 
   onEvent(handler: (event: LinkedEvent) => void): void {
