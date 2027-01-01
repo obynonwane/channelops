@@ -35,7 +35,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Ne
 type Ctx = {
   busy: boolean;
   ready: boolean;
-  run: (method: string, path: string, body: Record<string, unknown>) => void;
+  run: (method: string, path: string, body: Record<string, unknown>) => Promise<boolean>;
 };
 
 function Block(p: { title: string; hint: string; danger?: boolean; children: React.ReactNode }) {
@@ -66,7 +66,7 @@ function SendingBlock({ number, ctx }: { number: LinkedNumber; ctx: Ctx }) {
         title={
           can ? whyOff({ busy: ctx.busy, ready: ctx.ready }) : 'Only a connected or paused number can be changed here.'
         }
-        onClick={() => ctx.run('POST', paused ? '/resume' : '/pause', {})}
+        onClick={() => void ctx.run('POST', paused ? '/resume' : '/pause', {})}
       >
         {paused ? 'Resume sending' : 'Pause sending'}
       </Btn>
@@ -89,14 +89,17 @@ function ProxyBlock({ number, ctx }: { number: LinkedNumber; ctx: Ctx }) {
           onChange={(e) => setProxy(e.target.value)}
           placeholder={number.hasProxy ? 'A proxy is set' : 'None: direct connection'}
         />
-        <Btn disabled={ctx.busy || !ctx.ready || !proxy.trim()} onClick={() => ctx.run('PUT', '/proxy', { proxy })}>
+        <Btn
+          disabled={ctx.busy || !ctx.ready || !proxy.trim()}
+          onClick={() => void ctx.run('PUT', '/proxy', { proxy }).then((ok) => ok && setProxy(''))}
+        >
           Set
         </Btn>
         {number.hasProxy && (
           <Btn
             variant="secondary"
             disabled={ctx.busy || !ctx.ready}
-            onClick={() => ctx.run('PUT', '/proxy', { proxy: null })}
+            onClick={() => void ctx.run('PUT', '/proxy', { proxy: null })}
           >
             Clear
           </Btn>
@@ -111,7 +114,11 @@ function UnlinkBlock({ ctx }: { ctx: Ctx }) {
   return (
     <Block danger title="Unlink" hint="Removes the link. The customer has to scan a new code to use the number again.">
       {confirming ? (
-        <Btn variant="danger-solid" disabled={ctx.busy || !ctx.ready} onClick={() => ctx.run('POST', '/unlink', {})}>
+        <Btn
+          variant="danger-solid"
+          disabled={ctx.busy || !ctx.ready}
+          onClick={() => void ctx.run('POST', '/unlink', {}).then(() => setConfirming(false))}
+        >
           Yes, unlink this number
         </Btn>
       ) : (
@@ -137,7 +144,7 @@ function Actions({
   const ctx: Ctx = {
     busy,
     ready: !!reason.trim(),
-    run: (method, path, body) => void send(method, `${BASE}/${number.id}${path}`, { reason, ...body }),
+    run: (method, path, body) => send(method, `${BASE}/${number.id}${path}`, { reason, ...body }),
   };
   return (
     <div>

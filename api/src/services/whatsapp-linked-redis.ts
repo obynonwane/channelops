@@ -26,6 +26,7 @@ export type LinkedStore = {
   del(...keys: string[]): Promise<unknown>;
   scan(cursor: string, match: 'MATCH', pattern: string, count: 'COUNT', n: number): Promise<[string, string[]]>;
   exists(key: string): Promise<number>;
+  mget(...keys: string[]): Promise<(string | null)[]>;
 };
 
 let shared: Redis | null = null;

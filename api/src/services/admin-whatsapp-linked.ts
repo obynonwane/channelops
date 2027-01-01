@@ -6,12 +6,12 @@ import {
   findLinkedNumber,
   listLinkedNumbersForStaff,
   setSessionProxyTx,
-  setSessionStatusTx,
+  moveSessionStatusTx,
 } from '../repositories/admin/whatsapp-linked.js';
 import { getOrg } from '../repositories/orgs.js';
 import { audited, recordAudit, type StaffActor } from './staff-settings.js';
-import { unlink } from './whatsapp-linked.js';
-import { utcDay, walKeys, type LinkedStore } from './whatsapp-linked-redis.js';
+import { STATE_WORDS, unlink } from './whatsapp-linked.js';
+import { isRedisFailure, utcDay, walKeys, type LinkedStore } from './whatsapp-linked-redis.js';
 import {
   checkValue,
   getLinkedSettings,
@@ -180,13 +180,19 @@ export async function removeOrgOverride(
   return { ok: true };
 }
 
-async function todayAndBreaker(store: LinkedStore, orgId: string, connectionId: string) {
-  const keys = walKeys(orgId, connectionId);
+type Usage = { sentToday: number | null; breakerOpen: boolean | null };
+
+/** Today's sends and the breaker of every number on the page, in one Redis call. Only a Redis failure is answered as unknown. */
+async function usageOf(store: LinkedStore, rows: { orgId: string; id: string }[]): Promise<Usage[]> {
+  if (rows.length === 0) return [];
+  const day = utcDay(Date.now());
+  const keys = rows.flatMap((r) => [walKeys(r.orgId, r.id).daily(day), walKeys(r.orgId, r.id).circuit]);
   try {
-    const [sent, breaker] = await Promise.all([store.get(keys.daily(utcDay(Date.now()))), store.exists(keys.circuit)]);
-    return { sentToday: Number(sent ?? 0), breakerOpen: breaker === 1 };
-  } catch {
-    return { sentToday: null, breakerOpen: null };
+    const values = await store.mget(...keys);
+    return rows.map((_, i) => ({ sentToday: Number(values[i * 2] ?? 0), breakerOpen: values[i * 2 + 1] !== null }));
+  } catch (err) {
+    if (!isRedisFailure(err)) throw err;
+    return rows.map(() => ({ sentToday: null, breakerOpen: null }));
   }
 }
 
@@ -196,26 +202,27 @@ export async function staffNumbers(db: Db, store: LinkedStore, query: { limit: n
   if (after === 'bad') return null;
   const rows = await listLinkedNumbersForStaff(db, { limit: query.limit, after });
   const page = pageOf(rows, query.limit, (r) => r.createdKey);
-  const items = await Promise.all(
-    page.items.map(async (row) => ({
-      id: row.id,
-      orgId: row.orgId,
-      orgName: row.orgName,
-      name: row.name,
-      status: row.status,
-      linkedNumber: row.linkedNumber,
-      hasProxy: row.hasProxy,
-      lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
-      warmingUp: row.warmupUntil ? row.warmupUntil.getTime() > Date.now() : false,
-      ...(await todayAndBreaker(store, row.orgId, row.id)),
-    })),
-  );
+  const usage = await usageOf(store, page.items);
+  const items = page.items.map((row, i) => ({
+    id: row.id,
+    orgId: row.orgId,
+    orgName: row.orgName,
+    name: row.name,
+    status: row.status,
+    linkedNumber: row.linkedNumber,
+    hasProxy: row.hasProxy,
+    lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
+    warmingUp: row.warmupUntil ? row.warmupUntil.getTime() > Date.now() : false,
+    ...(usage[i] as Usage),
+  }));
   return { items, nextCursor: page.nextCursor };
 }
 
 type Move = { from: string; to: string; action: string };
 const PAUSE: Move = { from: 'active', to: 'paused', action: 'whatsapp_linked.number.pause' };
 const RESUME: Move = { from: 'paused', to: 'active', action: 'whatsapp_linked.number.resume' };
+
+class StatusChanged extends Error {}
 
 async function moveNumber(
   db: Db,
@@ -225,21 +232,29 @@ async function moveNumber(
 ): Promise<Outcome> {
   const number = await findLinkedNumber(db, input.connectionId);
   if (!number) return fail(404, 'Number not found');
-  if (number.status !== move.from)
-    return fail(409, `This number is ${number.status}, so it cannot be changed this way.`);
-  await audited(
-    db,
-    {
-      actor,
-      action: move.action,
-      targetType: 'whatsapp_linked_number',
-      targetId: input.connectionId,
-      before: { status: number.status },
-      after: { status: move.to },
-      reason: input.reason,
-    },
-    (tx) => setSessionStatusTx(tx, input.connectionId, move.to),
-  );
+  const busy = `This number is now "${STATE_WORDS[number.status] ?? number.status}", so it cannot be changed this way.`;
+  if (number.status !== move.from) return fail(409, busy);
+  try {
+    await audited(
+      db,
+      {
+        actor,
+        action: move.action,
+        targetType: 'whatsapp_linked_number',
+        targetId: input.connectionId,
+        before: { status: number.status },
+        after: { status: move.to },
+        reason: input.reason,
+      },
+      async (tx) => {
+        if (!(await moveSessionStatusTx(tx, input.connectionId, move))) throw new StatusChanged();
+      },
+    );
+  } catch (err) {
+    if (err instanceof StatusChanged)
+      return fail(409, 'This number just changed state. Reload the page and try again.');
+    throw err;
+  }
   return { ok: true };
 }
 
@@ -286,7 +301,7 @@ export async function setNumberProxy(
   return { ok: true };
 }
 
-/** Unlinks any organisation's number. The entry is written once the unlink has finished, so a failed unlink leaves none. */
+/** Unlinks any organisation's number. The entry is written first, so the unlink can never happen unrecorded. */
 export async function staffUnlink(
   db: Db,
   store: LinkedStore,
@@ -295,7 +310,6 @@ export async function staffUnlink(
 ): Promise<Outcome> {
   const number = await findLinkedNumber(db, input.connectionId);
   if (!number) return fail(404, 'Number not found');
-  if ((await unlink(db, store, number.orgId, input.connectionId)) === 'not_found') return fail(404, 'Number not found');
   await db.transaction((tx) =>
     recordAudit(tx, {
       actor,
@@ -303,9 +317,10 @@ export async function staffUnlink(
       targetType: 'whatsapp_linked_number',
       targetId: input.connectionId,
       before: { status: number.status },
-      after: { status: 'unlinked' },
+      after: { status: 'unlink requested' },
       reason: input.reason,
     }),
   );
+  if ((await unlink(db, store, number.orgId, input.connectionId)) === 'not_found') return fail(404, 'Number not found');
   return { ok: true };
 }

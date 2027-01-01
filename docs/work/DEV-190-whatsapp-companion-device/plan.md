@@ -152,8 +152,9 @@ PR 5 (staff screens)
   `admin/src/app/whatsapp-link/` (linked phones) and `admin/src/app/whatsapp-link/settings/` (switches and limits). Reading is
   open to every staff role; changing a setting, a switch, a proxy or unlinking needs a super admin, as the email limits do,
   except pause and resume, which support staff may also use because pausing is the quick, reversible way to stop a number.
-  Each unlink writes its audit entry after the unlink has finished (it waits up to 20 seconds for the process to let go of the
-  number, too long to hold a transaction), so a failed unlink leaves no entry. The proxy takes http and https addresses only,
+  Each unlink writes its audit entry before the unlink starts (the unlink waits up to 20 seconds for the process to let go of
+  the number, too long to hold a transaction), so it can never happen unrecorded; an unlink that then fails leaves an entry
+  saying it was requested. The proxy takes http and https addresses only,
   through `https-proxy-agent` 7 (MIT, a new direct dependency of the worker); SOCKS is not supported. A proxy is read when the
   number connects, so a change applies after a pause and resume. The worker refuses to connect a number whose stored proxy it
   cannot read, so it never falls back to a direct connection. The proxy address is encrypted, is never returned and is never

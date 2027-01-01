@@ -8,6 +8,7 @@ import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { adminAuditLog, platformConnections, systemSettings, whatsappLinkedSessions } from '../db/index.js';
 import { decryptSecret } from '../lib/secrets.js';
+import { moveSessionStatusTx } from '../repositories/admin/whatsapp-linked.js';
 import { createLinkedConnection } from '../repositories/whatsapp-linked.js';
 import { linkedStore, utcDay, walKeys } from '../services/whatsapp-linked-redis.js';
 import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
@@ -267,6 +268,33 @@ describe('pause and resume', () => {
     const missing = '3f0c1a52-6b1e-4c53-9d57-0a0a0a0a0a09';
     expect((await asSuper('POST', `/numbers/${missing}/pause`, { reason: 'x' })).status).toBe(404);
     expect((await asSuper('POST', `/numbers/${numberA}/pause`, {})).status).toBe(400);
+  });
+});
+
+describe('a number that changes state at the same time', () => {
+  it('is not overwritten by a pause that started from an older state', async () => {
+    await db
+      .update(whatsappLinkedSessions)
+      .set({ status: 'needs_relink' })
+      .where(eq(whatsappLinkedSessions.connectionId, numberA));
+    const moved = await db.transaction((tx) => moveSessionStatusTx(tx, numberA, { from: 'active', to: 'paused' }));
+    expect(moved).toBe(false);
+    expect((await sessionOf(numberA))?.status).toBe('needs_relink');
+  });
+
+  it('is refused in plain words, with no entry', async () => {
+    const res = await asSupport('POST', `/numbers/${numberA}/pause`, { reason: 'Too late' });
+    expect(res.status).toBe(409);
+    const { error } = await read<{ error: string }>(res);
+    expect(error).toContain('Link again');
+    expect(error).not.toContain('needs_relink');
+    expect(
+      (await auditFor('whatsapp_linked.number.pause', numberA)).filter((e) => e.reason === 'Too late'),
+    ).toHaveLength(0);
+    await db
+      .update(whatsappLinkedSessions)
+      .set({ status: 'active' })
+      .where(eq(whatsappLinkedSessions.connectionId, numberA));
   });
 });
 

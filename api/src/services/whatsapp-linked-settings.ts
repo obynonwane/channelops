@@ -1,5 +1,5 @@
 import type { Db } from '../db/index.js';
-import { orgNames, readWalSettingRows } from '../repositories/admin/whatsapp-linked.js';
+import { orgNames, readOrgWalSettings, readSharedWalSettings } from '../repositories/admin/whatsapp-linked.js';
 
 type Kind = 'int' | 'bool' | 'time' | 'zone';
 export type SettingDef = {
@@ -270,8 +270,9 @@ function groupByOrg(rows: { key: string; value: string }[]): Map<string, OrgSett
 
 /** Every default with its built-in value, the global switch, and each organisation that has a switch or its own values. */
 export async function getLinkedSettings(db: Db) {
-  const rows = await readWalSettingRows(db);
-  const byKey = new Map(rows.map((r) => [r.key, r.value]));
+  const shared = await readSharedWalSettings(db, [GLOBAL_SWITCH_KEY, ...SETTING_NAMES.map(settingKey)]);
+  const orgRows = await readOrgWalSettings(db);
+  const byKey = new Map(shared.map((r) => [r.key, r.value]));
   const settings = SETTING_NAMES.map((name) => {
     const def: SettingDef = SETTING_DEFS[name];
     return {
@@ -284,7 +285,7 @@ export async function getLinkedSettings(db: Db) {
       value: byKey.get(settingKey(name)) ?? def.fallback,
     };
   });
-  const orgs = [...groupByOrg(rows).values()];
+  const orgs = [...groupByOrg(orgRows).values()];
   const names = await orgNames(
     db,
     orgs.map((o) => o.orgId),

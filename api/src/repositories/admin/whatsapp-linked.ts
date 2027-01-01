@@ -1,18 +1,27 @@
-import { and, desc, eq, inArray, like, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/index.js';
 import { orgs, platformConnections, systemSettings, whatsappLinkedSessions } from '../../db/index.js';
-import type { PageCursor } from '../../lib/paging.js';
+import { escapeLike, type PageCursor } from '../../lib/paging.js';
 import type { Tx } from '../credit-wallets.js';
 
-export const WAL_PREFIX = 'wal_';
 const SETTINGS_LIMIT = 5000;
+const ORG_ROW_PREFIXES = ['wal_org_', 'wal_enabled_org_'];
 
-/** Every staff setting of the linked-phone method: the defaults, the switches and each organisation's own rows. */
-export async function readWalSettingRows(db: Db) {
+/** The settings every organisation shares: each default and the global switch, read by exact key so none can be missed. */
+export async function readSharedWalSettings(db: Db, keys: string[]) {
   return db
     .select({ key: systemSettings.key, value: systemSettings.value })
     .from(systemSettings)
-    .where(like(systemSettings.key, `${WAL_PREFIX}%`))
+    .where(inArray(systemSettings.key, keys));
+}
+
+/** The switch and the own values of organisations, in a fixed order. */
+export async function readOrgWalSettings(db: Db) {
+  return db
+    .select({ key: systemSettings.key, value: systemSettings.value })
+    .from(systemSettings)
+    .where(or(...ORG_ROW_PREFIXES.map((prefix) => like(systemSettings.key, `${escapeLike(prefix)}%`))))
+    .orderBy(asc(systemSettings.key))
     .limit(SETTINGS_LIMIT);
 }
 
@@ -69,11 +78,14 @@ export async function findLinkedNumber(db: Db, connectionId: string) {
   return row ?? null;
 }
 
-export async function setSessionStatusTx(tx: Tx, connectionId: string, status: string): Promise<void> {
-  await tx
+/** Moves a session from one state to another only if it is still in the first, and says whether it was. */
+export async function moveSessionStatusTx(tx: Tx, connectionId: string, move: { from: string; to: string }) {
+  const done = await tx
     .update(whatsappLinkedSessions)
-    .set({ status, updatedAt: new Date() })
-    .where(eq(whatsappLinkedSessions.connectionId, connectionId));
+    .set({ status: move.to, updatedAt: new Date() })
+    .where(and(eq(whatsappLinkedSessions.connectionId, connectionId), eq(whatsappLinkedSessions.status, move.from)))
+    .returning({ id: whatsappLinkedSessions.connectionId });
+  return done.length > 0;
 }
 
 export async function setSessionProxyTx(tx: Tx, connectionId: string, proxyEnc: string | null): Promise<void> {
