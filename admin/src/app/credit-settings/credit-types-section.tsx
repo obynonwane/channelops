@@ -1,46 +1,63 @@
 'use client';
 
 import { useState } from 'react';
-import { CREDIT_TYPE_LABELS, Field, Result, Section, button, input, useChange, type Settings } from './shared';
+import { Btn, ReasonField, TextBox } from '@/components/ui';
+import { CREDIT_TYPE_LABELS, Result, Section, useChange, whyOff, type Settings } from './shared';
 
-function AllowanceRow({ type, value, onDone }: { type: string; value: number; onDone: () => Promise<void> }) {
-  const [allowance, setAllowance] = useState(String(value));
-  const [reason, setReason] = useState('');
-  const { send, busy, message } = useChange(onDone);
+function AllowanceRow(p: { type: string; value: number; reason: string; onDone: () => Promise<void> }) {
+  const [allowance, setAllowance] = useState(String(p.value));
+  const { send, busy, message } = useChange(p.onDone);
+  const ready = !!p.reason.trim();
   return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'end', marginBottom: 10, flexWrap: 'wrap' }}>
-      <div style={{ width: 90, fontSize: 13, fontWeight: 600 }}>{CREDIT_TYPE_LABELS[type] ?? type}</div>
-      <Field label="Free credits per seat each month">
-        <input style={input} value={allowance} onChange={(e) => setAllowance(e.target.value)} />
-      </Field>
-      <Field label="Reason (kept in the audit log)">
-        <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </Field>
-      <button
-        style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
-        disabled={busy || !reason.trim()}
-        onClick={() =>
-          void send('PUT', `/admin/credit-settings/types/${type}`, { allowancePerSeat: Number(allowance), reason })
-        }
-      >
-        Save
-      </button>
-      <Result message={message} />
+    <div className="ui-row ui-row-wide">
+      <div>
+        <div className="ui-row-label">{CREDIT_TYPE_LABELS[p.type] ?? p.type}</div>
+        <Result message={message} />
+      </div>
+      <div className="ui-inline">
+        <TextBox
+          aria-label={`Free credits per seat each month, ${p.type}`}
+          value={allowance}
+          onChange={(e) => setAllowance(e.target.value)}
+        />
+        <Btn
+          disabled={busy || !ready}
+          title={whyOff({ busy, ready })}
+          onClick={() =>
+            void send('PUT', `/admin/credit-settings/types/${p.type}`, {
+              allowancePerSeat: Number(allowance),
+              reason: p.reason,
+            })
+          }
+        >
+          Save
+        </Btn>
+      </div>
     </div>
   );
 }
 
 export function CreditTypesSection({ types, onDone }: { types: Settings['creditTypes']; onDone: () => Promise<void> }) {
+  const [reason, setReason] = useState('');
   return (
     <Section
       title="Free credits each month"
       hint="What every seat gets each month, per credit type. A change applies from the next monthly reset."
+      footer={
+        <ReasonField
+          value={reason}
+          onChange={setReason}
+          width={380}
+          label="Reason for the change you save (kept in the audit log)"
+        />
+      }
     >
       {types.map((t) => (
         <AllowanceRow
           key={`${t.creditType}-${t.allowancePerSeatMonthly}`}
           type={t.creditType}
           value={t.allowancePerSeatMonthly}
+          reason={reason}
           onDone={onDone}
         />
       ))}

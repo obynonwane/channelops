@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { useToast } from '@/components/Toast';
+import { Btn, Card, FormField, Note, ReasonField, Select } from '@/components/ui';
 
 export type Settings = {
   billing: {
@@ -65,24 +66,15 @@ export function errorText(e: unknown): string {
 
 export const dollars = (cents: number) => (cents / 100).toFixed(2);
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section(p: { title: string; hint?: string; footer?: ReactNode; children: ReactNode }) {
   return (
-    <div style={card}>
-      <h2 style={{ margin: '0 0 0.25rem', fontSize: 16, fontWeight: 700, color: '#0F0E0C' }}>{title}</h2>
-      {hint && <p style={{ margin: '0 0 1rem', fontSize: 13, color: '#6B7280' }}>{hint}</p>}
-      {children}
-    </div>
+    <Card {...(p.hint ? { hint: p.hint } : {})} title={p.title} footer={p.footer}>
+      <div className="ui-card-pad">{p.children}</div>
+    </Card>
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#555' }}>
-      {label}
-      {children}
-    </label>
-  );
-}
+export const Field = FormField;
 
 /** Sends one staff change and reports the result. Every change needs a reason, which goes to the audit log. */
 export function useChange(onDone: () => Promise<void>) {
@@ -112,12 +104,7 @@ export function useChange(onDone: () => Promise<void>) {
   return { send, busy, message };
 }
 
-export function Result({ message }: { message: { ok: boolean; text: string } | null }) {
-  if (!message) return null;
-  return (
-    <p style={{ margin: '0.75rem 0 0', fontSize: 13, color: message.ok ? '#15803D' : '#B91C1C' }}>{message.text}</p>
-  );
-}
+export const Result = Note;
 
 export const NEEDS_REASON = 'Fill in every box, including the reason, to save.';
 
@@ -128,29 +115,35 @@ export function whyOff(opts: { busy?: boolean; allowed?: boolean; ready: boolean
   return opts.ready ? undefined : NEEDS_REASON;
 }
 
-export function ActionButton({ enabled, label, onClick }: { enabled: boolean; label: string; onClick: () => void }) {
+export function SaveFooter(p: {
+  reason: string;
+  setReason: (v: string) => void;
+  busy: boolean;
+  ready?: boolean;
+  label?: string;
+  onSave: () => void;
+}) {
+  const ready = !!p.reason.trim() && (p.ready ?? true);
   return (
-    <button
-      style={{ ...button, opacity: enabled ? 1 : 0.5 }}
-      disabled={!enabled}
-      title={whyOff({ ready: enabled })}
-      onClick={onClick}
-    >
-      {label}
-    </button>
+    <>
+      <ReasonField value={p.reason} onChange={p.setReason} width={380} />
+      <Btn disabled={p.busy || !ready} title={whyOff({ busy: p.busy, ready })} onClick={p.onSave}>
+        {p.label ?? 'Save'}
+      </Btn>
+    </>
   );
 }
 
 export function CreditTypeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <Field label="Credit type">
-      <select style={input} value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {Object.entries(CREDIT_TYPE_LABELS).map(([type, label]) => (
           <option key={type} value={type}>
             {label}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

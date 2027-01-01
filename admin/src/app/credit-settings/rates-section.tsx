@@ -1,9 +1,44 @@
 'use client';
 
 import { useState } from 'react';
-import { CREDIT_TYPE_LABELS, Field, Result, Section, button, input, useChange, type Settings } from './shared';
+import { Btn, EmptyState, FieldGrid, Section as SubSection, Table, TextBox } from '@/components/ui';
+import {
+  CREDIT_TYPE_LABELS,
+  CreditTypeSelect,
+  Field,
+  Result,
+  SaveFooter,
+  Section,
+  useChange,
+  whyOff,
+  type Settings,
+} from './shared';
 
-const cell = { padding: '6px 8px', fontSize: 13, textAlign: 'left' as const, borderBottom: '1px solid #F0EEEA' };
+type Rate = Settings['rates'][number];
+
+function RateRow(p: { rate: Rate; reason: string; busy: boolean; remove: (r: Rate) => void }) {
+  const { rate: r } = p;
+  const ready = !!p.reason.trim();
+  return (
+    <tr className="ui-tr">
+      <td>{CREDIT_TYPE_LABELS[r.creditType] ?? r.creditType}</td>
+      <td>{r.country}</td>
+      <td>{r.category}</td>
+      <td className="ui-num">{r.creditsPerSend}</td>
+      <td style={{ textAlign: 'right' }}>
+        <Btn
+          variant="secondary"
+          small
+          disabled={p.busy || !ready}
+          title={whyOff({ busy: p.busy, ready })}
+          onClick={() => p.remove(r)}
+        >
+          Remove
+        </Btn>
+      </td>
+    </tr>
+  );
+}
 
 export function RatesSection({ rates, onDone }: { rates: Settings['rates']; onDone: () => Promise<void> }) {
   const [creditType, setCreditType] = useState('sms');
@@ -13,84 +48,62 @@ export function RatesSection({ rates, onDone }: { rates: Settings['rates']; onDo
   const [reason, setReason] = useState('');
   const { send, busy, message } = useChange(onDone);
   const key = { creditType, country: country.toUpperCase(), category };
+  const remove = (r: Rate) =>
+    void send(
+      'DELETE',
+      '/admin/credit-settings/rates',
+      { creditType: r.creditType, country: r.country, category: r.category, reason },
+      'Removed. It is in the audit log.',
+    );
 
   return (
     <Section
       title="Credits per message"
       hint="Country XX and category default are used when a country or category has no row of its own."
-    >
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', marginBottom: 16 }}>
-        <Field label="Credit type">
-          <select style={input} value={creditType} onChange={(e) => setCreditType(e.target.value)}>
-            {Object.entries(CREDIT_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Country (2 letters)">
-          <input style={{ ...input, width: 70 }} value={country} onChange={(e) => setCountry(e.target.value)} />
-        </Field>
-        <Field label="Category">
-          <input style={input} value={category} onChange={(e) => setCategory(e.target.value)} />
-        </Field>
-        <Field label="Credits per message">
-          <input style={{ ...input, width: 90 }} value={credits} onChange={(e) => setCredits(e.target.value)} />
-        </Field>
-        <Field label="Reason (kept in the audit log)">
-          <input style={{ ...input, width: 200 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </Field>
-        <button
-          style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
-          disabled={busy || !reason.trim()}
-          onClick={() =>
+      footer={
+        <SaveFooter
+          reason={reason}
+          setReason={setReason}
+          busy={busy}
+          label="Save rate"
+          onSave={() =>
             void send('PUT', '/admin/credit-settings/rates', { ...key, creditsPerSend: Number(credits), reason })
           }
-        >
-          Save rate
-        </button>
-      </div>
+        />
+      }
+    >
+      <FieldGrid>
+        <CreditTypeSelect value={creditType} onChange={setCreditType} />
+        <Field label="Country (2 letters)">
+          <TextBox value={country} onChange={(e) => setCountry(e.target.value)} />
+        </Field>
+        <Field label="Category">
+          <TextBox value={category} onChange={(e) => setCategory(e.target.value)} />
+        </Field>
+        <Field label="Credits per message">
+          <TextBox value={credits} onChange={(e) => setCredits(e.target.value)} />
+        </Field>
+      </FieldGrid>
       <Result message={message} />
-      <div style={{ maxHeight: 360, overflowY: 'auto', maxWidth: 640 }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead>
-            <tr>
-              {['Type', 'Country', 'Category', 'Credits', ''].map((h) => (
-                <th key={h} style={{ ...cell, color: '#6B7280', fontWeight: 600 }}>
-                  {h}
-                </th>
+      <SubSection title="Rates in use" hint="Removing a rate needs the reason below.">
+        {rates.length === 0 ? (
+          <EmptyState title="No rate is set yet">Every message uses the default until you save one.</EmptyState>
+        ) : (
+          <div className="ui-scroll">
+            <Table headers={['Type', 'Country', 'Category', 'Credits', '']}>
+              {rates.map((r) => (
+                <RateRow
+                  key={`${r.creditType}-${r.country}-${r.category}`}
+                  rate={r}
+                  reason={reason}
+                  busy={busy}
+                  remove={remove}
+                />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rates.map((r) => (
-              <tr key={`${r.creditType}-${r.country}-${r.category}`}>
-                <td style={cell}>{CREDIT_TYPE_LABELS[r.creditType] ?? r.creditType}</td>
-                <td style={cell}>{r.country}</td>
-                <td style={cell}>{r.category}</td>
-                <td style={cell}>{r.creditsPerSend}</td>
-                <td style={cell}>
-                  <button
-                    style={{ ...button, background: '#6B7280', opacity: busy || !reason.trim() ? 0.5 : 1 }}
-                    disabled={busy || !reason.trim()}
-                    onClick={() =>
-                      void send(
-                        'DELETE',
-                        '/admin/credit-settings/rates',
-                        { creditType: r.creditType, country: r.country, category: r.category, reason },
-                        'Removed. It is in the audit log.',
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </Table>
+          </div>
+        )}
+      </SubSection>
     </Section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import { Btn, Card, EmptyState, Group, Note, PageHead, TextArea, TextBox } from '@/components/ui';
 
 type SystemSetting = {
   key: string;
@@ -57,16 +58,198 @@ const SETTING_HINTS: Record<string, string> = {
   slack_ack_reactions: 'Slack reaction names that count as an acknowledgment. Comma-separated, no colons.',
 };
 
+const LIST_KEYS = ['slack_ack_reactions'];
+
+type Editor = {
+  editing: string | null;
+  value: string;
+  setValue: (v: string) => void;
+  saving: boolean;
+  error: string;
+  saved: string | null;
+  start: (key: string, current: string) => void;
+  cancel: () => void;
+  save: (key: string) => Promise<void>;
+};
+
+function useEditor(reload: () => Promise<void>): Editor {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const save = async (key: string) => {
+    if (!value.trim()) {
+      setError('Value cannot be empty.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await adminFetch<unknown>(`/admin/system-settings/${key}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ value: value.trim() }),
+      });
+      setEditing(null);
+      setSaved(key);
+      setTimeout(() => setSaved(null), 2000);
+      await reload();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return {
+    editing,
+    value,
+    setValue,
+    saving,
+    error,
+    saved,
+    start: (key, current) => {
+      setEditing(key);
+      setValue(current);
+      setError('');
+    },
+    cancel: () => {
+      setEditing(null);
+      setError('');
+    },
+    save,
+  };
+}
+
+function ValueEditor({ settingKey, ed }: { settingKey: string; ed: Editor }) {
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !LIST_KEYS.includes(settingKey)) void ed.save(settingKey);
+    if (e.key === 'Escape') ed.cancel();
+  };
+  return (
+    <div style={{ marginTop: 8, maxWidth: 520 }}>
+      {LIST_KEYS.includes(settingKey) ? (
+        <TextArea autoFocus rows={2} value={ed.value} onChange={(e) => ed.setValue(e.target.value)} onKeyDown={keys} />
+      ) : (
+        <TextBox autoFocus value={ed.value} onChange={(e) => ed.setValue(e.target.value)} onKeyDown={keys} />
+      )}
+      {ed.error && <Note message={{ ok: false, text: ed.error }} />}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <Btn small disabled={ed.saving} onClick={() => void ed.save(settingKey)}>
+          {ed.saving ? 'Saving…' : 'Save'}
+        </Btn>
+        <Btn small variant="secondary" disabled={ed.saving} onClick={ed.cancel}>
+          Cancel
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+function ValueLine(p: { settingKey: string; row: SystemSetting | undefined; ed: Editor; superAdmin: boolean }) {
+  return (
+    <div className="ui-inline" style={{ justifyContent: 'flex-end', alignItems: 'center' }}>
+      <code className="ui-mono">{p.row?.value ?? '—'}</code>
+      {p.ed.saved === p.settingKey && <span className="ui-ok">Saved ✓</span>}
+      {p.superAdmin && (
+        <Btn small variant="secondary" onClick={() => p.ed.start(p.settingKey, p.row?.value ?? '')}>
+          Edit
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+function UpdatedBy({ row }: { row: SystemSetting | undefined }) {
+  if (!row?.updatedBy) return null;
+  return (
+    <div className="ui-row-hint">
+      Last updated by {row.updatedBy} · {new Date(row.updatedAt).toLocaleString()}
+    </div>
+  );
+}
+
+function SettingLine(p: { settingKey: string; row: SystemSetting | undefined; ed: Editor; superAdmin: boolean }) {
+  const { settingKey: key, ed } = p;
+  const hint = SETTING_HINTS[key];
+  const isEditing = ed.editing === key;
+  return (
+    <div className="ui-row ui-row-wide" style={{ alignItems: 'start' }}>
+      <div>
+        <div className="ui-row-label">{SETTING_LABELS[key] ?? key}</div>
+        {hint && <div className="ui-row-hint">{hint}</div>}
+        {isEditing ? <ValueEditor settingKey={key} ed={ed} /> : <UpdatedBy row={p.row} />}
+      </div>
+      {!isEditing && <ValueLine {...p} />}
+    </div>
+  );
+}
+
+function DeveloperApi() {
+  const rows: [string, React.ReactNode][] = [
+    [
+      'Endpoint',
+      <code key="e" className="ui-mono">
+        {process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/mcp
+      </code>,
+    ],
+    ['Protocol', 'MCP 2024-11-05 (Streamable HTTP / JSON-RPC 2.0)'],
+    [
+      'Auth',
+      <code key="a" className="ui-mono">
+        Authorization: Bearer {'<org-api-key>'}
+      </code>,
+    ],
+    [
+      'Tools',
+      'list_channels · list_partners · list_announcements · get_delivery_stats · create_announcement · get_conversation_summary',
+    ],
+  ];
+  return (
+    <Card
+      title="Developer API — MCP server"
+      hint="AI assistants (Claude, Cursor, etc.) can connect to ChannelOps through the Model Context Protocol endpoint below. Authenticate with a per-org API key created in the workspace settings."
+      footer={
+        <span className="ui-sub">
+          API keys are managed per-org in Workspace Settings → API Keys. Keys are never stored in plain text.
+        </span>
+      }
+    >
+      <div className="ui-card-body">
+        {rows.map(([k, v]) => (
+          <div key={k} className="ui-row" style={{ gridTemplateColumns: '140px minmax(0,1fr)' }}>
+            <div className="ui-row-label">{k}</div>
+            <div style={{ fontSize: 13.5, wordBreak: 'break-all' }}>{v}</div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function SettingGroups(p: { byKey: Record<string, SystemSetting | undefined>; ed: Editor; superAdmin: boolean }) {
+  return (
+    <>
+      {SETTING_GROUPS.map((group) => (
+        <Card key={group.label}>
+          <div className="ui-card-body">
+            <Group title={group.label} />
+            {group.keys.map((key) => (
+              <SettingLine key={key} settingKey={key} row={p.byKey[key]} ed={p.ed} superAdmin={p.superAdmin} />
+            ))}
+          </div>
+        </Card>
+      ))}
+    </>
+  );
+}
+
 export default function SystemSettingsPage() {
   const [superAdmin, setSuperAdmin] = useState(false);
   const [settings, setSettings] = useState<SystemSetting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
     setSuperAdmin(isSuperAdmin());
@@ -89,313 +272,30 @@ export default function SystemSettingsPage() {
     void load();
   }, [load]);
 
-  const settingMap = Object.fromEntries(settings.map((s) => [s.key, s]));
-
-  const startEdit = (key: string) => {
-    setEditing(key);
-    setEditValue(settingMap[key]?.value ?? '');
-    setSaveError('');
-  };
-
-  const cancelEdit = () => {
-    setEditing(null);
-    setSaveError('');
-  };
-
-  const saveEdit = async (key: string) => {
-    if (!editValue.trim()) {
-      setSaveError('Value cannot be empty.');
-      return;
-    }
-    setSaving(true);
-    setSaveError('');
-    try {
-      await adminFetch<unknown>(`/admin/system-settings/${key}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ value: editValue.trim() }),
-      });
-      setEditing(null);
-      setSaved(key);
-      setTimeout(() => setSaved(null), 2000);
-      await load();
-    } catch (e) {
-      setSaveError(String(e));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const ed = useEditor(load);
+  const byKey: Record<string, SystemSetting | undefined> = Object.fromEntries(settings.map((s) => [s.key, s]));
 
   return (
-    <div>
-      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-      <h1 style={{ margin: '0 0 0.25rem', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>System settings</h1>
-      <p style={{ margin: '0 0 1.5rem', fontSize: 13, color: '#6B7280' }}>
+    <div className="ui-page">
+      <PageHead title="System settings">
         Platform-wide configuration managed by Super Admin. Changes take effect on the next operation — no restart
         needed.
-      </p>
-
-      {/* Developer API — info-only section */}
-      <div
-        style={{
-          background: '#fff',
-          border: '1px solid #E5E3DF',
-          borderRadius: 8,
-          padding: '1.25rem',
-          marginBottom: '2rem',
-        }}
-      >
-        <h3
-          style={{
-            margin: '0 0 0.5rem',
-            fontSize: 13,
-            fontWeight: 700,
-            color: '#555',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-          }}
-        >
-          Developer API — MCP Server
-        </h3>
-        <p style={{ margin: '0 0 0.75rem', fontSize: 13, color: '#444' }}>
-          AI assistants (Claude, Cursor, etc.) can connect to ChannelOps via the Model Context Protocol endpoint below.
-          Authenticate with a per-org API key created in the workspace settings.
-        </p>
-        <div style={{ display: 'grid', rowGap: 8, fontSize: 12, color: '#333' }}>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Endpoint</span>
-            <code
-              style={{
-                background: '#F3F2F0',
-                padding: '2px 8px',
-                borderRadius: 4,
-                fontFamily: 'monospace',
-                wordBreak: 'break-all',
-              }}
-            >
-              {process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/mcp
-            </code>
-          </div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Protocol</span>
-            <span>MCP 2024-11-05 (Streamable HTTP / JSON-RPC 2.0)</span>
-          </div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Auth</span>
-            <code style={{ background: '#F3F2F0', padding: '2px 8px', borderRadius: 4, fontFamily: 'monospace' }}>
-              Authorization: Bearer {'<org-api-key>'}
-            </code>
-          </div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Tools</span>
-            <span>
-              list_channels · list_partners · list_announcements · get_delivery_stats · create_announcement ·
-              get_conversation_summary
-            </span>
-          </div>
-        </div>
-        <p style={{ margin: '0.75rem 0 0', fontSize: 12, color: '#888' }}>
-          API keys are managed per-org in <strong>Workspace Settings → API Keys</strong>. Keys are never stored in plain
-          text.
-        </p>
-      </div>
-
+      </PageHead>
+      <DeveloperApi />
       {!superAdmin && (
-        <div
-          style={{
-            background: '#FEF3C7',
-            border: '1px solid #FCD34D',
-            borderRadius: 8,
-            padding: '0.75rem 1rem',
-            marginBottom: '1.25rem',
-            fontSize: 13,
-            color: '#92400E',
-          }}
-        >
-          You have read-only access. Super Admin rights are required to change these settings.
-        </div>
+        <Card>
+          <div className="ui-card-pad">
+            You have read-only access. Super Admin rights are required to change these settings.
+          </div>
+        </Card>
       )}
-
-      {error && <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>{error}</p>}
+      {error && <Note message={{ ok: false, text: error }} />}
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div
-            style={{
-              width: 18,
-              height: 18,
-              border: '3px solid #E5E3DF',
-              borderTopColor: '#C84000',
-              borderRadius: '50%',
-              animation: '_spin 0.8s linear infinite',
-              flexShrink: 0,
-            }}
-          />
-          Loading settings…
-        </div>
+        <Card>
+          <EmptyState title="Loading settings…" />
+        </Card>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {SETTING_GROUPS.map((group) => (
-            <div key={group.label}>
-              <h3
-                style={{
-                  margin: '0 0 0.75rem',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: '#555',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                }}
-              >
-                {group.label}
-              </h3>
-              <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
-                {group.keys.map((key, idx) => {
-                  const row = settingMap[key];
-                  const isEditing = editing === key;
-                  const wasSaved = saved === key;
-                  const label = SETTING_LABELS[key] ?? key;
-                  const hint = SETTING_HINTS[key] ?? '';
-                  const isLast = idx === group.keys.length - 1;
-
-                  return (
-                    <div
-                      key={key}
-                      style={{
-                        padding: '1rem 1.25rem',
-                        borderBottom: isLast ? 'none' : '1px solid #E5E3DF',
-                        background: isEditing ? '#FAFAF8' : '#fff',
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'flex-start',
-                          gap: '1rem',
-                        }}
-                      >
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: '#0F0E0C', marginBottom: 2 }}>
-                            {label}
-                          </div>
-                          {hint && <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>{hint}</div>}
-
-                          {isEditing ? (
-                            <div>
-                              <input
-                                autoFocus
-                                value={editValue}
-                                onChange={(e) => setEditValue(e.target.value)}
-                                style={{
-                                  width: '100%',
-                                  maxWidth: 480,
-                                  padding: '0.4rem 0.6rem',
-                                  border: '1px solid #C84000',
-                                  borderRadius: 5,
-                                  fontSize: 13,
-                                  outline: 'none',
-                                  boxSizing: 'border-box',
-                                  fontFamily: 'monospace',
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    void saveEdit(key);
-                                  }
-                                  if (e.key === 'Escape') {
-                                    cancelEdit();
-                                  }
-                                }}
-                              />
-                              {saveError && (
-                                <p style={{ fontSize: 12, color: '#DC2626', margin: '4px 0 0' }}>{saveError}</p>
-                              )}
-                              <div style={{ display: 'flex', gap: '0.5rem', marginTop: 8 }}>
-                                <button
-                                  onClick={() => void saveEdit(key)}
-                                  disabled={saving}
-                                  style={{
-                                    padding: '0.35rem 0.9rem',
-                                    background: '#C84000',
-                                    color: '#fff',
-                                    border: 'none',
-                                    borderRadius: 5,
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    cursor: saving ? 'not-allowed' : 'pointer',
-                                    opacity: saving ? 0.7 : 1,
-                                  }}
-                                >
-                                  {saving ? 'Saving…' : 'Save'}
-                                </button>
-                                <button
-                                  onClick={cancelEdit}
-                                  disabled={saving}
-                                  style={{
-                                    padding: '0.35rem 0.9rem',
-                                    background: '#fff',
-                                    color: '#555',
-                                    border: '1px solid #D1CEC9',
-                                    borderRadius: 5,
-                                    fontSize: 12,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <code
-                                style={{
-                                  background: '#F3F2F0',
-                                  padding: '2px 8px',
-                                  borderRadius: 4,
-                                  fontSize: 12,
-                                  color: '#0F0E0C',
-                                  fontFamily: 'monospace',
-                                }}
-                              >
-                                {row?.value ?? '—'}
-                              </code>
-                              {wasSaved && (
-                                <span style={{ fontSize: 11, color: '#059669', fontWeight: 600 }}>Saved ✓</span>
-                              )}
-                            </div>
-                          )}
-
-                          {!isEditing && row?.updatedBy && (
-                            <div style={{ fontSize: 11, color: '#aaa', marginTop: 4 }}>
-                              Last updated by {row.updatedBy} · {new Date(row.updatedAt).toLocaleString()}
-                            </div>
-                          )}
-                        </div>
-
-                        {!isEditing && superAdmin && (
-                          <button
-                            onClick={() => startEdit(key)}
-                            style={{
-                              flexShrink: 0,
-                              padding: '0.3rem 0.75rem',
-                              background: '#fff',
-                              border: '1px solid #D1CEC9',
-                              borderRadius: 5,
-                              fontSize: 12,
-                              color: '#555',
-                              cursor: 'pointer',
-                              fontWeight: 500,
-                            }}
-                          >
-                            Edit
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+        <SettingGroups byKey={byKey} ed={ed} superAdmin={superAdmin} />
       )}
     </div>
   );

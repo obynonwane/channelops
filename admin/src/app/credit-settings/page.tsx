@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import { Note, PageHead } from '@/components/ui';
 import { BillingSection } from './billing-section';
 import { CreditTypesSection } from './credit-types-section';
 import { OrgSection } from './org-section';
@@ -29,14 +30,13 @@ export default function CreditSettingsPage() {
   }, [load]);
 
   return (
-    <div>
-      <h1 style={{ margin: '0 0 0.25rem', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Price and credits</h1>
-      <p style={{ margin: '0 0 1.5rem', fontSize: 13, color: '#6B7280' }}>
+    <div className="ui-page">
+      <PageHead title="Price and credits">
         The seat price, the free credits each seat gets, what a message costs and the packs on sale. Changes take effect
         on the next use, with no restart. Every change is recorded in the audit log.
         {!superAdmin && ' Only a super admin can change these.'}
-      </p>
-      {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
+      </PageHead>
+      {error && <Note message={{ ok: false, text: error }} />}
       {settings && (
         <fieldset disabled={!superAdmin} style={{ border: 'none', padding: 0, margin: 0 }}>
           <BillingSection key={JSON.stringify(settings.billing)} billing={settings.billing} onDone={load} />
