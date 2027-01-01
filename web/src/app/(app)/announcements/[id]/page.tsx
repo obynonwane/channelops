@@ -7,7 +7,6 @@ import { ScheduledActions } from './scheduled-actions';
 import {
   announcements as announcementsApi,
   announcementVersions,
-  announcementCorrections,
   auth,
   type Announcement,
   type DeliveryRow,
@@ -17,6 +16,7 @@ import {
 import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime, fmtDatetimeZone } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
+import CorrectionDialog from '../../../../components/CorrectionDialog';
 import ConfirmationsList from '../../../../components/ConfirmationsList';
 import LinkClicksPanel from '../../../../components/LinkClicksPanel';
 import { sendSummary } from '../../../../lib/send-summary';
@@ -127,10 +127,6 @@ export default function AnnouncementDetailPage() {
   const [confirmDupe, setConfirmDupe] = useState(false);
   const [currentUserId, setCurrentUserId] = useState('');
   const [showCorrectionModal, setShowCorrectionModal] = useState(false);
-  const [correctionSource, setCorrectionSource] = useState('');
-  const [correctionType, setCorrectionType] = useState<'edit' | 'follow_up' | 'both'>('both');
-  const [sendingCorrection, setSendingCorrection] = useState(false);
-  const [correctionError, setCorrectionError] = useState('');
   const [correctionSuccess, setCorrectionSuccess] = useState('');
   const [retryingSms, setRetryingSms] = useState(false);
   const [retryError, setRetryError] = useState('');
@@ -230,22 +226,6 @@ export default function AnnouncementDetailPage() {
       /* ignore */
     } finally {
       setRestoringVersion(null);
-    }
-  }
-
-  async function handleSendCorrection() {
-    if (!id || !correctionSource.trim()) return;
-    setSendingCorrection(true);
-    setCorrectionError('');
-    setCorrectionSuccess('');
-    try {
-      await announcementCorrections.send(id, { correctedSource: correctionSource, correctionType });
-      setCorrectionSuccess('Correction sent — channels will be updated shortly.');
-      setShowCorrectionModal(false);
-    } catch (err) {
-      setCorrectionError(err instanceof Error ? err.message : 'Failed to send correction');
-    } finally {
-      setSendingCorrection(false);
     }
   }
 
@@ -445,7 +425,6 @@ export default function AnnouncementDetailPage() {
             {ann.status === 'sent' && (
               <button
                 onClick={() => {
-                  setCorrectionSource(ann.source ?? '');
                   setShowCorrectionModal(true);
                 }}
                 className="text-sm px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
@@ -500,154 +479,17 @@ export default function AnnouncementDetailPage() {
         </div>
       )}
 
-      {/* Correction modal */}
-      {showCorrectionModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(0,0,0,0.65)',
+      {showCorrectionModal && ann && (
+        <CorrectionDialog
+          announcementId={ann.id}
+          original={ann.source ?? ''}
+          delivery={delivery}
+          onClose={() => setShowCorrectionModal(false)}
+          onSent={() => {
+            setCorrectionSuccess('Correction sent. Channels will be updated shortly.');
+            setShowCorrectionModal(false);
           }}
-        >
-          <div
-            style={{
-              background: 'var(--color-surface)',
-              border: '1px solid var(--surface-border)',
-              borderRadius: 12,
-              padding: 28,
-              maxWidth: 520,
-              width: '92%',
-            }}
-          >
-            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Send a correction</h3>
-            <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 20, lineHeight: 1.6 }}>
-              This announcement has already been sent. Edit the content below — platforms that support in-place editing
-              (Slack, Telegram, Discord) will update the original message. Others will receive a follow-up prefixed with
-              "CORRECTION:".
-            </p>
-
-            <label
-              style={{
-                display: 'block',
-                fontSize: 12,
-                fontWeight: 500,
-                color: 'var(--color-text-muted)',
-                marginBottom: 6,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              Corrected message
-            </label>
-            <textarea
-              value={correctionSource}
-              onChange={(e) => setCorrectionSource(e.target.value)}
-              rows={6}
-              style={{
-                width: '100%',
-                borderRadius: 8,
-                border: '1px solid var(--surface-border)',
-                background: 'var(--color-surface-subtle)',
-                color: 'var(--color-text)',
-                padding: '10px 12px',
-                fontSize: 13,
-                fontFamily: 'inherit',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                marginBottom: 16,
-              }}
-            />
-
-            <label
-              style={{
-                display: 'block',
-                fontSize: 12,
-                fontWeight: 500,
-                color: 'var(--color-text-muted)',
-                marginBottom: 8,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              Correction method
-            </label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {(['both', 'edit', 'follow_up'] as const).map((opt) => (
-                <label
-                  key={opt}
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13 }}
-                >
-                  <input
-                    type="radio"
-                    name="correctionType"
-                    value={opt}
-                    checked={correctionType === opt}
-                    onChange={() => setCorrectionType(opt)}
-                    style={{ marginTop: 2 }}
-                  />
-                  <span>
-                    <strong>
-                      {opt === 'both'
-                        ? 'Both (recommended)'
-                        : opt === 'edit'
-                          ? 'Edit in-place only'
-                          : 'Follow-up message only'}
-                    </strong>
-                    <span style={{ color: 'var(--color-text-muted)', marginLeft: 6, fontSize: 12 }}>
-                      {opt === 'both'
-                        ? '— edit where possible, follow-up elsewhere'
-                        : opt === 'edit'
-                          ? '— only platforms that support it'
-                          : '— send "CORRECTION: …" to all channels'}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-
-            {correctionError && (
-              <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>{correctionError}</p>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setShowCorrectionModal(false)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 6,
-                  border: '1px solid var(--surface-border)',
-                  background: 'none',
-                  color: 'var(--color-text-muted)',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSendCorrection}
-                disabled={sendingCorrection || !correctionSource.trim()}
-                style={{
-                  padding: '8px 20px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: '#C84000',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  opacity: sendingCorrection || !correctionSource.trim() ? 0.5 : 1,
-                }}
-              >
-                {sendingCorrection ? 'Sending…' : 'Send correction'}
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
 
       {/* Action error */}

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -55,3 +55,5 @@ It ships as two pull requests: the worker (no visible change until the web part 
 - Manual: requirement 6 and 7 with the fake Discord; requirement 1 and 2 in the browser.
 
 ## Deviations log
+- 2027-01-01: step 7 (end to end with the worker and the fake Discord) was not run; the worker and dialog are covered by mocked tests and the dialog was checked in the browser. Listed under "Not verified" in PR 2.
+- 2027-01-01: the length check (requirement 9) is done in the dialog, not the api, using the editor's existing limits.
