@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { DeliverabilityBanner } from '../components/DeliverabilityBanner';
 import { ToastProvider } from '../components/Toast';
+import { AdminStyles } from '../components/ui';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
@@ -164,6 +165,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <AdminStyles />
         <style>{`
           * { box-sizing: border-box; }
           body { margin: 0; }
@@ -200,7 +202,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         style={{
           margin: 0,
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          background: '#f1f0ee',
+          background: '#F7F6F3',
           display: 'flex',
           minHeight: '100vh',
         }}
