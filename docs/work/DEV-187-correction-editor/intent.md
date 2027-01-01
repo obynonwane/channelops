@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2027-01-01
 branch: feat/dev-187-correction-editor
@@ -39,16 +39,16 @@ method ("Both") every Slack, Telegram and Discord channel also gets a second "CO
 - Releases and deploys stay the owner's.
 
 ## Open questions
-- [ ] Should a correction be re-formatted for each platform by the same AI step as a new announcement (costs credits, takes a
+- [x] Should a correction be re-formatted for each platform by the same AI step as a new announcement (costs credits, takes a
   few seconds), or by fixed rules that turn the editor's markup into each platform's (free, instant, less polished)?
   Recommended: fixed rules first, because a correction is usually a small change and must never be blocked by credits.
   Owner: owner.
-- [ ] With the default "Both", should Slack, Telegram and Discord get only the in-place edit, and the "CORRECTION:" follow-up
+- [x] With the default "Both", should Slack, Telegram and Discord get only the in-place edit, and the "CORRECTION:" follow-up
   go only to platforms that cannot edit? Recommended: yes; today those three platforms get both, which reads as a duplicate.
   Owner: owner.
-- [ ] Should the operator see a preview per platform before sending? Recommended: yes, a short list of "Edited in place" and
+- [x] Should the operator see a preview per platform before sending? Recommended: yes, a short list of "Edited in place" and
   "Follow-up message" per channel group, not a full rendering. Owner: owner.
-- [ ] Should the edited message say it was corrected (for example a small "Corrected" note)? Recommended: no note in the
+- [x] Should the edited message say it was corrected (for example a small "Corrected" note)? Recommended: no note in the
   message; the operator can add words in the text itself. Owner: owner.
 
 ## Acceptance
