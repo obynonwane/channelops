@@ -1,6 +1,7 @@
 import { eq, and, isNull } from 'drizzle-orm';
 import { createDb, channels, channelHealth, platformConnections, decryptSecret } from '../db/index.js';
 import {
+  checkDiscordToken,
   checkSlackChannel,
   checkTelegramBot,
   checkTelegramChat,
@@ -64,10 +65,21 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       }
       isHealthy = true;
     } else if (channel.platform === 'discord') {
-      const res = await fetch('https://discord.com/api/v10/users/@me', {
-        headers: { Authorization: `Bot ${token}` },
-      });
-      isHealthy = res.ok;
+      const webhook = !token && !!meta?.['webhookUrl'];
+      const stored = webhook ? meta?.['webhookUrl'] : token;
+      let secret = '';
+      try {
+        secret = stored ? decryptSecret(stored) : '';
+      } catch (err) {
+        console.error(
+          '[channel-health] a Discord secret could not be decrypted:',
+          err instanceof Error ? err.message : err,
+        );
+        return;
+      }
+      const answer = await checkDiscordToken(secret, webhook ? 'webhook' : 'bot');
+      if (answer === 'unknown' && (await wasDisconnected(db, channel.id))) return;
+      isHealthy = answer !== 'gone';
     } else if (channel.platform === 'teams') {
       const { decryptSecret } = await import('../db/index.js');
       const typedMeta = meta as Record<string, unknown> | null;

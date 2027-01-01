@@ -1,5 +1,6 @@
 import { deadTelegramChat } from './send-errors.js';
 import { makePacer } from './pace.js';
+import { safeFetch } from './safe-fetch.js';
 
 /**
  * `unknown`: the platform did not give a clear answer, so the state must not change.
@@ -78,3 +79,26 @@ export async function checkTelegramBot(botToken: string): Promise<'ok' | 'revoke
     return 'unknown';
   }
 }
+
+/**
+ * Asks Discord whether a bot token, or a webhook address, still works. `gone` only when Discord says it is rejected or
+ * deleted; a rate limit, a server error or a timeout is `unknown`, so a working channel is not shown as disconnected.
+ */
+export async function checkDiscordToken(secret: string, mode: 'bot' | 'webhook' = 'bot'): Promise<DiscordVerdict> {
+  try {
+    await pace();
+    const res =
+      mode === 'webhook'
+        ? await safeFetch(secret, { timeoutMs: CHECK_TIMEOUT_MS, maxBytes: 100_000 })
+        : await fetch('https://discord.com/api/v10/users/@me', {
+            headers: { Authorization: `Bot ${secret}` },
+            signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+          });
+    if (res.ok) return 'healthy';
+    return res.status === 401 || (mode === 'webhook' && res.status === 404) ? 'gone' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export type DiscordVerdict = 'healthy' | 'gone' | 'unknown';
