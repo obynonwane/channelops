@@ -1179,6 +1179,7 @@ export const correctionLog = pgTable('correction_log', {
     .notNull()
     .references(() => orgs.id, { onDelete: 'cascade' }),
   correctedSource: text('corrected_source').notNull(),
+  correctedTitle: text('corrected_title'),
   correctionType: text('correction_type').notNull().default('both'),
   correctedBy: uuid('corrected_by').notNull(),
   status: text('status').notNull().default('pending'),

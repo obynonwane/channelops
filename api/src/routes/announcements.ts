@@ -960,6 +960,13 @@ announcementsRoute.post('/:id/versions/:version/restore', async (c) => {
 
 const correctionSchema = z.object({
   correctedSource: z.string().min(1),
+  correctedTitle: z
+    .string()
+    .trim()
+    .min(1, 'Enter a title, or leave it as it is.')
+    .max(200, 'A title can be at most 200 characters.')
+    .refine((t) => !t.includes('{{'), 'A corrected title cannot contain per-partner variables.')
+    .optional(),
   correctionType: z.enum(['edit', 'follow_up', 'both']).optional().default('both'),
 });
 
@@ -968,7 +975,7 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
-  const { correctedSource, correctionType } = c.req.valid('json');
+  const { correctedSource, correctedTitle, correctionType } = c.req.valid('json');
   const db = getDb();
 
   const seen = await announcementFor(c, id, false);
@@ -980,11 +987,15 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
   }
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
+  if (correctedTitle && announcement.title.includes('{{')) {
+    return c.json({ error: 'This title has per-partner variables, so it cannot be changed here.' }, 400);
+  }
 
   const correction = await createCorrection(db, {
     orgId,
     announcementId: id,
     correctedSource,
+    correctedTitle,
     correctionType,
     correctedBy: userId,
   });
