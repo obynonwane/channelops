@@ -423,6 +423,13 @@ describe('Discord sender — review fixes', () => {
     expect(body.embeds[0]!.description).toBe('new');
   });
 
+  it('puts a corrected title above the text of a message with no embed', async () => {
+    mockFetch.mockResolvedValueOnce(found([]));
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'C1', 'M1', 'new', 'Better');
+    expect(JSON.parse((writes()[0]![1] as RequestInit).body as string)).toEqual({ content: '**Better**\n\nnew' });
+  });
+
   it('edits the content of a message with no embed, and drops link previews', async () => {
     mockFetch.mockResolvedValueOnce(found([{ type: 'link', url: 'https://x.test' }]));
     mockFetch.mockResolvedValueOnce({ ok: true });

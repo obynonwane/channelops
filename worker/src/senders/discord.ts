@@ -175,6 +175,21 @@ export async function sendDiscordMessage(
  * not read the message, the embed is sent without its title; a message with no embed gets the text as its content. A forum or media
  * post is its own channel with the same id as its first message. The message's button is left as it is.
  */
+function editBody(input: {
+  rich: Array<Record<string, unknown>>;
+  unreadable: boolean;
+  text: string;
+  title?: string | undefined;
+}) {
+  const { rich, unreadable, text, title } = input;
+  if (rich.length > 0 || unreadable) {
+    return {
+      embeds: [{ color: EMBED_COLOR, ...rich[0], ...(title && { title }), description: text }, ...rich.slice(1)],
+    };
+  }
+  return { content: title ? `**${title}**\n\n${text}` : text };
+}
+
 export async function editDiscordMessage(
   botToken: string,
   channelId: string,
@@ -196,10 +211,7 @@ export async function editDiscordMessage(
     : [];
   const rich = found.filter((embed) => embed['type'] === undefined || embed['type'] === 'rich');
   const unreadable = !current.ok;
-  const body =
-    rich.length > 0 || unreadable
-      ? { embeds: [{ color: EMBED_COLOR, ...rich[0], ...(title && { title }), description: text }, ...rich.slice(1)] }
-      : { content: text };
+  const body = editBody({ rich, unreadable, text, title });
   const res = await fetch(url(channel), {
     method: 'PATCH',
     headers: { ...headers, 'Content-Type': 'application/json' },

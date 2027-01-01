@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   messageId: '10' as string | null,
   correctedTitle: null as string | null,
   announcementTitle: 'Old title',
+  rows: 1,
   update: vi.fn(),
   post: vi.fn(),
   sets: vi.fn(),
@@ -41,7 +42,8 @@ vi.mock('../db/index.js', () => {
         }),
       },
       deliveryLog: {
-        findMany: async () => [{ channelId: 'c1', messageId: state.messageId, messageIds: null }],
+        findMany: async () =>
+          Array.from({ length: state.rows }, () => ({ channelId: 'c1', messageId: state.messageId, messageIds: null })),
       },
       channels: {
         findFirst: async () => ({
@@ -101,6 +103,7 @@ beforeEach(() => {
   state.messageId = '10';
   state.correctedTitle = null;
   state.announcementTitle = 'Old title';
+  state.rows = 1;
   state.sets.mockReset();
 });
 
@@ -239,7 +242,15 @@ describe('correction dispatch', () => {
     );
   });
 
-  it('keeps the saved title when an edit failed on some channel', async () => {
+  it('saves the corrected title when some channels took it and another failed', async () => {
+    state.correctedTitle = 'New title';
+    state.rows = 2;
+    state.update.mockReset().mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error('boom'));
+    await run();
+    expect(state.sets).toHaveBeenCalledWith({ title: 'New title' });
+  });
+
+  it('keeps the saved title when no channel took the correction', async () => {
     state.correctedTitle = 'New title';
     state.update.mockRejectedValue(new Error('boom'));
     await run();

@@ -186,7 +186,6 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
   let editedCount = 0;
   let followUpCount = 0;
   let skippedCount = 0;
-  let failedCount = 0;
 
   for (const row of deliveryRows) {
     const channel = await db.query.channels.findFirst({ where: eq(channels.id, row.channelId) });
@@ -203,27 +202,26 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
       else if (outcome === 'follow_up') followUpCount++;
       else skippedCount++;
     } catch (err) {
-      failedCount++;
       console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
       await noteDeadChannel(db, channel, err);
       // Continue to other channels — partial failures are acceptable
     }
   }
 
-  await finishCorrection(db, correction, { announcementId: announcement.id, failedCount });
+  await finishCorrection(db, correction, { announcementId: announcement.id, tookCount: editedCount + followUpCount });
 
   console.log(
     `Correction ${correctionId} dispatched: ${editedCount} edited, ${followUpCount} follow-ups, ${skippedCount} skipped`,
   );
 }
 
-/** The saved title changes only when every channel took the correction, so a retry still finds what was sent. */
+/** The saved title changes once any channel took the correction, so a later one does not turn the channels that did back. */
 async function finishCorrection(
   db: Db,
   correction: { id: string; correctedTitle: string | null },
-  outcome: { announcementId: string; failedCount: number },
+  outcome: { announcementId: string; tookCount: number },
 ): Promise<void> {
-  if (correction.correctedTitle && outcome.failedCount === 0) {
+  if (correction.correctedTitle && outcome.tookCount > 0) {
     await saveCorrectedTitle(db, outcome.announcementId, correction.correctedTitle);
   }
   await db.update(correctionLog).set({ status: 'sent' }).where(eq(correctionLog.id, correction.id));
@@ -369,6 +367,8 @@ async function sendFollowUp(target: {
   const text = followUpText(platform, correctedSource);
   const corrected = title ? `Correction: ${title}` : null;
   const message = `CORRECTION: ${title ? `${title}\n\n` : ''}${text}`;
+  const plainText = corrected ? text : message;
+  const slackText = corrected ? withTitle('slack', corrected, text) : message;
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   if (platform === 'slack') {
@@ -381,7 +381,7 @@ async function sendFollowUp(target: {
   } else if (platform === 'telegram') {
     await sendTelegramMessage(encryptedToken || undefined, channelId, {
       title: corrected ?? '',
-      text: sanitizeTelegramHtml(corrected ? text : message),
+      text: sanitizeTelegramHtml(plainText),
     });
   } else if (platform === 'whatsapp') {
     const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
