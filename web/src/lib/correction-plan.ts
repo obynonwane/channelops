@@ -94,13 +94,15 @@ export type TitleState = {
 /** Whether the title can be changed, has been, and whether what is typed can be sent. */
 export function titleState(original: string, current: string): TitleState {
   const typed = current.trim();
-  const editable = !original.includes('{{');
-  const blank = editable && !typed && !!original.trim();
-  const variable = editable && typed.includes('{{');
-  const changed = editable && !!typed && typed !== original.trim();
-  let problem: string | null = null;
-  if (blank) problem = 'Enter a title, or leave it as it is.';
-  else if (variable) problem = 'A title cannot contain per-partner details such as a partner name.';
-  const length = !editable ? 0 : changed ? typed.length : original.trim().length;
-  return { editable, changed, problem, length };
+  const kept = original.trim();
+  if (original.includes('{{')) return { editable: false, changed: false, problem: null, length: 0 };
+  const problem = titleProblem(typed, kept);
+  const changed = problem === null && !!typed && typed !== kept;
+  return { editable: true, changed, problem, length: changed ? typed.length : kept.length };
+}
+
+function titleProblem(typed: string, kept: string): string | null {
+  if (typed.includes('{{')) return 'A title cannot contain per-partner details such as a partner name.';
+  if (!typed && kept) return 'Enter a title, or leave it as it is.';
+  return null;
 }
