@@ -170,21 +170,40 @@ export async function sendDiscordMessage(
   return { messageId: await sendAsBot(secret, channelExternalId, payload, embed) };
 }
 
-/** Edit a sent message; a forum or media post is its own channel with the same id as its first message. */
+/**
+ * Edit a sent announcement: its embed keeps the title and colour it went out with and gets the new text. When the bot may
+ * not read the message, the embed is sent without its title; a message with no embed gets the text as its content. A forum or media
+ * post is its own channel with the same id as its first message. The message's button is left as it is.
+ */
 export async function editDiscordMessage(
   botToken: string,
   channelId: string,
   messageId: string,
-  content: string,
+  text: string,
 ): Promise<void> {
-  const edit = (channel: string) =>
-    fetch(`https://discord.com/api/v10/channels/${channel}/messages/${messageId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
-      body: JSON.stringify({ content }),
-    });
-  let res = await edit(channelId);
-  if (res.status === 404) res = await edit(messageId);
+  const headers = { Authorization: `Bot ${botToken}` };
+  const url = (channel: string) => `https://discord.com/api/v10/channels/${channel}/messages/${messageId}`;
+  let channel = channelId;
+  let current = await fetch(url(channel), { headers });
+  if (current.status === 404) {
+    channel = messageId;
+    current = await fetch(url(channel), { headers });
+  }
+  if (!current.ok && current.status !== 403) throw new Error(`Discord edit error ${current.status}`);
+  const found = current.ok
+    ? (((await current.json()) as { embeds?: Array<Record<string, unknown>> }).embeds ?? [])
+    : [];
+  const rich = found.filter((embed) => embed['type'] === undefined || embed['type'] === 'rich');
+  const unreadable = !current.ok;
+  const body =
+    rich.length > 0 || unreadable
+      ? { embeds: [{ color: EMBED_COLOR, ...rich[0], description: text }, ...rich.slice(1)] }
+      : { content: text };
+  const res = await fetch(url(channel), {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
 }
 
