@@ -57,7 +57,7 @@ export default function OrgsPage() {
   }
 
   return (
-    <div className="ui-page" style={{ maxWidth: 1400 }}>
+    <div className="ui-page">
       <PageHead title={`Organisations (${orgList.total ?? orgs.length})`}>
         Every customer organisation. Open one to manage its plan, trial, flags and access.
       </PageHead>

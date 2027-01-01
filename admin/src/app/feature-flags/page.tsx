@@ -147,7 +147,7 @@ export default function FeatureFlagsPage() {
   const { flags, tiers, flagNames } = data;
 
   return (
-    <div className="ui-page" style={{ maxWidth: 1200 }}>
+    <div className="ui-page">
       <PageHead title="Feature flags">
         Controls which features are available on each plan tier. Changes take effect immediately.
       </PageHead>

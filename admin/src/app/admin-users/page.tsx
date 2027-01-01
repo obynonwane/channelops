@@ -273,7 +273,7 @@ export default function AdminUsersPage() {
 
   if (!superAdmin && !loading) {
     return (
-      <div className="ui-page" style={{ maxWidth: 560 }}>
+      <div className="ui-page">
         <PageHead title="Admin team" />
         <Banner tone="warn">
           <strong>Super Admin access required.</strong> Only Super Admins can view and manage the admin team.

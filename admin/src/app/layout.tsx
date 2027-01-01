@@ -109,7 +109,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         style={{
           margin: 0,
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          background: '#F7F6F3',
+          background: 'var(--ui-bg)',
           display: 'flex',
           minHeight: '100vh',
         }}
@@ -165,7 +165,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <DeliverabilityBanner />
 
           {/* Page content */}
-          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>
+          <main style={{ flex: 1, width: '100%', maxWidth: 1192, margin: '0 auto', padding: '36px 36px 64px' }}>
             <ToastProvider>{children}</ToastProvider>
           </main>
         </div>

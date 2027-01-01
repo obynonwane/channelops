@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { useToast } from '@/components/Toast';
-import { Btn, Card, FormField, Note, ReasonField, Select } from '@/components/ui';
+import { Btn, Card, FormField, Note, ReasonFooter, Select, SettingsSection } from '@/components/ui';
 
 export type Settings = {
   billing: {
@@ -43,9 +43,11 @@ export const dollars = (cents: number) => (cents / 100).toFixed(2);
 
 export function Section(p: { title: string; hint?: string; footer?: ReactNode; children: ReactNode }) {
   return (
-    <Card {...(p.hint ? { hint: p.hint } : {})} title={p.title} footer={p.footer}>
-      <div className="ui-card-pad">{p.children}</div>
-    </Card>
+    <SettingsSection title={p.title} description={p.hint}>
+      <Card footer={p.footer}>
+        <div className="ui-card-pad">{p.children}</div>
+      </Card>
+    </SettingsSection>
   );
 }
 
@@ -101,12 +103,11 @@ export function SaveFooter(p: {
 }) {
   const ready = !!p.reason.trim() && (p.ready ?? true);
   return (
-    <>
-      <ReasonField value={p.reason} onChange={p.setReason} width={380} />
+    <ReasonFooter value={p.reason} onChange={p.setReason}>
       <Btn disabled={p.busy || !ready} title={whyOff({ busy: p.busy, ready })} onClick={p.onSave}>
         {p.label ?? 'Save'}
       </Btn>
-    </>
+    </ReasonFooter>
   );
 }
 
