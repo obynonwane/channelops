@@ -1,0 +1,35 @@
+export type LinkState = 'linking' | 'active' | 'needs_relink' | 'logged_out' | 'paused';
+
+export type TargetKind = 'group' | 'community_announcement' | 'newsletter';
+
+export type LinkedTarget = { jid: string; kind: TargetKind; name: string; canPost: boolean };
+
+export type LinkedEvent =
+  | { type: 'state'; connectionId: string; state: LinkState }
+  | { type: 'message'; connectionId: string; jid: string; messageId: string; at: string }
+  | { type: 'receipt'; connectionId: string; jid: string; messageId: string; at: string }
+  | { type: 'logout'; connectionId: string; at: string };
+
+export type StartOptions = { connectionId: string; method: 'qr' | 'code'; phoneNumber?: string };
+
+export type OutgoingMessage = { jid: string; text: string; replyToMessageId?: string };
+
+/** The only way the rest of the product talks to WhatsApp. One implementation uses the library; tests use a fake. */
+export interface LinkedWhatsAppEngine {
+  start(opts: StartOptions): Promise<void>;
+  stop(connectionId: string): Promise<void>;
+  state(connectionId: string): LinkState;
+  listTargets(connectionId: string): Promise<LinkedTarget[]>;
+  send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }>;
+  onEvent(handler: (event: LinkedEvent) => void): void;
+}
+
+export class LinkedSendError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'rate_limit' | 'logged_out' | 'not_connected' | 'other',
+  ) {
+    super(message);
+    this.name = 'LinkedSendError';
+  }
+}
