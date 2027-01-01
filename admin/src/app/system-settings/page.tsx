@@ -118,7 +118,7 @@ function useEditor(reload: () => Promise<void>): Editor {
     saved,
     start: (key, current) => {
       setEditing(key);
-      setValue(current);
+      setValue(LIST_KEYS.includes(key) ? current.replace(/\s*\n\s*/g, ',') : current);
       setError('');
     },
     cancel: () => {

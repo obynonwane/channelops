@@ -297,11 +297,10 @@ export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select {...p} className={`ui-select${p.className ? ` ${p.className}` : ''}`} />
 );
 
-export const ReasonField = (p: { value: string; onChange: (v: string) => void; width?: number; label?: string }) => (
+export const ReasonField = (p: { value: string; onChange: (v: string) => void; label?: string }) => (
   <FormField
     label={p.label ?? 'Why are you making this change?'}
     hint="Kept in the audit log, so the next person can follow it."
-    width={p.width}
   >
     <TextBox value={p.value} onChange={(e) => p.onChange(e.target.value)} />
   </FormField>
