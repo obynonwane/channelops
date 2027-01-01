@@ -1,0 +1,63 @@
+import {
+  LinkedSendError,
+  type LinkedEvent,
+  type LinkedTarget,
+  type LinkedWhatsAppEngine,
+  type LinkState,
+  type OutgoingMessage,
+  type StartOptions,
+} from './engine.js';
+
+export type SentRecord = { connectionId: string; msg: OutgoingMessage; messageId: string };
+
+/** An in-memory engine for tests. It never touches WhatsApp. */
+export class FakeEngine implements LinkedWhatsAppEngine {
+  readonly sent: SentRecord[] = [];
+  readonly started: StartOptions[] = [];
+  targets: LinkedTarget[] = [];
+  failNextSendWith: LinkedSendError | null = null;
+  private states = new Map<string, LinkState>();
+  private handlers: Array<(event: LinkedEvent) => void> = [];
+
+  async start(opts: StartOptions): Promise<void> {
+    this.started.push(opts);
+    this.setState(opts.connectionId, 'linking');
+  }
+
+  async stop(connectionId: string): Promise<void> {
+    this.states.delete(connectionId);
+  }
+
+  state(connectionId: string): LinkState {
+    return this.states.get(connectionId) ?? 'needs_relink';
+  }
+
+  async listTargets(): Promise<LinkedTarget[]> {
+    return this.targets;
+  }
+
+  async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {
+    if (this.failNextSendWith) {
+      const err = this.failNextSendWith;
+      this.failNextSendWith = null;
+      throw err;
+    }
+    if (this.state(connectionId) !== 'active') throw new LinkedSendError('Not connected', 'not_connected');
+    const messageId = `fake-${this.sent.length + 1}`;
+    this.sent.push({ connectionId, msg, messageId });
+    return { messageId };
+  }
+
+  onEvent(handler: (event: LinkedEvent) => void): void {
+    this.handlers.push(handler);
+  }
+
+  setState(connectionId: string, state: LinkState): void {
+    this.states.set(connectionId, state);
+    this.emit({ type: 'state', connectionId, state });
+  }
+
+  emit(event: LinkedEvent): void {
+    for (const handler of this.handlers) handler(event);
+  }
+}

@@ -89,3 +89,4 @@ where the original did not name one.
 - [0040. The api and worker reach SES with a scoped access key, not the server's role](0040-ses-credentials-for-the-containers-are-a-scoped-access-key.md): Accepted
 - [0041. Email sending is limited per domain, can be paused per organisation, and needs a stated consent](0041-email-sending-limits-pause-and-consent.md): Accepted
 - [0042. Discord replies and reactions arrive over a Gateway connection kept by its own small process](0042-discord-gateway-runs-as-its-own-small-process.md): Accepted
+- [0043. WhatsApp linked-phone sessions run as their own small process, behind one engine interface and staff-set limits](0043-whatsapp-linked-phone-sessions-run-as-their-own-process-behind-staff-limits.md): Accepted

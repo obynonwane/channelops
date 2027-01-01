@@ -1,0 +1,131 @@
+---
+stage: plan
+status: approved
+spec: ./spec.md
+intent: ./intent.md
+author: claude
+created: 2027-01-01
+branch: feat/dev-190-whatsapp-companion-device
+---
+
+# Plan: Connect WhatsApp by linking a phone as a companion device
+
+This plan builds the method in five pull requests, each safe to merge because the method stays off unless a deploy setting and
+a staff setting are both on. First the foundation: storage, limits and the engine interface, with a fake engine. Then the
+controlled sending, then the real WhatsApp engine in its own process, then the operator screens, then the staff screens. The
+official route is not touched. Nothing is switched on for any customer until the owner turns it on.
+
+## Execution detail
+
+### Files that change
+
+- `docs/adr/0043-...md` (new): the decision. Proposed now; Accepted when the plan is approved, and added to the index then.
+- `api/migrations/0147_whatsapp_linked.sql` (new): four tables and the seeded `wal_` settings, with a DOWN. The number is the
+  next free one on the day, because DEV-189 may add a migration first.
+- `api/src/db/schema.ts`, `worker/src/db/schema.ts` (modified): the four tables.
+- `worker/src/lib/whatsapp-linked/` (new): `keys.ts` (Redis key builders), `engine.ts` (the interface and event types),
+  `fake-engine.ts` (tests), `baileys-engine.ts` (the only file that imports Baileys), `auth-state.ts` (encrypted Redis and
+  PostgreSQL store), `limits.ts` (lock, burst window, daily cap, quiet hours, breaker), `settings.ts` (reads the staff settings),
+  `targets.ts` (filters to what the account may post in), `events.ts` (normalises and handles `LinkedEvent`), `reminder.ts` (the
+  inactivity check).
+- `worker/src/whatsapp-linked.ts` (new): the process entry point.
+- `worker/src/processors/whatsapp-linked-send.ts` (new): the `wal-send` job.
+- `worker/src/processors/channel-dispatch.ts`, `worker/src/processors/correction.ts` (modified): hand linked sends to the queue;
+  quote the original on a correction sent as a new message.
+- `worker/package.json` (modified): the pinned Baileys dependency, the `dev:whatsapp-linked` script, the lint ceiling only ever
+  lowered. `worker/eslint.config.mjs` (modified): the rule that only `baileys-engine.ts` may import Baileys.
+- `api/src/routes/connectors/whatsapp-linked.ts`, `api/src/services/whatsapp-linked.ts`,
+  `api/src/repositories/whatsapp-linked.ts` (new): the routes in the spec, the logic, the queries.
+- `api/src/routes/admin-whatsapp-linked.ts` and its repository under `repositories/admin/` (new): staff settings, overrides, proxy,
+  pause and unlink.
+- `web/src/app/(app)/settings/integrations/` (modified): the method choice, the risk notice, the QR or code screen, the target
+  picker, the status card. `web/src/lib/api.ts` (modified).
+- `admin/src/app/whatsapp-link/` (new): settings and linked numbers.
+- `api/.env.example`, `worker/.env.example` (modified): `WHATSAPP_LINKED_ENABLED`, `ALLOWED_TEST_JIDS`.
+- `deploy/docker-compose.cloud.yml`, `deploy/ansible/roles/app/` (modified) and `deploy/whatsapp-linked-local.md` (new): the
+  container, its limits and the local guide.
+- `SAAS_PRD.md` §5.5 and §8, `SAAS_PRD.html`, `CLAUDE.md` data model line (modified).
+- Tests: `worker/src/__tests__/whatsapp-linked-*.test.ts` (auth state, limits, send, events, targets, reminder),
+  `api/src/__tests__/whatsapp-linked.test.ts`, `api/src/__tests__/whatsapp-linked-role-matrix.test.ts`, web component tests, and
+  an admin typecheck.
+
+### Order of work
+
+PR 1 (foundation)
+1. Confirm the library on the day: `npm view @whiskeysockets/baileys license version dependencies`, and a lockfile licence check
+   of the result. Verify: every licence is MIT, Apache-2.0, BSD, ISC or BlueOak; record the exact version in the PR.
+2. Write the migration and both schemas. Verify: the migration replays up, down, up on a throwaway local Postgres.
+3. Write the key builders, the engine interface, the fake engine and the staff settings reader. Verify: `cd worker && npm run typecheck`.
+4. Write the encrypted auth-state store with write-through to PostgreSQL and a cache in Redis. Verify: tests that restart the
+   store with Redis emptied and still restore the session, and that no key has a TTL.
+5. Update the lint rule and the lint ceiling if it drops. Verify: `npm run lint` at or below the ceiling; a test file that imports
+   Baileys outside the engine fails lint.
+
+PR 2 (controlled sending)
+6. Write the per-number lock, burst window, daily cap with warm-up, quiet hours and breaker. Verify: tests on a real Redis for
+   two workers contending, the 15-send cool-down, the cap, the breaker opening, half-opening and closing.
+7. Write the `wal-send` job: the test-list check, the limit checks, a delay with a `held` reason when a check fails, the send, the
+   delivery result, the pause, the release of the lock. Verify: send tests with the fake engine, including a send refused outside
+   production and a send to an individual chat refused.
+8. Hand linked sends from the dispatcher to the queue, and release held deliveries when their reason ends. Verify: dispatcher
+   tests; an announcement completes only when the queued sends finish.
+
+PR 3 (the real engine and the process)
+9. Write the Baileys implementation of the interface: start with QR or pairing code, state, target list with `can_post`, send with
+   an optional reply, event hooks. Verify: typecheck; a test that the implementation maps each library event to a `LinkedEvent`,
+   with the library mocked.
+10. Write the process entry point: the session lease, reconnect with backoff and jitter, the logout and restore paths, the
+    `wal-events` worker, the activity time and the daily reminder job. Verify: lifecycle tests with the fake engine for every
+    state change and for held sends released after a new link.
+11. Add the container, limits and env to `deploy/`, the local guide, and the PRD and CLAUDE.md text. Verify: `docker compose -f
+    deploy/docker-compose.cloud.yml config`; the guide followed from a clean checkout on a spare number, with the result recorded.
+
+PR 4 (operator screens)
+12. Write the repository, service and routes, with the role matrix test. Verify: each route called as each role; a connection in
+    another organisation answers 404; no secret in any answer.
+13. Write the web screens in the product's design: method choice, risk notice, QR or code, target picker, status card with "Link
+    again". Verify: component tests, then the golden path in a browser in light mode with a fake engine, and a check of the
+    adjacent Integrations pages.
+
+PR 5 (staff screens)
+14. Write the staff routes and the admin pages: settings, per-organisation overrides with a reason, proxy, pause, unlink, the list
+    of linked numbers. Verify: admin typecheck, route tests for each staff role, an audit entry for every change, and the pages
+    checked in a browser.
+15. Run the full check of every app and record the result. Verify: typecheck, lint, format, duplicates and the full test suite for
+    api, worker, web and admin; gitleaks.
+
+### Pull requests
+
+- PR 1 carries the docs of this unit (intent, spec, plan, ADR) and steps 1 to 5. Gate: the owner approves the plan first.
+- PR 2 carries steps 6 to 8, PR 3 steps 9 to 11, PR 4 steps 12 and 13, PR 5 steps 14 and 15. Each branches from the latest
+  `main` after the one before it merges, is reviewed with `/code-review`, and is merged by the owner's rule (ADR 0023).
+- The ADR flips to Accepted when the plan is approved and is added to the index in that commit.
+- A release tag needs the owner's explicit yes. The deploy needs the process container, so api, worker, web and admin are released
+  together and the migration runs in the playbook's migrate step.
+
+### Risks and mitigations
+
+- WhatsApp bans a customer's number, or acts against ChannelOps -> the method is off by default and enabled per organisation;
+  a plain risk notice with recorded acceptance; staff limits and a switch. The owner accepted this and legal advice is still
+  open; no customer is switched on before the owner says so.
+- The library breaks after a WhatsApp change -> one interface, a pinned version, the staff switch, and a plain state in the UI.
+- Two workers open the same session -> a Redis lease, tested with two contenders.
+- Redis is lost -> PostgreSQL holds the encrypted session and the process restores it, tested.
+- A session secret leaks -> encryption, no logging of session or proxy values, and a test that scans responses and logs for them.
+- A limit that is wrong (too high or too low) -> staff set every value without a release; defaults start low.
+- Memory per session is higher than expected -> the plan measures it in PR 3 and sets the container limit from the result.
+- A held send never releases -> a maximum hold of 7 days after which it fails with a plain reason, tested.
+- DEV-189 and this unit both add a migration -> the number is chosen on the day; the later PR renumbers.
+- Lint warnings rise -> extract helpers in the same change; the ceiling is never raised.
+
+### Proof
+
+- Tests: the spec's requirements map to the worker tests (1, 5 to 16, 18, 22, 24), the api tests (2 to 4, 20, 21, 22 and the
+  role matrix), the web tests (2, 3, 14, 21), the admin checks (20) and the local guide (26).
+- Manual: link a spare number by QR and by code in a development copy; send to a test group on the allowed list; unlink the device
+  from the phone and see "Logged out" and held sends; link again and see them sent; switch the method off in the admin app and see
+  the sends stop; confirm the browser pages in light mode.
+
+## Deviations log
+
+- (none yet)
