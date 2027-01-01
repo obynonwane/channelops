@@ -4,7 +4,7 @@ import { safeFetch } from '../lib/safe-fetch.js';
 import { deadSlackChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
-const safeTitle = (title: string) =>
+export const safeTitle = (title: string) =>
   title
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

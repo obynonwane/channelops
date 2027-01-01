@@ -180,6 +180,7 @@ export async function editDiscordMessage(
   channelId: string,
   messageId: string,
   text: string,
+  title?: string,
 ): Promise<void> {
   const headers = { Authorization: `Bot ${botToken}` };
   const url = (channel: string) => `https://discord.com/api/v10/channels/${channel}/messages/${messageId}`;
@@ -197,7 +198,7 @@ export async function editDiscordMessage(
   const unreadable = !current.ok;
   const body =
     rich.length > 0 || unreadable
-      ? { embeds: [{ color: EMBED_COLOR, ...rich[0], description: text }, ...rich.slice(1)] }
+      ? { embeds: [{ color: EMBED_COLOR, ...rich[0], ...(title && { title }), description: text }, ...rich.slice(1)] }
       : { content: text };
   const res = await fetch(url(channel), {
     method: 'PATCH',

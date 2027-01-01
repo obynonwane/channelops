@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   correctedTitle: null as string | null,
   update: vi.fn(),
   post: vi.fn(),
+  sets: vi.fn(),
 }));
 
 vi.mock('@slack/web-api', () => ({
@@ -45,8 +46,14 @@ vi.mock('../db/index.js', () => ({
         }),
       },
       platformConnections: { findFirst: async () => ({ meta: {} }) },
+      variants: { findMany: async () => [{ id: 'v1', payload: { title: 'Old title', text: 'x' } }] },
     },
-    update: () => ({ set: () => ({ where: async () => undefined }) }),
+    update: () => ({
+      set: (values: unknown) => {
+        state.sets(values);
+        return { where: async () => undefined };
+      },
+    }),
   }),
   announcements: {},
   orgs: {},
@@ -82,13 +89,14 @@ beforeEach(() => {
   state.platform = 'slack';
   state.messageId = '10';
   state.correctedTitle = null;
+  state.sets.mockReset();
 });
 
 describe('correction dispatch', () => {
   it('edits Slack in place with Slack formatting and sends no new message', async () => {
     await run();
     expect(state.update).toHaveBeenCalledWith(
-      expect.objectContaining({ ts: '10', text: 'Fixed *date* see <https://d.test|docs>' }),
+      expect.objectContaining({ ts: '10', text: '*Old title*\n\nFixed *date* see <https://d.test|docs>' }),
     );
     expect(state.post).not.toHaveBeenCalled();
   });
@@ -196,5 +204,19 @@ describe('correction dispatch', () => {
         expect.objectContaining({ title: 'New title' }),
       );
     });
+  });
+  it('saves the corrected title only after the channels are done', async () => {
+    state.correctedTitle = 'New title';
+    await run();
+    expect(state.sets).toHaveBeenCalledWith({ title: 'New title' });
+    expect(state.sets).toHaveBeenCalledWith({ payload: { title: 'New title', text: 'x' } });
+    const edited = state.update.mock.invocationCallOrder[0]!;
+    const saved = state.sets.mock.invocationCallOrder[0]!;
+    expect(saved).toBeGreaterThan(edited);
+  });
+
+  it('leaves the saved titles alone when the title was not changed', async () => {
+    await run();
+    expect(state.sets).not.toHaveBeenCalledWith({ title: expect.anything() });
   });
 });
