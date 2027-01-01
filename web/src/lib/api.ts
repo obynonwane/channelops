@@ -659,6 +659,7 @@ export const connectors = {
   },
   discord: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
+    disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/discord/connections/${id}`, { method: 'DELETE' }),
     ownBot: {
       check: (token: string) =>
         req<DiscordOwnBotCheck>('/api/connectors/discord/own-bot/check', {

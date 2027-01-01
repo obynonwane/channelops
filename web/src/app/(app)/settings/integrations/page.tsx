@@ -26,7 +26,12 @@ import ChannelEnvAndAudience, {
   type ChannelEnv,
 } from '../../../../components/ChannelEnvAndAudience';
 import { ConnectedViaLinkNote } from './connected-via-link-note';
-import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
+import {
+  DISCONNECT_FAILED,
+  DISCORD_DISCONNECTED,
+  selfHostedDisconnectNotice,
+  viberDisconnectNotice,
+} from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 import { useSpace } from '../../../../contexts/SpaceContext';
 import DiscordSyncModal from '../../../../components/DiscordSyncModal';
@@ -365,6 +370,12 @@ export default function IntegrationsPage() {
       say(err instanceof Error && err.message ? err.message : DISCONNECT_FAILED);
       return { ok: false };
     }
+  }
+
+  async function disconnectDiscord(id: string) {
+    const result = await disconnectWithNotice('discord', connectors.discord.disconnect, () => DISCORD_DISCONNECTED, id);
+    refreshConnections();
+    return result;
   }
 
   async function handleSync(
@@ -743,6 +754,7 @@ export default function IntegrationsPage() {
           connectHref={`${API_URL}/api/connectors/discord/install${withSpace}`}
           onSync={(id) => setDiscordSyncFor(id)}
           onReconnect={() => setDiscordOwnBotOpen(true)}
+          onDisconnect={disconnectDiscord}
           syncing={syncing}
           syncMsg={syncMsg}
           more={{
@@ -759,6 +771,11 @@ export default function IntegrationsPage() {
             ),
           }}
         />
+        {chatNotices['discord'] && (
+          <p className="text-xs text-slate-600" role="status">
+            {chatNotices['discord']}
+          </p>
+        )}
         {/* Discord webhook-only modal */}
         {discordWebhookModal && (
           <div
