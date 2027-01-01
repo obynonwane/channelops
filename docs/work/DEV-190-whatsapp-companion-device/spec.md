@@ -19,8 +19,10 @@ beside the official route and does not change it.
 1. The method is off unless both switches are on: the deploy setting `WHATSAPP_LINKED_ENABLED=true` and a staff
    setting that enables it for the organisation. Off means no pairing, no target list and no send.
 2. An Org Owner or Org Admin starts pairing from Settings, Integrations, WhatsApp, "Link my phone". Before the QR
-   code is shown they must accept a risk notice. The acceptance row keeps the user, the time and the notice version.
-3. Scanning the QR code stores an encrypted session for that linked number. The number is a platform connection
+   code or the pairing code is shown they must accept a risk notice. The acceptance row keeps the user, the time and
+   the notice version.
+3. The operator links by scanning a QR code, or by giving the phone number and entering the pairing code WhatsApp
+   shows on the phone. Either stores an encrypted session for that linked number. The number is a platform connection
    whose `meta.method` is `linked`; the platform key stays `whatsapp`.
 4. After linking, the web app lists the groups, community announcement groups and channels of that account. Only
    those the account owns, administers or is allowed to post in can be chosen as channels. A chosen target becomes a
@@ -48,9 +50,12 @@ beside the official route and does not change it.
     minutes), or on any rate-limit answer from WhatsApp, it opens for the staff-set time (default 45 minutes), holds
     the number's sends, and alerts the admins of the organisation and staff. When the time ends the next send is
     one test send; a success closes the breaker and a failure reopens it.
-14. A network drop reconnects with exponential backoff and jitter. A logged-out answer (401) deletes the session
-    from Redis and PostgreSQL, marks the connection `needs relink`, holds its sends, and alerts the admins. A new
-    scan releases the held sends.
+14. A network drop reconnects with exponential backoff and jitter. A linked number is always in one of these states,
+    shown to the operator in the words in brackets: `linking` ("Waiting for the scan or code"), `active`
+    ("Connected"), `needs_relink` ("Link again": the stored session could not be restored), `logged_out` ("Logged
+    out": WhatsApp answered 401, for example after the device was unlinked on the phone) and `paused` ("Paused by
+    support"). A logged-out answer deletes the session from Redis and PostgreSQL, holds the number's sends and alerts
+    the admins. `needs_relink` holds and alerts the same way. A new link releases the held sends.
 15. Session secrets are encrypted with the existing `encryptSecret` (AES-256-GCM) in Redis and in PostgreSQL. Redis is
     a cache, PostgreSQL is the source of truth, and a key written to one is written to the other. No session key has
     an expiry.
@@ -68,7 +73,18 @@ beside the official route and does not change it.
 21. An operator sees their number's status and today's sends against the cap, read only, and can only lower a limit
     for their own numbers, never raise it above the staff value.
 22. Secrets (session, proxy, QR payload) never appear in logs, API answers or the audit log.
-23. The official route is unchanged. A connection without `meta.method = 'linked'` takes today's path.
+23. The WhatsApp library is used only through one internal interface, `LinkedWhatsAppEngine`, with one Baileys
+    implementation. No file outside that implementation imports the library, and a lint rule enforces it. The
+    interface covers: start a session (QR or pairing code), report the state, list the targets with `can_post`, send
+    (text, a link, an optional reply to an earlier message) and deliver incoming events.
+24. Incoming events (new message, receipt, logout, state change) are turned into one shape, `LinkedEvent`, and
+    added to the queue `wal-events`. A handler in the same process updates the last activity time and the state. A
+    message event is not stored and not shown in this unit.
+25. A correction sent as a new message to a linked channel quotes the original message when its id is known.
+26. A local setup is documented and works from a clean checkout: the root `docker-compose.yml` Redis and Postgres,
+    `WHATSAPP_LINKED_ENABLED=true`, `ALLOWED_TEST_JIDS`, one command to start the process, and the steps to link a
+    spare number.
+27. The official route is unchanged. A connection without `meta.method = 'linked'` takes today's path.
 
 ## Design
 
@@ -80,6 +96,14 @@ web (QR, status) -> api (pair, targets, status) -> Redis + PostgreSQL <- whatsap
 worker dispatcher -- enqueue "wal-send" job -------------+
 ```
 
+- **Architecture note: why embedded Baileys.** Our worker is TypeScript on Node with Redis and PostgreSQL already in
+  place. Baileys runs in that process with no second runtime and no second database, and its memory per session
+  is small compared with a browser (the 40 to 60 MB figure is the owner's and is not verified; the plan measures it).
+  whatsmeow is Go and would add a second runtime and a bridge. Evolution API and WAHA are separate services with
+  their own storage, their own secrets and their own deployment, and Evolution API is built on Baileys, so they add
+  a boundary without a different engine. Any browser-based library (whatsapp-web.js) is ruled out by the intent.
+  Because only the `LinkedWhatsAppEngine` implementation touches the library, moving to another engine later
+  means writing one new implementation.
 - **Process.** `whatsapp-linked` is a new entry point in the worker image with its own container, like `discord-gateway`
   (ADR 0042). It holds one session per linked number that is active and switched on, and runs the BullMQ worker for a
   queue named `wal-send`. It needs a new ADR (see Policy check).
@@ -131,7 +155,7 @@ worker dispatcher -- enqueue "wal-send" job -------------+
 One migration, `0147_whatsapp_linked.sql`, with a working DOWN:
 
 - `whatsapp_linked_sessions`: `connection_id` (PK, FK `platform_connections`), `org_id`, `creds_enc` text,
-  `status` (`linking` | `active` | `needs_relink` | `paused`), `linked_number` text, `proxy_enc` text null,
+  `status` (`linking` | `active` | `needs_relink` | `logged_out` | `paused`), `linked_number` text, `proxy_enc` text null,
   `last_seen_at`, `linked_at`, `warmup_until`, `created_at`, `updated_at`. Index on `org_id`.
 - `whatsapp_linked_keys`: `connection_id`, `type`, `key_id`, `value_enc` text, PK on all three. One row per Signal key.
 - `whatsapp_linked_risk_acceptances`: `id`, `org_id`, `connection_id` null until linked, `user_id`, `notice_version`
@@ -152,11 +176,33 @@ One migration, `0147_whatsapp_linked.sql`, with a working DOWN:
 
 ### Interfaces
 
+- **Engine interface** (worker, `src/lib/whatsapp-linked/engine.ts`):
+
+  ```ts
+  type LinkState = 'linking' | 'active' | 'needs_relink' | 'logged_out' | 'paused';
+  type LinkedEvent =
+    | { type: 'state'; connectionId: string; state: LinkState }
+    | { type: 'message'; connectionId: string; jid: string; messageId: string; at: string }
+    | { type: 'receipt'; connectionId: string; jid: string; messageId: string; at: string }
+    | { type: 'logout'; connectionId: string; at: string };
+  interface LinkedWhatsAppEngine {
+    start(opts: { connectionId: string; method: 'qr' | 'code'; phoneNumber?: string }): Promise<void>;
+    stop(connectionId: string): Promise<void>;
+    state(connectionId: string): LinkState;
+    listTargets(connectionId: string): Promise<Array<{ jid: string; kind: TargetKind; name: string; canPost: boolean }>>;
+    send(connectionId: string, msg: { jid: string; text: string; replyToMessageId?: string }): Promise<{ messageId: string }>;
+    onEvent(handler: (event: LinkedEvent) => void): void;
+  }
+  ```
+
+  The QR payload and the pairing code are put in Redis with a 60 second expiry by the engine and read by the api.
+  Tests use a fake engine that implements this interface, so no test talks to WhatsApp.
 - api, under `/api/connectors/whatsapp-linked`, behind `requireConnectorAdmin` unless noted:
   - `POST /risk-acceptance` body `{ noticeVersion }` returns `{ acceptanceId }`.
-  - `POST /pair` body `{ acceptanceId }` returns `{ connectionId }`; needs a prior acceptance by this user.
-  - `GET /pair/:connectionId` (any Org Admin of the org) returns `{ status, qr? }`. The QR payload is read from
-    Redis with a 60 second expiry, never stored in PostgreSQL.
+  - `POST /pair` body `{ acceptanceId, method: 'qr' | 'code', phoneNumber? }` returns `{ connectionId }`; needs a
+    prior acceptance by this user, and `phoneNumber` (international format) when the method is `code`.
+  - `GET /pair/:connectionId` (any Org Admin of the org) returns `{ status, qr?, code? }`. The QR payload and the
+    code are read from Redis with a 60 second expiry, never stored in PostgreSQL.
   - `GET /:connectionId/targets` returns the account's groups and channels with `canPost`.
   - `POST /:connectionId/targets` body `{ jids: string[], spaceId, audiences }` creates channels for targets with
     `canPost`; others are refused.
@@ -191,6 +237,22 @@ The connect and disconnect rows follow `requireConnectorAdmin`, which allows Org
 matrix becomes a test that calls each route as each role before the first PR. A connection in another organisation
 answers 404. Admin-app routes are staff routes and are covered by the admin app's existing role rules, listed in
 the plan.
+
+### Tests
+
+All tests use the fake engine and a real Redis (the repository's `docker-compose.yml`), and never call WhatsApp.
+They cover: each state change and what it does to held sends; the target list keeping only what the account may
+post in; a send to an individual chat or a non-group address refused; a send refused outside production when the
+address is not in `ALLOWED_TEST_JIDS`; an incoming event turned into `LinkedEvent` and the activity time updated;
+two workers contending for one number's lock; the burst cool-down; the daily cap and warm-up; the breaker opening,
+half-opening and closing; a logout followed by a new link releasing the held sends; and the role matrix.
+
+### Local setup
+
+A guide, `deploy/whatsapp-linked-local.md`, gives the steps: start Redis and Postgres from `docker-compose.yml`, set
+the two environment variables and the encryption key in `worker/.env`, run `npm run dev:whatsapp-linked` in `worker/` (a script this unit adds; the Discord Gateway has none and is started as `node dist/discord-gateway.js` in its container, and the new process gets the same kind of container entry),
+open the web app, link a spare number by QR or pairing code, and send to a test group listed in `ALLOWED_TEST_JIDS`.
+Without the variable, the process starts and refuses every send outside production.
 
 ## Policy check
 
@@ -299,7 +361,10 @@ Each answer below is the assistant's proposal. The owner confirms or changes it 
 - Typing state and proxy -> both included, both staff-controlled; typing default off, proxy unset.
 - Staff roles and a second person -> `super_admin` changes limits and the switch; the support role may view, pause
   and unlink; one audited change, no second approver.
-- Group replies in Conversations -> not in this unit.
+- Group replies in Conversations -> not in this unit. Incoming message events only update the last activity time.
+- Pairing code in the first version -> yes, because the library supports it and it is needed when a QR code cannot be
+  scanned.
+- Reply to an earlier message -> supported by the interface, used for a correction sent as a new message.
 - Held or skipped -> held, for up to 7 days, then failed.
 - Credits per send -> the same as the official route's WhatsApp credit price, until the owner sets another.
 - How many numbers per process -> one process, one container limit of 256 MB per 10 numbers as a first guess; the
@@ -309,7 +374,8 @@ Each answer below is the assistant's proposal. The owner confirms or changes it 
 
 ## Out of scope
 
-- Replies from groups into Conversations, acknowledgements and monitoring for linked channels.
+- Storing or showing messages that arrive from groups, and acknowledgements and monitoring for linked channels.
+- Editing or deleting a sent message on WhatsApp.
 - Direct messages, and adding or removing group members, in any form.
 - Broadcast lists, status posts, and media beyond text and the existing attachment link behaviour.
 - The provider model and the official route's fixes (DEV-189).
