@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2027-01-01
 branch: feat/dev-188-correction-title
