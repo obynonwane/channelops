@@ -1,30 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-
-const INPUT: React.CSSProperties = {
-  display: 'block',
-  width: '100%',
-  padding: '0.6rem 0.75rem',
-  border: '1px solid #D1CEC9',
-  borderRadius: 6,
-  fontSize: 14,
-  boxSizing: 'border-box',
-  outline: 'none',
-  marginTop: 6,
-};
-
-const BTN: React.CSSProperties = {
-  width: '100%',
-  padding: '0.65rem',
-  background: '#C84000',
-  color: '#fff',
-  border: 'none',
-  borderRadius: 6,
-  fontSize: 14,
-  fontWeight: 700,
-  letterSpacing: '-0.01em',
-};
+import { AuthShell, Btn, FormField, TextBox } from '@/components/ui';
 
 export default function LoginPage() {
   const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
@@ -95,137 +72,74 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: '#F7F6F3',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <div
-        style={{
-          background: '#fff',
-          border: '1px solid #E5E3DF',
-          borderRadius: 10,
-          padding: '2.5rem',
-          width: 380,
-          boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
-        }}
-      >
-        <div style={{ marginBottom: '1.75rem' }}>
-          <div style={{ fontWeight: 800, fontSize: 18, color: '#C84000', letterSpacing: '-0.02em', marginBottom: 4 }}>
-            ChannelOps Admin
-          </div>
-          <div style={{ fontSize: 13, color: '#888' }}>
-            {step === 'otp' ? `Code sent to ${email}` : 'Internal platform management'}
-          </div>
-        </div>
-
-        {step === 'credentials' ? (
-          <form onSubmit={(e) => void handleCredentials(e)}>
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>
-                Email
-                <span style={{ fontWeight: 400, color: '#999', marginLeft: 6 }}>(leave blank for shared password)</span>
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoFocus
-                autoComplete="email"
-                placeholder="you@company.com"
-                style={INPUT}
-              />
-            </div>
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                placeholder="••••••••"
-                style={INPUT}
-              />
-            </div>
-            {error && <p style={{ color: '#C84000', fontSize: 13, margin: '0 0 1rem', lineHeight: 1.4 }}>{error}</p>}
-            <button
-              type="submit"
-              disabled={loading}
-              style={{ ...BTN, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}
-            >
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-            {email.trim() && (
-              <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
-                <a href="/forgot-password" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>
-                  Forgot password?
-                </a>
-              </div>
-            )}
-          </form>
-        ) : (
-          <form onSubmit={(e) => void handleOtp(e)}>
-            <p style={{ fontSize: 13, color: '#555', marginTop: 0 }}>
-              Enter the 6-digit code sent to your email. It expires in 10 minutes.
-            </p>
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>
-                Verification code
-              </label>
-              <input
-                ref={codeRef}
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                required
-                placeholder="000000"
-                style={{ ...INPUT, fontSize: 24, fontWeight: 700, letterSpacing: '0.3em', textAlign: 'center' }}
-              />
-            </div>
-            {error && <p style={{ color: '#C84000', fontSize: 13, margin: '0 0 1rem', lineHeight: 1.4 }}>{error}</p>}
-            <button
-              type="submit"
-              disabled={loading || code.length !== 6}
-              style={{
-                ...BTN,
-                cursor: loading || code.length !== 6 ? 'not-allowed' : 'pointer',
-                opacity: loading || code.length !== 6 ? 0.7 : 1,
-              }}
-            >
-              {loading ? 'Verifying…' : 'Verify'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStep('credentials');
-                setCode('');
-                setError('');
-              }}
-              style={{
-                marginTop: '0.75rem',
-                width: '100%',
-                padding: '0.5rem',
-                background: 'none',
-                border: '1px solid #D1CEC9',
-                borderRadius: 6,
-                fontSize: 13,
-                color: '#666',
-                cursor: 'pointer',
-              }}
-            >
-              Back
-            </button>
-          </form>
-        )}
-      </div>
-    </div>
+    <AuthShell subtitle={step === 'otp' ? `Code sent to ${email}` : 'Internal platform management'}>
+      {step === 'credentials' ? (
+        <form className="ui-auth-stack" onSubmit={(e) => void handleCredentials(e)}>
+          <FormField label="Email" hint="Leave blank to use the shared password">
+            <TextBox
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoFocus
+              autoComplete="email"
+              placeholder="you@company.com"
+            />
+          </FormField>
+          <FormField label="Password">
+            <TextBox
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+          </FormField>
+          {error && <p className="ui-note ui-err">{error}</p>}
+          <Btn type="submit" className="ui-btn-block" disabled={loading}>
+            {loading ? 'Signing in…' : 'Sign in'}
+          </Btn>
+          {email.trim() && (
+            <a href="/forgot-password" className="ui-auth-link" style={{ margin: 0 }}>
+              Forgot password?
+            </a>
+          )}
+        </form>
+      ) : (
+        <form className="ui-auth-stack" onSubmit={(e) => void handleOtp(e)}>
+          <p className="ui-sub" style={{ margin: 0 }}>
+            Enter the 6-digit code sent to your email. It expires in 10 minutes.
+          </p>
+          <FormField label="Verification code">
+            <TextBox
+              ref={codeRef}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              required
+              placeholder="000000"
+              className="ui-code"
+            />
+          </FormField>
+          {error && <p className="ui-note ui-err">{error}</p>}
+          <Btn type="submit" className="ui-btn-block" disabled={loading || code.length !== 6}>
+            {loading ? 'Verifying…' : 'Verify'}
+          </Btn>
+          <Btn
+            variant="secondary"
+            className="ui-btn-block"
+            onClick={() => {
+              setStep('credentials');
+              setCode('');
+              setError('');
+            }}
+          >
+            Back
+          </Btn>
+        </form>
+      )}
+    </AuthShell>
   );
 }

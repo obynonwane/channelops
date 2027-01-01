@@ -130,6 +130,19 @@ const CSS = `
 .ui-auth-link{display:block;margin-top:12px;text-align:center;font-size:13px;color:#667085;text-decoration:none}
 .ui-auth-stack{display:grid;gap:16px}
 .ui-btn-block{width:100%}
+.ui-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-bottom:20px}
+.ui-bar{height:8px;border-radius:4px;background:#F1EFEA;overflow:hidden}
+.ui-bar>span{display:block;height:100%;border-radius:4px;background:#C84000}
+.ui-bar-row{margin-bottom:14px}
+.ui-bar-row>div:first-child{display:flex;justify-content:space-between;margin-bottom:5px;font-size:13px}
+.ui-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ui-link{display:block;padding:14px 16px;background:#fff;border:1px solid #E7E4DF;border-radius:12px;text-decoration:none;box-shadow:0 1px 2px rgba(15,14,12,.04)}
+.ui-link:hover{border-color:#C84000}
+.ui-link strong{display:block;font-size:13.5px;color:#0F0E0C}
+.ui-link span{font-size:12.5px;color:#7A756D}
+.ui-list-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #F1EFEA}
+.ui-list-row:first-child{border-top:0}
+.ui-input.ui-code{font-size:24px;font-weight:700;letter-spacing:.3em;text-align:center}
 .ui-auth-who{display:grid;gap:2px;padding:12px 14px;background:#F7F6F3;border-radius:10px;font-size:13px}
 `;
 

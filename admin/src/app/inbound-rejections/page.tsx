@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
-import { button, errorText } from '../credit-settings/shared';
+import { Btn, Card, EmptyState, Note, PageHead, Table } from '@/components/ui';
+import { errorText } from '../credit-settings/shared';
 
 type Rejection = { id: string; provider: string; providerMessageId: string; reason: string; receivedAt: string };
 type Page = { items: Rejection[]; nextCursor: string | null };
@@ -11,8 +12,6 @@ const REASONS: Record<string, string> = {
   unknown_address: 'Sent to an address we never made',
   spam: 'Marked as spam by the sender check',
 };
-
-const cell: React.CSSProperties = { padding: '8px 4px', verticalAlign: 'top' };
 
 export default function InboundRejectionsPage() {
   const [items, setItems] = useState<Rejection[] | null>(null);
@@ -39,41 +38,37 @@ export default function InboundRejectionsPage() {
   }, [load]);
 
   return (
-    <div>
-      <h1 style={{ margin: '0 0 0.25rem', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Rejected replies</h1>
-      <p style={{ margin: '0 0 1.5rem', fontSize: 13, color: '#6B7280' }}>
+    <div className="ui-page">
+      <PageHead title="Rejected replies">
         Email that reached a reply address and was turned away. Only the message id, the time and the reason are kept:
         no sender, no subject, no text. Newest first.
-      </p>
-      {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
-      {items && items.length === 0 && <p style={{ fontSize: 13, color: '#6B7280' }}>Nothing has been rejected.</p>}
-      {items && items.length > 0 && (
-        <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ textAlign: 'left', color: '#6B7280' }}>
-              <th style={cell}>Received</th>
-              <th style={cell}>Reason</th>
-              <th style={cell}>Provider</th>
-              <th style={cell}>Message id</th>
-            </tr>
-          </thead>
-          <tbody>
+      </PageHead>
+      <Note message={error ? { ok: false, text: error } : null} />
+      <Card>
+        {items === null && !error && <EmptyState title="Loading…" />}
+        {items && items.length === 0 && (
+          <EmptyState title="Nothing has been rejected">Turned-away replies show up here.</EmptyState>
+        )}
+        {items && items.length > 0 && (
+          <Table headers={['Received', 'Reason', 'Provider', 'Message id']}>
             {items.map((r) => (
-              <tr key={r.id} style={{ borderTop: '1px solid #E5E3DF' }}>
-                <td style={cell}>{new Date(r.receivedAt).toLocaleString()}</td>
-                <td style={cell}>{REASONS[r.reason] ?? r.reason}</td>
-                <td style={cell}>{r.provider}</td>
-                <td style={{ ...cell, wordBreak: 'break-all', fontFamily: 'monospace' }}>{r.providerMessageId}</td>
+              <tr key={r.id} className="ui-tr">
+                <td className="ui-num">{new Date(r.receivedAt).toLocaleString()}</td>
+                <td>{REASONS[r.reason] ?? r.reason}</td>
+                <td>{r.provider}</td>
+                <td className="ui-mono" style={{ wordBreak: 'break-all' }}>
+                  {r.providerMessageId}
+                </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      )}
+          </Table>
+        )}
+      </Card>
       {next && (
         <p>
-          <button style={{ ...button, opacity: busy ? 0.5 : 1 }} disabled={busy} onClick={() => void load(next)}>
+          <Btn variant="secondary" disabled={busy} onClick={() => void load(next)}>
             {busy ? 'Loading…' : 'Show older'}
-          </button>
+          </Btn>
         </p>
       )}
     </div>
