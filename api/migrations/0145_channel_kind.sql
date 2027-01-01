@@ -1,0 +1,5 @@
+-- UP
+ALTER TABLE channels ADD COLUMN kind TEXT;
+
+-- DOWN
+ALTER TABLE channels DROP COLUMN IF EXISTS kind;

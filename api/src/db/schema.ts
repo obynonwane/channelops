@@ -255,6 +255,7 @@ export const channels = pgTable(
     consentConfirmedBy: uuid('consent_confirmed_by').references(() => users.id, { onDelete: 'set null' }),
     consentConfirmedAt: timestamp('consent_confirmed_at', { withTimezone: true }),
     isShared: boolean('is_shared').notNull().default(false),
+    kind: text('kind'), // Discord only: text, voice, announcement, stage, forum or media; null until the next sync
   },
   (t) => [unique().on(t.orgId, t.platform, t.externalId)],
 );

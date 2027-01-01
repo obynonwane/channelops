@@ -329,6 +329,7 @@ export async function syncDiscordChannels(
         platform: 'discord',
         externalId: ch.id,
         name: ch.name,
+        kind: ch.kind,
         env: audience.env ?? 'live',
       },
       {

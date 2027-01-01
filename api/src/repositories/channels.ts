@@ -21,6 +21,7 @@ export type NewChannel = {
   env?: ChannelEnv;
   partnerId?: string;
   isShared?: boolean;
+  kind?: string;
 };
 
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
@@ -80,6 +81,7 @@ export async function upsertChannel(
           platformConnectionId: data.platformConnectionId,
           ...(options.revive && { removedAt: null }),
           ...(data.isShared !== undefined && { isShared: data.isShared }),
+          ...(data.kind != null && { kind: data.kind }),
         },
       })
       .returning();

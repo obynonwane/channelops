@@ -51,9 +51,23 @@ function StatusNotes({ channel: ch }: { channel: Channel }) {
   return <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>{notes.join(' · ')}</div>;
 }
 
-function NameCell({ channel: ch }: { channel: Channel }) {
+const KIND_LABELS: Record<string, string> = {
+  voice: 'Voice',
+  announcement: 'Announcement',
+  stage: 'Stage',
+  forum: 'Forum',
+  media: 'Media',
+};
+
+/** "Discord · Forum · My server": the kind is named only when it is not a plain text channel. */
+export function channelSubtitle(ch: Pick<Channel, 'platform' | 'workspaceName' | 'kind'>): string {
   const label = PLATFORM_LABELS[ch.platform] ?? ch.platform;
   const workspace = workspaceOf(ch.platform, ch.workspaceName);
+  const kind = ch.platform === 'discord' && ch.kind ? KIND_LABELS[ch.kind] : undefined;
+  return [label, kind, workspace].filter(Boolean).join(' · ');
+}
+
+function NameCell({ channel: ch }: { channel: Channel }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span
@@ -67,9 +81,7 @@ function NameCell({ channel: ch }: { channel: Channel }) {
       />
       <div>
         <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{ch.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-          {workspace ? `${label} · ${workspace}` : label}
-        </div>
+        <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{channelSubtitle(ch)}</div>
       </div>
     </div>
   );

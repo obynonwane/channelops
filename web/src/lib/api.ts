@@ -385,6 +385,8 @@ export type Channel = {
   env: string;
   externalId: string;
   workspaceName?: string | null;
+  /** Discord: text, voice, announcement, stage, forum or media. Empty until the next sync. */
+  kind?: string | null;
   isShared?: boolean;
   audiences?: { id: string; name: string }[];
   healthStatus?: 'connected' | 'disconnected';
