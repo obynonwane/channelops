@@ -21,6 +21,8 @@ export function walKeys(orgId: string, connectionId: string) {
     qr: `${prefix}:qr`,
     code: `${prefix}:code`,
     linkRequest: `${prefix}:link-request`,
+    targets: `${prefix}:targets`,
+    targetsRequest: `${prefix}:targets-request`,
     authCreds: `${prefix}:auth:creds`,
     authKey: (type: string, id: string) => `${prefix}:auth:keys:${type}:${id}`,
     authPattern: `${prefix}:auth:*`,

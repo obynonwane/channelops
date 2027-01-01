@@ -308,6 +308,36 @@ describe.skipIf(!local || !redisUrl)('the linked-phone supervisor, against a rea
     expect(s.calls.published).toEqual(['message']);
   });
 
+  it('stops a number whose session is no longer active or linking, such as an unlinked one', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    await s.sup.reconcile();
+    const stopped: string[] = [];
+    s.engine.stop = async (id) => void stopped.push(id);
+    await db
+      .update(schema.whatsappLinkedSessions)
+      .set({ status: 'logged_out' })
+      .where(eq(schema.whatsappLinkedSessions.connectionId, n.connId));
+    await s.sup.reconcile();
+    expect(stopped).toEqual([n.connId]);
+    expect(await redis.exists(n.keys.session)).toBe(0);
+  });
+
+  it('lists the groups for the screen only when asked, and keeps the answer for ten minutes', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    s.engine.targets = [{ jid: 'g@g.us', kind: 'group', name: 'Partners', canPost: true }];
+    await s.sup.reconcile();
+    s.engine.setState(n.connId, 'active');
+    await s.sup.reconcile();
+    expect(await redis.exists(n.keys.targets)).toBe(0);
+    await redis.set(n.keys.targetsRequest, '1');
+    await s.sup.reconcile();
+    expect(JSON.parse((await redis.get(n.keys.targets))!)).toEqual(s.engine.targets);
+    expect(await redis.ttl(n.keys.targets)).toBeGreaterThan(500);
+    expect(await redis.exists(n.keys.targetsRequest)).toBe(0);
+  });
+
   it('reminds the admins once a day about a phone not seen for the staff-set days', async () => {
     const quiet = await numberOf('active', new Date(Date.UTC(2027, 0, 1)));
     const recent = await numberOf('active', new Date(Date.UTC(2027, 0, 9)));

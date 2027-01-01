@@ -142,3 +142,9 @@ PR 5 (staff screens)
   and its licence checked. The engine emits `qr`, `pairing_code` and `closed` events, and the screen asks for a link through a
   `link-request` Redis key. Step 11's spare-number check and the memory per linked phone could not be run without a live
   phone; the process alone measures about 55 MB after loading the library.
+- PR 4 put the linked-phone option on the Integrations page as its own card ("WhatsApp groups from a linked phone") beside the
+  official WhatsApp card, so the method choice is the two cards; the card shows only when staff have switched the method on. The
+  list of groups is asked for through Redis: the screen sets `targets-request`, the process answers into `targets` (kept ten
+  minutes), and adding a group is refused with a 409 once that list has expired. The supervisor now also stops a session whose
+  row is no longer `active` or `linking` (an unlinked number). A number's status read is open to every member; the role matrix
+  covers only the Org Owner/Org Admin routes.

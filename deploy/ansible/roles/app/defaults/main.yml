@@ -39,6 +39,7 @@ app_env_api_base:
   SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
   SMOKE_TEST_TOKEN: "{{ vault_smoke_test_token | default('') if app_smoke | bool else '' }}"
   DISCORD_GATEWAY_ENABLED: "{{ 'true' if channelops_discord_gateway | default(false) | bool else '' }}"
+  WHATSAPP_LINKED_ENABLED: "{{ 'true' if channelops_whatsapp_linked | default(false) | bool else '' }}"
 app_env_api: "{{ app_env_api_base | combine(channelops_api_env | default({}), vault_api_extra_env | default({})) }}"
 
 app_env_worker_base:
