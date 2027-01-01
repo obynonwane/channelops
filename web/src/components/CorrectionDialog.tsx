@@ -163,6 +163,11 @@ export default function CorrectionDialog({
         <span style={SECTION_LABEL}>What will happen</span>
         <PlanList plan={plan} />
 
+        {plan.length > 0 && plan.every((row) => row.label === 'Not sent') && (
+          <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
+            This method reaches none of the channels. Choose another way to send it.
+          </p>
+        )}
         {tooLong && (
           <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>
             This is too long for {tooLong.name} (up to {CHAR_LIMITS[tooLong.platform]?.toLocaleString('en-US')}{' '}

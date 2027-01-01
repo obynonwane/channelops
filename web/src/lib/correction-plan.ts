@@ -58,5 +58,7 @@ export function tooLongFor(plan: PlanRow[], length: number): PlanRow | undefined
 export function cannotSend(source: string, original: string, plan: PlanRow[]): boolean {
   const empty = !source.trim();
   const unchanged = source.trim() === original.trim();
-  return empty || unchanged || plan.length === 0 || tooLongFor(plan, source.length) !== undefined;
+  return (
+    empty || unchanged || plan.every((row) => row.label === 'Not sent') || tooLongFor(plan, source.length) !== undefined
+  );
 }

@@ -82,6 +82,23 @@ describe('CorrectionDialog', () => {
     expect(screen.queryByText(/too long for/)).toBeNull();
   });
 
+  it('blocks a method that reaches no channel', () => {
+    render(
+      <CorrectionDialog
+        announcementId="a1"
+        original="Old"
+        delivery={[row('whatsapp')]}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByDisplayValue('Old'), { target: { value: 'New' } });
+    expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByLabelText('Only edit the message'));
+    expect(screen.getByText(/reaches none of the channels/)).toBeTruthy();
+    expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('shows the error and stays open when sending fails', async () => {
     send.mockRejectedValue(new Error('Too long for Discord'));
     open();
