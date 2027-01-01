@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { DeliverabilityBanner } from '../components/DeliverabilityBanner';
 import { ToastProvider } from '../components/Toast';
 import { AdminStyles } from '../components/ui';
+import { Sidebar } from '../components/sidebar';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
@@ -59,71 +60,6 @@ const ROLE_LABELS: Record<string, string> = {
   growth: 'Growth',
 };
 
-const ROLE_COLORS: Record<string, { bg: string; text: string }> = {
-  admin: { bg: '#1e293b', text: '#94a3b8' },
-  superadmin: { bg: '#431407', text: '#fb923c' },
-  growth: { bg: '#052e16', text: '#4ade80' },
-};
-
-type NavItem = { href: string; label: string; icon: string };
-type NavGroup = { title: string; items: NavItem[] };
-
-function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
-  return [
-    {
-      title: 'Data',
-      items: [
-        { href: '/orgs', label: 'Organisations', icon: '🏢' },
-        { href: '/users', label: 'Users', icon: '👤' },
-      ],
-    },
-    {
-      title: 'Platform',
-      items: [
-        { href: '/feature-flags', label: 'Feature flags', icon: '🚩' },
-        { href: '/bot-requests', label: 'Bot and app requests', icon: '🤖' },
-        ...(isSuper ? [{ href: '/approval-queue', label: 'Approvals', icon: '✅' }] : []),
-      ],
-    },
-    ...(isSuper
-      ? [
-          {
-            title: 'Access',
-            items: [
-              { href: '/admin-users', label: 'Admin team', icon: '🛡️' },
-              { href: '/sessions', label: 'Sessions', icon: '🔑' },
-            ],
-          },
-        ]
-      : []),
-    {
-      title: 'Reports',
-      items: [
-        { href: '/analytics', label: 'Analytics', icon: '📊' },
-        { href: '/deliverability', label: 'Email deliverability', icon: '📬' },
-        { href: '/whatsapp-link', label: 'WhatsApp linked phones', icon: '📱' },
-        { href: '/audit-log', label: 'Audit log', icon: '📜' },
-      ],
-    },
-    ...(isSuper
-      ? [
-          {
-            title: 'System',
-            items: [
-              { href: '/credit-settings', label: 'Price and credits', icon: '💳' },
-              { href: '/payment-providers', label: 'Payment providers', icon: '🏦' },
-              { href: '/email-providers', label: 'Email providers', icon: '✉️' },
-              { href: '/inbound-rejections', label: 'Rejected replies', icon: '🚫' },
-              { href: '/deliverability-settings', label: 'Email sending limits', icon: '📈' },
-              { href: '/whatsapp-link/settings', label: 'WhatsApp phone limits', icon: '🐢' },
-              { href: '/system-settings', label: 'Settings', icon: '⚙️' },
-            ],
-          },
-        ]
-      : []),
-  ];
-}
-
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const headerList = await headers();
   const pathname = headerList.get('x-pathname') ?? '';
@@ -141,10 +77,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   const isSuper = role === 'superadmin';
-  const isGrowth = role === 'growth';
   const roleLabel = ROLE_LABELS[role] ?? 'Admin';
-  const roleStyle = ROLE_COLORS[role] ?? ROLE_COLORS['admin']!;
-  const navGroups = buildNav(isSuper, isGrowth);
 
   if (isLoginPage) {
     return (
@@ -170,33 +103,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <style>{`
           * { box-sizing: border-box; }
           body { margin: 0; }
-          .nav-link {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 14px;
-            border-radius: 7px;
-            font-size: 13.5px;
-            font-weight: 500;
-            color: #9ca3af;
-            text-decoration: none;
-            transition: background 0.15s, color 0.15s;
-            cursor: pointer;
-          }
-          .nav-link:hover {
-            background: rgba(255,255,255,0.07);
-            color: #f9fafb;
-          }
-          .nav-link.active {
-            background: rgba(200,64,0,0.18);
-            color: #fb923c;
-          }
-          .nav-icon {
-            font-size: 15px;
-            width: 20px;
-            text-align: center;
-            flex-shrink: 0;
-          }
         `}</style>
       </head>
       <body
@@ -208,138 +114,18 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           minHeight: '100vh',
         }}
       >
-        {/* ── Sidebar ── */}
-        <aside
-          style={{
-            width: 232,
-            minWidth: 232,
-            background: '#111110',
-            display: 'flex',
-            flexDirection: 'column',
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            bottom: 0,
-            zIndex: 50,
-            overflowY: 'auto',
-          }}
-        >
-          {/* Logo */}
-          <div style={{ padding: '20px 18px 16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-            <a href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: '#C84000',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  color: '#fff',
-                  flexShrink: 0,
-                }}
-              >
-                C
-              </div>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#f9fafb', lineHeight: 1.2 }}>{APP_NAME}</div>
-                <div style={{ fontSize: 10, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                  Admin
-                </div>
-              </div>
-            </a>
-          </div>
-
-          {/* Nav groups */}
-          <nav style={{ flex: 1, padding: '12px 10px' }}>
-            {navGroups.map((group) => (
-              <div key={group.title} style={{ marginBottom: 24 }}>
-                <div
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    color: '#4b5563',
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    padding: '0 10px',
-                    marginBottom: 4,
-                  }}
-                >
-                  {group.title}
-                </div>
-                {group.items.map((item) => {
-                  const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-                  return (
-                    <a key={item.href} href={item.href} className={`nav-link${isActive ? ' active' : ''}`}>
-                      <span className="nav-icon">{item.icon}</span>
-                      {item.label}
-                    </a>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-
-          {/* Bottom: role + sign out */}
-          <div style={{ padding: '12px 10px', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '8px 10px',
-                borderRadius: 8,
-                background: roleStyle.bg,
-                marginBottom: 6,
-              }}
-            >
-              <div
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  background: '#C84000',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: '#fff',
-                  flexShrink: 0,
-                }}
-              >
-                {roleLabel[0]}
-              </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: roleStyle.text, lineHeight: 1.3 }}>{roleLabel}</div>
-                <div style={{ fontSize: 10.5, color: '#4b5563' }}>Signed in</div>
-              </div>
-            </div>
-            <form action="/api/login" method="post">
-              <input type="hidden" name="_action" value="logout" />
-              <button
-                type="submit"
-                className="nav-link"
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  background: 'none',
-                  fontFamily: 'inherit',
-                  textAlign: 'left',
-                }}
-              >
-                <span className="nav-icon">↩</span>
-                Sign out
-              </button>
-            </form>
-          </div>
-        </aside>
+        <Sidebar appName={APP_NAME} pathname={pathname} isSuper={isSuper} roleLabel={roleLabel} />
 
         {/* ── Main area ── */}
-        <div style={{ flex: 1, marginLeft: 232, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <div
+          style={{
+            flex: 1,
+            marginLeft: 'var(--ui-side-w)',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: '100vh',
+          }}
+        >
           {/* Bootstrap banner */}
           {isBootstrap && (
             <div
