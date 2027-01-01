@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { errorText, useChange, whyOff } from '../../credit-settings/shared';
-import { Btn, Card, Group, LabelledField, Note, PageHead, Pill, SettingRow, WlStyles } from '../ui';
+import {
+  Btn,
+  Card,
+  Group,
+  LabelledField,
+  Note,
+  PageHead,
+  Pill,
+  SettingRow,
+  EmptyState,
+  ReasonField,
+} from '@/components/ui';
 
 type Setting = {
   name: string;
@@ -25,16 +36,6 @@ type Send = ReturnType<typeof useChange>['send'];
 
 const BASE = '/admin/whatsapp-linked';
 const GROUPS = ['Volume', 'Pace', 'Quiet hours', 'When it goes wrong', 'Housekeeping'];
-const REASON = 'Reason (kept in the audit log)';
-
-function ReasonInput(p: { value: string; onChange: (v: string) => void; label?: string }) {
-  return (
-    <LabelledField label={p.label ?? REASON} width={300}>
-      <input className="wl-input" value={p.value} onChange={(e) => p.onChange(e.target.value)} />
-    </LabelledField>
-  );
-}
-
 function SaveButton(p: { label: string; busy: boolean; ready: boolean; onClick: () => void }) {
   return (
     <Btn disabled={p.busy || !p.ready} title={whyOff({ busy: p.busy, ready: p.ready })} onClick={p.onClick}>
@@ -54,7 +55,7 @@ function SwitchCard({ on, onDone }: { on: boolean; onDone: () => Promise<void> }
         <>
           <Note message={message} />
           <div style={{ flex: 1 }} />
-          <ReasonInput value={reason} onChange={setReason} />
+          <ReasonField width={360} value={reason} onChange={setReason} />
           <SaveButton
             label={on ? 'Turn off' : 'Turn on'}
             busy={busy}
@@ -64,7 +65,7 @@ function SwitchCard({ on, onDone }: { on: boolean; onDone: () => Promise<void> }
         </>
       }
     >
-      <div className="wl-card-pad">
+      <div className="ui-card-pad">
         <Pill tone={on ? 'good' : 'idle'}>{on ? 'On' : 'Off'}</Pill>{' '}
         <span style={{ fontSize: 14, marginLeft: 6 }}>
           {on
@@ -87,13 +88,13 @@ function SettingInput({
 }) {
   if (setting.kind === 'bool') {
     return (
-      <select className="wl-select" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="ui-select" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="true">On</option>
         <option value="false">Off</option>
       </select>
     );
   }
-  return <input className="wl-input" value={value} onChange={(e) => onChange(e.target.value)} />;
+  return <input className="ui-input" value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function DefaultsCard({ settings, onDone }: { settings: Setting[]; onDone: () => Promise<void> }) {
@@ -119,12 +120,12 @@ function DefaultsCard({ settings, onDone }: { settings: Setting[]; onDone: () =>
               ? 'No changes yet'
               : `${changed.length} ${changed.length === 1 ? 'change' : 'changes'}`}
           </span>
-          <ReasonInput value={reason} onChange={setReason} />
+          <ReasonField width={360} value={reason} onChange={setReason} />
           <SaveButton label="Save" busy={busy} ready={changed.length > 0 && !!reason.trim()} onClick={save} />
         </>
       }
     >
-      <div className="wl-card-body">
+      <div className="ui-card-body">
         {GROUPS.map((group) => (
           <div key={group}>
             <Group title={group} />
@@ -148,9 +149,9 @@ function DefaultsCard({ settings, onDone }: { settings: Setting[]; onDone: () =>
 
 function OrgName({ org }: { org: OrgRow }) {
   return (
-    <div className="wl-org-name">
+    <div className="ui-org-name">
       {org.orgName ?? 'This organisation no longer exists'}
-      <div className="wl-org-id">{org.orgId}</div>
+      <div className="ui-org-id">{org.orgId}</div>
     </div>
   );
 }
@@ -164,15 +165,20 @@ type OrgShared = { send: Send; busy: boolean; reason: string; settings: Setting[
 
 function OrgRows({ orgs, s }: { orgs: OrgRow[]; s: OrgShared }) {
   const label = (name: string) => s.settings.find((x) => x.name === name)?.label ?? name;
-  if (orgs.length === 0) return <div className="wl-empty">No organisation has its own switch or values yet.</div>;
+  if (orgs.length === 0)
+    return (
+      <EmptyState title="No organisation has its own switch or values yet">
+        Add one below when a single organisation needs something different.
+      </EmptyState>
+    );
   return (
-    <div className="wl-orgs wl-scroll">
+    <div className="ui-orgs ui-scroll">
       {orgs.map((o) => (
-        <div key={o.orgId} className="wl-org">
+        <div key={o.orgId} className="ui-org">
           <OrgName org={o} />
           <OrgState enabled={o.enabled} />
           {o.overrides.map((v) => (
-            <span key={v.name} className="wl-chip">
+            <span key={v.name} className="ui-chip">
               {label(v.name)}: <strong>{v.value}</strong>
               <button
                 type="button"
@@ -212,10 +218,10 @@ function OrgForm({ s }: { s: OrgShared }) {
   return (
     <>
       <LabelledField label="Organisation id" width={320}>
-        <input className="wl-input" value={orgId} onChange={(e) => setOrgId(e.target.value)} />
+        <input className="ui-input" value={orgId} onChange={(e) => setOrgId(e.target.value)} />
       </LabelledField>
       <LabelledField label="What to change" width={260}>
-        <select className="wl-select" value={what} onChange={(e) => setWhat(e.target.value)}>
+        <select className="ui-select" value={what} onChange={(e) => setWhat(e.target.value)}>
           <option value="switch">The switch</option>
           {s.settings.map((x) => (
             <option key={x.name} value={x.name}>
@@ -226,7 +232,7 @@ function OrgForm({ s }: { s: OrgShared }) {
       </LabelledField>
       {what === 'switch' ? (
         <LabelledField label="Switch" width={230}>
-          <select className="wl-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <select className="ui-select" value={choice} onChange={(e) => setChoice(e.target.value)}>
             {SWITCH_CHOICES.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -236,7 +242,7 @@ function OrgForm({ s }: { s: OrgShared }) {
         </LabelledField>
       ) : (
         <LabelledField label="Value" width={120}>
-          <input className="wl-input" value={value} onChange={(e) => setValue(e.target.value)} />
+          <input className="ui-input" value={value} onChange={(e) => setValue(e.target.value)} />
         </LabelledField>
       )}
       <SaveButton label="Save for this organisation" busy={s.busy} ready={ready} onClick={() => void save()} />
@@ -254,7 +260,8 @@ function OrgCard({ answer, onDone }: { answer: Answer; onDone: () => Promise<voi
       hint="Switch the method on for a single organisation, or give it its own value for a limit. Copy the organisation id from its page."
       footer={
         <>
-          <ReasonInput
+          <ReasonField
+            width={360}
             value={reason}
             onChange={setReason}
             label="Reason for the change below (kept in the audit log)"
@@ -263,7 +270,7 @@ function OrgCard({ answer, onDone }: { answer: Answer; onDone: () => Promise<voi
         </>
       }
     >
-      <div className="wl-card-body">
+      <div className="ui-card-body">
         <OrgRows orgs={answer.orgs} s={shared} />
         {message && (
           <div style={{ paddingBottom: 14 }}>
@@ -277,8 +284,7 @@ function OrgCard({ answer, onDone }: { answer: Answer; onDone: () => Promise<voi
 
 function Page({ children, superAdmin }: { children: ReactNode; superAdmin: boolean }) {
   return (
-    <div className="wl-page">
-      <WlStyles />
+    <div className="ui-page">
       <PageHead title="WhatsApp linked phone limits">
         Who may use the linked-phone method and how slowly it sends. Every change is recorded in the audit log.
         {!superAdmin && ' Only a super admin can change these.'}
@@ -307,7 +313,7 @@ export default function WhatsappLinkSettingsPage() {
 
   return (
     <Page superAdmin={superAdmin}>
-      {error && <p className="wl-note wl-err">{error}</p>}
+      {error && <p className="ui-note ui-err">{error}</p>}
       {answer && (
         <fieldset disabled={!superAdmin} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
           <SwitchCard key={`sw-${answer.enabledGlobal}`} on={answer.enabledGlobal} onDone={load} />

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { isSuperAdmin } from '@/lib/admin-fetch';
 import { usePagedFetch } from '@/lib/use-paged-fetch';
 import { errorText, useChange, whyOff } from '../credit-settings/shared';
-import { Btn, Card, LabelledField, Note, PageHead, Pill, WlStyles, type Tone } from './ui';
+import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, Table, type Tone } from '@/components/ui';
 
 type LinkedNumber = {
   id: string;
@@ -40,9 +40,9 @@ type Ctx = {
 
 function Block(p: { title: string; hint: string; danger?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`wl-block${p.danger ? ' wl-block-danger' : ''}`}>
-      <h3 className="wl-block-title">{p.title}</h3>
-      <p className="wl-block-hint">{p.hint}</p>
+    <div className={`ui-block${p.danger ? ' ui-block-danger' : ''}`}>
+      <h3 className="ui-block-title">{p.title}</h3>
+      <p className="ui-block-hint">{p.hint}</p>
       {p.children}
     </div>
   );
@@ -81,9 +81,9 @@ function ProxyBlock({ number, ctx }: { number: LinkedNumber; ctx: Ctx }) {
       title="Proxy"
       hint="An http:// or https:// address. It is used when the number next connects, so pause and resume to apply it now."
     >
-      <div className="wl-inline">
+      <div className="ui-inline">
         <input
-          className="wl-input"
+          className="ui-input"
           aria-label="Proxy address"
           value={proxy}
           onChange={(e) => setProxy(e.target.value)}
@@ -148,10 +148,8 @@ function Actions({
   };
   return (
     <div>
-      <LabelledField label="Reason (kept in the audit log)" width={420}>
-        <input className="wl-input" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </LabelledField>
-      <div className="wl-blocks">
+      <ReasonField value={reason} onChange={setReason} width={460} />
+      <div className="ui-blocks">
         <SendingBlock number={number} ctx={ctx} />
         {superAdmin && <ProxyBlock number={number} ctx={ctx} />}
         {superAdmin && <UnlinkBlock ctx={ctx} />}
@@ -168,13 +166,13 @@ function StateCell({ number }: { number: LinkedNumber }) {
   return (
     <td>
       <Pill tone={status.tone}>{status.text}</Pill>
-      {number.warmingUp && <div className="wl-sub">New number, lower limit</div>}
+      {number.warmingUp && <div className="ui-sub">New number, lower limit</div>}
     </td>
   );
 }
 
 function SendingCell({ open }: { open: boolean | null }) {
-  if (open === null) return <td className="wl-sub">Unknown</td>;
+  if (open === null) return <td className="ui-sub">Unknown</td>;
   return <td>{open ? <Pill tone="bad">Stopped</Pill> : <Pill tone="good">Running</Pill>}</td>;
 }
 
@@ -190,18 +188,18 @@ function Row({
   const [open, setOpen] = useState(false);
   return (
     <Fragment>
-      <tr className="wl-tr">
+      <tr className="ui-tr">
         <td>
           <strong>{number.orgName}</strong>
-          <div className="wl-sub">{number.linkedNumber ?? 'Number shows once the phone is linked'}</div>
+          <div className="ui-sub">{number.linkedNumber ?? 'Number shows once the phone is linked'}</div>
         </td>
         <StateCell number={number} />
-        <td className="wl-num">{number.sentToday ?? 'Unknown'}</td>
+        <td className="ui-num">{number.sentToday ?? 'Unknown'}</td>
         <SendingCell open={number.breakerOpen} />
-        <td className="wl-sub" style={{ margin: 0 }}>
+        <td className="ui-sub" style={{ margin: 0 }}>
           {when(number.lastSeenAt)}
         </td>
-        <td>{number.hasProxy ? <Pill tone="idle">In use</Pill> : <span className="wl-sub">None</span>}</td>
+        <td>{number.hasProxy ? <Pill tone="idle">In use</Pill> : <span className="ui-sub">None</span>}</td>
         <td style={{ textAlign: 'right' }}>
           <Btn variant="secondary" small onClick={() => setOpen(!open)}>
             {open ? 'Close' : 'Manage'}
@@ -210,7 +208,7 @@ function Row({
       </tr>
       {open && (
         <tr>
-          <td className="wl-panel" colSpan={HEADERS.length}>
+          <td className="ui-panel" colSpan={HEADERS.length}>
             <Actions number={number} superAdmin={superAdmin} onDone={onDone} />
           </td>
         </tr>
@@ -226,31 +224,27 @@ export default function WhatsappLinkPage() {
   const reload = async () => list.reload();
 
   return (
-    <div className="wl-page">
-      <WlStyles />
+    <div className="ui-page">
       <PageHead title="WhatsApp linked phones">
         Every phone a customer has linked to post to WhatsApp groups. Every action needs a reason and is recorded in the
         audit log.
         {!superAdmin && ' Support staff can pause and resume a number. Only a super admin can set a proxy or unlink.'}
       </PageHead>
-      {list.error && <p className="wl-note wl-err">{errorText(list.error)}</p>}
+      {list.error && <p className="ui-note ui-err">{errorText(list.error)}</p>}
       <Card>
-        <table className="wl-table">
-          <thead>
-            <tr>
-              {HEADERS.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {list.rows.map((n) => (
-              <Row key={n.id} number={n} superAdmin={superAdmin} onDone={reload} />
-            ))}
-          </tbody>
-        </table>
-        {list.loading && <div className="wl-empty">Loading…</div>}
-        {!list.loading && list.rows.length === 0 && <div className="wl-empty">No phone is linked yet.</div>}
+        <Table headers={HEADERS}>
+          {list.rows.map((n) => (
+            <Row key={n.id} number={n} superAdmin={superAdmin} onDone={reload} />
+          ))}
+        </Table>
+        {list.loading && (
+          <p className="ui-sub" style={{ padding: '16px 24px' }}>
+            Loading…
+          </p>
+        )}
+        {!list.loading && list.rows.length === 0 && (
+          <EmptyState title="No phone is linked yet">Phones appear here once a customer links one.</EmptyState>
+        )}
       </Card>
       {list.hasMore && (
         <Btn variant="secondary" disabled={list.loadingMore} onClick={() => void list.loadMore()}>
