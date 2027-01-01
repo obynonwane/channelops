@@ -31,13 +31,16 @@ const GUIDES: Record<HelpPlatform, Guide[]> = {
   telegram: [
     {
       heading: 'Private group',
-      steps: ['Open the link below.', 'Pick your group and confirm. Private groups work the same as public ones.'],
+      steps: [
+        'Use option A above: open the link and pick your group.',
+        'A private group works the same as a public one. You only need to be able to add the bot.',
+      ],
     },
     {
       heading: 'Private channel',
       steps: [
-        'In Telegram, open the channel, then Administrators, then Add Admin, and pick the bot.',
-        'Come back here and choose Add a channel or group by chat ID.',
+        'Use option C above: its link adds the bot to the channel as an admin.',
+        'Post the /connect message in the channel.',
       ],
     },
   ],
