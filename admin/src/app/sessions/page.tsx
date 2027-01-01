@@ -100,7 +100,7 @@ export default function SessionsPage() {
 
   if (!superAdmin && !loading) {
     return (
-      <div className="ui-page" style={{ maxWidth: 560 }}>
+      <div className="ui-page">
         <PageHead title="Admin sessions" />
         <Banner tone="warn">
           <strong>Super Admin access required.</strong> Only Super Admins can view and revoke admin sessions.
@@ -114,7 +114,7 @@ export default function SessionsPage() {
   const ended = sessions.filter((s) => s.revokedAt || new Date(s.expiresAt) <= now);
 
   return (
-    <div className="ui-page" style={{ maxWidth: 1280 }}>
+    <div className="ui-page">
       <PageHead title="Admin sessions">
         Active and recent sessions for all admin panel accounts. Revoke any session to sign out that user immediately.
       </PageHead>

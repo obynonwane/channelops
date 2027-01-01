@@ -232,7 +232,7 @@ export default function ApprovalQueuePage() {
     ...(superAdmin ? ['Actions'] : []),
   ];
   return (
-    <div className="ui-page" style={{ maxWidth: 1280 }}>
+    <div className="ui-page">
       {modal && (
         <ReviewModal
           modal={modal}

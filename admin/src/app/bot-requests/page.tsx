@@ -22,7 +22,7 @@ export default function BotRequestsPage() {
     : '';
 
   return (
-    <div className="ui-page" style={{ maxWidth: 820 }}>
+    <div className="ui-page">
       <PageHead title="Bot and app requests">
         Customers who asked us to make a Telegram bot or a Slack app. Make it, paste the keys, and we tell them.
       </PageHead>
