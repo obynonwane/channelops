@@ -15,6 +15,7 @@ First build one shared set of admin building blocks from the WhatsApp screens, a
 ## Execution detail
 
 ### Files that change
+
 - `admin/src/components/ui.tsx` (new): the shared blocks and one style block.
 - `admin/src/app/layout.tsx` (modified): mounts the shared styles, page background and width.
 - `admin/src/app/whatsapp-link/*` (modified; `ui.tsx` removed): use the shared blocks.
@@ -23,6 +24,7 @@ First build one shared set of admin building blocks from the WhatsApp screens, a
 - `admin/src/__tests__/*` (new): one render test per moved page (empty state and one action).
 
 ### Order of work
+
 1. PR 1: create `components/ui.tsx` (PageHead, Card, Section, Group, FieldRow, LabelledField, TextBox, TextArea, Select, Table, EmptyState, Pill, Btn, Note, Stat) and mount it in the layout; move the two WhatsApp pages and delete their private `ui.tsx`. Verify: admin typecheck, lint (<=28), format, duplicates, tests; both pages in the browser.
 2. PR 2, settings forms: Price and credits, Email sending limits, Email providers, Payment providers, System settings. Reasons become text areas; crowded rows become field rows with a card footer. Verify: same checks; each page in the browser, including a save that fails and one that succeeds.
 3. PR 3, big lists: Organisations (split into files, fills or removes the empty Status column, organisation detail page), Users (full ids, filters as a bar). Verify: same checks; search, paging and open a detail page.
@@ -31,16 +33,21 @@ First build one shared set of admin building blocks from the WhatsApp screens, a
 6. Close: plan status `done` in the last PR.
 
 ### Pull requests
+
 Five PRs, one per step 1 to 5, each branched from the latest `main` (`feat/dev-191-admin-design-N`) after the previous one merges; the docs commits on this branch ride in PR 1. Each runs `/code-review`, is recorded, and merges when checks are green (ADR 0023).
 
 ### Risks and mitigations
+
 - A restyle hides a behaviour change -> requests, roles and confirmations are not touched; existing tests run unchanged; render tests added per page.
 - Lint ceiling rises from bigger files -> shared blocks replace repeated inline styles; oversize functions are split; ceiling only lowers.
 - Duplicate-code threshold -> pages share the blocks instead of copying styles.
 - Orgs page (1,565 lines) is risky to move -> it gets its own PR and is split before restyling.
 
 ### Proof
+
 - Tests: render tests per page (requirements 5, 7, 9); admin typecheck, lint, format, duplicates (10).
 - Manual: each page opened in light mode and checked for alignment, sections, readability and navigation (11); text areas present on reason and list fields (4).
 
 ## Deviations log
+
+- 2027-01-01 (PR 1): the spec names `FieldRow` and CSS variables for tokens. The module exports `SettingRow` (label, hint and control in a row) and `FormField` (label above a control), and keeps the colours in one style block as plain values; variables are not needed while there is one theme. Later PRs use these names.

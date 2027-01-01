@@ -71,6 +71,12 @@ describe('the linked phones page', () => {
     );
   });
 
+  it('says what is missing when no phone is linked', async () => {
+    adminFetch.mockResolvedValue({ items: [], nextCursor: null });
+    render(<NumbersPage />);
+    expect(await screen.findByText('No phone is linked yet')).toBeInTheDocument();
+  });
+
   it('asks twice before unlinking', async () => {
     adminFetch.mockResolvedValue({ items: [NUMBER], nextCursor: null });
     render(<NumbersPage />);

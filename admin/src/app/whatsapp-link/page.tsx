@@ -237,11 +237,13 @@ export default function WhatsappLinkPage() {
             <Row key={n.id} number={n} superAdmin={superAdmin} onDone={reload} />
           ))}
         </Table>
-        {list.loading && <EmptyState title="Loading…" />}
+        {list.loading && (
+          <p className="ui-sub" style={{ padding: '16px 24px' }}>
+            Loading…
+          </p>
+        )}
         {!list.loading && list.rows.length === 0 && (
-          <EmptyState title="No phone is linked yet">
-            A phone shows here after a customer links it from their channel settings.
-          </EmptyState>
+          <EmptyState title="No phone is linked yet">Phones appear here once a customer links one.</EmptyState>
         )}
       </Card>
       {list.hasMore && (

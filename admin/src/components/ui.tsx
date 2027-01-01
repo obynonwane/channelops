@@ -48,7 +48,7 @@ const CSS = `
 .ui-chip button:hover:not(:disabled){color:#B42318;background:#FEF3F2}
 .ui-chip button:disabled{opacity:.45;cursor:not-allowed}
 .ui-table{width:100%;border-collapse:collapse}
-.ui-table th{padding:10px 16px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-align:left;text-transform:uppercase;color:#8A857D;background:#FAF9F7;border-bottom:1px solid #EFECE7}
+.ui-table th{position:sticky;top:0;z-index:1;padding:10px 16px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-align:left;text-transform:uppercase;color:#8A857D;background:#FAF9F7;border-bottom:1px solid #EFECE7}
 .ui-table td{padding:14px 16px;font-size:14px;color:#1A1814;vertical-align:middle;border-bottom:1px solid #F1EEE9}
 .ui-table tr.ui-tr:hover td{background:#FCFBF9}
 .ui-table td.ui-panel{background:#FAF9F7}
@@ -197,8 +197,12 @@ export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select {...p} className={`ui-select${p.className ? ` ${p.className}` : ''}`} />
 );
 
-export const ReasonField = (p: { value: string; onChange: (v: string) => void; width?: number }) => (
-  <FormField label="Reason (kept in the audit log)" hint="Say why, so the next person can follow it." width={p.width}>
+export const ReasonField = (p: { value: string; onChange: (v: string) => void; width?: number; label?: string }) => (
+  <FormField
+    label={p.label ?? 'Reason (kept in the audit log)'}
+    hint="Say why, so the next person can follow it."
+    width={p.width}
+  >
     <TextArea rows={2} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
   </FormField>
 );
@@ -217,8 +221,8 @@ export function Table(p: { headers: string[]; children: ReactNode }) {
     <table className="ui-table">
       <thead>
         <tr>
-          {p.headers.map((h) => (
-            <th key={h}>{h}</th>
+          {p.headers.map((h, i) => (
+            <th key={`${i}-${h}`}>{h}</th>
           ))}
         </tr>
       </thead>

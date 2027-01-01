@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { errorText, useChange, whyOff } from '../../credit-settings/shared';
-import { Btn, Card, Group, LabelledField, Note, PageHead, Pill, SettingRow, TextArea } from '@/components/ui';
+import {
+  Btn,
+  Card,
+  Group,
+  LabelledField,
+  Note,
+  PageHead,
+  Pill,
+  SettingRow,
+  EmptyState,
+  ReasonField,
+} from '@/components/ui';
 
 type Setting = {
   name: string;
@@ -25,16 +36,6 @@ type Send = ReturnType<typeof useChange>['send'];
 
 const BASE = '/admin/whatsapp-linked';
 const GROUPS = ['Volume', 'Pace', 'Quiet hours', 'When it goes wrong', 'Housekeeping'];
-const REASON = 'Reason (kept in the audit log)';
-
-function ReasonInput(p: { value: string; onChange: (v: string) => void; label?: string }) {
-  return (
-    <LabelledField label={p.label ?? REASON} width={360}>
-      <TextArea rows={2} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
-    </LabelledField>
-  );
-}
-
 function SaveButton(p: { label: string; busy: boolean; ready: boolean; onClick: () => void }) {
   return (
     <Btn disabled={p.busy || !p.ready} title={whyOff({ busy: p.busy, ready: p.ready })} onClick={p.onClick}>
@@ -54,7 +55,7 @@ function SwitchCard({ on, onDone }: { on: boolean; onDone: () => Promise<void> }
         <>
           <Note message={message} />
           <div style={{ flex: 1 }} />
-          <ReasonInput value={reason} onChange={setReason} />
+          <ReasonField width={360} value={reason} onChange={setReason} />
           <SaveButton
             label={on ? 'Turn off' : 'Turn on'}
             busy={busy}
@@ -119,7 +120,7 @@ function DefaultsCard({ settings, onDone }: { settings: Setting[]; onDone: () =>
               ? 'No changes yet'
               : `${changed.length} ${changed.length === 1 ? 'change' : 'changes'}`}
           </span>
-          <ReasonInput value={reason} onChange={setReason} />
+          <ReasonField width={360} value={reason} onChange={setReason} />
           <SaveButton label="Save" busy={busy} ready={changed.length > 0 && !!reason.trim()} onClick={save} />
         </>
       }
@@ -164,7 +165,12 @@ type OrgShared = { send: Send; busy: boolean; reason: string; settings: Setting[
 
 function OrgRows({ orgs, s }: { orgs: OrgRow[]; s: OrgShared }) {
   const label = (name: string) => s.settings.find((x) => x.name === name)?.label ?? name;
-  if (orgs.length === 0) return <div className="ui-empty">No organisation has its own switch or values yet.</div>;
+  if (orgs.length === 0)
+    return (
+      <EmptyState title="No organisation has its own switch or values yet">
+        Add one below when a single organisation needs something different.
+      </EmptyState>
+    );
   return (
     <div className="ui-orgs ui-scroll">
       {orgs.map((o) => (
@@ -254,7 +260,8 @@ function OrgCard({ answer, onDone }: { answer: Answer; onDone: () => Promise<voi
       hint="Switch the method on for a single organisation, or give it its own value for a limit. Copy the organisation id from its page."
       footer={
         <>
-          <ReasonInput
+          <ReasonField
+            width={360}
             value={reason}
             onChange={setReason}
             label="Reason for the change below (kept in the audit log)"
