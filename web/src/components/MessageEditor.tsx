@@ -302,6 +302,10 @@ function limitInfo(platforms: string[], len: number) {
   return { tightestLimit, counterColor: len > tightestLimit * 0.8 ? '#D97706' : 'var(--color-text-muted)' };
 }
 
+function shownWarnings(source: string, show: boolean): string[] {
+  return show && source.length > 0 ? getPlatformWarnings(source) : [];
+}
+
 export function MessageEditor({
   source,
   setSource,
@@ -312,6 +316,8 @@ export function MessageEditor({
   label = 'Message',
   placeholder = DEFAULT_PLACEHOLDER,
   rows = 18,
+  minHeight = 340,
+  showWarnings = true,
 }: {
   source: string;
   setSource: (value: string) => void;
@@ -322,6 +328,8 @@ export function MessageEditor({
   label?: string;
   placeholder?: string;
   rows?: number;
+  minHeight?: number;
+  showWarnings?: boolean;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [cursorPos, setCursorPos] = useState(0);
@@ -329,7 +337,7 @@ export function MessageEditor({
   const [rawPastedText, setRawPastedText] = useState('');
 
   const len = source.length;
-  const warnings = len > 0 ? getPlatformWarnings(source) : [];
+  const warnings = shownWarnings(source, showWarnings);
   const { tightestLimit, counterColor } = limitInfo(platforms, len);
   const fmtBold = isInsideMarker(source, cursorPos, '**');
   const fmtItalic = !fmtBold && isInsideMarker(source, cursorPos, '*');
@@ -459,7 +467,7 @@ export function MessageEditor({
             fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace',
             color: 'var(--color-text)',
             background: 'var(--color-surface)',
-            minHeight: 340,
+            minHeight,
           }}
         />
       </div>
