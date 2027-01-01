@@ -105,6 +105,12 @@ describe('sendSummary', () => {
   it('is a warning with the real numbers when some failed', () => {
     expect(sendSummary({ sent: 3, failed: 1, total: 4 })).toEqual({ tone: 'warning', text: 'Sent to 3 of 4 channels' });
   });
+  it('names the channels that were skipped', () => {
+    expect(sendSummary({ sent: 1, failed: 0, total: 2, skipped: 1 })).toEqual({
+      tone: 'warning',
+      text: 'Sent to 1 of 2 channels, 1 skipped',
+    });
+  });
   it('is an error when nothing arrived', () => {
     expect(sendSummary({ sent: 0, failed: 2, total: 2 })).toEqual({
       tone: 'error',

@@ -283,6 +283,7 @@ export default function AnnouncementDetailPage() {
 
   const sentCount = delivery.filter((d) => d.status === 'sent').length;
   const failedCount = delivery.filter((d) => isFailedDelivery(d.status)).length;
+  const skippedCount = delivery.filter((d) => d.status === 'skipped').length;
   const totalCount = delivery.length;
   const failedSmsCount = delivery.filter((d) => isFailedDelivery(d.status) && d.channel?.platform === 'sms').length;
   const showSmsRetry = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
@@ -649,7 +650,9 @@ export default function AnnouncementDetailPage() {
 
       {/* Post-send "what's next" banner */}
       {ann.status === 'sent' && (
-        <SentBanner summary={sendSummary({ sent: sentCount, failed: failedCount, total: totalCount })} />
+        <SentBanner
+          summary={sendSummary({ sent: sentCount, failed: failedCount, total: totalCount, skipped: skippedCount })}
+        />
       )}
 
       {/* Approval banner */}
@@ -726,10 +729,13 @@ export default function AnnouncementDetailPage() {
 
       {/* Delivery summary */}
       {totalCount > 0 && (
-        <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
+        <div
+          className={`grid ${skippedCount > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3'} gap-2 md:gap-3 mb-6 md:mb-8`}
+        >
           {[
             { label: 'Total channels', value: totalCount },
             { label: 'Delivered', value: sentCount, color: 'var(--color-success)' },
+            ...(skippedCount > 0 ? [{ label: 'Skipped', value: skippedCount }] : []),
             { label: 'Failed', value: failedCount, color: failedCount > 0 ? 'var(--color-error)' : undefined },
           ].map((card) => (
             <div
@@ -855,7 +861,11 @@ export default function AnnouncementDetailPage() {
                   {row.error && (
                     <span
                       className={`text-xs max-w-full ${
-                        row.status === 'sent' ? 'text-amber-700 break-words' : 'text-red-600 break-words'
+                        row.status === 'sent'
+                          ? 'text-amber-700 break-words'
+                          : row.status === 'skipped'
+                            ? 'text-slate-600 break-words'
+                            : 'text-red-600 break-words'
                       }`}
                       title={row.error}
                     >
