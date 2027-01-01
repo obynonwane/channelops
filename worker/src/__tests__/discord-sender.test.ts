@@ -383,19 +383,38 @@ describe('Discord sender — review fixes', () => {
     expect(forumPostTitle('', '😀'.repeat(150))).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
   });
 
-  it('edits a message in its own channel, and a forum post through the post id', async () => {
+  const found = (embeds: unknown[]) => ({ ok: true, status: 200, json: async () => ({ embeds }) });
+
+  it('edits the embed text, keeping its title and colour, and never sends content or buttons', async () => {
+    mockFetch.mockResolvedValueOnce(found([{ type: 'rich', title: 'Hi', color: 123, description: 'old' }]));
     mockFetch.mockResolvedValueOnce({ ok: true });
     await editDiscordMessage('T', 'C1', 'M1', 'new');
     expect(String(mockFetch.mock.calls[0]![0])).toContain('/channels/C1/messages/M1');
+    const [url, init] = writes()[0] as [string, RequestInit];
+    expect(url).toContain('/channels/C1/messages/M1');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({
+      embeds: [{ type: 'rich', title: 'Hi', color: 123, description: 'new' }],
+    });
+  });
 
-    mockFetch.mockReset();
-    mockFetch.mockResolvedValueOnce({ ok: false, status: 404 }).mockResolvedValueOnce({ ok: true });
+  it('edits a forum post through the post id', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
+    mockFetch.mockResolvedValueOnce(found([{ description: 'old' }]));
+    mockFetch.mockResolvedValueOnce({ ok: true });
     await editDiscordMessage('T', 'FORUM', 'POST', 'new');
     expect(String(mockFetch.mock.calls[1]![0])).toContain('/channels/POST/messages/POST');
+    expect(String(writes()[0]![0])).toContain('/channels/POST/messages/POST');
   });
 
   it('fails an edit that Discord refuses', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 403 });
+    mockFetch.mockResolvedValueOnce(found([{ description: 'old' }]));
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 403 });
     await expect(editDiscordMessage('T', 'C1', 'M1', 'x')).rejects.toThrow('403');
+  });
+
+  it('fails when the message cannot be read', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    await expect(editDiscordMessage('T', 'C1', 'M1', 'x')).rejects.toThrow('404');
   });
 });

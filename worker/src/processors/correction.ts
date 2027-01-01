@@ -34,6 +34,7 @@ import { sanitizeTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { editDiscordMessage, sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
+import { toDiscord, toSlack, toTelegram } from '../lib/correction-format.js';
 
 export type CorrectionJob = {
   correctionId: string;
@@ -73,8 +74,8 @@ async function telegramEdit(
   if (channel.platform !== 'telegram') return null;
   const heading = await target.heading(target.conn.meta as Record<string, unknown> | null, target.channel.isShared);
   if (heading === null) return null;
-  const text = heading + sanitizeTelegramHtml(correction.correctedSource);
-  const ids = editTargets(row.messageIds, row.messageId, heading + announcement.source, text);
+  const text = heading + sanitizeTelegramHtml(toTelegram(correction.correctedSource));
+  const ids = editTargets(row.messageIds, row.messageId, heading + toTelegram(announcement.source), text);
   if (!ids) return null;
   const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId, channel.id);
   return { ids, markup: buttonAfterCorrection(state), text };
@@ -94,6 +95,7 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
       : null;
   const canEdit = EDIT_PLATFORMS.has(channel.platform) && (channel.platform !== 'telegram' || telegram !== null);
 
+  let halfEdited = false;
   if (canEdit && wantsEdit && row.messageId) {
     const edit = {
       platform: channel.platform,
@@ -107,9 +109,10 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
     } catch (err) {
       if (!(err instanceof PartialEditError)) throw err;
       console.error(`Correction left channel ${channel.id} half edited; sending it as a new message:`, err);
+      halfEdited = true;
     }
   }
-  const sendsNew = !canEdit || type === 'follow_up' || type === 'both' || !row.messageId || wantsEdit;
+  const sendsNew = halfEdited || type !== 'edit' || EDIT_PLATFORMS.has(channel.platform);
   if (!sendsNew) return 'none';
   await sendFollowUp(channel.platform, encryptedToken, channel.externalId, correction.correctedSource, meta);
   return 'follow_up';
@@ -203,19 +206,20 @@ async function editMessage(
   if (platform === 'slack') {
     const client = new WebClient(token);
     const { slackAck } = target;
-    const blocks = slackAck ? confirmBlocks(correctedSource, slackAck.acknowledged ? null : slackAck.token) : [];
-    const result = await client.chat.update({ channel: channelId, ts: messageId, text: correctedSource, blocks });
+    const text = toSlack(correctedSource);
+    const blocks = slackAck ? confirmBlocks(text, slackAck.acknowledged ? null : slackAck.token) : [];
+    const result = await client.chat.update({ channel: channelId, ts: messageId, text, blocks });
     if (!result.ok) throw new Error(`Slack edit error: ${result.error}`);
   } else if (platform === 'telegram') {
     await editTelegramParts(
       token,
       channelId,
       target.telegram?.ids ?? [messageId],
-      target.telegram?.text ?? correctedSource,
+      target.telegram?.text ?? sanitizeTelegramHtml(toTelegram(correctedSource)),
       target.telegram?.markup,
     );
   } else if (platform === 'discord') {
-    await editDiscordMessage(token, channelId, messageId, correctedSource);
+    await editDiscordMessage(token, channelId, messageId, toDiscord(correctedSource));
   } else if (platform === 'teams') {
     if (meta['authType'] === 'oauth' && meta['teamId'] && meta['channelId']) {
       // OAuth / Graph API path: update the message via Graph API
@@ -274,6 +278,13 @@ async function editMessage(
   }
 }
 
+function followUpText(platform: string, source: string): string {
+  if (platform === 'slack') return toSlack(source);
+  if (platform === 'telegram') return toTelegram(source);
+  if (platform === 'discord') return toDiscord(source);
+  return source;
+}
+
 async function sendFollowUp(
   platform: string,
   encryptedToken: string,
@@ -281,14 +292,17 @@ async function sendFollowUp(
   correctedSource: string,
   meta: Record<string, unknown>,
 ): Promise<void> {
-  const message = `CORRECTION: ${correctedSource}`;
+  const message = `CORRECTION: ${followUpText(platform, correctedSource)}`;
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   if (platform === 'slack') {
     const client = new WebClient(token);
     await client.chat.postMessage({ channel: channelId, text: message, mrkdwn: true });
   } else if (platform === 'telegram') {
-    await sendTelegramMessage(encryptedToken || undefined, channelId, { title: '', text: message });
+    await sendTelegramMessage(encryptedToken || undefined, channelId, {
+      title: '',
+      text: sanitizeTelegramHtml(message),
+    });
   } else if (platform === 'whatsapp') {
     const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
     await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
