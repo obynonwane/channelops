@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
+import { Pill, type Tone } from '@/components/ui';
 
 type State = 'healthy' | 'paused' | 'unused' | 'unknown';
 
-const WORDS: Record<State, { text: string; color: string }> = {
-  healthy: { text: 'Healthy', color: '#1a7f37' },
-  paused: { text: 'Paused. Switch it back on in the AWS console.', color: '#C84000' },
-  unused: { text: 'Not used', color: '#555' },
-  unknown: { text: 'Could not be checked', color: '#555' },
+const WORDS: Record<State, { text: string; tone: Tone }> = {
+  healthy: { text: 'Healthy', tone: 'good' },
+  paused: { text: 'Paused', tone: 'bad' },
+  unused: { text: 'Not used', tone: 'idle' },
+  unknown: { text: 'Could not be checked', tone: 'idle' },
 };
 
 /** Read-only: pausing and resuming an organisation's sending is done in the AWS console. */
@@ -27,11 +28,11 @@ export function OrgEmailSending({ orgId }: { orgId: string }) {
     };
   }, [orgId]);
 
-  const shown = state ? WORDS[state] : { text: 'Checking…', color: '#aaa' };
+  const shown = state ? WORDS[state] : { text: 'Checking…', tone: 'idle' as Tone };
   return (
-    <div style={{ marginBottom: '0.75rem', fontSize: 12 }}>
-      <span style={{ fontWeight: 600, color: '#555' }}>Email sending: </span>
-      <span style={{ color: shown.color }}>{shown.text}</span>
+    <div style={{ fontSize: 13.5 }}>
+      <Pill tone={shown.tone}>{shown.text}</Pill>
+      {state === 'paused' && <span className="ui-sub"> Switch it back on in the AWS console.</span>}
     </div>
   );
 }
