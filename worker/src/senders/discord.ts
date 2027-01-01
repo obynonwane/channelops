@@ -171,7 +171,8 @@ export async function sendDiscordMessage(
 }
 
 /**
- * Edit a sent announcement: its embed keeps the title and colour it went out with and gets the new text. A forum or media
+ * Edit a sent announcement: its embed keeps the title and colour it went out with and gets the new text. When the bot may
+ * not read the message, the embed is sent without its title; a message with no embed gets the text as its content. A forum or media
  * post is its own channel with the same id as its first message. The message's button is left as it is.
  */
 export async function editDiscordMessage(
@@ -188,13 +189,20 @@ export async function editDiscordMessage(
     channel = messageId;
     current = await fetch(url(channel), { headers });
   }
-  if (!current.ok) throw new Error(`Discord edit error ${current.status}`);
-  const { embeds = [] } = (await current.json()) as { embeds?: Array<Record<string, unknown>> };
-  const [first, ...rest] = embeds;
+  if (!current.ok && current.status !== 403) throw new Error(`Discord edit error ${current.status}`);
+  const found = current.ok
+    ? (((await current.json()) as { embeds?: Array<Record<string, unknown>> }).embeds ?? [])
+    : [];
+  const rich = found.filter((embed) => embed['type'] === undefined || embed['type'] === 'rich');
+  const unreadable = !current.ok;
+  const body =
+    rich.length > 0 || unreadable
+      ? { embeds: [{ color: EMBED_COLOR, ...rich[0], description: text }, ...rich.slice(1)] }
+      : { content: text };
   const res = await fetch(url(channel), {
     method: 'PATCH',
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ embeds: [{ color: EMBED_COLOR, ...first, description: text }, ...rest] }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
 }

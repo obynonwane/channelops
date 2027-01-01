@@ -14,7 +14,7 @@ interface Renderer {
 }
 
 const INLINE =
-  /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|\*(?=\S)([^*\n]*?\S)\*|(?<![A-Za-z0-9])_(?=\S)([^_\n]*?\S)_(?![A-Za-z0-9])/g;
+  /https?:\/\/[^\s)]+|`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|\*(?=\S)([^*\n]*?\S)\*|(?<![A-Za-z0-9])_(?=\S)([^_\n]*?\S)_(?![A-Za-z0-9])/g;
 
 function inline(r: Renderer, text: string): string {
   let out = '';
@@ -22,7 +22,8 @@ function inline(r: Renderer, text: string): string {
   for (const m of text.matchAll(INLINE)) {
     out += r.text(text.slice(last, m.index));
     last = m.index + m[0].length;
-    if (m[1] !== undefined) out += r.code(m[1]);
+    if (m[0].startsWith('http')) out += r.text(m[0]);
+    else if (m[1] !== undefined) out += r.code(m[1]);
     else if (m[2] !== undefined && m[3] !== undefined) out += r.link(inline(r, m[2]), m[3]);
     else if (m[4] !== undefined) out += r.bold(inline(r, m[4]));
     else if (m[5] !== undefined) out += r.strike(inline(r, m[5]));
@@ -56,7 +57,7 @@ function lines(r: Renderer, block: string): string {
 }
 
 function render(r: Renderer, source: string): string {
-  const parts = source.split(/```[^\n]*\n?([\s\S]*?)```/g);
+  const parts = source.split(/```(?:[A-Za-z0-9_+-]*\n)?([\s\S]*?)```/g);
   return parts.map((part, i) => (i % 2 === 1 ? r.fence(part.replace(/\n$/, '')) : lines(r, part))).join('');
 }
 
@@ -69,7 +70,7 @@ const slack: Renderer = {
   link: (label, url) => `<${slack.text(url)}|${label}>`,
   heading: (s) => `*${s}*`,
   bullet: (s) => `• ${s}`,
-  quote: (ls) => ls.map((l) => `&gt; ${l}`).join('\n'),
+  quote: (ls) => ls.map((l) => `> ${l}`).join('\n'),
   fence: (raw) => `\`\`\`${slack.text(raw)}\`\`\``,
 };
 
@@ -87,7 +88,7 @@ const telegram: Renderer = {
 };
 
 export function toSlack(source: string): string {
-  return render(slack, source).replace(/^&gt; /gm, '> ');
+  return render(slack, source);
 }
 
 export function toTelegram(source: string): string {

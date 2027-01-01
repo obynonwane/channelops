@@ -413,6 +413,30 @@ describe('Discord sender — review fixes', () => {
     await expect(editDiscordMessage('T', 'C1', 'M1', 'x')).rejects.toThrow('403');
   });
 
+  it('edits with a fresh embed when the bot may not read the message', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 403 });
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'C1', 'M1', 'new');
+    const body = JSON.parse((writes()[0]![1] as RequestInit).body as string) as {
+      embeds: Array<{ description: string }>;
+    };
+    expect(body.embeds[0]!.description).toBe('new');
+  });
+
+  it('edits the content of a message with no embed, and drops link previews', async () => {
+    mockFetch.mockResolvedValueOnce(found([{ type: 'link', url: 'https://x.test' }]));
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'C1', 'M1', 'new');
+    expect(JSON.parse((writes()[0]![1] as RequestInit).body as string)).toEqual({ content: 'new' });
+
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValueOnce(found([{ title: 'T', description: 'old' }, { type: 'link' }]));
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    await editDiscordMessage('T', 'C1', 'M1', 'new');
+    const body = JSON.parse((writes()[0]![1] as RequestInit).body as string) as { embeds: unknown[] };
+    expect(body.embeds).toHaveLength(1);
+  });
+
   it('fails when the message cannot be read', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
     await expect(editDiscordMessage('T', 'C1', 'M1', 'x')).rejects.toThrow('404');

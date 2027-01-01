@@ -112,7 +112,8 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
       halfEdited = true;
     }
   }
-  const sendsNew = halfEdited || type !== 'edit' || EDIT_PLATFORMS.has(channel.platform);
+  const editOnlyAndCannotEdit = type === 'edit' && !EDIT_PLATFORMS.has(channel.platform);
+  const sendsNew = halfEdited || !editOnlyAndCannotEdit;
   if (!sendsNew) return 'none';
   await sendFollowUp(channel.platform, encryptedToken, channel.externalId, correction.correctedSource, meta);
   return 'follow_up';
@@ -162,6 +163,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
 
   let editedCount = 0;
   let followUpCount = 0;
+  let skippedCount = 0;
 
   for (const row of deliveryRows) {
     const channel = await db.query.channels.findFirst({ where: eq(channels.id, row.channelId) });
@@ -176,6 +178,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
       const outcome = await correctChannel(db, { announcement, correction, channel, conn, row, heading });
       if (outcome === 'edited') editedCount++;
       else if (outcome === 'follow_up') followUpCount++;
+      else skippedCount++;
     } catch (err) {
       console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
       await noteDeadChannel(db, channel, err);
@@ -185,7 +188,9 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
 
   await db.update(correctionLog).set({ status: 'sent' }).where(eq(correctionLog.id, correctionId));
 
-  console.log(`Correction ${correctionId} dispatched: ${editedCount} edited, ${followUpCount} follow-ups`);
+  console.log(
+    `Correction ${correctionId} dispatched: ${editedCount} edited, ${followUpCount} follow-ups, ${skippedCount} skipped`,
+  );
 }
 
 async function editMessage(

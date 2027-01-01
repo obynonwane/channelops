@@ -24,6 +24,16 @@ describe('toSlack', () => {
   });
 });
 
+describe('toSlack edge cases', () => {
+  it('leaves an address with underscores alone', () => {
+    expect(toSlack('see https://docs.test/_draft_/v2 now')).toBe('see https://docs.test/_draft_/v2 now');
+  });
+  it('keeps a one-line fence and escapes every line inside a fence', () => {
+    expect(toSlack('```npm test```')).toBe('```npm test```');
+    expect(toSlack('```\n> a\n< b\n```')).toBe('```&gt; a\n&lt; b```');
+  });
+});
+
 describe('toTelegram', () => {
   it('converts to HTML tags and escapes text', () => {
     expect(toTelegram('**a** *b* ~~c~~ `x<y` [e](https://x.test/?a=1&b=2) 1 < 2')).toBe(
