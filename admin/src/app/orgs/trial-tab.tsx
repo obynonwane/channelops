@@ -9,13 +9,24 @@ type TrialInfo = { events: TrialEvent[]; daysRemaining: number | null };
 
 function useTrial(orgId: string) {
   const [info, setInfo] = useState<TrialInfo>({ events: [], daysRemaining: null });
+  const [error, setError] = useState('');
   const reload = useCallback(async () => {
-    setInfo(await adminFetch<TrialInfo>(`/admin/orgs/${orgId}/trial`));
+    try {
+      setInfo(await adminFetch<TrialInfo>(`/admin/orgs/${orgId}/trial`));
+      setError('');
+    } catch (e) {
+      setError(String(e));
+    }
   }, [orgId]);
   useEffect(() => {
-    void reload().catch(() => undefined);
+    void reload();
   }, [reload]);
-  return { ...info, reload };
+  return { ...info, error, reload };
+}
+
+function daysLeft(n: number): string {
+  if (n <= 0) return 'Ended';
+  return n === 1 ? '1 day left' : `${n} days left`;
 }
 
 function Summary({ ctx, daysRemaining }: { ctx: OrgCtx; daysRemaining: number | null }) {
@@ -32,7 +43,7 @@ function Summary({ ctx, daysRemaining }: { ctx: OrgCtx; daysRemaining: number | 
               {new Date(org.trialEndsAt).toLocaleDateString()}
               {daysRemaining !== null && (
                 <span style={{ marginLeft: 8, color: daysRemaining <= 3 ? '#B42318' : '#067647' }}>
-                  {daysRemaining} days left
+                  {daysLeft(daysRemaining)}
                 </span>
               )}
             </dd>
@@ -216,10 +227,11 @@ export function TrialTab({ ctx }: { ctx: OrgCtx }) {
   const trial = useTrial(ctx.org.id);
   return (
     <div>
+      {trial.error && <Banner tone="bad">{trial.error}</Banner>}
       <Summary ctx={ctx} daysRemaining={trial.daysRemaining} />
       <PauseTrial ctx={ctx} />
       <ExtendTrial ctx={ctx} reload={trial.reload} />
-      <History events={trial.events} />
+      {!trial.error && <History events={trial.events} />}
     </div>
   );
 }

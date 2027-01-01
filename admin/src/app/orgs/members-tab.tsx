@@ -10,8 +10,10 @@ export function OrgMembersTab({ orgId, memberCount }: { orgId: string; memberCou
   const members = usePagedFetch<Member>(`/admin/orgs/${orgId}/members`, 'members');
   return (
     <Section title={`Members (${memberCount})`}>
-      {members.rows.length === 0 ? (
-        <EmptyState title={members.loading ? 'Loading…' : members.error || 'No members'} />
+      {members.rows.length === 0 && members.error ? (
+        <p className="ui-note ui-err">{members.error}</p>
+      ) : members.rows.length === 0 ? (
+        <EmptyState title={members.loading ? 'Loading…' : 'No members'} />
       ) : (
         <div className="ui-stack">
           {members.rows.map((m) => (

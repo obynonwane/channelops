@@ -92,10 +92,12 @@ function DeleteForm({ org, close }: { org: OrgDetail; close: () => void }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
+  const [error, setError] = useState('');
   const ready = !busy && confirmName === org.name && !!reason.trim();
 
   const run = async () => {
     setBusy(true);
+    setError('');
     try {
       const d = await adminFetch<{ approvalId: string }>(`/admin/orgs/${org.id}/delete`, {
         method: 'POST',
@@ -105,7 +107,7 @@ function DeleteForm({ org, close }: { org: OrgDetail; close: () => void }) {
       setConfirmName('');
       setReason('');
     } catch (e) {
-      setResult(String(e));
+      setError(String(e));
     } finally {
       setBusy(false);
     }
@@ -121,6 +123,7 @@ function DeleteForm({ org, close }: { org: OrgDetail; close: () => void }) {
         <TextBox value={confirmName} placeholder={org.name} onChange={(e) => setConfirmName(e.target.value)} />
       </FormField>
       <ReasonField label="Reason" value={reason} onChange={setReason} />
+      {error && <Banner tone="bad">{error}</Banner>}
       <div style={{ display: 'flex', gap: 8 }}>
         <Btn variant="danger-solid" disabled={!ready} onClick={() => void run()}>
           {busy ? 'Queueing…' : 'Queue deletion'}

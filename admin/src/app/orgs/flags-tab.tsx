@@ -11,22 +11,26 @@ type FlagData = { global: GlobalFlags; overrides: OrgFeatureOverride[] };
 function useFlagData(orgId: string) {
   const [data, setData] = useState<FlagData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [global, of] = await Promise.all([
         adminFetch<GlobalFlags>('/admin/feature-flags'),
         adminFetch<{ overrides: OrgFeatureOverride[] }>(`/admin/orgs/${orgId}/feature-flags`),
       ]);
       setData({ global, overrides: of.overrides });
+    } catch (e) {
+      setError(String(e));
     } finally {
       setLoading(false);
     }
   }, [orgId]);
   useEffect(() => {
-    void load().catch(() => undefined);
+    void load();
   }, [load]);
-  return { data, setData, loading };
+  return { data, setData, loading, error };
 }
 
 type RowProps = {
@@ -44,7 +48,7 @@ function FlagState({ on }: { on: boolean }) {
   return <Pill tone={on ? 'good' : 'bad'}>{on ? 'On' : 'Off'}</Pill>;
 }
 
-function FlagControls(p: RowProps & { effective: boolean }) {
+function FlagControls(p: RowProps) {
   const [reason, setReason] = useState('');
   const [expiry, setExpiry] = useState('');
   return (
@@ -94,7 +98,6 @@ function OverrideNote({ override: o }: { override: OrgFeatureOverride }) {
 
 function FlagRow(p: RowProps) {
   const planDefault = p.global.flags[p.flag]?.[p.plan] ?? false;
-  const effective = p.override ? p.override.enabled : planDefault;
   return (
     <div className="ui-section">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
@@ -114,14 +117,14 @@ function FlagRow(p: RowProps) {
         </div>
       </div>
       {p.override && <OverrideNote override={p.override} />}
-      {p.superAdmin && <FlagControls {...p} effective={effective} />}
+      {p.superAdmin && <FlagControls {...p} />}
     </div>
   );
 }
 
 export function FlagsTab({ ctx }: { ctx: OrgCtx }) {
   const { org, superAdmin } = ctx;
-  const { data, setData, loading } = useFlagData(org.id);
+  const { data, setData, loading, error } = useFlagData(org.id);
   const [working, setWorking] = useState<string | null>(null);
   const [message, setMessage] = useState('');
 
@@ -161,6 +164,7 @@ export function FlagsTab({ ctx }: { ctx: OrgCtx }) {
   };
 
   if (loading) return <EmptyState title="Loading flags…" />;
+  if (error) return <Banner tone="bad">{error}</Banner>;
   const names = data?.global.flagNames ?? [];
   return (
     <div>
