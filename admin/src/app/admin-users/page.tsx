@@ -2,6 +2,21 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import {
+  Banner,
+  Btn,
+  Card,
+  EmptyState,
+  FieldGrid,
+  FormField,
+  Note,
+  PageHead,
+  Pill,
+  Select,
+  Table,
+  TextBox,
+  type Tone,
+} from '@/components/ui';
 
 type AdminUser = {
   id: string;
@@ -14,439 +29,287 @@ type AdminUser = {
   invitePending: boolean;
 };
 
-const ROLE_CONFIG: Record<string, { label: string; bg: string }> = {
-  super_admin: { label: 'Super Admin', bg: '#C84000' },
-  support: { label: 'Support', bg: '#3b82f6' },
-  growth: { label: 'Growth', bg: '#10b981' },
+const ROLES: Record<string, { label: string; tone: Tone }> = {
+  super_admin: { label: 'Super Admin', tone: 'warn' },
+  support: { label: 'Support', tone: 'idle' },
+  growth: { label: 'Growth', tone: 'good' },
 };
 
-function RoleBadge({ role }: { role: string }) {
-  const cfg = ROLE_CONFIG[role] ?? { label: role, bg: '#9ca3af' };
+function RoleOptions({ short }: { short?: boolean }) {
   return (
-    <span
-      style={{
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: '0.05em',
-        padding: '2px 8px',
-        borderRadius: 20,
-        background: cfg.bg,
-        color: '#fff',
-        display: 'inline-block',
-      }}
-    >
-      {cfg.label}
-    </span>
+    <>
+      <option value="support">{short ? 'Support' : 'Support — can view and act on orgs'}</option>
+      <option value="growth">{short ? 'Growth' : 'Growth — growth views only'}</option>
+      <option value="super_admin">{short ? 'Super Admin' : 'Super Admin — full access, can manage team'}</option>
+    </>
   );
 }
 
-export default function AdminUsersPage() {
-  const [superAdmin, setSuperAdmin] = useState(false);
+function InviteForm({ onInvited }: { onInvited: () => Promise<void> }) {
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('support');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !name.trim()) {
+      setError('Name and email are required.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await adminFetch<{ adminUser: AdminUser }>('/admin/admin-users', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim(), name: name.trim(), role }),
+      });
+      setEmail('');
+      setName('');
+      setRole('support');
+      setSuccess(`Invite sent to ${email.trim()}. They will receive an email to set up their account.`);
+      await onInvited();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card
+      title="Invite team member"
+      hint="An email is sent with a link to set up their account and choose their own password."
+      footer={
+        <Btn type="submit" form="invite-form" disabled={busy}>
+          {busy ? 'Sending invite…' : 'Send invite'}
+        </Btn>
+      }
+    >
+      <form id="invite-form" className="ui-card-pad" onSubmit={(e) => void submit(e)}>
+        <FieldGrid>
+          <FormField label="Full name">
+            <TextBox required value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" />
+          </FormField>
+          <FormField label="Email">
+            <TextBox
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@example.com"
+            />
+          </FormField>
+          <FormField label="Role" wide>
+            <Select value={role} onChange={(e) => setRole(e.target.value)}>
+              <RoleOptions />
+            </Select>
+          </FormField>
+        </FieldGrid>
+        <Note message={success ? { ok: true, text: success } : error ? { ok: false, text: error } : null} />
+      </form>
+    </Card>
+  );
+}
+
+function StatusPill({ user }: { user: AdminUser }) {
+  if (user.deactivatedAt) return <Pill tone="idle">Deactivated</Pill>;
+  if (user.invitePending) return <Pill tone="warn">Invite sent</Pill>;
+  return <Pill tone="good">Active</Pill>;
+}
+
+type RowProps = {
+  user: AdminUser;
+  superAdmin: boolean;
+  pendingRole: string | undefined;
+  busy: string | null;
+  setPendingRole: (role: string) => void;
+  onSaveRole: () => void;
+  onResend: () => void;
+  onDeactivate: () => void;
+};
+
+function RoleCell(p: RowProps) {
+  const { user } = p;
+  const dirty = p.pendingRole !== undefined && p.pendingRole !== user.role;
+  if (!p.superAdmin || user.deactivatedAt) {
+    const role = ROLES[user.role] ?? { label: user.role, tone: 'idle' as Tone };
+    return <Pill tone={role.tone}>{role.label}</Pill>;
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Select
+        aria-label={`Role for ${user.name}`}
+        style={{ width: 150 }}
+        value={p.pendingRole ?? user.role}
+        onChange={(e) => p.setPendingRole(e.target.value)}
+      >
+        <RoleOptions short />
+      </Select>
+      {dirty && (
+        <Btn small disabled={p.busy === `role:${user.id}`} onClick={p.onSaveRole}>
+          {p.busy === `role:${user.id}` ? '…' : 'Save'}
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+function RowActions(p: RowProps) {
+  const { user } = p;
+  if (!p.superAdmin || user.deactivatedAt) return null;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {user.invitePending && (
+        <Btn small variant="secondary" disabled={p.busy === `resend:${user.id}`} onClick={p.onResend}>
+          {p.busy === `resend:${user.id}` ? '…' : 'Resend invite'}
+        </Btn>
+      )}
+      <Btn small variant="danger" disabled={p.busy === `off:${user.id}`} onClick={p.onDeactivate}>
+        {p.busy === `off:${user.id}` ? '…' : 'Deactivate'}
+      </Btn>
+    </div>
+  );
+}
+
+function TeamRow(p: RowProps) {
+  const { user } = p;
+  return (
+    <tr className="ui-tr" style={{ opacity: user.deactivatedAt ? 0.6 : 1 }}>
+      <td>
+        <div style={{ fontWeight: 600 }}>{user.name}</div>
+        <div className="ui-sub">{user.email}</div>
+      </td>
+      <td>
+        <RoleCell {...p} />
+      </td>
+      <td className="ui-num">{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : '—'}</td>
+      <td className="ui-num">{new Date(user.createdAt).toLocaleDateString()}</td>
+      <td>
+        <StatusPill user={user} />
+      </td>
+      <td>
+        <RowActions {...p} />
+      </td>
+    </tr>
+  );
+}
+
+function useTeam() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  // Add form state
-  const [addEmail, setAddEmail] = useState('');
-  const [addName, setAddName] = useState('');
-  const [addRole, setAddRole] = useState('support');
-  const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState('');
-  const [addSuccess, setAddSuccess] = useState('');
-
-  // Per-row editing
-  const [editingRole, setEditingRole] = useState<Record<string, string>>({});
-  const [savingRole, setSavingRole] = useState<string | null>(null);
-  const [deactivating, setDeactivating] = useState<string | null>(null);
-  const [resending, setResending] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSuperAdmin(isSuperAdmin());
-  }, []);
-
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const d = await adminFetch<{ users: AdminUser[] }>('/admin/admin-users');
-      setUsers(d.users);
+      setUsers((await adminFetch<{ users: AdminUser[] }>('/admin/admin-users')).users);
     } catch (e) {
       setError(String(e));
     } finally {
       setLoading(false);
     }
   }, []);
-
   useEffect(() => {
     void load();
   }, [load]);
+  return { users, setUsers, loading, error, load };
+}
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!addEmail.trim() || !addName.trim()) {
-      setAddError('Name and email are required.');
-      return;
-    }
-    setAdding(true);
-    setAddError('');
-    setAddSuccess('');
+export default function AdminUsersPage() {
+  const [superAdmin, setSuperAdmin] = useState(false);
+  const team = useTeam();
+  const { users, setUsers, loading, error, load } = team;
+  const [pendingRoles, setPendingRoles] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSuperAdmin(isSuperAdmin());
+  }, []);
+
+  const run = async (key: string, job: () => Promise<void>) => {
+    setBusy(key);
     try {
-      await adminFetch<{ adminUser: AdminUser }>('/admin/admin-users', {
-        method: 'POST',
-        body: JSON.stringify({ email: addEmail.trim(), name: addName.trim(), role: addRole }),
-      });
-      setAddEmail('');
-      setAddName('');
-      setAddRole('support');
-      setAddSuccess(`Invite sent to ${addEmail.trim()}. They will receive an email to set up their account.`);
-      await load();
+      await job();
     } catch (e) {
-      setAddError(String(e));
+      alert(String(e));
     } finally {
-      setAdding(false);
+      setBusy(null);
     }
   };
 
-  const handleSaveRole = async (user: AdminUser) => {
-    const newRole = editingRole[user.id];
-    if (!newRole || newRole === user.role) return;
-    setSavingRole(user.id);
-    try {
+  const saveRole = (user: AdminUser) => {
+    const role = pendingRoles[user.id];
+    if (!role || role === user.role) return;
+    void run(`role:${user.id}`, async () => {
       await adminFetch<{ user: AdminUser }>(`/admin/admin-users/${user.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ role: newRole }),
+        body: JSON.stringify({ role }),
       });
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role: newRole } : u)));
-      setEditingRole((prev) => {
-        const next = { ...prev };
-        delete next[user.id];
-        return next;
-      });
-    } catch (e) {
-      alert(String(e));
-    } finally {
-      setSavingRole(null);
-    }
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role } : u)));
+      setPendingRoles(({ [user.id]: _done, ...rest }) => rest);
+    });
   };
 
-  const handleResendInvite = async (user: AdminUser) => {
-    setResending(user.id);
-    try {
+  const resend = (user: AdminUser) =>
+    void run(`resend:${user.id}`, async () => {
       await adminFetch<{ ok: boolean }>(`/admin/admin-users/${user.id}/resend-invite`, { method: 'POST' });
       alert(`Invite resent to ${user.email}.`);
-    } catch (e) {
-      alert(String(e));
-    } finally {
-      setResending(null);
-    }
-  };
+    });
 
-  const handleDeactivate = async (user: AdminUser) => {
+  const deactivate = (user: AdminUser) => {
     if (!confirm(`Deactivate ${user.name} (${user.email})? They will lose admin access immediately.`)) return;
-    setDeactivating(user.id);
-    try {
+    void run(`off:${user.id}`, async () => {
       await adminFetch<{ user: AdminUser }>(`/admin/admin-users/${user.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ deactivate: true }),
       });
       await load();
-    } catch (e) {
-      alert(String(e));
-    } finally {
-      setDeactivating(null);
-    }
+    });
   };
 
   if (!superAdmin && !loading) {
     return (
-      <div style={{ maxWidth: 520, marginTop: '2rem' }}>
-        <div
-          style={{
-            background: '#FFF8F5',
-            border: '1px solid #FECACA',
-            borderRadius: 8,
-            padding: '1.25rem 1.5rem',
-            fontSize: 14,
-            color: '#92400E',
-          }}
-        >
-          <strong>Super Admin access required.</strong>
-          <p style={{ margin: '0.5rem 0 0', color: '#666' }}>Only Super Admins can view and manage the admin team.</p>
-        </div>
+      <div className="ui-page" style={{ maxWidth: 560 }}>
+        <PageHead title="Admin team" />
+        <Banner tone="warn">
+          <strong>Super Admin access required.</strong> Only Super Admins can view and manage the admin team.
+        </Banner>
       </div>
     );
   }
 
   return (
-    <div>
-      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Admin team</h1>
-        <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
-          Manage admin panel accounts. Each person gets their own named login.
-        </p>
-      </div>
-
-      {/* Add form */}
-      <div
-        style={{
-          background: '#fff',
-          border: '1px solid #E5E3DF',
-          borderRadius: 8,
-          padding: '1.25rem 1.5rem',
-          marginBottom: '1.5rem',
-        }}
-      >
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0E0C', marginBottom: '0.25rem' }}>
-          Invite team member
-        </div>
-        <div style={{ fontSize: 12, color: '#888', marginBottom: '1rem' }}>
-          An email will be sent with a link to set up their account and choose their own password.
-        </div>
-        <form
-          onSubmit={(e) => void handleAdd(e)}
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}
-        >
-          <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
-              Full name
-            </label>
-            <input
-              type="text"
-              required
-              value={addName}
-              onChange={(e) => setAddName(e.target.value)}
-              placeholder="Jane Smith"
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.6rem',
-                border: '1px solid #D1CEC9',
-                borderRadius: 6,
-                fontSize: 13,
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              value={addEmail}
-              onChange={(e) => setAddEmail(e.target.value)}
-              placeholder="admin@example.com"
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.6rem',
-                border: '1px solid #D1CEC9',
-                borderRadius: 6,
-                fontSize: 13,
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-          <div style={{ gridColumn: '1 / -1' }}>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
-              Role
-            </label>
-            <select
-              value={addRole}
-              onChange={(e) => setAddRole(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.6rem',
-                border: '1px solid #D1CEC9',
-                borderRadius: 6,
-                fontSize: 13,
-              }}
-            >
-              <option value="support">Support — can view and act on orgs</option>
-              <option value="growth">Growth — growth views only</option>
-              <option value="super_admin">Super Admin — full access, can manage team</option>
-            </select>
-          </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <button
-              type="submit"
-              disabled={adding}
-              style={{
-                padding: '0.5rem 1.5rem',
-                background: '#C84000',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 6,
-                fontWeight: 700,
-                fontSize: 13,
-                cursor: adding ? 'not-allowed' : 'pointer',
-                opacity: adding ? 0.7 : 1,
-              }}
-            >
-              {adding ? 'Sending invite…' : 'Send invite'}
-            </button>
-            {addSuccess && <span style={{ fontSize: 13, color: '#059669' }}>✓ {addSuccess}</span>}
-            {addError && <span style={{ fontSize: 13, color: '#DC2626' }}>✗ {addError}</span>}
-          </div>
-        </form>
-      </div>
-
-      {/* Users table */}
-      {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div
-            style={{
-              width: 18,
-              height: 18,
-              border: '3px solid #E5E3DF',
-              borderTopColor: '#C84000',
-              borderRadius: '50%',
-              animation: '_spin 0.8s linear infinite',
-              flexShrink: 0,
-            }}
-          />
-          Loading team…
-        </div>
-      ) : error ? (
-        <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>
-      ) : (
-        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ background: '#F9F8F6', borderBottom: '1px solid #E5E3DF', textAlign: 'left' }}>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Name / Email</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Role</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Last login</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Joined</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Status</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => {
-                const isDeactivated = !!user.deactivatedAt;
-                const rowBg = isDeactivated ? '#FAFAFA' : undefined;
-                const pendingRole = editingRole[user.id];
-                const isDirty = pendingRole !== undefined && pendingRole !== user.role;
-                return (
-                  <tr
-                    key={user.id}
-                    style={{ borderBottom: '1px solid #E5E3DF', background: rowBg, opacity: isDeactivated ? 0.65 : 1 }}
-                  >
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ fontWeight: 600, color: '#0F0E0C' }}>{user.name}</div>
-                      <div style={{ fontSize: 11, color: '#888' }}>{user.email}</div>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {superAdmin && !isDeactivated ? (
-                          <select
-                            value={pendingRole ?? user.role}
-                            onChange={(e) => setEditingRole((prev) => ({ ...prev, [user.id]: e.target.value }))}
-                            style={{
-                              padding: '0.3rem 0.5rem',
-                              border: '1px solid #D1CEC9',
-                              borderRadius: 5,
-                              fontSize: 12,
-                            }}
-                          >
-                            <option value="support">Support</option>
-                            <option value="growth">Growth</option>
-                            <option value="super_admin">Super Admin</option>
-                          </select>
-                        ) : (
-                          <RoleBadge role={user.role} />
-                        )}
-                        {isDirty && (
-                          <button
-                            onClick={() => void handleSaveRole(user)}
-                            disabled={savingRole === user.id}
-                            style={{
-                              padding: '0.25rem 0.6rem',
-                              background: '#C84000',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: 5,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {savingRole === user.id ? '…' : 'Save'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#666', fontSize: 12 }}>
-                      {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : '—'}
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: '#666', fontSize: 12 }}>
-                      {new Date(user.createdAt).toLocaleDateString()}
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', fontSize: 12 }}>
-                      {isDeactivated ? (
-                        <span style={{ color: '#9ca3af', fontWeight: 600 }}>Deactivated</span>
-                      ) : user.invitePending ? (
-                        <span style={{ color: '#D97706', fontWeight: 600 }}>Invite sent</span>
-                      ) : (
-                        <span style={{ color: '#059669', fontWeight: 600 }}>Active</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        {superAdmin && !isDeactivated && user.invitePending && (
-                          <button
-                            onClick={() => void handleResendInvite(user)}
-                            disabled={resending === user.id}
-                            style={{
-                              padding: '0.3rem 0.75rem',
-                              background: '#fff',
-                              color: '#D97706',
-                              border: '1px solid #FDE68A',
-                              borderRadius: 5,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: resending === user.id ? 'not-allowed' : 'pointer',
-                              opacity: resending === user.id ? 0.7 : 1,
-                            }}
-                          >
-                            {resending === user.id ? '…' : 'Resend invite'}
-                          </button>
-                        )}
-                        {superAdmin && !isDeactivated && (
-                          <button
-                            onClick={() => void handleDeactivate(user)}
-                            disabled={deactivating === user.id}
-                            style={{
-                              padding: '0.3rem 0.75rem',
-                              background: '#fff',
-                              color: '#DC2626',
-                              border: '1px solid #FECACA',
-                              borderRadius: 5,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {deactivating === user.id ? '…' : 'Deactivate'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {users.length === 0 && (
-                <tr>
-                  <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}>
-                    No admin users yet
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <div className="ui-page">
+      <PageHead title="Admin team">Manage admin panel accounts. Each person gets their own named login.</PageHead>
+      <InviteForm onInvited={load} />
+      {error && <Note message={{ ok: false, text: error }} />}
+      <Card title="Team">
+        {loading && <EmptyState title="Loading team…" />}
+        {!loading && !error && users.length === 0 && (
+          <EmptyState title="No admin users yet">Invite someone above and they appear here.</EmptyState>
+        )}
+        {!loading && users.length > 0 && (
+          <Table headers={['Name / Email', 'Role', 'Last login', 'Joined', 'Status', 'Actions']}>
+            {users.map((user) => (
+              <TeamRow
+                key={user.id}
+                user={user}
+                superAdmin={superAdmin}
+                pendingRole={pendingRoles[user.id]}
+                busy={busy}
+                setPendingRole={(role) => setPendingRoles((prev) => ({ ...prev, [user.id]: role }))}
+                onSaveRole={() => saveRole(user)}
+                onResend={() => resend(user)}
+                onDeactivate={() => deactivate(user)}
+              />
+            ))}
+          </Table>
+        )}
+      </Card>
     </div>
   );
 }

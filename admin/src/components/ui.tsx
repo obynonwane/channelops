@@ -1,6 +1,9 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import type {
   ButtonHTMLAttributes,
-  InputHTMLAttributes,
+  ComponentPropsWithRef,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
@@ -87,6 +90,17 @@ const CSS = `
 .ui-clickrow{cursor:pointer}
 .ui-selected td{background:#FFF8F4!important}
 .ui-search{width:260px}
+.ui-seg{display:inline-flex;padding:3px;gap:2px;background:#EFECE7;border-radius:10px}
+.ui-seg button{height:30px;padding:0 14px;font-size:13px;font-weight:600;color:#5B5852;cursor:pointer;background:none;border:0;border-radius:8px}
+.ui-seg button[aria-pressed=true]{color:#0F0E0C;background:#fff;box-shadow:0 1px 2px rgba(15,14,12,.12)}
+.ui-toggle{position:relative;flex-shrink:0;width:38px;height:22px;padding:0;cursor:pointer;background:#D8D4CC;border:0;border-radius:11px;transition:background .15s}
+.ui-toggle[aria-checked=true]{background:#12B76A}
+.ui-toggle:disabled{cursor:default;opacity:.55}
+.ui-toggle:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(200,64,0,.25)}
+.ui-toggle::after{position:absolute;top:3px;left:3px;width:16px;height:16px;content:'';background:#fff;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.ui-toggle[aria-checked=true]::after{left:19px}
+.ui-overlay{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(15,14,12,.5)}
+.ui-modal{width:460px;max-width:92vw;padding:24px 28px;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(15,14,12,.22)}
 .ui-kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;font-size:13.5px}
 .ui-kv dt{color:#7A756D}
 .ui-kv dd{margin:0;color:#1A1814}
@@ -109,6 +123,14 @@ const CSS = `
 .ui-card-pad .ui-section{margin:20px -24px 0;padding:18px 24px 6px}
 .ui-section-title{margin:0 0 2px;font-size:13.5px;font-weight:650;color:#0F0E0C}
 .ui-section-hint{margin:0 0 12px;font-size:12.5px;line-height:1.45;color:#7A756D}
+.ui-auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.ui-auth-card{width:100%;max-width:400px;background:#fff;border:1px solid #E5E3DF;border-radius:14px;padding:32px;box-shadow:0 2px 12px rgba(15,14,12,.06)}
+.ui-auth-brand{font-weight:800;font-size:18px;color:#C84000;letter-spacing:-.02em;margin:0 0 4px}
+.ui-auth-sub{margin:0 0 24px;font-size:13px;color:#667085}
+.ui-auth-link{display:block;margin-top:12px;text-align:center;font-size:13px;color:#667085;text-decoration:none}
+.ui-auth-stack{display:grid;gap:16px}
+.ui-btn-block{width:100%}
+.ui-auth-who{display:grid;gap:2px;padding:12px 14px;background:#F7F6F3;border-radius:10px;font-size:13px}
 `;
 
 export function AdminStyles() {
@@ -207,7 +229,7 @@ export function FormField({ label, hint, wide, width, children }: FieldProps) {
   );
 }
 
-export const TextBox = (p: InputHTMLAttributes<HTMLInputElement>) => (
+export const TextBox = (p: ComponentPropsWithRef<'input'>) => (
   <input {...p} className={`ui-input${p.className ? ` ${p.className}` : ''}`} />
 );
 
@@ -284,4 +306,73 @@ export function Tabs<T extends string>(p: { tabs: { id: T; label: string }[]; va
 
 export function Banner(p: { tone: Tone; children: ReactNode }) {
   return <div className={`ui-banner ui-banner-${p.tone}`}>{p.children}</div>;
+}
+
+export function AuthShell(p: { subtitle: string; children: ReactNode }) {
+  return (
+    <div className="ui-auth">
+      <div className="ui-auth-card">
+        <p className="ui-auth-brand">ChannelOps Admin</p>
+        <p className="ui-auth-sub">{p.subtitle}</p>
+        {p.children}
+      </div>
+    </div>
+  );
+}
+
+export function Segmented<T extends string>(p: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="ui-seg" role="group">
+      {p.options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={o.id === p.value} onClick={() => p.onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Toggle(p: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={p.checked}
+      aria-label={p.label}
+      disabled={p.disabled ?? false}
+      className="ui-toggle"
+      onClick={() => p.onChange(!p.checked)}
+    />
+  );
+}
+
+export function Modal(p: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(p.onClose);
+  close.current = p.onClose;
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('textarea, input, select, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <div className="ui-overlay">
+      <div ref={box} className="ui-modal" role="dialog" aria-modal="true" aria-label={p.title}>
+        <h2 className="ui-card-title" style={{ fontSize: 17 }}>
+          {p.title}
+        </h2>
+        {p.subtitle && <p className="ui-card-hint">{p.subtitle}</p>}
+        <div className="ui-stack" style={{ marginTop: 16 }}>
+          {p.children}
+        </div>
+      </div>
+    </div>
+  );
 }
