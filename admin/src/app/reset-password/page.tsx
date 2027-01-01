@@ -1,75 +1,19 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { Suspense } from 'react';
 import { AuthShell, Banner, FormField, TextBox } from '@/components/ui';
+import { useTokenForm } from '@/components/use-token-form';
 import { ConfirmPasswordSubmit } from '../../components/ConfirmPasswordSubmit';
 
-const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? '';
+const TEXTS = {
+  noToken: 'No reset token found in this link.',
+  invalid: 'Invalid or expired reset link.',
+  failed: 'Reset failed.',
+};
 
 function ResetForm() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const token = searchParams.get('token') ?? '';
-
-  const [info, setInfo] = useState<{ name: string; email: string } | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const passwordRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!token) {
-      setLoadError('No reset token found in this link.');
-      return;
-    }
-    void fetch(`${API_URL}/admin/auth/reset?token=${encodeURIComponent(token)}`)
-      .then(async (r) => {
-        const d = (await r.json()) as { name?: string; email?: string; error?: string };
-        if (!r.ok) {
-          setLoadError(d.error ?? 'Invalid or expired reset link.');
-          return;
-        }
-        setInfo({ name: d.name ?? '', email: d.email ?? '' });
-        setTimeout(() => passwordRef.current?.focus(), 50);
-      })
-      .catch(() => setLoadError('Could not reach the server. Try again.'));
-  }, [token]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (password.length < 12) {
-      setError('Password must be at least 12 characters.');
-      return;
-    }
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
-    setError('');
-    setSubmitting(true);
-    try {
-      const res = await fetch(`${API_URL}/admin/auth/reset`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? 'Reset failed.');
-        return;
-      }
-      setDone(true);
-      setTimeout(() => router.push('/login'), 2500);
-    } catch {
-      setError('Network error — check your connection.');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const f = useTokenForm('reset', TEXTS);
+  const { info, loadError, done, error, submitting, passwordRef, password, setPassword, confirm, setConfirm } = f;
 
   return (
     <AuthShell subtitle="Reset password">
@@ -85,7 +29,7 @@ function ResetForm() {
       ) : done ? (
         <Banner tone="good">Password updated. Redirecting you to sign in…</Banner>
       ) : (
-        <form className="ui-auth-stack" onSubmit={(e) => void handleSubmit(e)}>
+        <form className="ui-auth-stack" onSubmit={(e) => void f.handleSubmit(e)}>
           <div className="ui-auth-who">
             <strong>{info.name}</strong>
             <span className="ui-sub">{info.email}</span>

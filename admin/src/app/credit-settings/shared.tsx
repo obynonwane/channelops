@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { useToast } from '@/components/Toast';
 import { Btn, Card, FormField, Note, ReasonField, Select } from '@/components/ui';
@@ -26,31 +26,6 @@ export const CREDIT_TYPE_LABELS: Record<string, string> = {
   line: 'Line',
   viber: 'Viber',
   ai: 'AI',
-};
-
-export const card: CSSProperties = {
-  background: '#fff',
-  border: '1px solid #E5E3DF',
-  borderRadius: 8,
-  padding: '1.25rem',
-  marginBottom: '1.5rem',
-};
-export const input: CSSProperties = {
-  padding: '6px 8px',
-  border: '1px solid #D1D5DB',
-  borderRadius: 6,
-  fontSize: 13,
-  width: 120,
-};
-export const button: CSSProperties = {
-  padding: '6px 14px',
-  border: 'none',
-  borderRadius: 6,
-  background: '#C84000',
-  color: '#fff',
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: 'pointer',
 };
 
 export function errorText(e: unknown): string {
