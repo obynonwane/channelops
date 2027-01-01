@@ -30,6 +30,17 @@ export function createPgPersistence(db: Db): AuthPersistence {
     await db.insert(whatsappLinkedSessions).values({ connectionId, orgId }).onConflictDoNothing();
     verified.add(connectionId);
   }
+  /** A write that fails may mean the session row was removed, so the row is checked again and the write tried once more. */
+  async function withSession(orgId: string, connectionId: string, write: () => Promise<unknown>): Promise<void> {
+    await ensureSession(orgId, connectionId);
+    try {
+      await write();
+    } catch {
+      verified.delete(connectionId);
+      await ensureSession(orgId, connectionId);
+      await write();
+    }
+  }
   const keyMatch = (connectionId: string, type: string, id: string) =>
     and(
       eq(whatsappLinkedKeys.connectionId, connectionId),
@@ -45,11 +56,15 @@ export function createPgPersistence(db: Db): AuthPersistence {
       return row?.credsEnc ?? null;
     },
     async putCreds(orgId, connectionId, enc) {
-      await ensureSession(orgId, connectionId);
-      await db
-        .update(whatsappLinkedSessions)
-        .set({ credsEnc: enc, updatedAt: new Date() })
-        .where(eq(whatsappLinkedSessions.connectionId, connectionId));
+      await withSession(orgId, connectionId, () =>
+        db
+          .insert(whatsappLinkedSessions)
+          .values({ connectionId, orgId, credsEnc: enc })
+          .onConflictDoUpdate({
+            target: whatsappLinkedSessions.connectionId,
+            set: { credsEnc: enc, updatedAt: new Date() },
+          }),
+      );
     },
     async getKey(connectionId, type, id) {
       const row = await db.query.whatsappLinkedKeys.findFirst({
@@ -59,14 +74,15 @@ export function createPgPersistence(db: Db): AuthPersistence {
       return row?.valueEnc ?? null;
     },
     async putKey(orgId, connectionId, type, id, enc) {
-      await ensureSession(orgId, connectionId);
-      await db
-        .insert(whatsappLinkedKeys)
-        .values({ connectionId, orgId, type, keyId: id, valueEnc: enc })
-        .onConflictDoUpdate({
-          target: [whatsappLinkedKeys.connectionId, whatsappLinkedKeys.type, whatsappLinkedKeys.keyId],
-          set: { valueEnc: enc },
-        });
+      await withSession(orgId, connectionId, () =>
+        db
+          .insert(whatsappLinkedKeys)
+          .values({ connectionId, orgId, type, keyId: id, valueEnc: enc })
+          .onConflictDoUpdate({
+            target: [whatsappLinkedKeys.connectionId, whatsappLinkedKeys.type, whatsappLinkedKeys.keyId],
+            set: { valueEnc: enc },
+          }),
+      );
     },
     async deleteKey(connectionId, type, id) {
       await db.delete(whatsappLinkedKeys).where(keyMatch(connectionId, type, id));

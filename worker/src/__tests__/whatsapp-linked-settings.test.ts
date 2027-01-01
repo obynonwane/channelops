@@ -78,4 +78,12 @@ describe('resolveSettings', () => {
     ];
     expect(resolveSettings(rows, org, true).defaultDailyCap).toBe(80);
   });
+
+  it('treats a blank organisation switch as unset and falls back to the staff default', () => {
+    const rows = [
+      { key: 'wal_enabled_global', value: 'true' },
+      { key: `wal_enabled_org_${org}`, value: ' ' },
+    ];
+    expect(resolveSettings(rows, org, true).enabled).toBe(true);
+  });
 });

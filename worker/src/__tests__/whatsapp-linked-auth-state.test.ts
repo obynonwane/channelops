@@ -212,4 +212,27 @@ describe('createPgPersistence', () => {
       .query.platformConnections.findFirst;
     expect(findFirst).toHaveBeenCalledTimes(1);
   });
+
+  it('checks the connection again and retries once when a write fails after the session row was removed', async () => {
+    let calls = 0;
+    const db = {
+      query: { platformConnections: { findFirst: vi.fn().mockResolvedValue({ orgId }) } },
+      insert: () => ({
+        values: () => ({
+          onConflictDoNothing: async () => undefined,
+          onConflictDoUpdate: async () => {
+            calls += 1;
+            if (calls === 2) throw new Error('foreign key violation');
+          },
+        }),
+      }),
+    } as never;
+    const p = createPgPersistence(db);
+    await p.putKey(orgId, connectionId, 'pre-key', '1', 'a');
+    await p.putKey(orgId, connectionId, 'pre-key', '2', 'b');
+    expect(calls).toBe(3);
+    const findFirst = (db as unknown as { query: { platformConnections: { findFirst: ReturnType<typeof vi.fn> } } })
+      .query.platformConnections.findFirst;
+    expect(findFirst).toHaveBeenCalledTimes(2);
+  });
 });

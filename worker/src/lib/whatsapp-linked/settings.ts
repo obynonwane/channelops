@@ -73,7 +73,8 @@ export function settingKeysFor(orgId: string): string[] {
  */
 export function resolveSettings(rows: SettingRow[], orgId: string, deploySwitchOn: boolean): LinkedSettings {
   const map = new Map(rows.map((r) => [r.key, r.value]));
-  const orgSwitch = map.get(`wal_enabled_org_${orgId}`) ?? map.get('wal_enabled_global');
+  const own = map.get(`wal_enabled_org_${orgId}`);
+  const orgSwitch = own !== undefined && own.trim() !== '' ? own.trim() : map.get('wal_enabled_global');
   const n = (field: keyof typeof NUMBER_SETTINGS) => {
     const [name, fallback] = NUMBER_SETTINGS[field];
     return positive(lookup(map, orgId, name), fallback);
