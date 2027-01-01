@@ -166,7 +166,7 @@ export default function CorrectionDialog({
   const { editable: canEditTitle, changed: titleChanged } = titleInfo;
   const plan = correctionPlan(delivery, method, titleChanged);
   const unchanged = source.trim() === original.trim() && !titleChanged;
-  const tooLong = tooLongFor(plan, source.length + titleInfo.extraLength);
+  const tooLong = tooLongFor(plan, source.length, titleInfo.length);
   const blocked = sending || cannotSend(source, original, plan, titleInfo);
 
   async function send() {
@@ -275,7 +275,7 @@ export default function CorrectionDialog({
           <button
             onClick={send}
             disabled={blocked}
-            title={unchanged ? 'Change the title or the text first' : undefined}
+            title={titleInfo.problem ?? (unchanged ? 'Change the title or the text first' : undefined)}
             style={{
               padding: '8px 20px',
               borderRadius: 6,

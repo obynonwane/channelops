@@ -213,4 +213,19 @@ describe('CorrectionDialog', () => {
     expect(screen.getByText(/cannot contain per-partner details/)).toBeTruthy();
     expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
   });
+  it('counts the title toward the message limit', () => {
+    const long = 'T'.repeat(150);
+    render(
+      <CorrectionDialog
+        announcementId="a1"
+        originalTitle={long}
+        original="Old text"
+        delivery={[row('discord')]}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'x'.repeat(1900) } });
+    expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

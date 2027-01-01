@@ -2,6 +2,8 @@ import type { DeliveryRow } from './api';
 import { CHAR_LIMITS } from './message-preview';
 import { PLATFORM_LABELS } from './platform';
 
+const CORRECTION_PREFIX = 'Correction: ';
+
 export type CorrectionMethod = 'edit' | 'follow_up' | 'both';
 export type PlanLabel =
   'Edited in place' | 'Edited in place, new title' | 'New message' | 'New message, with the new title' | 'Not sent';
@@ -50,10 +52,12 @@ export const METHOD_CHOICES: Array<{ value: CorrectionMethod; title: string }> =
 ];
 
 /** The first platform the correction would reach whose message limit the text is over, if any. */
-export function tooLongFor(plan: PlanRow[], length: number): PlanRow | undefined {
+export function tooLongFor(plan: PlanRow[], length: number, titleLength = 0): PlanRow | undefined {
   return plan.find((row) => {
     const limit = CHAR_LIMITS[row.platform];
-    return row.label !== 'Not sent' && limit != null && length > limit;
+    if (row.label === 'Not sent' || limit == null) return false;
+    const marker = row.label.startsWith('New message') ? CORRECTION_PREFIX.length : 0;
+    return length + titleLength + marker > limit;
   });
 }
 
@@ -62,10 +66,10 @@ export function cannotSend(
   source: string,
   original: string,
   plan: PlanRow[],
-  title: { changed: boolean; problem: string | null; extraLength: number } = {
+  title: { changed: boolean; problem: string | null; length: number } = {
     changed: false,
     problem: null,
-    extraLength: 0,
+    length: 0,
   },
 ): boolean {
   const empty = !source.trim();
@@ -75,18 +79,16 @@ export function cannotSend(
     unchanged ||
     title.problem !== null ||
     plan.every((row) => row.label === 'Not sent') ||
-    tooLongFor(plan, source.length + title.extraLength) !== undefined
+    tooLongFor(plan, source.length, title.length) !== undefined
   );
 }
-
-const CORRECTION_PREFIX = 'Correction: ';
 
 export type TitleState = {
   editable: boolean;
   changed: boolean;
   problem: string | null;
-  /** Characters the new title adds to a message: its own length and the marker a new message carries. */
-  extraLength: number;
+  /** Length of the title the corrected message will carry. */
+  length: number;
 };
 
 /** Whether the title can be changed, has been, and whether what is typed can be sent. */
@@ -98,6 +100,7 @@ export function titleState(original: string, current: string): TitleState {
   const changed = editable && !!typed && typed !== original.trim();
   let problem: string | null = null;
   if (blank) problem = 'Enter a title, or leave it as it is.';
-  else if (variable) problem = 'A title cannot contain per-partner details ({{ }}) here.';
-  return { editable, changed, problem, extraLength: changed ? typed.length + CORRECTION_PREFIX.length : 0 };
+  else if (variable) problem = 'A title cannot contain per-partner details such as a partner name.';
+  const length = !editable ? 0 : changed ? typed.length : original.trim().length;
+  return { editable, changed, problem, length };
 }
