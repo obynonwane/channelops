@@ -27,6 +27,17 @@ describe('correctionPlan', () => {
     expect(correctionPlan(delivery, 'edit').map((r) => r.label)).toEqual(['Edited in place', 'Not sent']);
     expect(correctionPlan(delivery, 'follow_up').map((r) => r.label)).toEqual(['New message', 'New message']);
   });
+
+  it('names the new title per platform when the title changed', () => {
+    expect(correctionPlan(delivery, 'both', true).map((r) => r.label)).toEqual([
+      'Edited in place, new title',
+      'New message, with the new title',
+    ]);
+    expect(correctionPlan(delivery, 'edit', true).map((r) => r.label)).toEqual([
+      'Edited in place, new title',
+      'Not sent',
+    ]);
+  });
 });
 
 describe('CorrectionDialog', () => {
@@ -34,6 +45,7 @@ describe('CorrectionDialog', () => {
     render(
       <CorrectionDialog
         announcementId="a1"
+        originalTitle="Old title"
         original="Old text"
         delivery={delivery}
         onClose={vi.fn()}
@@ -52,6 +64,7 @@ describe('CorrectionDialog', () => {
     render(
       <CorrectionDialog
         announcementId="a1"
+        originalTitle="Old title"
         original="[a](https://b.test)"
         delivery={delivery}
         onClose={vi.fn()}
@@ -74,6 +87,7 @@ describe('CorrectionDialog', () => {
     render(
       <CorrectionDialog
         announcementId="a1"
+        originalTitle="Old title"
         original="Old text"
         delivery={delivery}
         onClose={vi.fn()}
@@ -99,6 +113,7 @@ describe('CorrectionDialog', () => {
     render(
       <CorrectionDialog
         announcementId="a1"
+        originalTitle="Old title"
         original="Old"
         delivery={[row('whatsapp')]}
         onClose={vi.fn()}
@@ -118,5 +133,60 @@ describe('CorrectionDialog', () => {
     fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'x' } });
     fireEvent.click(screen.getByText('Send correction'));
     expect(await screen.findByText('Too long for Discord')).toBeTruthy();
+  });
+  it('shows the title, filled in, above the message', () => {
+    open();
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Old title');
+  });
+
+  it('can send a correction that only changes the title, and says so in the list', async () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: '  Better title ' } });
+    expect(screen.getByText('Edited in place, new title')).toBeTruthy();
+    expect(screen.getByText('New message, with the new title')).toBeTruthy();
+    fireEvent.click(screen.getByText('Send correction'));
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith('a1', {
+        correctedSource: 'Old text',
+        correctionType: 'both',
+        correctedTitle: 'Better title',
+      }),
+    );
+  });
+
+  it('sends no title when it was left alone', async () => {
+    open();
+    fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'New text' } });
+    fireEvent.click(screen.getByText('Send correction'));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0]![1]).not.toHaveProperty('correctedTitle');
+  });
+
+  it('will not send an emptied title, and says what to do', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: '   ' } });
+    fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'New text' } });
+    expect(screen.getByText('Enter a title, or leave it as it is.')).toBeTruthy();
+    expect(screen.queryByText('Edited in place, new title')).toBeNull();
+    expect((screen.getByText('Send correction') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('hides the title field when the title has per-partner details, and still corrects the text', async () => {
+    render(
+      <CorrectionDialog
+        announcementId="a1"
+        originalTitle="Hello {{name}}"
+        original="Old text"
+        delivery={delivery}
+        onClose={vi.fn()}
+        onSent={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Title')).toBeNull();
+    expect(screen.getByText(/per-partner details/)).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue('Old text'), { target: { value: 'New text' } });
+    fireEvent.click(screen.getByText('Send correction'));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0]![1]).not.toHaveProperty('correctedTitle');
   });
 });

@@ -4158,6 +4158,13 @@ Announcements → "SDK v4 Upgrade" → [Send correction]. The dialog opens with 
 A list then shows, per platform the announcement reached, what will happen: "Edited in place", "New message" or "Not sent".
 Send is disabled until the text changes, and when the text is over a platform's limit.
 
+**Title:** the dialog has a Title field above the message, filled with the current title. Changing it is optional, and a
+correction can change only the title. A title with per-partner variables (`{{name}}`) cannot be changed, so the field is not
+shown for it. The list names the new title per platform ("Edited in place, new title", "New message, with the new title").
+A message edited in place always keeps its title (the corrected one when it changed): a title line on Slack, Mattermost,
+Rocket.Chat, Teams and Google Chat, the embed title on Discord, the heading on Telegram. A correction sent as a new message
+is headed "Correction: <title>". The announcement's saved title is updated once a channel has taken the correction.
+
 **Formatting:** the correction is converted to each platform's own format by fixed rules (Slack, Telegram, Discord), with no
 AI call, so it costs no credits and is never blocked by a balance. Other platforms receive the text as typed. A Discord
 edit replaces the text inside the embed the announcement went out in and leaves its Confirm button. No "Corrected" note is

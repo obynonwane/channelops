@@ -3,7 +3,8 @@ import { CHAR_LIMITS } from './message-preview';
 import { PLATFORM_LABELS } from './platform';
 
 export type CorrectionMethod = 'edit' | 'follow_up' | 'both';
-export type PlanLabel = 'Edited in place' | 'New message' | 'Not sent';
+export type PlanLabel =
+  'Edited in place' | 'Edited in place, new title' | 'New message' | 'New message, with the new title' | 'Not sent';
 export type PlanRow = { platform: string; name: string; label: PlanLabel; channels: number };
 
 const EDITABLE = new Set([
@@ -17,14 +18,16 @@ const EDITABLE = new Set([
   'rocketchat',
 ]);
 
-function labelFor(platform: string, method: CorrectionMethod): PlanLabel {
-  if (method === 'follow_up') return 'New message';
-  if (EDITABLE.has(platform)) return 'Edited in place';
-  return method === 'edit' ? 'Not sent' : 'New message';
+function labelFor(platform: string, method: CorrectionMethod, titleChanged: boolean): PlanLabel {
+  const edited = titleChanged ? 'Edited in place, new title' : 'Edited in place';
+  const fresh = titleChanged ? 'New message, with the new title' : 'New message';
+  if (method === 'follow_up') return fresh;
+  if (EDITABLE.has(platform)) return edited;
+  return method === 'edit' ? 'Not sent' : fresh;
 }
 
 /** What a correction will do on each platform the announcement was delivered to, as the worker will do it. */
-export function correctionPlan(delivery: DeliveryRow[], method: CorrectionMethod): PlanRow[] {
+export function correctionPlan(delivery: DeliveryRow[], method: CorrectionMethod, titleChanged = false): PlanRow[] {
   const counts = new Map<string, number>();
   for (const row of delivery) {
     if (row.status !== 'sent' || !row.channel) continue;
@@ -34,7 +37,7 @@ export function correctionPlan(delivery: DeliveryRow[], method: CorrectionMethod
     .map(([platform, channels]) => ({
       platform,
       name: PLATFORM_LABELS[platform] ?? platform,
-      label: labelFor(platform, method),
+      label: labelFor(platform, method, titleChanged),
       channels,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -55,10 +58,29 @@ export function tooLongFor(plan: PlanRow[], length: number): PlanRow | undefined
 }
 
 /** Nothing to send, nothing changed, nobody to send it to, or over a limit. */
-export function cannotSend(source: string, original: string, plan: PlanRow[]): boolean {
+export function cannotSend(
+  source: string,
+  original: string,
+  plan: PlanRow[],
+  title: { changed: boolean; blank: boolean } = { changed: false, blank: false },
+): boolean {
   const empty = !source.trim();
-  const unchanged = source.trim() === original.trim();
+  const unchanged = source.trim() === original.trim() && !title.changed;
   return (
-    empty || unchanged || plan.every((row) => row.label === 'Not sent') || tooLongFor(plan, source.length) !== undefined
+    empty ||
+    unchanged ||
+    title.blank ||
+    plan.every((row) => row.label === 'Not sent') ||
+    tooLongFor(plan, source.length) !== undefined
   );
+}
+
+/** Whether the title can be changed, has been, or has been emptied. A title with per-partner details cannot be changed. */
+export function titleState(original: string, current: string): { editable: boolean; changed: boolean; blank: boolean } {
+  const editable = !original.includes('{{');
+  return {
+    editable,
+    changed: editable && !!current.trim() && current.trim() !== original.trim(),
+    blank: editable && !current.trim(),
+  };
 }

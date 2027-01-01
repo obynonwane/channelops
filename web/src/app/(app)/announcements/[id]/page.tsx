@@ -483,6 +483,7 @@ export default function AnnouncementDetailPage() {
       {showCorrectionModal && ann && (
         <CorrectionDialog
           announcementId={ann.id}
+          originalTitle={ann.title ?? ''}
           original={ann.source ?? ''}
           delivery={delivery}
           onClose={() => setShowCorrectionModal(false)}

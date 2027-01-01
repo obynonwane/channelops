@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -70,3 +70,6 @@ first (nothing visible changes except edits keeping their title), then the dialo
   route refuses a corrected title when the announcement title has variables.
 - 2027-01-01: Teams (Graph, plain text) gets the title as a plain first line, Google Chat a single-star bold line, and markdown
   characters are removed from titles on the bold platforms.
+- 2027-01-01 (PR 2): the list shows "new title" wording only when the title changed; when it did not, the labels are as before
+  (spec requirement 11 also named "title kept", which would be noise on every correction).
+- 2027-01-01 (PR 2): `CLAUDE.md` has no `correction_log` line in its data model, so nothing there changes.
