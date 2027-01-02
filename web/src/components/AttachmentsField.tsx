@@ -4,29 +4,83 @@ import { useRef, useState } from 'react';
 
 const MAX_FILES = 5;
 
-export type Attachment = { name: string; size: number; type: string; url: string };
+export type Attachment = {
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+  kind?: string | null;
+  /** The person's choice to send an OGG file as a voice note. Undefined leaves what is saved as it is. */
+  voice?: boolean;
+};
+
+const KIND_LABELS: Record<string, string> = {
+  image: 'Photo',
+  video: 'Video',
+  audio: 'Audio',
+  voice: 'Voice note',
+  document: 'Document',
+};
+
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,audio/mpeg,audio/ogg,.pdf,.docx,.xlsx,.ics,.txt';
+
+/** The plain name of a file's kind, from what the api said or else from its type. */
+export function kindLabel(a: Pick<Attachment, 'kind' | 'type' | 'voice'>): string {
+  if (a.voice === true) return KIND_LABELS['voice']!;
+  if (a.kind && KIND_LABELS[a.kind]) return a.voice === false && a.kind === 'voice' ? 'Audio' : KIND_LABELS[a.kind]!;
+  if (a.type.startsWith('image/')) return KIND_LABELS['image']!;
+  if (a.type.startsWith('video/')) return KIND_LABELS['video']!;
+  if (a.type.startsWith('audio/')) return KIND_LABELS['audio']!;
+  return a.type ? KIND_LABELS['document']! : '';
+}
+
+const isOgg = (a: Pick<Attachment, 'type' | 'name'>): boolean => a.type === 'audio/ogg' || /\.ogg$/i.test(a.name);
+
+/** What the api needs to know about a file when a draft is saved: its address and the voice choice, when there is one. */
+export const choiceOf = (a: Attachment): { url: string; voice?: boolean } =>
+  a.voice === undefined ? { url: a.url } : { url: a.url, voice: a.voice };
+
+const isVoice = (a: Pick<Attachment, 'kind' | 'voice'>): boolean => a.voice ?? a.kind === 'voice';
 
 type Uploaded = { attachment: Attachment } | { error: string };
 
 async function uploadFile(file: File): Promise<Uploaded> {
-  if (file.size > 25 * 1024 * 1024) return { error: `${file.name} exceeds 25 MB` };
   const form = new FormData();
   form.append('file', file);
   const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
   try {
     const res = await fetch(`${base}/api/attachments/upload`, { method: 'POST', credentials: 'include', body: form });
+    if (res.status === 413) return { error: `${file.name} is too large to upload. Try a smaller file.` };
     if (!res.ok) {
       const d = (await res.json().catch(() => ({ error: 'Upload failed' }))) as { error?: string };
       return { error: d.error ?? `Failed to upload ${file.name}` };
     }
-    const d = (await res.json()) as Attachment;
-    return { attachment: { url: d.url, name: d.name, size: d.size, type: d.type } };
+    const d = (await res.json()) as Attachment & { mimeType?: string };
+    return { attachment: { url: d.url, name: d.name, size: d.size, type: d.mimeType ?? d.type, kind: d.kind ?? null } };
   } catch {
     return { error: `Failed to upload ${file.name} — check your connection` };
   }
 }
 
-function AttachmentChip({ attachment: a, onRemove }: { attachment: Attachment; onRemove: () => void }) {
+function VoiceChoice({ attachment: a, onChange }: { attachment: Attachment; onChange: (voice: boolean) => void }) {
+  if (!isOgg(a)) return null;
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--color-text-secondary)' }}>
+      <input type="checkbox" checked={isVoice(a)} onChange={(e) => onChange(e.target.checked)} />
+      Send as a voice note
+    </label>
+  );
+}
+
+function AttachmentChip({
+  attachment: a,
+  onRemove,
+  onVoice,
+}: {
+  attachment: Attachment;
+  onRemove: () => void;
+  onVoice: (voice: boolean) => void;
+}) {
   return (
     <div
       style={{
@@ -40,15 +94,17 @@ function AttachmentChip({ attachment: a, onRemove }: { attachment: Attachment; o
         background: 'var(--color-bg)',
       }}
     >
-      <span>{a.type.startsWith('image/') ? '🖼' : '📄'}</span>
+      <span style={{ color: 'var(--color-text-muted)' }}>{kindLabel(a)}</span>
       <span style={{ color: 'var(--color-text)' }}>{a.name}</span>
       {a.size > 0 && (
         <span style={{ color: 'var(--color-text-muted)' }}>
           {a.size < 1048576 ? `${(a.size / 1024).toFixed(0)}KB` : `${(a.size / 1048576).toFixed(1)}MB`}
         </span>
       )}
+      <VoiceChoice attachment={a} onChange={onVoice} />
       <button
         type="button"
+        aria-label={`Remove ${a.name}`}
         onClick={onRemove}
         style={{
           background: 'none',
@@ -132,7 +188,7 @@ export function AttachmentsField({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*,.pdf,.docx,.xlsx,.txt"
+        accept={ACCEPT}
         style={{ display: 'none' }}
         onChange={async (e) => {
           const input = e.target;
@@ -157,13 +213,18 @@ export function AttachmentsField({
       {attachments.length > 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {attachments.map((a, i) => (
-            <AttachmentChip key={i} attachment={a} onRemove={() => onChange(attachments.filter((_, j) => j !== i))} />
+            <AttachmentChip
+              key={i}
+              attachment={a}
+              onRemove={() => onChange(attachments.filter((_, j) => j !== i))}
+              onVoice={(voice) => onChange(attachments.map((x, j) => (j === i ? { ...x, voice } : x)))}
+            />
           ))}
         </div>
       ) : (
         !uploadingFiles && (
           <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: 0 }}>
-            PNG, JPG, GIF, PDF, DOCX, XLSX · Max 25 MB · Up to 5 files
+            Photos, video, audio, PDF, Word, Excel or calendar files · Up to 5 files
           </p>
         )
       )}

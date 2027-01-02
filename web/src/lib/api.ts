@@ -181,6 +181,7 @@ export type Announcement = {
   emailDesignId?: string | null;
   emailDesign?: { signature: string } | null;
   attachmentUrls?: string[];
+  attachments?: { url: string; name: string; mimeType: string; size: number; kind: string }[];
 };
 
 export type Variant = {
@@ -195,6 +196,7 @@ export type AnnouncementRecipients = {
   audienceIds: string[];
   channelIds: string[];
   count: number;
+  fileProblem?: string | null;
   channels: {
     id: string;
     name: string;
@@ -263,6 +265,7 @@ export const announcements = {
     emailDesignId?: string;
     emailSignature?: string;
     attachmentUrls?: string[];
+    attachments?: { url: string; voice?: boolean }[];
     viaConnections?: Record<string, string>;
     mergeFields?: MergeFieldSources;
   }) =>
@@ -285,6 +288,7 @@ export const announcements = {
       emailDesignId?: string | null;
       emailSignature?: string | null;
       attachmentUrls?: string[];
+      attachments?: { url: string; voice?: boolean }[];
       audienceMode?: 'all' | 'audiences' | 'channels';
       audienceIds?: string[];
       channelIds?: string[];

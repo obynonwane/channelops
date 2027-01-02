@@ -39,7 +39,7 @@ roleMatrix({
     m.add('POST whatsapp-linked/risk-acceptance', 'admin', true, async () => ({
       method: 'POST',
       path: `${BASE}/risk-acceptance`,
-      body: { noticeVersion: '2027-01-02' },
+      body: { noticeVersion: '2027-01-03' },
     }));
     m.add('POST whatsapp-linked/pair', 'admin', false, async () => ({
       method: 'POST',
