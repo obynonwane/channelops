@@ -6,8 +6,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { getWhatsAppConnection } from '../repositories/platform-connections.js';
 import type { HonoEnv } from '../hono-types.js';
 import { decryptSecret } from '../lib/secrets.js';
-
-const META_API = 'https://graph.facebook.com/v19.0';
+import { graphApiBase } from '../lib/whatsapp-graph.js';
 
 export const whatsappProfileRoute = new Hono<HonoEnv>();
 
@@ -37,7 +36,7 @@ whatsappProfileRoute.get('/:connectionId/profile', orgContext, async (c) => {
 
   try {
     const res = await fetch(
-      `${META_API}/${ctx.phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`,
+      `${graphApiBase()}/${ctx.phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`,
       { headers: { Authorization: `Bearer ${ctx.token}` } },
     );
     const data = (await res.json()) as Record<string, unknown>;
@@ -78,7 +77,7 @@ whatsappProfileRoute.patch('/:connectionId/profile', orgContext, zValidator('jso
   if (body.vertical !== undefined) updateFields['vertical'] = body.vertical;
 
   try {
-    const res = await fetch(`${META_API}/${ctx.phoneNumberId}/whatsapp_business_profile`, {
+    const res = await fetch(`${graphApiBase()}/${ctx.phoneNumberId}/whatsapp_business_profile`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ctx.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(updateFields),

@@ -30,6 +30,7 @@ import { designatedContactEmail } from '../services/email-templates.js';
 import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { segmentMatchesPage, segmentsPage } from '../services/partner-list.js';
 import type { HonoEnv } from '../hono-types.js';
+import { graphApiBase } from '../lib/whatsapp-graph.js';
 
 export const personalizationRoute = new Hono<HonoEnv>();
 personalizationRoute.use(orgContext);
@@ -340,7 +341,7 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
     const phoneNumberId = process.env['WHATSAPP_VERIFICATION_PHONE_NUMBER_ID'];
     if (waToken && phoneNumberId) {
       const body = `ChannelOps verification: You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply "CONFIRM" to verify.`;
-      await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+      await fetch(`${graphApiBase()}/${phoneNumberId}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${waToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
