@@ -14771,7 +14771,7 @@ collapses to a sheet. "How it works" links to `/#how-it-works`.
 
 | Section | id | Description |
 |---------|----|-------------|
-| `Hero` | `hero` | Badge, headline, support line, the call to action, and an Ink strip: a message, the out-and-back Signal dot, and four channels with status markers. |
+| `Hero` | `hero` | Badge, headline, support line, the call to action, and an Ink strip: a message and a globe with the eight platform marks orbiting it on two slow rings. |
 | `HowItWorks` | `how-it-works` | Three steps: write once, Sako sends it everywhere, see who confirmed. |
 | `ProductView` | `product` | A static delivery list with the five status markers (`StatusDot`) and their words. |
 | `Platforms` | `platforms` | One row of platform names, no logos. |
@@ -14779,7 +14779,7 @@ collapses to a sheet. "How it works" links to `/#how-it-works`.
 | `Faq` | `faq` | Five native expandable questions. |
 | `ClosingBand` | `closing` | Ink band with the same call to action. |
 
-**Motion.** The hero dot is the only animation. It runs out and back on a CSS loop and stops under
+**Motion.** The orbiting platform marks around the hero globe are the only animation. They turn on a slow CSS loop and stop under
 `prefers-reduced-motion`. There are no timers. `web/src/__tests__/landing-page.test.tsx` holds the section order, the
 single call to action, the five markers, the no-price rule and the reduced-motion rule.
 

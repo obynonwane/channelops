@@ -45,9 +45,11 @@ describe('landing page (DEV-195)', () => {
     expect(container.querySelector('#pricing')!.textContent).not.toMatch(/[$€£]\s?\d|\d\s?(USD|EUR)/);
   });
 
-  it('stops the dot under reduced motion and runs no timers', () => {
+  it('stops the orbit under reduced motion and runs no timers', () => {
     const css = readFileSync(join(__dirname, '..', 'components', 'landing', 'landing.css'), 'utf8');
-    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)\s*\{\s*\.lp-signal\s*\{\s*animation:\s*none/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)\s*\{\s*\.lp-ring,\s*\.lp-orb-face\s*\{\s*animation:\s*none/,
+    );
     const dir = join(__dirname, '..', 'components', 'landing');
     const files = [
       join(__dirname, '..', 'app', 'page.tsx'),

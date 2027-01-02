@@ -21,7 +21,7 @@ and its navigation change; features, solutions and pricing pages stay.
 6. The pricing pointer states "one price per seat, every feature" and links to `/pricing`; it shows no prices, so nothing can go out of date.
 7. The FAQ keeps the existing questions that are still true, as plain expandable rows.
 8. The closing call to action is an Ink band with the same Signal button.
-9. The animation (the hero dot) stops under `prefers-reduced-motion`; no other animation or timer runs on the page.
+9. The animation (the hero globe orbit, replacing the hero dot at the owner's request) stops under `prefers-reduced-motion`; no other animation or timer runs on the page.
 10. The page works at 375 px width and at 1440 px; there is no horizontal scroll.
 11. No gradients, glossy icons, emoji icons or coloured platform logos; only Paper, Ink, Signal, Coral deep and the status colours.
 12. Removed: the dark network scene, partner-replies scene, confirmation scene, API health scene, the demo box, the ticker. Their unused code is deleted, and the web lint ceiling is lowered to the new measured count.

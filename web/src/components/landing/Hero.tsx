@@ -1,17 +1,57 @@
 import Link from 'next/link';
-import StatusDot from '../StatusDot';
-import PlatformMark from './PlatformMark';
+import PlatformMark, { PlatformName } from './PlatformMark';
 
-const CHIPS = [
-  { name: 'Slack', kind: 'waiting', label: 'Waiting' },
-  { name: 'Telegram', kind: 'read', label: 'Read' },
-  { name: 'Discord', kind: 'delivered', label: 'Delivered' },
-  { name: 'Mattermost', kind: 'sent', label: 'Sent' },
-  { name: 'LINE', kind: 'read', label: 'Read' },
-  { name: 'Microsoft Teams', kind: 'delivered', label: 'Delivered' },
-  { name: 'WhatsApp', kind: 'read', label: 'Read' },
-  { name: 'Email', kind: 'sent', label: 'Sent' },
-] as const;
+const OUTER: PlatformName[] = ['Slack', 'Telegram', 'Discord', 'WhatsApp', 'Email'];
+const INNER: PlatformName[] = ['Mattermost', 'LINE', 'Microsoft Teams'];
+
+function Orbit({ names, ring }: { names: PlatformName[]; ring: 'outer' | 'inner' }) {
+  return (
+    <div className={`lp-ring lp-ring-${ring}`}>
+      {names.map((name, i) => {
+        const a = (i / names.length) * 2 * Math.PI - Math.PI / 2;
+        return (
+          <span
+            key={name}
+            className="lp-orb"
+            style={{ left: `${(50 + 50 * Math.cos(a)).toFixed(2)}%`, top: `${(50 + 50 * Math.sin(a)).toFixed(2)}%` }}
+          >
+            <span className="lp-orb-face">
+              <PlatformMark name={name} size={44} />
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Globe() {
+  return (
+    <div className="lp-globe" role="img" aria-label={`Sako reaches ${[...OUTER, ...INNER].join(', ')} and more`}>
+      <svg className="lp-globe-art" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="lp-glow" cx="50%" cy="45%" r="60%">
+            <stop offset="0" stopColor="#FF5A3C" stopOpacity="0.28" />
+            <stop offset="1" stopColor="#FF5A3C" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="98" fill="url(#lp-glow)" />
+        <g fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1">
+          <circle cx="100" cy="100" r="80" />
+          <ellipse cx="100" cy="100" rx="80" ry="28" />
+          <ellipse cx="100" cy="100" rx="80" ry="56" />
+          <ellipse cx="100" cy="100" rx="28" ry="80" />
+          <ellipse cx="100" cy="100" rx="56" ry="80" />
+          <line x1="100" y1="20" x2="100" y2="180" />
+          <line x1="20" y1="100" x2="180" y2="100" />
+        </g>
+        <circle cx="100" cy="100" r="6" fill="#FF5A3C" />
+      </svg>
+      <Orbit names={OUTER} ring="outer" />
+      <Orbit names={INNER} ring="inner" />
+    </div>
+  );
+}
 
 export default function Hero() {
   return (
@@ -67,20 +107,7 @@ export default function Hero() {
             Payout schedule for March is live. Please confirm you have seen it.
           </p>
         </div>
-        <div className="lp-track" aria-hidden="true">
-          <span className="lp-signal" />
-        </div>
-        <div style={{ flex: '1 1 300px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-          {CHIPS.map((c) => (
-            <div key={c.name} className="lp-chip">
-              <span className="lp-chip-name">
-                <PlatformMark name={c.name} />
-                {c.name}
-              </span>
-              <StatusDot kind={c.kind} label={c.label} onDark />
-            </div>
-          ))}
-        </div>
+        <Globe />
       </div>
     </section>
   );
