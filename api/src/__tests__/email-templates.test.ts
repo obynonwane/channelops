@@ -16,7 +16,7 @@ import {
   endpointRecoveredEmail,
 } from '../services/email-templates.js';
 
-vi.stubEnv('APP_NAME', 'ChannelOps');
+vi.stubEnv('APP_NAME', 'Sako');
 vi.stubEnv('APP_URL', 'https://app.channelops.io');
 
 // ─── wrapEmail ────────────────────────────────────────────────────────────────
@@ -24,7 +24,7 @@ vi.stubEnv('APP_URL', 'https://app.channelops.io');
 describe('wrapEmail', () => {
   it('includes the app name in the header', () => {
     const html = wrapEmail({ heading: 'Hello', body: '<p>Body</p>' });
-    expect(html).toContain('ChannelOps');
+    expect(html).toContain('Sako');
   });
 
   it('includes the heading', () => {
@@ -40,7 +40,7 @@ describe('wrapEmail', () => {
     });
     expect(html).toContain('Click me');
     expect(html).toContain('https://example.com/go');
-    expect(html).toContain('background:#C84000');
+    expect(html).toContain('background:#141A33');
   });
 
   it('renders the footer with app URL', () => {
@@ -120,10 +120,10 @@ describe('passwordResetEmail', () => {
     expect(html.toLowerCase()).toContain("didn't request");
   });
 
-  it('wraps in branded template (has ChannelOps header)', () => {
+  it('wraps in branded template (has Sako header)', () => {
     const html = passwordResetEmail({ name: 'Ada', url: 'x' });
-    expect(html).toContain('ChannelOps');
-    expect(html).toContain('#C84000');
+    expect(html).toContain('Sako');
+    expect(html).toContain('#141A33');
   });
 });
 
@@ -226,7 +226,7 @@ describe('approvalStuckEmail', () => {
 
   it('escapes announcement title to prevent XSS', () => {
     const html = approvalStuckEmail({ ...opts, announcementTitle: '<img src=x>' });
-    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img');
   });
 });

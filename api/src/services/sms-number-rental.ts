@@ -33,7 +33,7 @@ export async function rentalPrice(db: Db, months: RentalMonths): Promise<number 
  */
 export async function payForRental<T>(db: Db, orgId: string, months: RentalMonths, run: () => Promise<T>): Promise<T> {
   const price = await rentalPrice(db, months);
-  if (price === null) throw new RentalError('No credit price is set for SMS numbers. Ask ChannelOps support.', 409);
+  if (price === null) throw new RentalError('No credit price is set for SMS numbers. Ask Sako support.', 409);
   const charge = { orgId, userId: null, type: 'sms' as const, reference: `sms-number:${randomUUID()}` };
   const result = await spendCredits(db, { ...charge, amount: price });
   if (!result.ok) {

@@ -171,7 +171,7 @@ describe('handleStartCommand', () => {
     expect(result).toBeNull();
     expect(upsertChannel).not.toHaveBeenCalled();
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
-    expect(sent).toContain('Open ChannelOps and start the invite again so you can pick an audience.');
+    expect(sent).toContain('Open Sako and start the invite again so you can pick an audience.');
   });
 
   it('asks the group to start again when the invite audience was deleted since', async () => {

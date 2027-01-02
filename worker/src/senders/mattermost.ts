@@ -23,7 +23,7 @@ export async function sendMattermostMessage(
     const res = await safeFetch(botToken, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: message, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
+      body: JSON.stringify({ text: message, username: process.env['APP_NAME'] ?? 'Sako' }),
     });
     if (!res.ok) {
       const body = await res.text();

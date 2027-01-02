@@ -11,7 +11,7 @@ export function esc(s: string): string {
 }
 
 export function appName(): string {
-  return process.env['APP_NAME'] ?? 'ChannelOps';
+  return process.env['APP_NAME'] ?? 'Sako';
 }
 
 function appUrl(): string {

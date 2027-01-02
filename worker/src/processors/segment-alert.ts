@@ -84,7 +84,7 @@ async function sendAlert(
 
   await sendEmail({
     to: destination.email,
-    subject: `[ChannelOps] New partner${newPartnerIds.length > 1 ? 's' : ''} joined segment "${segment.name}"`,
+    subject: `[Sako] New partner${newPartnerIds.length > 1 ? 's' : ''} joined segment "${segment.name}"`,
     html: segmentJoinedEmail({
       segmentName: segment.name,
       count: newPartnerIds.length,

@@ -13,7 +13,7 @@ export async function sendViberMessage(
       ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
       : '';
   const text = [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText;
-  const senderName = orgName ?? process.env['APP_NAME'] ?? 'ChannelOps';
+  const senderName = orgName ?? process.env['APP_NAME'] ?? 'Sako';
 
   // When an ack URL is provided, send a Rich Message with a keyboard button
   type ViberBody = {

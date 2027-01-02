@@ -340,7 +340,7 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
     const waToken = process.env['WHATSAPP_VERIFICATION_BOT_TOKEN'];
     const phoneNumberId = process.env['WHATSAPP_VERIFICATION_PHONE_NUMBER_ID'];
     if (waToken && phoneNumberId) {
-      const body = `ChannelOps verification: You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply "CONFIRM" to verify.`;
+      const body = `Sako verification: You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply "CONFIRM" to verify.`;
       await fetch(`${graphApiBase()}/${phoneNumberId}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${waToken}`, 'Content-Type': 'application/json' },
@@ -360,7 +360,7 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
     const authToken = process.env['TWILIO_AUTH_TOKEN'];
     const fromNumber = process.env['TWILIO_FROM_NUMBER'];
     if (accountSid && authToken && fromNumber) {
-      const body = `[ChannelOps] You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply CONFIRM to verify.`;
+      const body = `[Sako] You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply CONFIRM to verify.`;
       const creds = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
       await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
         method: 'POST',
@@ -376,7 +376,7 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
       try {
         await sendEmail({
           to: contact.email,
-          subject: 'ChannelOps — Verify as designated contact',
+          subject: 'Sako — Verify as designated contact',
           html: designatedContactEmail({ partnerName: partner.name ?? 'a partner' }),
         });
       } catch (err) {

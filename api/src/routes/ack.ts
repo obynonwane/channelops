@@ -9,7 +9,7 @@ export const ackRoute = new Hono();
 const ACK_STYLE = `font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F7F6F3;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0`;
 const CARD_STYLE = `background:#fff;border-radius:12px;padding:40px 36px;max-width:440px;width:100%;box-shadow:0 2px 16px rgba(0,0,0,0.08);text-align:center`;
 
-const NOT_FOUND_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link not found</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><h2 style="margin:0 0 12px;color:#0F0E0C">Link not found</h2><p style="color:#6B6560;margin:0">This confirmation link is invalid or has already been used.</p></div></body></html>`;
+const NOT_FOUND_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link not found</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><h2 style="margin:0 0 12px;color:#141A33">Link not found</h2><p style="color:#6B6560;margin:0">This confirmation link is invalid or has already been used.</p></div></body></html>`;
 
 // GET /ack/extend?token=… — the "Need more time?" link in the emails; opens the confirmation page with the extension form showing.
 // Registered before /:token, which would read "extend" as a token.
@@ -30,7 +30,7 @@ ackRoute.get('/:token', async (c) => {
 
   if (ack.status === 'acknowledged') {
     return c.html(
-      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Already confirmed</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><div style="width:52px;height:52px;border-radius:50%;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">✓</div><h2 style="margin:0 0 8px;color:#0F0E0C">Already confirmed</h2><p style="color:#6B6560;margin:0;font-size:14px">Your confirmation was already recorded. Thank you.</p></div></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Already confirmed</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><div style="width:52px;height:52px;border-radius:50%;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">✓</div><h2 style="margin:0 0 8px;color:#141A33">Already confirmed</h2><p style="color:#6B6560;margin:0;font-size:14px">Your confirmation was already recorded. Thank you.</p></div></body></html>`,
     );
   }
 
@@ -41,11 +41,11 @@ ackRoute.get('/:token', async (c) => {
   return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm action</title></head><body style="${ACK_STYLE}">
 <div style="${CARD_STYLE}">
   <div style="width:52px;height:52px;border-radius:50%;background:#FFF7ED;border:1px solid #FED7AA;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">📋</div>
-  <h2 style="margin:0 0 8px;color:#0F0E0C;font-size:22px">Confirmation needed</h2>
+  <h2 style="margin:0 0 8px;color:#141A33;font-size:22px">Confirmation needed</h2>
   <p id="status-msg" style="color:#6B6560;margin:0 0 28px;font-size:14px">
     ${ack.status === 'extended' ? 'You requested more time. Ready to confirm now?' : 'Please confirm you have received and read this message.'}
   </p>
-  <button id="confirm-btn" onclick="doConfirm()" style="display:block;width:100%;background:#C84000;color:#fff;border:none;padding:14px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px">
+  <button id="confirm-btn" onclick="doConfirm()" style="display:block;width:100%;background:#141A33;color:#fff;border:none;padding:14px 24px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px">
     Confirm ✓
   </button>
   <button id="extend-btn" onclick="showExtend()" style="display:block;width:100%;background:#fff;color:#6B6560;border:1px solid #E0DDD7;padding:12px 24px;border-radius:8px;font-size:14px;cursor:pointer;${ack.status === 'extended' ? 'display:none' : ''}">

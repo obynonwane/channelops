@@ -9,7 +9,7 @@ const mockPost = {
   slug: 'hello-world',
   excerpt: 'An intro post',
   contentHtml: '<p>Hello</p>',
-  authorName: 'ChannelOps Team',
+  authorName: 'Sako Team',
   status: 'published',
   featured: false,
   featuredImageUrl: null,

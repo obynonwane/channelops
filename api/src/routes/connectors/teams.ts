@@ -346,9 +346,9 @@ teamsRoute.post(
 
     const body = `Hi,
 
-${orgName} is trying to connect Microsoft Teams to ChannelOps to send partner announcements.
+${orgName} is trying to connect Microsoft Teams to Sako to send partner announcements.
 
-Before they can do this, a Teams administrator needs to allow the ChannelOps app in your organisation's Teams Admin Center.
+Before they can do this, a Teams administrator needs to allow the Sako app in your organisation's Teams Admin Center.
 
 This is a one-time step that typically takes:
   • Small companies (< 100 people): same day
@@ -357,19 +357,19 @@ This is a one-time step that typically takes:
 
 To approve:
 1. Go to the Teams Admin Center: ${teamsAdminUrl}
-2. Find "ChannelOps" in the list of third-party apps
+2. Find "Sako" in the list of third-party apps
 3. Set it to "Allowed" for your organisation
 
 Once approved, your team can immediately connect their Teams channels.
 
 Questions? Reply to this email or visit ${appUrl}/help.
 
-— The ChannelOps team`;
+— The Sako team`;
 
     try {
       await sendEmail({
         to: adminEmail,
-        subject: `⚠ Action needed — Approve ChannelOps in Teams Admin Center (${orgName})`,
+        subject: `⚠ Action needed — Approve Sako in Teams Admin Center (${orgName})`,
         text: body,
       });
     } catch (err) {

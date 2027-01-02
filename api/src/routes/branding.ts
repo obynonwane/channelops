@@ -300,7 +300,7 @@ brandingRoute.get(
             host: domain,
             value: cnameTarget,
             ttl: 3600,
-            purpose: 'Route your domain to ChannelOps',
+            purpose: 'Route your domain to Sako',
           },
           {
             type: 'TXT',

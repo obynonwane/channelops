@@ -98,14 +98,14 @@ describe('layout pieces', () => {
   it('can leave the header out and replace the footer', () => {
     const html = wrapEmail({ heading: 'h', body: '', hideHeader: true, footerHtml: '<p>Custom foot</p>' });
     expect(html).toContain('Custom foot');
-    expect(html).not.toContain('Open ChannelOps');
+    expect(html).not.toContain('Open Sako');
   });
 
   it('does not send a partner to the dashboard from their reminder', () => {
     const html = ackReminderEmail({ partnerName: 'Ada', confirmUrl: 'https://x/ack/1', extendUrl: 'https://x/e' });
     expect(html).toContain('https://x/ack/1');
     expect(html).toContain('Request an extension');
-    expect(html).not.toContain('Open ChannelOps');
+    expect(html).not.toContain('Open Sako');
   });
 
   it('escapes names typed by people', () => {

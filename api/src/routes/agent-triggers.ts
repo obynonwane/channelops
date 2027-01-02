@@ -165,7 +165,7 @@ agentTriggersRoute.post('/:id/test', async (c) => {
     event: 'test',
     timestamp: new Date().toISOString(),
     data: {
-      title: '[Test] Sample alert from ChannelOps',
+      title: '[Test] Sample alert from Sako',
       body: 'This is a test trigger event. If autoApprove is on, a draft will be created automatically.',
       severity: 'info',
     },

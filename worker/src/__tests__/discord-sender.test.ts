@@ -340,7 +340,7 @@ describe('Discord sender — every channel type', () => {
   it('says plainly that the bot cannot create posts, and does not fall back to a message', async () => {
     routeByType(15, { ok: false, status: 403, text: async () => 'Missing Permissions' });
     await expect(sendDiscordMessage('enc:T', 'C1', { title: 'T', text: 'B' })).rejects.toThrow(
-      'Forum posts need the ChannelOps bot to have permission to create posts. Connect this server again to grant it.',
+      'Forum posts need the Sako bot to have permission to create posts. Connect this server again to grant it.',
     );
     expect(writes()).toHaveLength(1);
   });

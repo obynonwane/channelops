@@ -47,7 +47,7 @@ export async function connectRocketchatServer(
 
   if (!versionAtLeast(serverVersion, MIN_ROCKETCHAT_VERSION)) {
     throw new Error(
-      `Rocket.Chat server version ${serverVersion} is not supported. ChannelOps requires version ${MIN_ROCKETCHAT_VERSION} or higher.`,
+      `Rocket.Chat server version ${serverVersion} is not supported. Sako requires version ${MIN_ROCKETCHAT_VERSION} or higher.`,
     );
   }
 

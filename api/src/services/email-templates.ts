@@ -1,4 +1,4 @@
-import { SERIF, appName, esc, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
+import { HEADING_FONT, appName, esc, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
 
 export { esc, textToHtml, withBrandedLayout, wrapEmail } from './email-layout.js';
 export type { EmailTemplateOptions };
@@ -171,7 +171,7 @@ export function ownerInactiveEmail(opts: {
     heading: 'Owner has been inactive for 7 days',
     body: `
 <p style="margin:0 0 16px;">Hi ${esc(opts.adminName)},</p>
-<p style="margin:0 0 20px;">The workspace owner of <strong>${esc(opts.orgName)}</strong> (<a href="mailto:${esc(opts.ownerEmail)}" style="color:#C84000;">${esc(opts.ownerEmail)}</a>) has not logged in for more than 7 days.</p>
+<p style="margin:0 0 20px;">The workspace owner of <strong>${esc(opts.orgName)}</strong> (<a href="mailto:${esc(opts.ownerEmail)}" style="color:#C42E14;">${esc(opts.ownerEmail)}</a>) has not logged in for more than 7 days.</p>
 <p style="margin:0 0 20px;">As the most senior admin in the organisation, you can request an ownership transfer at any time from Team Settings — no action is required unless you need to make billing or ownership changes.</p>`,
     cta: { label: 'Go to Team Settings', url: opts.teamSettingsUrl },
     footerText: `You received this because you are an admin of ${opts.orgName}.`,
@@ -346,7 +346,7 @@ export function slackInstallRequestEmail(opts: {
     heading: `Please install ${appName()} in Slack`,
     body: `
 <p style="margin:0 0 16px;"><strong>${esc(opts.senderName)}</strong> asked you to install the ${esc(appName())} app in <strong>${where}</strong>.</p>
-<p style="margin:0 0 20px;">Only a Slack workspace admin can finish this step. You do not need a ChannelOps account. The link works once and for 7 days.</p>`,
+<p style="margin:0 0 20px;">Only a Slack workspace admin can finish this step. You do not need a Sako account. The link works once and for 7 days.</p>`,
     cta: { label: `Install ${appName()} for Slack`, url: opts.installUrl },
     footerText: `You received this because ${opts.senderName} entered your email address.`,
   });

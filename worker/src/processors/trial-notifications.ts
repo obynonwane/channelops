@@ -83,7 +83,7 @@ export async function processTrialNotifications(): Promise<void> {
     await notifyOrgAdmins(
       org.id,
       `Your ${org.plan} plan renews in 30 days`,
-      `Your ChannelOps ${org.plan} plan for ${org.name} will renew on ${renewDate}.\n\nMake sure your payment method is up to date: ${appUrl}/settings/billing`,
+      `Your Sako ${org.plan} plan for ${org.name} will renew on ${renewDate}.\n\nMake sure your payment method is up to date: ${appUrl}/settings/billing`,
     ).catch(() => {});
   }
 
@@ -102,7 +102,7 @@ export async function processTrialNotifications(): Promise<void> {
     await notifyOrgAdmins(
       org.id,
       `Your ${org.plan} plan renews in 7 days — action required if card expired`,
-      `Your ChannelOps ${org.plan} plan for ${org.name} renews on ${renewDate}.\n\nVerify your payment method is valid to avoid any interruption: ${appUrl}/settings/billing`,
+      `Your Sako ${org.plan} plan for ${org.name} renews on ${renewDate}.\n\nVerify your payment method is valid to avoid any interruption: ${appUrl}/settings/billing`,
     ).catch(() => {});
   }
 }

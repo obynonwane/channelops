@@ -262,7 +262,7 @@ export async function handleAdminAuthLogin(c: Context) {
         body: `
 <p style="margin:0 0 16px;">Hi ${esc(user.name)},</p>
 <p style="margin:0 0 16px;">Your admin verification code is:</p>
-<p style="margin:0 0 20px;font-size:36px;font-weight:700;letter-spacing:10px;color:#C84000;text-align:center;">${otp}</p>
+<p style="margin:0 0 20px;font-size:36px;font-weight:700;letter-spacing:10px;color:#141A33;text-align:center;">${otp}</p>
 <p style="margin:0;font-size:13px;color:#6B6560;">This code expires in <strong>10 minutes</strong>. If you did not attempt to sign in, contact your team immediately.</p>`,
         footerText: `You received this because someone attempted to sign in to the ${an} Admin panel.`,
       }),

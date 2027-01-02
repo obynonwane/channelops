@@ -23,7 +23,7 @@ export async function sendRocketchatMessage(
     const res = await safeFetch(botToken, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
+      body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'Sako' }),
     });
     if (!res.ok) {
       const body = await res.text();

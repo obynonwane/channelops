@@ -204,7 +204,7 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
     const conversation = access.conversation;
 
     const org = await getOrg(db, orgId);
-    const orgName = org?.name ?? 'ChannelOps';
+    const orgName = org?.name ?? 'Sako';
 
     // Build context from available message data
     const contextParts: string[] = [];

@@ -45,7 +45,7 @@ export async function connectMattermostServer(
 
   if (!versionAtLeast(serverVersion, MIN_MATTERMOST_VERSION)) {
     throw new Error(
-      `Mattermost server version ${serverVersion} is not supported. ChannelOps requires version ${MIN_MATTERMOST_VERSION} or higher. Please ask your IT team to upgrade.`,
+      `Mattermost server version ${serverVersion} is not supported. Sako requires version ${MIN_MATTERMOST_VERSION} or higher. Please ask your IT team to upgrade.`,
     );
   }
 

@@ -15,7 +15,7 @@ type PresenceUser = {
 
 type SseStream = { writeSSE: (event: { data: string }) => Promise<void>; onAbort: (fn: () => void) => void };
 
-const COLORS = ['#C84000', '#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0891B2'];
+const COLORS = ['#C42E14', '#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0891B2'];
 
 function userColor(userId: string): string {
   const hash = userId.split('').reduce((a, c) => a + c.charCodeAt(0), 0);

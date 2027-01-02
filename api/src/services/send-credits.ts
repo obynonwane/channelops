@@ -66,7 +66,7 @@ async function rateFor(
   const key = `${type}|${country}|${category}`;
   if (!rates.has(key)) rates.set(key, await getRate(db, { creditType: type, country, category }));
   const rate = rates.get(key) ?? null;
-  if (rate === null) throw new Error(`No credit price is set for ${TYPE_LABELS[type]} sends. Ask ChannelOps support.`);
+  if (rate === null) throw new Error(`No credit price is set for ${TYPE_LABELS[type]} sends. Ask Sako support.`);
   return rate;
 }
 

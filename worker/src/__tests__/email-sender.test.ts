@@ -282,7 +282,7 @@ describe('Email sender layout', () => {
     expect(html).toContain('<a href="https://example.com/page"');
   });
 
-  it('keeps the organisation in the footer, not the ChannelOps dashboard link', async () => {
+  it('keeps the organisation in the footer, not the Sako dashboard link', async () => {
     const html = await send(BASE_PAYLOAD);
     expect(html).toContain('You received this message from Acme Corp.');
     expect(html).toContain('Unsubscribe');

@@ -335,7 +335,7 @@ describe('connectDiscordWebhook', () => {
       id: 'wh-1',
       channel_id: 'ch-123',
       guild_id: 'guild-1',
-      name: 'ChannelOps',
+      name: 'Sako',
     };
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(webhookMeta), { status: 200 }));
 

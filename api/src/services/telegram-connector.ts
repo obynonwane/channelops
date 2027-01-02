@@ -1,7 +1,7 @@
 /**
- * Telegram connector — shared ChannelOps bot model.
+ * Telegram connector — shared Sako bot model.
  *
- * ChannelOps operates one bot (TELEGRAM_BOT_TOKEN env var). Customers never
+ * Sako operates one bot (TELEGRAM_BOT_TOKEN env var). Customers never
  * touch BotFather. Flow:
  *   1. Operator clicks "Add a Telegram group" → POST /invite → gets a deep link
  *   2. Operator opens t.me/<BotUsername>?startgroup=<code> on mobile → picks group
@@ -196,7 +196,7 @@ export async function handleStartCommand(
 
   await markSharedChat(session.orgId, chatId);
   markSessionDetected(code, channel.id);
-  await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);
+  await sendBotMessage(chatId, 'Sako is now connected to this group. 🎉', bot?.token);
 
   if (session.notifyEmail) {
     await sendGroupDetectedEmail(session.notifyEmail, groupName, channel.id);
@@ -237,7 +237,7 @@ export async function handleMyChatMember(
       where: and(eq(channels.platformConnectionId, conn.id), eq(channels.externalId, chatId)),
     });
     if (existing) {
-      await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉');
+      await sendBotMessage(chatId, 'Sako is now connected to this group. 🎉');
       return { channelId: existing.id };
     }
   }
@@ -262,7 +262,7 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
     if (chan) {
       await sendBotMessage(
         chatId,
-        'ChannelOps is already connected to this group. Reconnect from your ChannelOps dashboard if needed.',
+        'Sako is already connected to this group. Reconnect from your Sako dashboard if needed.',
       );
       return;
     }
@@ -270,7 +270,7 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
   await sendBotMessage(chatId, NOT_LINKED_MESSAGE);
 }
 
-// ─── a bot of the organisation's own (custom, or managed by ChannelOps) ──────
+// ─── a bot of the organisation's own (custom, or managed by Sako) ──────
 
 /** A connected bot of the organisation's own, with its token decrypted. */
 export interface CustomBot {
@@ -405,7 +405,7 @@ export async function disconnectOwnBot(
     return {
       ok: false,
       status: 400,
-      error: 'This connection uses the ChannelOps bot, so there is no bot of your own to disconnect.',
+      error: 'This connection uses the Sako bot, so there is no bot of your own to disconnect.',
     };
   }
   await removeCustomBotWebhook(token).catch(() => undefined);

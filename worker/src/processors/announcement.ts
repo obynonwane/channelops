@@ -134,7 +134,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     emailFromName: org?.emailFromName ?? null,
   };
   // Effective sender name: custom display name (Growth+) or registered org name.
-  const orgName = org?.displayName || org?.name || process.env['APP_NAME'] || 'ChannelOps';
+  const orgName = org?.displayName || org?.name || process.env['APP_NAME'] || 'Sako';
 
   // Load space email sender config + org primary domain (used in email dispatch below).
   const space = await db.query.spaces.findFirst({
@@ -484,7 +484,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         .catch(() => null);
       if (sender?.email) {
         const appUrl = webAppUrl();
-        const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+        const appName = process.env['APP_NAME'] ?? 'Sako';
         const logoUrl = process.env['APP_LOGO_URL'] ?? '';
         sendEmail({
           to: sender.email,

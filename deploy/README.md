@@ -1,6 +1,6 @@
-# ChannelOps deployment
+# Sako deployment
 
-Runs ChannelOps from images published to GitHub Container Registry (GHCR). Nothing is built here.
+Runs Sako from images published to GitHub Container Registry (GHCR). Nothing is built here.
 
 - **On your machine:** `docker-compose.yml`
 - **On AWS:** one small server, created with **Terraform** and set up with **Ansible**, served over HTTPS by nginx
@@ -312,7 +312,7 @@ Release the api first, then the worker and web together.
 1. In Meta for Developers create an app with the WhatsApp product and add a phone number (Meta's free test number works for a trial).
 2. Copy three values: the phone number ID, a permanent access token (a System User token, not the 24 hour one) and the WhatsApp Business Account ID.
 3. In the app's WhatsApp configuration set the webhook callback to `<api address>/api/connectors/whatsapp/webhook` with the verify token from the api's `WHATSAPP_VERIFY_TOKEN`, and subscribe to `messages` and `message_template_status_update`.
-4. In ChannelOps open Settings, Integrations, WhatsApp and connect with the three values (the app secret is optional and is then checked for that connection alone).
+4. In Sako open Settings, Integrations, WhatsApp and connect with the three values (the app secret is optional and is then checked for that connection alone).
 5. Open Settings, WhatsApp templates and press **Create the notice message**. Its approval shows on the screen without pressing sync.
 6. Send to a number that has not written: the delivery shows Waiting for reply; when that person replies the full message arrives, then Delivered and Read show.
 

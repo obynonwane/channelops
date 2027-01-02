@@ -216,7 +216,7 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
       auth: state,
       ...(version ? { version } : {}),
       ...(agent ? { agent } : {}),
-      browser: ['ChannelOps', 'Chrome', '1.0.0'],
+      browser: ['Sako', 'Chrome', '1.0.0'],
     });
     const run: Running = {
       socket,

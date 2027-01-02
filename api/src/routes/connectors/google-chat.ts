@@ -289,14 +289,14 @@ googleChatRoute.post(
 
     const body = `Hi,
 
-${orgName} is trying to connect Google Chat to ChannelOps to send partner announcements.
+${orgName} is trying to connect Google Chat to Sako to send partner announcements.
 
-Before they can add the ChannelOps bot to their Google Chat Spaces, a Google Workspace administrator needs to allow third-party apps in the Admin Console.
+Before they can add the Sako bot to their Google Chat Spaces, a Google Workspace administrator needs to allow third-party apps in the Admin Console.
 
 To approve:
 1. Go to Google Workspace Admin Console: ${adminConsoleUrl}
-2. Under "Google Workspace Marketplace apps", choose "Allow users to install and use any app from the Marketplace" (or add ChannelOps specifically)
-3. Your team can then connect their Google Chat Spaces to ChannelOps
+2. Under "Google Workspace Marketplace apps", choose "Allow users to install and use any app from the Marketplace" (or add Sako specifically)
+3. Your team can then connect their Google Chat Spaces to Sako
 
 This is a one-time step that typically takes 1–3 business days depending on your organisation's change-management process.
 
@@ -304,12 +304,12 @@ Once approved, your team can immediately connect their Spaces at ${appUrl}/chann
 
 Questions? Reply to this email or visit ${appUrl}/help.
 
-— The ChannelOps team`;
+— The Sako team`;
 
     try {
       await sendEmail({
         to: adminEmail,
-        subject: `⚠ Action needed — Allow ChannelOps in Google Workspace Admin Console (${orgName})`,
+        subject: `⚠ Action needed — Allow Sako in Google Workspace Admin Console (${orgName})`,
         text: body,
       });
     } catch (err) {

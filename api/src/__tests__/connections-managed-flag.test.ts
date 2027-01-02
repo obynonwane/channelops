@@ -35,7 +35,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('GET /api/connections', () => {
-  it('says which apps the ChannelOps team set up, and never guesses for the rest', async () => {
+  it('says which apps the Sako team set up, and never guesses for the rest', async () => {
     const res = await org.call('GET', '/api/connections?platform=slack');
     const { connections } = (await res.json()) as { connections: { name: string; managedByChannelOps: boolean }[] };
     expect(connections.find((c) => c.name === 'Made by us')?.managedByChannelOps).toBe(true);

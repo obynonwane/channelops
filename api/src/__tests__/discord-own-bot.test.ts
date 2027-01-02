@@ -186,7 +186,7 @@ describe('connecting a server', () => {
       { id: 'conn-shared', meta: { guildId: 'g1', mode: 'bot', token: 'enc:shared' } },
     ] as never);
     await expect(connectOwnBot(db, 'org-1', { token: TOKEN, guildId: 'g1' })).rejects.toThrow(
-      'already connected through the ChannelOps bot',
+      'already connected through the Sako bot',
     );
     expect(mergePlatformConnectionMeta).not.toHaveBeenCalled();
     expect(createPlatformConnection).not.toHaveBeenCalled();

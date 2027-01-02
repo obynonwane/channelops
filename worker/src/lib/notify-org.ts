@@ -49,8 +49,8 @@ export async function notifyOrgAdmins(
   const recipients = event && !options.mandatory ? await optedIn(db, orgId, admins, event) : admins;
   if (recipients.length === 0) return;
 
-  const orgName = org?.displayName ?? org?.name ?? process.env['APP_NAME'] ?? 'ChannelOps';
-  const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+  const orgName = org?.displayName ?? org?.name ?? process.env['APP_NAME'] ?? 'Sako';
+  const appName = process.env['APP_NAME'] ?? 'Sako';
   const logoUrl = process.env['APP_LOGO_URL'] ?? '';
 
   // Use first paragraph as heading (up to first newline), rest as body

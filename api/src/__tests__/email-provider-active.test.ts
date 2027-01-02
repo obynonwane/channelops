@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const readActive = vi.fn();
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
-vi.mock('../db/lib/system-settings.js', () => ({ getAppName: async () => 'ChannelOps' }));
+vi.mock('../db/lib/system-settings.js', () => ({ getAppName: async () => 'Sako' }));
 vi.mock('../services/active-email-provider.js', () => ({
   readActiveEmailProvider: (...a: unknown[]) => readActive(...a),
 }));

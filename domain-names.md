@@ -1,3 +1,5 @@
+> Historical. The product is now Sako, on getsako.app (ADR 0046).
+
 # ChannelOps — Domain Name Candidates
 
 ## Round 1 (channelops.io and .com taken)

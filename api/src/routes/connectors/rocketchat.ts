@@ -94,7 +94,7 @@ rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, requireSecre
  * Inbound monitoring webhook — called by Rocket.Chat outgoing webhooks.
  * Set up in Rocket.Chat Admin Panel → Integrations → Outgoing WebHooks:
  *   URL: https://api.channelops.io/webhooks/rocketchat
- * Rocket.Chat sends the integration's token in the body; it must equal the secret ChannelOps showed when the connection was made.
+ * Rocket.Chat sends the integration's token in the body; it must equal the secret Sako showed when the connection was made.
  * Resolves false when the request does not carry a valid secret for a monitored channel.
  */
 function parseRocketchatPayload(rawBody: string) {

@@ -1,5 +1,5 @@
 /**
- * Public URL of the ChannelOps WEB app, used for links in emails and alerts
+ * Public URL of the Sako WEB app, used for links in emails and alerts
  * (unsubscribe, settings, dashboards). Tracked and confirmation links use apiPublicUrl().
  *
  * Reads WEB_APP_URL first. Falls back to APP_URL for existing deployments that
@@ -11,7 +11,7 @@ export function webAppUrl(fallback = 'https://app.channelops.io'): string {
 }
 
 /**
- * Public URL of the ChannelOps API. Tracked links (/c/<code>) and confirmation links (/ack/<token>) are served by the API,
+ * Public URL of the Sako API. Tracked links (/c/<code>) and confirmation links (/ack/<token>) are served by the API,
  * so they are built from this and not from webAppUrl(). Reads APP_URL (the API's own address). Without it the link falls
  * back to the web address, which is what older setups, where one address served both, already used.
  */
