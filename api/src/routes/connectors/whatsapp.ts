@@ -3,19 +3,12 @@ import { Hono } from 'hono';
 import { audienceRule, envAndAudienceFields, resolveAddRequest } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
-import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  listConnectionsForPlatformAcrossOrgs,
-} from '../../repositories/platform-connections.js';
-import { findChannelByExternalId } from '../../repositories/channels.js';
-import { extendWhatsappSession, updateTemplateStatusByMetaIdAcrossOrgs } from '../../repositories/whatsapp.js';
-import { ingestMessage } from '../../services/monitoring.js';
-import { pauseTrial } from '../../lib/trial-pause.js';
+import { addWhatsAppNumber, updateWhatsAppAccess } from '../../services/whatsapp-connector.js';
+import { handleWhatsAppWebhook } from '../../services/whatsapp-webhook.js';
+import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { publicConnection } from '../../lib/public-connection.js';
 import { disconnectHandler } from './disconnect.js';
@@ -27,6 +20,8 @@ const connectSchema = audienceRule(
     phoneNumberId: z.string().min(1),
     accessToken: z.string().min(1),
     phoneNumber: z.string().min(1),
+    wabaId: z.string().regex(/^\d{5,30}$/, 'The Business Account ID is a number. Copy it from Meta.'),
+    appSecret: z.string().min(8).optional(),
     ...envAndAudienceFields,
   }),
 );
@@ -34,7 +29,7 @@ const connectSchema = audienceRule(
 // Connect a WhatsApp Business number.
 whatsappRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { phoneNumberId, accessToken, phoneNumber, audiences, spaceId, env } = c.req.valid('json');
+  const { phoneNumberId, accessToken, phoneNumber, wabaId, appSecret, audiences, spaceId, env } = c.req.valid('json');
   const db = getDb();
 
   const add = await resolveAddRequest(db, callerOf(c), { spaceId, audiences });
@@ -46,14 +41,14 @@ whatsappRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('js
       phoneNumberId,
       accessToken,
       phoneNumber,
+      wabaId,
+      appSecret,
       ...add.placement,
       env,
     });
-    // Pause trial while WhatsApp Business verification is pending
-    await pauseTrial(db, orgId, 'whatsapp_approval_pending').catch(() => {});
     return c.json(result, 201);
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    return c.json({ error: err instanceof Error ? err.message : 'WhatsApp could not be connected.' }, 400);
   }
 });
 
@@ -81,93 +76,40 @@ whatsappRoute.get('/webhook', async (c) => {
   return c.text('Forbidden', 403);
 });
 
-// ── Meta webhook inbound messages (POST) ────────────────────────────────────
-// Meta signs each delivery with X-Hub-Signature-256 using the App Secret.
+// ── Meta webhook: messages, delivery statuses and template updates (POST) ────
 whatsappRoute.post('/webhook', async (c) => {
-  const appSecret = process.env['WHATSAPP_APP_SECRET'];
   const rawBody = await c.req.text();
-
-  if (!appSecret) return c.json({ error: 'WhatsApp webhook is not configured' }, 503);
-  const sig = c.req.header('x-hub-signature-256') ?? '';
-  const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expected);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return c.json({ error: 'Invalid signature' }, 401);
-  }
-
-  const payload = JSON.parse(rawBody) as Record<string, unknown>;
-  const db = getDb();
-
-  const entries = payload['entry'] as Array<Record<string, unknown>> | undefined;
-  if (!entries?.length) return c.json({ ok: true });
-
-  for (const entry of entries) {
-    const changes = entry['changes'] as Array<Record<string, unknown>> | undefined;
-    if (!changes?.length) continue;
-
-    for (const change of changes) {
-      const field = String(change['field'] ?? '');
-      const value = change['value'] as Record<string, unknown> | undefined;
-      if (!value) continue;
-
-      // ── Template status update ──────────────────────────────────────────────
-      if (field === 'message_template_status_update') {
-        const metaTemplateId = String(value['message_template_id'] ?? '');
-        const event = String(value['event'] ?? '');
-        const reason = value['reason'] as string | undefined;
-        if (metaTemplateId) {
-          const newStatus =
-            event === 'APPROVED'
-              ? 'APPROVED'
-              : event === 'REJECTED'
-                ? 'REJECTED'
-                : event === 'PAUSED'
-                  ? 'PAUSED'
-                  : 'PENDING';
-          await updateTemplateStatusByMetaIdAcrossOrgs(db, metaTemplateId, newStatus, reason);
-        }
-        continue;
-      }
-
-      const phoneNumberId = String(value['phone_number_id'] ?? '');
-      const messages = value['messages'] as Array<Record<string, unknown>> | undefined;
-      if (!messages?.length) continue;
-
-      // Find the platformConnection by phoneNumberId in meta.
-      const allConnections = await listConnectionsForPlatformAcrossOrgs(db, 'whatsapp');
-      const conn = allConnections.find((c) => {
-        const meta = c.meta as Record<string, string> | null;
-        return meta?.['phoneNumberId'] === phoneNumberId;
-      });
-      if (!conn) continue;
-
-      for (const msg of messages) {
-        if (msg['type'] !== 'text') continue;
-        const textObj = msg['text'] as Record<string, unknown> | undefined;
-        const body = String(textObj?.['body'] ?? '');
-        if (!body) continue;
-
-        const from = String(msg['from'] ?? '');
-        const msgId = String(msg['id'] ?? '');
-
-        // Update WhatsApp session window: 24h from last inbound message
-        const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        const channel = await findChannelByExternalId(db, conn.orgId, 'whatsapp', from);
-        if (channel) await extendWhatsappSession(db, channel.id, sessionExpiry);
-        await ingestMessage(db, {
-          orgId: conn.orgId,
-          platform: 'whatsapp',
-          externalChannelId: from,
-          externalMsgId: msgId,
-          senderId: from,
-          body,
-        });
-      }
-    }
-  }
-
-  return c.json({ ok: true });
+  const result = await handleWhatsAppWebhook(getDb(), rawBody, c.req.header('x-hub-signature-256') ?? '');
+  return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, result.status);
 });
+
+const accessSchema = z
+  .object({
+    wabaId: z
+      .string()
+      .regex(/^\d{5,30}$/)
+      .optional(),
+    appSecret: z.string().min(8).optional(),
+  })
+  .refine((v) => v.wabaId || v.appSecret, 'Give the Business Account ID or the App Secret.');
+
+whatsappRoute.patch(
+  '/connections/:id',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('json', accessSchema),
+  async (c) => {
+    try {
+      const outcome = await updateWhatsAppAccess(getDb(), {
+        orgId: c.get('orgId'),
+        connectionId: c.req.param('id'),
+        ...c.req.valid('json'),
+      });
+      return outcome === 'updated' ? c.json({ ok: true }) : c.json({ error: 'WhatsApp connection not found' }, 404);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'WhatsApp could not be updated.' }, 400);
+    }
+  },
+);
 
 whatsappRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('whatsapp'));

@@ -59,3 +59,9 @@ Three PRs, one per step, each branched from the latest `main` after the one befo
 - Manual (you, on Meta's free test number): connect with Account ID, create the notification message, wait for approval to show without pressing sync, send to a number that has not written, see Waiting for reply, reply from the phone, see the full text, and Delivered then Read on the delivery.
 
 ## Deviations log
+- PR 1: the indexes are their own migration, `0150_whatsapp_delivery_indexes.sql`, in a `-- NO TRANSACTION` file built `CONCURRENTLY` (ADR 0035), because `delivery_log` grows. Migration 0149 holds the two columns and the trial restore.
+- PR 1: Meta's real webhook names the number in `value.metadata.phone_number_id`, not `value.phone_number_id`. The old code read the second, so no connection was ever matched and no inbound message was recorded. The service reads the first and still accepts the second.
+- PR 1: the webhook also answers a reply from a number written with or without the leading plus, since Meta sends it without one.
+- PR 1: listing templates stays open to every organisation member (the matrix row says `outsider`); changing them needs an Org Owner or Org Admin.
+- PR 1: two existing template route tests changed on purpose: a Meta failure used to store the template as pending and now answers 502 and stores nothing; the mocked Meta answers gained `ok: true`.
+- PR 1: the api lint ceiling moves from 92 to 90, because rewriting the webhook removed two warnings.

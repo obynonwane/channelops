@@ -41,7 +41,8 @@ vi.mock('../db/index.js', async () => {
   };
 });
 
-vi.mock('../lib/trial-pause.js', () => ({ pauseTrial: vi.fn().mockResolvedValue(undefined) }));
+const mockPauseTrial = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('../lib/trial-pause.js', () => ({ pauseTrial: mockPauseTrial }));
 const mockIngestMessage = vi.hoisted(() => vi.fn());
 vi.mock('../services/monitoring.js', () => ({ ingestMessage: mockIngestMessage }));
 vi.mock('../services/audiences.js', async (importOriginal) => ({
@@ -55,8 +56,11 @@ vi.mock('../services/audiences.js', async (importOriginal) => ({
     choice: { ids: ['aud-1'], byChannel: new Map<string, string[]>(), spaceId: 'space-1', assignedBy: 'user-1' },
   }),
 }));
+const mockAddNumber = vi.hoisted(() => vi.fn().mockResolvedValue({ connectionId: 'conn-1', channelId: 'ch-1' }));
+const mockUpdateAccess = vi.hoisted(() => vi.fn());
 vi.mock('../services/whatsapp-connector.js', () => ({
-  addWhatsAppNumber: vi.fn().mockResolvedValue({ connectionId: 'conn-1', channelId: 'ch-1' }),
+  addWhatsAppNumber: mockAddNumber,
+  updateWhatsAppAccess: mockUpdateAccess,
 }));
 
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
@@ -231,18 +235,69 @@ describe('WhatsApp webhook — POST inbound', () => {
 });
 
 describe('WhatsApp connect route', () => {
-  it('returns 201 on success', async () => {
-    const app = makeApp();
-    const res = await app.request('/api/whatsapp/connect', {
+  const connect = (extra: Record<string, unknown> = {}) =>
+    makeApp().request('/api/whatsapp/connect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         phoneNumberId: 'pnid',
         accessToken: 'tok',
         phoneNumber: '+44770090000',
+        wabaId: '123456789012',
         audiences: ['Partners'],
+        ...extra,
       }),
     });
-    expect(res.status).toBe(201);
+
+  beforeEach(() => {
+    mockPauseTrial.mockClear();
+    mockAddNumber.mockClear();
+  });
+
+  it('returns 201 on success and does not pause the trial', async () => {
+    expect((await connect()).status).toBe(201);
+    expect(mockPauseTrial).not.toHaveBeenCalled();
+  });
+
+  it('passes the Business Account ID and the App Secret on', async () => {
+    await connect({ appSecret: 'a-long-app-secret' });
+    expect(mockAddNumber.mock.calls[0]![1]).toMatchObject({ wabaId: '123456789012', appSecret: 'a-long-app-secret' });
+  });
+
+  it('refuses a connection without a Business Account ID or with one that is not a number', async () => {
+    expect((await connect({ wabaId: undefined })).status).toBe(400);
+    expect((await connect({ wabaId: 'my-business' })).status).toBe(400);
+    expect(mockAddNumber).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 with Meta’s plain reason when the account cannot be verified', async () => {
+    mockAddNumber.mockRejectedValueOnce(new Error('The Business Account ID could not be read.'));
+    const res = await connect();
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('The Business Account ID could not be read.');
+  });
+});
+
+describe('WhatsApp connection access update', () => {
+  const patch = (body: unknown) =>
+    makeApp().request('/api/whatsapp/connections/conn-1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('adds the Business Account ID to a connection made without one', async () => {
+    mockUpdateAccess.mockResolvedValueOnce('updated');
+    expect((await patch({ wabaId: '123456789012' })).status).toBe(200);
+    expect(mockUpdateAccess.mock.calls[0]![1]).toMatchObject({ orgId: 'org-1', connectionId: 'conn-1' });
+  });
+
+  it('404s for a connection that is not the organisation’s', async () => {
+    mockUpdateAccess.mockResolvedValueOnce('not_found');
+    expect((await patch({ wabaId: '123456789012' })).status).toBe(404);
+  });
+
+  it('refuses an empty change', async () => {
+    expect((await patch({})).status).toBe(400);
   });
 });

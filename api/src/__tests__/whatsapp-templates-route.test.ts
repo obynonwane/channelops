@@ -21,9 +21,11 @@ vi.mock('../database.js', () => ({
     delete: del,
   }),
 }));
+let orgRole = 'org_admin';
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', orgRole);
     await next();
   },
 }));
@@ -43,6 +45,7 @@ let writes: ReturnType<typeof chain>[];
 
 beforeEach(() => {
   vi.resetAllMocks();
+  orgRole = 'org_admin';
   vi.stubGlobal('fetch', fetchMock);
   writes = [];
   const track = (result: unknown) => () => {
@@ -82,7 +85,7 @@ describe('submit', () => {
   });
 
   it('sends header, body and footer to Meta and stores the answer', async () => {
-    fetchMock.mockResolvedValueOnce({ json: async () => ({ id: 'meta-9', status: 'PENDING' }) });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'meta-9', status: 'PENDING' }) });
     const res = await json('POST', '/w/conn-1/templates', body);
     expect(res.status).toBe(201);
     const [url, init] = fetchMock.mock.calls[0]!;
@@ -98,10 +101,66 @@ describe('submit', () => {
     });
   });
 
-  it('still stores the template when Meta cannot be reached', async () => {
+  it('stores nothing and says why when Meta refuses the template', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { code: 100, message: 'Invalid parameter', error_user_msg: 'Body is too long' } }),
+    });
+    const res = await json('POST', '/w/conn-1/templates', body);
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toContain('Body is too long');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('stores nothing when Meta cannot be reached', async () => {
     fetchMock.mockRejectedValueOnce(new Error('down'));
-    expect((await json('POST', '/w/conn-1/templates', body)).status).toBe(201);
-    expect(valuesOf(0)).toMatchObject({ status: 'PENDING', templateId: undefined });
+    expect((await json('POST', '/w/conn-1/templates', body)).status).toBe(502);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('asks for the Business Account ID instead of storing a template Meta never saw', async () => {
+    findConnection.mockResolvedValueOnce({ id: 'conn-1', meta: { token: 'enc' } });
+    const res = await json('POST', '/w/conn-1/templates', body);
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('is refused for anyone who is not an Org Owner or Org Admin', async () => {
+    orgRole = 'member';
+    expect((await json('POST', '/w/conn-1/templates', body)).status).toBe(403);
+    expect((await json('POST', '/w/conn-1/templates/notice')).status).toBe(403);
+    expect((await json('POST', '/w/conn-1/templates/sync')).status).toBe(403);
+    expect((await json('DELETE', '/w/conn-1/templates/t-1')).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('notice template', () => {
+  it('submits the short notice as a utility template with example values', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'meta-n', status: 'PENDING' }) });
+    const res = await json('POST', '/w/conn-1/templates/notice');
+    expect(res.status).toBe(201);
+    const sent = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(sent).toMatchObject({ name: 'channelops_announcement_notice', category: 'UTILITY', language: 'en_US' });
+    expect(sent.components[0].text).toBe('New announcement from {{1}}: {{2}}. Reply to read it.');
+    expect(sent.components[0].example.body_text[0]).toHaveLength(2);
+    expect(valuesOf(0)).toMatchObject({ connectionId: 'conn-1', templateId: 'meta-n', category: 'UTILITY' });
+  });
+
+  it('returns the one already made instead of submitting it twice', async () => {
+    findTemplate.mockResolvedValueOnce({ id: 't-9', status: 'APPROVED' });
+    const res = await json('POST', '/w/conn-1/templates/notice');
+    expect(res.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('submits a new one when the old one was rejected', async () => {
+    findTemplate.mockResolvedValueOnce({ id: 't-9', status: 'REJECTED' });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'meta-n2', status: 'PENDING' }) });
+    expect((await json('POST', '/w/conn-1/templates/notice')).status).toBe(201);
+    expect(del).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -115,6 +174,7 @@ describe('sync', () => {
 
   it('updates each template Meta reports', async () => {
     fetchMock.mockResolvedValueOnce({
+      ok: true,
       json: async () => ({
         data: [
           { name: 'a', id: '1', status: 'APPROVED' },
@@ -129,9 +189,16 @@ describe('sync', () => {
     expect(writes[1]!.calls.find(([m]) => m === 'set')![1][0]).toMatchObject({ status: 'PENDING', templateId: '2' });
   });
 
-  it('answers 502 when Meta fails', async () => {
+  it('answers 502 when Meta cannot be reached', async () => {
     fetchMock.mockRejectedValueOnce(new Error('down'));
     expect((await json('POST', '/w/conn-1/templates/sync')).status).toBe(502);
+  });
+
+  it('answers 502 with a plain reason when Meta refuses the access', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: { code: 190 } }) });
+    const res = await json('POST', '/w/conn-1/templates/sync');
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toContain('Reconnect');
   });
 });
 

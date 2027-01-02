@@ -15,6 +15,7 @@ import { isEmailBlocked } from '../repositories/block-list.js';
 import { findReplyContext } from '../repositories/inbound-emails.js';
 import type { Db } from '../db/index.js';
 import { decryptSecret } from '../lib/secrets.js';
+import { graphApiBase } from '../lib/whatsapp-graph.js';
 
 /** `Re: …` once, whatever the partner's mail client already put on it. */
 export function answerSubject(subject: string): string {
@@ -177,7 +178,7 @@ export async function dispatchReply(
         text: { body: replyText },
         ...(msg.externalMsgId && { context: { message_id: msg.externalMsgId } }),
       };
-      const waRes = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+      const waRes = await fetch(`${graphApiBase()}/${phoneNumberId}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
