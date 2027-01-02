@@ -9,7 +9,7 @@ const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const SURF2 = '#F7F6F3';
 const ACCENT = 'var(--color-brand)';
-const ACCENT_L = '#FEF0E7';
+const ACCENT_L = 'var(--color-brand-light)';
 
 const SECTIONS = [
   {

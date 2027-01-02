@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const OLD_BRAND = [/#C84000/i, /#A33500/i, /#FEF0E6/i, /#F9C4A0/i, /rgba\(\s*200\s*,\s*64\s*,\s*0/i];
+const OLD_BRAND = [/#C84000/i, /#A33500/i, /#FEF0E[67]/i, /#FFF1EA/i, /#F9C4A0/i, /rgba\(\s*200\s*,\s*64\s*,\s*0/i];
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

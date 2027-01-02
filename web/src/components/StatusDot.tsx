@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export type StatusKind = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed';
+export type StatusKind = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed' | 'skipped';
 
 const SIZE = 10;
 
@@ -9,6 +9,7 @@ const MARKERS: Record<StatusKind, CSSProperties> = {
   sent: { background: 'var(--color-status-sent)', borderRadius: '50%' },
   delivered: { background: 'var(--color-brand-ink)', borderRadius: '50%' },
   read: { background: 'var(--color-signal)', borderRadius: '50%' },
+  skipped: { border: '2px solid var(--color-status-sent)', borderRadius: '50%', opacity: 0.8 },
   failed: { background: 'var(--color-error)', borderRadius: 2 },
 };
 

@@ -15,7 +15,7 @@ const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
 const ACCENT = 'var(--color-brand)';
-const ACCENT_L = '#FEF0E7';
+const ACCENT_L = 'var(--color-brand-light)';
 const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
 const WARNING = '#B45309';
@@ -118,7 +118,7 @@ function Wordmark({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <ChorusMark s={ms} color={markColor} />
-      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}> Sako</span>
+      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>Sako</span>
     </div>
   );
 }

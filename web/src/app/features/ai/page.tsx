@@ -6,7 +6,7 @@ const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
 const ACCENT = 'var(--color-brand)';
-const ACCENT_L = '#FEF0E7';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 

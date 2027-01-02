@@ -84,7 +84,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           font-size: 11px;
           font-weight: 600;
           color: ${ACCENT};
-          background: #FEF0E7;
+          background: var(--color-brand-light);
           padding: 3px 8px;
           border-radius: 4px;
           letter-spacing: 0.03em;
@@ -186,7 +186,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                         fontSize: 11,
                         fontWeight: 600,
                         color: ACCENT,
-                        background: '#FEF0E7',
+                        background: 'var(--color-brand-light)',
                         padding: '3px 8px',
                         borderRadius: 4,
                         letterSpacing: '0.03em',
@@ -282,7 +282,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                             fontSize: 11,
                             fontWeight: 600,
                             color: ACCENT,
-                            background: '#FEF0E7',
+                            background: 'var(--color-brand-light)',
                             padding: '3px 8px',
                             borderRadius: 4,
                             letterSpacing: '0.03em',

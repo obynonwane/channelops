@@ -71,3 +71,4 @@ are green (ADR 0023). Release: after PR 4 unless you choose otherwise; no tag wi
 - PR 2: 82 inline `var(--color-brand)` backgrounds that carried white text became ink by script (44 files), then were checked in the browser; the sidebar compose button is Signal with ink text.
 - PR 2: admin tokens move to Coral deep, Paper and Ink, with the Sako favicons.
 - PR 2: `PublicLayout` and `MegaNav` keep the old logo files until PR 3. The setup page's letter tile became the Sako logo.
+- PR 2 (review): the confirmation and channel-health badges keep their pills for now and move to PR 3 with the public pages; only the delivery list uses `StatusDot` in this PR. A `skipped` marker (open grey ring) was added so a skipped send is not read as arrived. The admin sidebar tile shows the Sako mark. The legal pages keep the mechanical rename ("Sako, Inc."); the owner must confirm the legal entity name before release.

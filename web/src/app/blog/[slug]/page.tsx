@@ -59,7 +59,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                     fontSize: 11,
                     fontWeight: 600,
                     color: ACCENT,
-                    background: '#FEF0E7',
+                    background: 'var(--color-brand-light)',
                     padding: '3px 10px',
                     borderRadius: 4,
                     letterSpacing: '0.03em',

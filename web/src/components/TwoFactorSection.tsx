@@ -28,7 +28,7 @@ function OwnTwoFactor({ enabled, required }: { enabled: boolean; required: boole
   if (!enabled || off) {
     return (
       <p style={muted}>
-        <Link href="/two-factor-setup" style={{ color: 'var(--color-brand, var(--color-brand))' }}>
+        <Link href="/two-factor-setup" style={{ color: 'var(--color-brand)' }}>
           Set up two-factor sign-in
         </Link>{' '}
         for your own account.

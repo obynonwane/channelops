@@ -355,7 +355,7 @@ export default function PostForm({ initialData }: PostFormProps) {
                       fontSize: 11,
                       fontWeight: 600,
                       color: ACCENT,
-                      background: '#FEF0E7',
+                      background: 'var(--color-brand-light)',
                       padding: '2px 8px',
                       borderRadius: 4,
                     }}

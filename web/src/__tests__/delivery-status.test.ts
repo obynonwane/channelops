@@ -37,6 +37,7 @@ describe('delivery status', () => {
   });
 
   it('picks the marker from the furthest state a delivery has reached', () => {
+    expect(deliveryMarker('skipped')).toBe('skipped');
     expect(deliveryMarker('pending')).toBe('waiting');
     expect(deliveryMarker('waiting')).toBe('waiting');
     expect(deliveryMarker('sent')).toBe('sent');

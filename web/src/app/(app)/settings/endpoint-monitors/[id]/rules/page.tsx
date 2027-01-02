@@ -528,7 +528,7 @@ export default function MonitorRulesPage() {
                             fontSize: 11,
                             padding: '2px 7px',
                             borderRadius: 4,
-                            background: '#FEF0E7',
+                            background: 'var(--color-brand-light)',
                             color: 'var(--color-brand)',
                             fontWeight: 600,
                           }}

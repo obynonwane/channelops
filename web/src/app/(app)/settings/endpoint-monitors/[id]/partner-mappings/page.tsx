@@ -182,7 +182,7 @@ export default function MonitorPartnerMappingsPage() {
 
       <div
         style={{
-          background: '#FEF0E7',
+          background: 'var(--color-brand-light)',
           border: '1px solid rgba(var(--color-brand-rgb), 0.2)',
           borderRadius: 8,
           padding: '12px 16px',

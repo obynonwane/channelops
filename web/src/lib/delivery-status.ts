@@ -21,7 +21,7 @@ export function isFailedDelivery(status: string): boolean {
   return status === 'failed' || status === 'permanently_failed';
 }
 
-export type DeliveryMarker = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed';
+export type DeliveryMarker = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed' | 'skipped';
 
 /** Which Sako status marker a delivery shows: an open ring while it waits or sends, filled once it has arrived. */
 export function deliveryMarker(
@@ -29,8 +29,9 @@ export function deliveryMarker(
   marks?: { deliveredAt?: string | null; readAt?: string | null },
 ): DeliveryMarker {
   if (isFailedDelivery(status)) return 'failed';
+  if (status === 'skipped') return 'skipped';
   if (status === 'waiting' || status === 'pending') return 'waiting';
-  if (status === 'sent' && marks?.readAt) return 'read';
-  if (status === 'sent' && marks?.deliveredAt) return 'delivered';
-  return 'sent';
+  if (status !== 'sent') return 'sent';
+  if (marks?.readAt) return 'read';
+  return marks?.deliveredAt ? 'delivered' : 'sent';
 }
