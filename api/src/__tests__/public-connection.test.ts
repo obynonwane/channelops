@@ -25,6 +25,14 @@ describe('publicConnection', () => {
     expect(JSON.stringify(shown)).not.toContain('secret');
   });
 
+  it('shows a WhatsApp Business Account ID but never the token or app secret', () => {
+    const shown = publicConnection({
+      id: 'c3',
+      meta: { phoneNumberId: '555', wabaId: '999000', token: 'enc:t', appSecret: 'enc:s' },
+    });
+    expect(shown.meta).toEqual({ phoneNumberId: '555', wabaId: '999000' });
+  });
+
   it('keeps a connection without meta without one', () => {
     expect('meta' in publicConnection({ id: 'c2' } as { id: string; meta?: unknown })).toBe(false);
   });

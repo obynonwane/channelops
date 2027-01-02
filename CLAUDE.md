@@ -222,6 +222,7 @@ reminder_configs      — recurring check-in configs (interval, deadline, status
 target_acknowledgments — per-target ack tracking for reminders
 announcement_confirmations — one row per person who pressed a Discord Confirm button (ack, Discord user id and name, time)
 whatsapp_linked_sessions, whatsapp_linked_keys, whatsapp_linked_targets, whatsapp_linked_risk_acceptances — the unofficial linked-phone WhatsApp method (ADR 0043): an encrypted session and its keys for each linked number (held by the `whatsapp-linked` process, off unless `WHATSAPP_LINKED_ENABLED`), the groups and channels it may post in, and who accepted the risk notice. Files and link cards go out from the same number (ADR 0044): a file is uploaded once per number and kind of target and cached in Redis for a day
+`delivery_log` also holds `delivered_at` and `read_at` (set from Meta's status webhook) and the status `waiting` (official WhatsApp: the notice template went out, the full text follows when the partner replies, ADR 0045)
 ```
 
 Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.2.

@@ -1,12 +1,18 @@
 const LABELS: Record<string, string> = {
   sent: 'Sent',
   pending: 'Sending',
+  waiting: 'Waiting for reply',
   failed: 'Failed',
   permanently_failed: 'Failed',
   skipped: 'Skipped',
 };
 
-export function deliveryStatusLabel(status: string): string {
+export function deliveryStatusLabel(
+  status: string,
+  marks?: { deliveredAt?: string | null; readAt?: string | null },
+): string {
+  if (status === 'sent' && marks?.readAt) return 'Read';
+  if (status === 'sent' && marks?.deliveredAt) return 'Delivered';
   return LABELS[status] ?? status;
 }
 

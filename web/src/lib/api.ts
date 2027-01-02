@@ -406,9 +406,11 @@ export type DeliveryRow = {
   id: string;
   announcementId: string;
   channelId: string;
-  status: 'pending' | 'sent' | 'failed' | 'permanently_failed' | 'skipped';
+  status: 'pending' | 'waiting' | 'sent' | 'failed' | 'permanently_failed' | 'skipped';
   canRetry?: boolean;
   sentAt: string | null;
+  deliveredAt?: string | null;
+  readAt?: string | null;
   messageId: string | null;
   error: string | null;
   attemptCount: number;
@@ -705,6 +707,8 @@ export const connectors = {
       phoneNumberId: string;
       accessToken: string;
       phoneNumber: string;
+      wabaId?: string;
+      appSecret?: string;
       audiences: string[];
       env?: 'live' | 'test';
     }) =>
