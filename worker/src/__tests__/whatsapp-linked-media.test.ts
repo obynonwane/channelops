@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Redis } from 'ioredis';
 import {
   downloadFile,
+  FileProblem,
   FileTooLarge,
   markPartDone,
   mediaProblem,
@@ -46,6 +47,14 @@ describe('the messages of a send', () => {
     }
   });
 
+  it('sends a text too long for a caption first, as its own message', () => {
+    expect(partsOf('x'.repeat(1024), [PHOTO])[0]?.id).toBe('file:0');
+    expect(partsOf('x'.repeat(1025), [PHOTO]).map((p) => [p.id, p.caption.length])).toEqual([
+      ['text', 1025],
+      ['file:0', 0],
+    ]);
+  });
+
   it('sends only the files when there is no text', () => {
     expect(partsOf('', [VOICE]).map((p) => p.id)).toEqual(['file:0']);
   });
@@ -63,6 +72,12 @@ describe('what a group or a channel can take', () => {
     expect(mediaProblem([PHOTO, att('v.mp4', 'video/mp4', 'video')], channel, settings)).toBeNull();
     expect(mediaProblem([PDF], channel, settings)).toBe(
       'Channel News takes photos and videos only. Remove b.pdf or choose groups instead.',
+    );
+  });
+
+  it('takes a voice note only as OGG', () => {
+    expect(mediaProblem([att('e.mp3', 'audio/mpeg', 'voice')], group, settings)).toBe(
+      'e.mp3 cannot be sent as a voice note. A voice note must be an OGG audio file.',
     );
   });
 
@@ -95,7 +110,12 @@ describe('reading a stored file', () => {
       'fetch',
       vi.fn(async () => new Response('no', { status: 404 })),
     );
-    await expect(downloadFile(PHOTO, 50)).rejects.toThrow(/could not be read/);
+    await expect(downloadFile(PHOTO, 50)).rejects.toThrow(/could not be read from storage/);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new Error('offline'))),
+    );
+    await expect(downloadFile(PHOTO, 50)).rejects.toBeInstanceOf(FileProblem);
     vi.unstubAllGlobals();
   });
 });
@@ -153,8 +173,13 @@ describe.skipIf(!process.env['REDIS_URL'])('what is kept in Redis for a number',
     const redis = new Redis(process.env['REDIS_URL']!);
     const channel = '00000000-0000-4000-8000-0000000000dd';
     expect([...(await partsDone(redis, keys, ann, channel))]).toEqual([]);
-    await markPartDone(redis, keys, { announcementId: ann, channelId: channel, partId: 'file:0' });
-    expect([...(await partsDone(redis, keys, ann, channel))]).toEqual(['file:0']);
+    await markPartDone(redis, keys, {
+      announcementId: ann,
+      channelId: channel,
+      partId: 'file:0',
+      messageId: 'wamid-1',
+    });
+    expect([...(await partsDone(redis, keys, ann, channel))]).toEqual([['file:0', 'wamid-1']]);
     expect(await redis.ttl(keys.parts(ann, channel))).toBeGreaterThan(600_000);
     await redis.del(keys.parts(ann, channel));
     await redis.quit();

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { walKeys } from '../lib/whatsapp-linked/keys.js';
 import { createScenario, closeContext, openContext, type Ctx, type Options } from './helpers/linked-send-scenario.js';
 
 vi.mock('../queues/index.js', () => ({ walSendQueue: { add: vi.fn() }, announcementQueue: { add: vi.fn() } }));
@@ -17,7 +18,8 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send with files, against
   let processLinkedSend: Ctx['processLinkedSend'];
   let production: NodeJS.ProcessEnv;
   let GROUP: string;
-  const scenario = (o: Options = {}) => createScenario(ctx, o);
+  // A number the supervisor ignores, so this file cannot disturb the supervisor tests that read every session.
+  const scenario = (o: Options = {}) => createScenario(ctx, { sessionStatus: 'paused', ...o });
 
   beforeAll(async () => {
     ctx = await openContext(dbUrl, redisUrl!);
@@ -151,6 +153,60 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send with files, against
     await gif.run(production, daytime);
     expect((await gif.delivery()).error).toMatch(/fun\.gif cannot be sent from a linked WhatsApp number/);
     expect(fetched).toHaveLength(0);
+  });
+
+  it('fails a file that cannot be read with its own reason, and does not count it toward the breaker', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('gone', { status: 404 })),
+    );
+    const s = await scenario({ attachments: [PHOTO] });
+    await s.run(production, daytime);
+    const d = await s.delivery();
+    expect(d.status).toBe('failed');
+    expect(d.error).toBe('photo.jpg could not be read from storage. Attach it again and send.');
+    expect(await redis.exists(walKeys(s.orgId, s.connId).errors)).toBe(0);
+  });
+
+  it('marks the delivery sent when the last part went out, before the pause, and again on a retry with nothing left', async () => {
+    const s = await scenario({ attachments: [PHOTO] });
+    let statusDuringPause = '';
+    await processLinkedSend(s.job, {
+      ...deps(s),
+      sleep: async () => void (statusDuringPause = (await s.delivery()).status),
+    });
+    expect(statusDuringPause).toBe('sent');
+    await db
+      .update(schema.deliveryLog)
+      .set({ status: 'pending', messageId: null })
+      .where(eq(schema.deliveryLog.announcementId, s.annId));
+    await s.run(production, daytime);
+    expect(s.engine.sentMedia).toHaveLength(1);
+    expect((await s.delivery()).status).toBe('sent');
+    expect((await s.delivery()).messageId).toBe('fake-media-1');
+  });
+
+  it('keeps the number locked for the whole send', async () => {
+    const s = await scenario({ attachments: [PHOTO, PDF] });
+    const key = walKeys(s.orgId, s.connId).sendLock;
+    const ttls: number[] = [];
+    await processLinkedSend(s.job, { ...deps(s), sleep: async () => void ttls.push(await redis.pttl(key)) });
+    expect(ttls).toHaveLength(2);
+    expect(Math.min(...ttls)).toBeGreaterThan(400_000);
+  });
+
+  it('sends a text too long for a caption as its own message first', async () => {
+    const s = await scenario({ attachments: [PHOTO] });
+    s.job.text = 'x'.repeat(1500);
+    await s.run(production, daytime);
+    expect(s.engine.sent.map((m) => m.msg.text.length)).toEqual([1500]);
+    expect(s.engine.sentMedia[0]?.msg.caption).toBeUndefined();
+  });
+
+  it('keeps no record of parts for a test send', async () => {
+    const s = await scenario({ attachments: [PHOTO] });
+    await processLinkedSend({ ...s.job, env: 'test' }, { ...deps(s), environment: { ALLOWED_TEST_JIDS: GROUP } });
+    expect(await redis.keys(`wal:${s.orgId}:${s.connId}:parts:*`)).toEqual([]);
   });
 
   it('refuses a download that turns out larger than the limit', async () => {

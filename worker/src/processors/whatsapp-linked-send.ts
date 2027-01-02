@@ -20,12 +20,14 @@ import {
   checkTurn,
   recordError,
   recordSend,
+  extendSendLock,
   recordSuccess,
   releaseSendLock,
   takeSendLock,
 } from '../lib/whatsapp-linked/limits.js';
 import {
   downloadFile,
+  FileProblem,
   limitBytes,
   markPartDone,
   mediaProblem,
@@ -161,7 +163,7 @@ export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps
     const token = await takeSendLock(redis, keys, (settings.pauseMaxSeconds + 40) * 1000);
     if (!token) return deps.requeue({ ...job, round: (job.round ?? 0) + 1 }, between(5, 15, deps.random) * 1000);
     try {
-      await sendUnderLock(job, { ...setup, keys }, deps);
+      await sendUnderLock(job, { ...setup, keys, token }, deps);
     } finally {
       await releaseSendLock(redis, keys, token);
     }
@@ -169,7 +171,7 @@ export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps
   await completeIfDone(db, job, announcement);
 }
 
-type Locked = Setup & { keys: ReturnType<typeof walKeys> };
+type Locked = Setup & { keys: ReturnType<typeof walKeys>; token: string };
 
 const nowOf = (deps: LinkedSendDeps): number => (deps.now ?? Date.now)();
 
@@ -240,9 +242,10 @@ async function deliver(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, prog
   const { db, redis } = deps;
   const parts = partsOf(job.text, s.announcement.attachments);
   const done =
-    job.env === 'test' ? new Set<string>() : await partsDone(redis, s.keys, s.announcement.id, job.channelId);
+    job.env === 'test' ? new Map<string, string>() : await partsDone(redis, s.keys, s.announcement.id, job.channelId);
   progress.total = parts.length;
   progress.sent = done.size;
+  if (parts.every((p) => done.has(p.id))) return markSent(db, job, parts, done);
   if (done.size === 0) {
     progress.charge = await chargeMessage(db, {
       send: s.announcement,
@@ -251,18 +254,39 @@ async function deliver(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, prog
       reference: `send:${job.announcementId}:${job.channelId}${job.env === 'test' ? `:${nowOf(deps)}` : ''}`,
     });
   }
-  let lastId: string | undefined;
   for (const part of parts.filter((p) => !done.has(p.id))) {
     if (progress.sent > 0 && job.env !== 'test' && (await waitOrHold(job, s, deps))) return;
-    if (s.settings.typingEnabled) await deps.engine.showTyping(s.connectionId, s.jid, between(1000, 2000, deps.random));
-    lastId = await sendPart(job, s, deps, part);
-    progress.charge = null;
-    progress.sent += 1;
-    await markPartDone(redis, s.keys, { announcementId: s.announcement.id, channelId: job.channelId, partId: part.id });
-    await recordAfterSend(job, s, deps, progress.sent === progress.total);
+    await sendOne(job, s, deps, { part, parts, done, progress });
     await pause(job, s, deps);
   }
-  if (lastId) await db.update(deliveryLog).set(sentUpdate(lastId)).where(DELIVERY(job));
+}
+
+type Step = { part: Part; parts: Part[]; done: Map<string, string>; progress: Progress };
+
+async function sendOne(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, step: Step): Promise<void> {
+  const { part, parts, done, progress } = step;
+  const ref = { announcementId: s.announcement.id, channelId: job.channelId, partId: part.id };
+  await extendSendLock(deps.redis, s.keys, s.token, (s.settings.pauseMaxSeconds + 40 + PART_SECONDS) * 1000);
+  if (s.settings.typingEnabled) await deps.engine.showTyping(s.connectionId, s.jid, between(1000, 2000, deps.random));
+  const messageId = await sendPart(job, s, deps, part);
+  done.set(part.id, messageId);
+  progress.charge = null;
+  progress.sent += 1;
+  if (job.env !== 'test') await markPartDone(deps.redis, s.keys, { ...ref, messageId });
+  const last = progress.sent === progress.total;
+  if (last) await markSent(deps.db, job, parts, done);
+  await recordAfterSend(job, s, deps, last);
+}
+
+/** The longest one part can take: reading the file, uploading it and sending it. */
+const PART_SECONDS = 120 + 300 + 60;
+
+async function markSent(db: Db, job: LinkedSendJob, parts: Part[], done: Map<string, string>): Promise<void> {
+  const ids = parts.map((p) => done.get(p.id) ?? '').filter(Boolean);
+  await db
+    .update(deliveryLog)
+    .set(sentUpdate(ids[ids.length - 1] ?? '', undefined, ids))
+    .where(DELIVERY(job));
 }
 
 async function recordAfterSend(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, lastPart: boolean): Promise<void> {
@@ -321,6 +345,7 @@ async function failed(
     hold: payerToTell(s.announcement, job.env),
   };
   if (await settleFailedSend(db, what.progress.charge, what.err, row)) return;
+  if (what.err instanceof FileProblem) return finish(db, job, 'failed', what.err.message);
   const kind = what.err instanceof LinkedSendError ? what.err.kind : 'other';
   if (kind === 'logged_out' || kind === 'not_connected') {
     if (kind === 'logged_out') {

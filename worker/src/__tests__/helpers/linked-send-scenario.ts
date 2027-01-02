@@ -66,6 +66,7 @@ export type Options = {
   createdAt?: Date;
   settings?: Record<string, string>;
   urgent?: boolean;
+  sessionStatus?: string;
   attachments?: Array<{ url: string; name: string; mimeType: string; size: number; kind: string }>;
 };
 
@@ -78,6 +79,8 @@ async function insertSettings(ctx: Ctx, orgId: string, o: Options) {
   for (const [key, value] of Object.entries(o.settings ?? {}))
     await db.insert(schema.systemSettings).values({ key: `wal_org_${orgId}_${key}`, value, description: 'test' });
 }
+
+const sessionStatusOf = (o: Options): string => o.sessionStatus ?? 'active';
 
 export async function createScenario(ctx: Ctx, o: Options = {}) {
   const { db, schema, redis, FakeEngine, processLinkedSend, orgIds, production, GROUP } = ctx;
@@ -125,7 +128,7 @@ export async function createScenario(ctx: Ctx, o: Options = {}) {
     } as never)
     .returning();
   await db.insert(schema.deliveryLog).values({ announcementId: ann!.id, channelId: channel!.id });
-  await db.insert(schema.whatsappLinkedSessions).values({ connectionId: conn!.id, orgId, status: 'active' });
+  await db.insert(schema.whatsappLinkedSessions).values({ connectionId: conn!.id, orgId, status: sessionStatusOf(o) });
   await db.insert(schema.whatsappLinkedTargets).values({
     channelId: channel!.id,
     connectionId: conn!.id,

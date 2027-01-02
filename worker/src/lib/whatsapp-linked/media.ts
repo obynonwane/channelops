@@ -11,6 +11,8 @@ export type Attachment = { url: string; name: string; mimeType: string; size: nu
 export type Part = { id: string; index: number | null; caption: string };
 
 const CAPTION_KINDS: MediaKind[] = ['image', 'video', 'document'];
+/** WhatsApp cuts or refuses a longer caption, so a longer text goes first as its own message. */
+export const CAPTION_MAX = 1024;
 const CHANNEL_KINDS: MediaKind[] = ['image', 'video'];
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -32,7 +34,7 @@ const SENDABLE = new Set([
 export function partsOf(text: string, files: Attachment[]): Part[] {
   const first = files[0];
   if (!first) return [{ id: 'text', index: null, caption: text }];
-  const captioned = CAPTION_KINDS.includes(first.kind);
+  const captioned = CAPTION_KINDS.includes(first.kind) && text.length <= CAPTION_MAX;
   const parts: Part[] = files.map((_, index) => ({
     id: `file:${index}`,
     index,
@@ -60,6 +62,9 @@ export function mediaProblem(
     if (!SENDABLE.has(file.mimeType)) {
       return `${file.name} cannot be sent from a linked WhatsApp number. Use a photo, a video, audio, or a PDF, Word, Excel or calendar file.`;
     }
+    if (file.kind === 'voice' && file.mimeType !== 'audio/ogg') {
+      return `${file.name} cannot be sent as a voice note. A voice note must be an OGG audio file.`;
+    }
     if (target.isChannel && !CHANNEL_KINDS.includes(file.kind)) {
       return `Channel ${target.name} takes photos and videos only. Remove ${file.name} or choose groups instead.`;
     }
@@ -70,16 +75,19 @@ export function mediaProblem(
   return null;
 }
 
-export class FileTooLarge extends Error {}
+/** A problem with the stored file itself, not with WhatsApp: the person has to attach it again. */
+export class FileProblem extends Error {}
+
+export class FileTooLarge extends FileProblem {}
 
 /** Reads a stored file into memory, refusing one over the limit whatever its stored size says. */
 export async function downloadFile(file: Attachment, maxBytes: number, timeoutMs = 120_000): Promise<Buffer> {
-  const res = await fetch(file.url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`The file ${file.name} could not be read (${res.status}).`);
+  const res = await fetch(file.url, { signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
+  if (!res?.ok) throw new FileProblem(`${file.name} could not be read from storage. Attach it again and send.`);
   const declared = Number(res.headers.get('content-length') ?? 0);
-  if (declared > maxBytes) throw new FileTooLarge(`${file.name} is larger than its limit.`);
+  if (declared > maxBytes) throw new FileTooLarge(`${file.name} is larger than its limit. Use a smaller file.`);
   const data = Buffer.from(await res.arrayBuffer());
-  if (data.length > maxBytes) throw new FileTooLarge(`${file.name} is larger than its limit.`);
+  if (data.length > maxBytes) throw new FileTooLarge(`${file.name} is larger than its limit. Use a smaller file.`);
   return data;
 }
 
@@ -120,16 +128,16 @@ export async function partsDone(
   keys: Keys,
   announcementId: string,
   channelId: string,
-): Promise<Set<string>> {
-  return new Set(await redis.smembers(keys.parts(announcementId, channelId)));
+): Promise<Map<string, string>> {
+  return new Map(Object.entries(await redis.hgetall(keys.parts(announcementId, channelId))));
 }
 
 export async function markPartDone(
   redis: Redis,
   keys: Keys,
-  ref: { announcementId: string; channelId: string; partId: string },
+  ref: { announcementId: string; channelId: string; partId: string; messageId: string },
 ): Promise<void> {
   const key = keys.parts(ref.announcementId, ref.channelId);
-  await redis.sadd(key, ref.partId);
+  await redis.hset(key, ref.partId, ref.messageId);
   await redis.expire(key, PARTS_SECONDS);
 }
