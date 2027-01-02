@@ -28,6 +28,7 @@ import {
 import { processSandboxSetup, type SandboxSetupJob } from './processors/sandbox-setup.js';
 import { processApprovalEscalations } from './processors/approval-escalation.js';
 import { processChannelDispatch, type ChannelDispatchJob } from './processors/channel-dispatch.js';
+import { expireWaitingWhatsApp } from './processors/whatsapp-waiting-sweep.js';
 import { processAckPoll } from './processors/ack-poll.js';
 import { processHeldSends } from './processors/held-sends.js';
 import { processEmailDeliverability } from './processors/email-deliverability.js';
@@ -226,7 +227,11 @@ ackPollWorker.on('failed', (job, err) => {
 const heldSendsWorker = new Worker(
   heldSendsQueue.name,
   async () => {
-    await processHeldSends();
+    try {
+      await processHeldSends();
+    } finally {
+      await expireWaitingWhatsApp().catch((err) => console.error('[whatsapp-waiting] expiry failed:', err));
+    }
   },
   { connection, concurrency: 1 },
 );

@@ -26,3 +26,8 @@ export function attachmentNote(failedNames: string[], total: number): string | u
 export function sentUpdate(messageId: string, note?: string, messageIds?: string[]) {
   return { status: 'sent', sentAt: new Date(), messageId, messageIds: messageIds ?? null, error: note ?? null };
 }
+
+/** A WhatsApp notice went out and the full text waits for the partner's reply. */
+export function waitingUpdate(messageId: string) {
+  return { status: 'waiting', sentAt: new Date(), messageId, messageIds: null, error: null };
+}

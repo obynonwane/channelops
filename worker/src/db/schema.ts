@@ -406,10 +406,12 @@ export const deliveryLog = pgTable(
       .notNull()
       .references(() => channels.id),
     status: text('status').notNull().default('pending'),
-    // 'pending' | 'sent' | 'failed' | 'skipped' | 'held' (a scheduled send waiting for credits)
+    // 'pending' | 'sent' | 'failed' | 'skipped' | 'held' (a scheduled send waiting for credits) | 'waiting' (WhatsApp notice sent, the full text waits for a reply)
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text('error'),
     messageId: text('message_id'), // platform message ID (for threading, ack tracking)
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    readAt: timestamp('read_at', { withTimezone: true }),
     messageIds: text('message_ids').array(), // every message of a split send, in order; the first is messageId
     attemptCount: integer('attempt_count').notNull().default(0),
   },
