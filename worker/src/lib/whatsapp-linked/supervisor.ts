@@ -120,8 +120,8 @@ export class LinkedSupervisor {
     const keys = walKeys(orgId, connectionId);
     if (this.deps.engine.state(connectionId) !== 'active') return;
     if ((await this.deps.redis.getdel(keys.targetsRequest)) === null) return;
-    const targets = await this.deps.engine.listTargets(connectionId);
-    await this.deps.redis.set(keys.targets, JSON.stringify(targets), 'EX', 600);
+    const list = await this.deps.engine.listTargets(connectionId);
+    await this.deps.redis.set(keys.targets, JSON.stringify(list), 'EX', 600);
   }
 
   private async stopOne(connectionId: string, entry: Known): Promise<void> {

@@ -17,7 +17,7 @@ import { disconnectConnection } from './connection-disconnect.js';
 import { clearAuthCache, utcDay, walKeys, type LinkedStore } from './whatsapp-linked-redis.js';
 import type { ChannelEnv } from '../types/index.js';
 
-export const NOTICE_VERSION = '2027-01';
+export const NOTICE_VERSION = '2027-01-02';
 
 export const SWITCHED_OFF = 'Linking a phone is not switched on for your organisation. Ask support to turn it on.';
 
@@ -130,7 +130,15 @@ export async function pairingView(
   };
 }
 
-export type TargetsView = { loading: true } | { loading: false; targets: LinkedTarget[] };
+export type TargetsView = { loading: true } | { loading: false; targets: LinkedTarget[]; channelsUnavailable: boolean };
+
+type StoredTargets = { targets: LinkedTarget[]; channelsUnavailable: boolean };
+
+/** The process that holds the connection now writes an object; a plain list from before that is still read. */
+function readTargets(raw: string): StoredTargets {
+  const value = JSON.parse(raw) as LinkedTarget[] | StoredTargets;
+  return Array.isArray(value) ? { targets: value, channelsUnavailable: false } : value;
+}
 
 /** The groups the number can reach. The process that holds the connection lists them when asked and leaves the answer for ten minutes. */
 export async function targetsView(
@@ -143,7 +151,7 @@ export async function targetsView(
   if (!conn || conn.status === 'disconnected') return null;
   const keys = walKeys(orgId, connectionId);
   const raw = await store.get(keys.targets);
-  if (raw) return { loading: false, targets: JSON.parse(raw) as LinkedTarget[] };
+  if (raw) return { loading: false, ...readTargets(raw) };
   await store.set(keys.targetsRequest, '1', 'EX', 120, 'NX');
   return { loading: true };
 }
@@ -174,7 +182,7 @@ export async function addTargets(
       status: 409,
       error: 'The list of groups and channels has expired. Open it again and choose once more.',
     };
-  const known = new Map((JSON.parse(raw) as LinkedTarget[]).map((t) => [t.jid, t]));
+  const known = new Map(readTargets(raw).targets.map((t) => [t.jid, t]));
   const channelIds: string[] = [];
   const refused: string[] = [];
   const made: Array<{ channelId: string; connectionId: string; orgId: string; jid: string; kind: string }> = [];

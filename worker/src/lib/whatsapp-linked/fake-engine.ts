@@ -2,6 +2,7 @@ import {
   LinkedSendError,
   type LinkedEvent,
   type LinkedTarget,
+  type TargetList,
   type LinkedWhatsAppEngine,
   type LinkState,
   type OutgoingMessage,
@@ -33,8 +34,10 @@ export class FakeEngine implements LinkedWhatsAppEngine {
     return this.states.get(connectionId) ?? 'needs_relink';
   }
 
-  async listTargets(): Promise<LinkedTarget[]> {
-    return this.targets;
+  channelsUnavailable = false;
+
+  async listTargets(): Promise<TargetList> {
+    return { targets: this.targets, channelsUnavailable: this.channelsUnavailable };
   }
 
   async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {

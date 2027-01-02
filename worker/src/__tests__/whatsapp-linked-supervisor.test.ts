@@ -333,9 +333,24 @@ describe.skipIf(!local || !redisUrl)('the linked-phone supervisor, against a rea
     expect(await redis.exists(n.keys.targets)).toBe(0);
     await redis.set(n.keys.targetsRequest, '1');
     await s.sup.reconcile();
-    expect(JSON.parse((await redis.get(n.keys.targets))!)).toEqual(s.engine.targets);
+    expect(JSON.parse((await redis.get(n.keys.targets))!)).toEqual({
+      targets: s.engine.targets,
+      channelsUnavailable: false,
+    });
     expect(await redis.ttl(n.keys.targets)).toBeGreaterThan(500);
     expect(await redis.exists(n.keys.targetsRequest)).toBe(0);
+  });
+
+  it('passes on that the channels could not be listed', async () => {
+    const n = await numberOf('active');
+    const s = supervisorFor(n);
+    s.engine.channelsUnavailable = true;
+    await s.sup.reconcile();
+    s.engine.setState(n.connId, 'active');
+    await s.sup.reconcile();
+    await redis.set(n.keys.targetsRequest, '1');
+    await s.sup.reconcile();
+    expect(JSON.parse((await redis.get(n.keys.targets))!)).toMatchObject({ channelsUnavailable: true });
   });
 
   it('reminds the admins once a day about a phone not seen for the staff-set days', async () => {
