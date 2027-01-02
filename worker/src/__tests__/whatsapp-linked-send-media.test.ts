@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { walKeys } from '../lib/whatsapp-linked/keys.js';
 import { createScenario, closeContext, openContext, type Ctx, type Options } from './helpers/linked-send-scenario.js';
 
+const card = vi.hoisted(() => ({ preview: vi.fn() }));
+vi.mock('../lib/whatsapp-linked/link-preview.js', () => ({ previewFor: card.preview }));
 vi.mock('../queues/index.js', () => ({ walSendQueue: { add: vi.fn() }, announcementQueue: { add: vi.fn() } }));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn(async () => undefined) }));
 
@@ -42,6 +44,7 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send with files, against
   let fetched: string[];
 
   beforeEach(() => {
+    card.preview.mockReset();
     fetched = [];
     vi.stubGlobal(
       'fetch',
@@ -207,6 +210,29 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send with files, against
     const s = await scenario({ attachments: [PHOTO] });
     await processLinkedSend({ ...s.job, env: 'test' }, { ...deps(s), environment: { ALLOWED_TEST_JIDS: GROUP } });
     expect(await redis.keys(`wal:${s.orgId}:${s.connId}:parts:*`)).toEqual([]);
+  });
+
+  it('sends a text with a link together with its card, and only when there is no file', async () => {
+    const preview = { url: 'https://example.com/post', title: 'Big news', image: 'AAAA' };
+    card.preview.mockResolvedValue(preview);
+    const text = await scenario();
+    text.job.text = 'Read https://example.com/post';
+    await text.run(production, daytime);
+    expect(text.engine.sent[0]?.msg).toMatchObject({ text: 'Read https://example.com/post', preview });
+    const file = await scenario({ attachments: [PHOTO] });
+    file.job.text = 'Read https://example.com/post';
+    await file.run(production, daytime);
+    expect(file.engine.sentMedia[0]?.msg).not.toHaveProperty('preview');
+    expect(card.preview).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the text alone when the link gave no card', async () => {
+    card.preview.mockResolvedValue(null);
+    const s = await scenario();
+    s.job.text = 'Read https://example.com/post';
+    await s.run(production, daytime);
+    expect(s.engine.sent[0]?.msg).toEqual({ jid: GROUP, text: 'Read https://example.com/post' });
+    expect((await s.delivery()).status).toBe('sent');
   });
 
   it('refuses a download that turns out larger than the limit', async () => {

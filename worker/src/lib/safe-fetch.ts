@@ -104,7 +104,13 @@ type Hop =
   | { kind: 'body'; status: number; headers: Record<string, string>; body: Buffer }
   | { kind: 'redirect'; status: number; headers: Record<string, string>; location: string };
 
-type RequestSpec = { method: string; headers: Record<string, string>; body: Buffer | undefined; allowHttp: boolean };
+type RequestSpec = {
+  method: string;
+  headers: Record<string, string>;
+  body: Buffer | undefined;
+  allowHttp: boolean;
+  truncate: boolean;
+};
 
 function flattenHeaders(raw: http.IncomingHttpHeaders): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -112,6 +118,31 @@ function flattenHeaders(raw: http.IncomingHttpHeaders): Record<string, string> {
     if (value !== undefined) headers[name] = Array.isArray(value) ? value.join(', ') : value;
   }
   return headers;
+}
+
+/** Collects a response body. Over the limit it either stops and keeps what it has (truncate) or fails the request. */
+function readBody(
+  res: http.IncomingMessage,
+  limit: { maxBytes: number; truncate: boolean },
+  then: { done: (body: Buffer) => void; fail: () => void },
+): void {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let failed = false;
+  res.on('data', (chunk: Buffer) => {
+    size += chunk.length;
+    if (size <= limit.maxBytes) return void chunks.push(chunk);
+    if (!limit.truncate) {
+      failed = true;
+      return then.fail();
+    }
+    chunks.push(chunk.subarray(0, chunk.length - (size - limit.maxBytes)));
+    res.destroy();
+    then.done(Buffer.concat(chunks));
+  });
+  res.on('end', () => {
+    if (!failed) then.done(Buffer.concat(chunks));
+  });
 }
 
 function requestOnce(url: URL, spec: RequestSpec, timeoutMs: number, maxBytes: number): Promise<Hop> {
@@ -141,17 +172,18 @@ function requestOnce(url: URL, spec: RequestSpec, timeoutMs: number, maxBytes: n
           res.resume();
           return resolve({ kind: 'redirect', status, headers, location: res.headers.location });
         }
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on('data', (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > maxBytes) {
-            req.destroy(new Error('The response is too large.'));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on('end', () => resolve({ kind: 'body', status, headers, body: Buffer.concat(chunks) }));
+        const done = (body: Buffer) => resolve({ kind: 'body', status, headers, body });
+        readBody(
+          res,
+          { maxBytes, truncate: spec.truncate },
+          {
+            done,
+            fail: () => {
+              req.destroy();
+              reject(new Error('The response is too large.'));
+            },
+          },
+        );
         res.on('error', reject);
       },
     );
@@ -169,6 +201,10 @@ export type SafeRequestInit = {
   allowHttp?: boolean;
   /** Follow redirects (GET and HEAD only, a few hops, each checked). Off by default: a webhook that redirects is not followed. */
   followRedirects?: boolean;
+  /** A body over `maxBytes` is cut there and returned, not refused. */
+  truncate?: boolean;
+  /** Only ports 80 and 443, on every hop. */
+  standardPortsOnly?: boolean;
 };
 
 /** Turns any request body into bytes plus the content type it implies (a FormData gets its multipart boundary). */
@@ -188,6 +224,8 @@ function resolveOptions(init: SafeRequestInit) {
     timeoutMs: init.timeoutMs ?? 10_000,
     maxBytes: init.maxBytes ?? 5_000_000,
     allowHttp: init.allowHttp ?? false,
+    truncate: init.truncate ?? false,
+    standardPorts: init.standardPortsOnly ?? false,
     follow: Boolean(init.followRedirects) && (method === 'GET' || method === 'HEAD'),
   };
 }
@@ -198,12 +236,13 @@ function resolveOptions(init: SafeRequestInit) {
  * thrown. Throws when the address is not allowed, the body is too large, or the server takes too long.
  */
 export async function safeFetch(raw: string, init: SafeRequestInit = {}): Promise<Response> {
-  const { timeoutMs, maxBytes, allowHttp, method, follow } = resolveOptions(init);
+  const { timeoutMs, maxBytes, allowHttp, method, follow, truncate, standardPorts } = resolveOptions(init);
   const { bytes, contentType } = await encodeBody(init.body);
   const headers = { ...(contentType && { 'Content-Type': contentType }), ...init.headers };
   let url = assertAllowedUrl(raw, allowHttp);
   for (let hop = 0; hop <= 3; hop++) {
-    const result = await requestOnce(url, { method, headers, body: bytes, allowHttp }, timeoutMs, maxBytes);
+    if (standardPorts) assertStandardPort(url);
+    const result = await requestOnce(url, { method, headers, body: bytes, allowHttp, truncate }, timeoutMs, maxBytes);
     if (result.kind === 'redirect' && follow) {
       url = assertAllowedUrl(new URL(result.location, url).toString(), allowHttp);
       continue;
@@ -211,6 +250,11 @@ export async function safeFetch(raw: string, init: SafeRequestInit = {}): Promis
     return toResponse(result);
   }
   throw new Error('Too many redirects.');
+}
+
+function assertStandardPort(url: URL): void {
+  if (url.port !== '' && url.port !== '80' && url.port !== '443')
+    throw new Error('That address uses a port that is not allowed.');
 }
 
 function toResponse(hop: Hop): Response {

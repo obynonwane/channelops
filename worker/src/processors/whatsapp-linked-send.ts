@@ -36,6 +36,7 @@ import {
   preparedFor,
   type Part,
 } from '../lib/whatsapp-linked/media.js';
+import { previewFor } from '../lib/whatsapp-linked/link-preview.js';
 import { readLinkedSettings, type LinkedSettings } from '../lib/whatsapp-linked/settings.js';
 import { completeIfDone } from './channel-dispatch.js';
 
@@ -214,7 +215,9 @@ async function sendPart(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, par
   const file = part.index === null ? undefined : s.announcement.attachments[part.index];
   if (!file) {
     const reply = part.id === 'text' && job.replyToMessageId ? { replyToMessageId: job.replyToMessageId } : {};
-    return (await engine.send(s.connectionId, { jid: s.jid, text: part.caption, ...reply })).messageId;
+    const card = s.announcement.attachments.length === 0 ? await previewFor(redis, part.caption) : null;
+    const preview = card ? { preview: card } : {};
+    return (await engine.send(s.connectionId, { jid: s.jid, text: part.caption, ...reply, ...preview })).messageId;
   }
   const audience = s.jid.endsWith('@newsletter') ? 'channel' : 'group';
   const media = await preparedFor(
