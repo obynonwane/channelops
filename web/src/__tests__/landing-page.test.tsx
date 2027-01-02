@@ -55,7 +55,7 @@ describe('landing page (DEV-195)', () => {
       '.lp-type',
       '.lp-caret',
       '.lp-send',
-      '.lp-beam span',
+      '.lp-bit',
       '.lp-glow',
       '.lp-pulse',
     ])
