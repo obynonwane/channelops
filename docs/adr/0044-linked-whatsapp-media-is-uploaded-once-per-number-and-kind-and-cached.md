@@ -1,6 +1,6 @@
 # 0044. Linked WhatsApp media is uploaded once per number and kind and its pointers are cached, and link previews are fetched by our own guarded code
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-02
 - Issue: #928
 

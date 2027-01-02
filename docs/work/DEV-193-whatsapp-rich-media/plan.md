@@ -1,9 +1,10 @@
 ---
 stage: plan
-status: draft
+status: approved
 spec: ./spec.md
 intent: ./intent.md
 author: claude
+approved_by: Obinna Johnson
 created: 2027-01-02
 branch: feat/dev-193-whatsapp-rich-media
 ---
