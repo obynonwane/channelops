@@ -17,10 +17,20 @@ describe('the link a text gets a card for', () => {
     expect(firstLink('(see https://example.com/a?b=1&c=2)')).toBe('https://example.com/a?b=1&c=2');
   });
 
+  it('is the address as it was typed, without formatting marks or brackets around it', () => {
+    expect(firstLink('Read https://example.com now')).toBe('https://example.com');
+    expect(firstLink('*Read https://example.com/post*')).toBe('https://example.com/post');
+    expect(firstLink('_https://example.com/a_')).toBe('https://example.com/a');
+    expect(firstLink('(https://example.com/a)')).toBe('https://example.com/a');
+    expect(firstLink('See https://en.wikipedia.org/wiki/Mercury_(planet).')).toBe(
+      'https://en.wikipedia.org/wiki/Mercury_(planet)',
+    );
+  });
+
   it('ignores http, a port that is not standard, and a text with no address', () => {
     expect(firstLink('http://example.com')).toBeNull();
     expect(firstLink('https://example.com:8443/x')).toBeNull();
-    expect(firstLink('https://example.com:443/x')).toBe('https://example.com:443/x'.replace(':443', ''));
+    expect(firstLink('https://example.com:443/x')).toBe('https://example.com:443/x');
     expect(firstLink('no links here')).toBeNull();
     expect(firstLink('ftp://example.com')).toBeNull();
   });
@@ -47,6 +57,12 @@ describe('reading the tags of a page', () => {
       'https://example.com',
     );
     expect(tags).toEqual({ title: 'Hello world', description: 'About', image: '' });
+  });
+
+  it('keeps the card when an entity is out of range, and reads a page in the character set it names', () => {
+    expect(readTags('<title>Sale &#x110000; &#99999999; ok</title>', 'https://x.test').title).toBe(
+      'Sale &#x110000; &#99999999; ok',
+    );
   });
 
   it('keeps a long title and description short', () => {
@@ -91,6 +107,21 @@ describe('fetching a card', () => {
     expect(await fetchPreview('https://example.com/d')).toBeNull();
   });
 
+  it('reads a page in the character set its header names', async () => {
+    const latin1 = new Response(Buffer.from('<title>Caf\xe9</title>', 'latin1'), {
+      headers: { 'content-type': 'text/html; charset=windows-1252' },
+    });
+    h.safeFetch.mockResolvedValueOnce(latin1);
+    expect((await fetchPreview('https://example.com/cafe'))?.title).toBe('Café');
+  });
+
+  it('does not take bytes that are not a picture for one, whatever type the server gives them', async () => {
+    h.safeFetch
+      .mockResolvedValueOnce(html('<title>T</title><meta property="og:image" content="https://cdn.test/a.jpg">'))
+      .mockResolvedValueOnce(new Response('#EXTM3U\nfile:///etc/hosts', { headers: { 'content-type': 'image/jpeg' } }));
+    expect(await fetchPreview('https://example.com/g')).toEqual({ url: 'https://example.com/g', title: 'T' });
+  });
+
   it('still gives the card when its picture cannot be fetched', async () => {
     h.safeFetch
       .mockResolvedValueOnce(html('<title>T</title><meta property="og:image" content="https://cdn.test/a.jpg">'))
@@ -128,6 +159,36 @@ describe.skipIf(!process.env['REDIS_URL'])('sharing a card between targets', () 
     expect(ttls.some((t) => t > 20_000 && t <= 21_600)).toBe(true);
     expect(ttls.some((t) => t > 500 && t <= 600)).toBe(true);
     await redis.del(...keys);
+    await redis.quit();
+  });
+
+  it('fetches a link once when many jobs ask at the same moment, and keeps the text as typed', async () => {
+    const redis = new Redis(process.env['REDIS_URL']!);
+    const url = `https://example.com/${Date.now()}-race`;
+    h.safeFetch.mockImplementation(async () => {
+      await new Promise((ok) => setTimeout(ok, 400));
+      return html('<title>Race</title>');
+    });
+    const cards = await Promise.all([1, 2, 3, 4].map(() => previewFor(redis, `*Read ${url}*`)));
+    expect(h.safeFetch).toHaveBeenCalledTimes(1);
+    expect(cards.map((c) => [c?.title, c?.matchedText])).toEqual(Array(4).fill(['Race', url]));
+    await redis.del(...(await redis.keys('og:preview:*')));
+    await redis.quit();
+  });
+
+  it('treats a cached value of the wrong shape as a miss', async () => {
+    const redis = new Redis(process.env['REDIS_URL']!);
+    const url = `https://example.com/${Date.now()}-shape`;
+    const { createHash } = await import('node:crypto');
+    await redis.set(
+      `og:preview:${createHash('sha256').update(url).digest('hex')}`,
+      JSON.stringify({ title: 5 }),
+      'EX',
+      60,
+    );
+    h.safeFetch.mockResolvedValue(html('<title>Fresh</title>'));
+    expect((await previewFor(redis, url))?.title).toBe('Fresh');
+    await redis.del(...(await redis.keys('og:preview:*')));
     await redis.quit();
   });
 

@@ -91,7 +91,7 @@ function contentOf(msg: OutgoingMessage): { text: string; linkPreview?: WAUrlInf
   if (!p) return { text: msg.text };
   const card: WAUrlInfo = {
     'canonical-url': p.url,
-    'matched-text': p.url,
+    'matched-text': p.matchedText,
     title: p.title,
     ...(p.description ? { description: p.description } : {}),
     ...(p.image ? { jpegThumbnail: Buffer.from(p.image, 'base64') } : {}),

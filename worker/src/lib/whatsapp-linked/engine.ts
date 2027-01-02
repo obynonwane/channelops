@@ -34,7 +34,7 @@ export type PreparedMedia = string;
 export type OutgoingMedia = { jid: string; media: PreparedMedia; caption?: string };
 
 /** The card shown under a link: a title, a description and a small JPEG (base64). */
-export type OutgoingPreview = { url: string; title: string; description?: string; image?: string };
+export type OutgoingPreview = { url: string; matchedText: string; title: string; description?: string; image?: string };
 
 export type OutgoingMessage = { jid: string; text: string; replyToMessageId?: string; preview?: OutgoingPreview };
 
