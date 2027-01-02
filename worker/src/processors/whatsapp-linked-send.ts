@@ -20,10 +20,22 @@ import {
   checkTurn,
   recordError,
   recordSend,
+  extendSendLock,
   recordSuccess,
   releaseSendLock,
   takeSendLock,
 } from '../lib/whatsapp-linked/limits.js';
+import {
+  downloadFile,
+  FileProblem,
+  limitBytes,
+  markPartDone,
+  mediaProblem,
+  partsDone,
+  partsOf,
+  preparedFor,
+  type Part,
+} from '../lib/whatsapp-linked/media.js';
 import { readLinkedSettings, type LinkedSettings } from '../lib/whatsapp-linked/settings.js';
 import { completeIfDone } from './channel-dispatch.js';
 
@@ -99,6 +111,12 @@ async function setupFor(
   const [target] = await db.select().from(whatsappLinkedTargets).where(eq(whatsappLinkedTargets.channelId, channel.id));
   const problem = targetProblem(target, env);
   if (problem || !target) return { stop: problem ?? '' };
+  const fileProblem = mediaProblem(
+    announcement.attachments,
+    { name: channel.name, isChannel: target.jid.endsWith('@newsletter') },
+    settings,
+  );
+  if (fileProblem) return { stop: fileProblem };
   const [session] = await db
     .select()
     .from(whatsappLinkedSessions)
@@ -145,7 +163,7 @@ export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps
     const token = await takeSendLock(redis, keys, (settings.pauseMaxSeconds + 40) * 1000);
     if (!token) return deps.requeue({ ...job, round: (job.round ?? 0) + 1 }, between(5, 15, deps.random) * 1000);
     try {
-      await sendUnderLock(job, { ...setup, keys }, deps);
+      await sendUnderLock(job, { ...setup, keys, token }, deps);
     } finally {
       await releaseSendLock(redis, keys, token);
     }
@@ -153,7 +171,7 @@ export async function processLinkedSend(job: LinkedSendJob, deps: LinkedSendDeps
   await completeIfDone(db, job, announcement);
 }
 
-type Locked = Setup & { keys: ReturnType<typeof walKeys> };
+type Locked = Setup & { keys: ReturnType<typeof walKeys>; token: string };
 
 const nowOf = (deps: LinkedSendDeps): number => (deps.now ?? Date.now)();
 
@@ -174,42 +192,108 @@ async function sendUnderLock(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps
   if (!(await mayRun(deps.db, job))) return;
   if (deps.engine.state(s.connectionId) !== 'active') return hold(deps.db, job, NOT_LINKED);
   if (job.env !== 'test' && (await waitOrHold(job, s, deps))) return;
-  const charged: { charge: Charge | null } = { charge: null };
+  const progress: Progress = { charge: null, sent: 0, total: 1 };
   try {
-    await deliver(job, s, deps, charged);
+    await deliver(job, s, deps, progress);
   } catch (err) {
-    await failed(job, s, deps, { charge: charged.charge, err });
+    await failed(job, s, deps, { progress, err });
   }
 }
 
 const NOT_LINKED = 'The linked phone is not connected. Link it again to send.';
 
-async function deliver(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, charged: { charge: Charge | null }) {
-  const { db, redis, engine } = deps;
-  charged.charge = await chargeMessage(db, {
-    send: s.announcement,
-    platform: 'whatsapp',
-    externalId: s.channel.externalId,
-    reference: `send:${job.announcementId}:${job.channelId}${job.env === 'test' ? `:${nowOf(deps)}` : ''}`,
-  });
-  if (s.settings.typingEnabled) await engine.showTyping(s.connectionId, s.jid, between(1000, 2000, deps.random));
-  const sent = await engine.send(s.connectionId, {
-    jid: s.jid,
-    text: job.text,
-    ...(job.replyToMessageId ? { replyToMessageId: job.replyToMessageId } : {}),
-  });
-  charged.charge = null;
-  await db.update(deliveryLog).set(sentUpdate(sent.messageId)).where(DELIVERY(job));
-  await recordAfterSend(job, s, deps);
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  await sleep(between(s.settings.pauseMinSeconds, s.settings.pauseMaxSeconds, deps.random) * 1000);
+type Progress = { charge: Charge | null; sent: number; total: number };
+
+const pause = (job: LinkedSendJob, s: Locked, deps: LinkedSendDeps) =>
+  (deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(
+    between(s.settings.pauseMinSeconds, s.settings.pauseMaxSeconds, deps.random) * 1000,
+  );
+
+async function sendPart(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, part: Part): Promise<string> {
+  const { engine, redis } = deps;
+  const file = part.index === null ? undefined : s.announcement.attachments[part.index];
+  if (!file) {
+    const reply = part.id === 'text' && job.replyToMessageId ? { replyToMessageId: job.replyToMessageId } : {};
+    return (await engine.send(s.connectionId, { jid: s.jid, text: part.caption, ...reply })).messageId;
+  }
+  const audience = s.jid.endsWith('@newsletter') ? 'channel' : 'group';
+  const media = await preparedFor(
+    redis,
+    s.keys,
+    { announcementId: s.announcement.id, url: file.url, audience },
+    async () =>
+      engine.prepareMedia(
+        s.connectionId,
+        {
+          data: await downloadFile(file, limitBytes(file.kind, s.settings)),
+          name: file.name,
+          mimeType: file.mimeType,
+          kind: file.kind,
+        },
+        audience,
+      ),
+  );
+  const out = { jid: s.jid, media, ...(part.caption ? { caption: part.caption } : {}) };
+  return (await engine.sendPrepared(s.connectionId, out)).messageId;
 }
 
-async function recordAfterSend(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps): Promise<void> {
+/** Sends the text and each file as its own paced message. A part already sent is skipped, so a retry carries on. */
+async function deliver(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, progress: Progress) {
+  const { db, redis } = deps;
+  const parts = partsOf(job.text, s.announcement.attachments);
+  const done =
+    job.env === 'test' ? new Map<string, string>() : await partsDone(redis, s.keys, s.announcement.id, job.channelId);
+  progress.total = parts.length;
+  progress.sent = done.size;
+  if (parts.every((p) => done.has(p.id))) return markSent(db, job, parts, done);
+  if (done.size === 0) {
+    progress.charge = await chargeMessage(db, {
+      send: s.announcement,
+      platform: 'whatsapp',
+      externalId: s.channel.externalId,
+      reference: `send:${job.announcementId}:${job.channelId}${job.env === 'test' ? `:${nowOf(deps)}` : ''}`,
+    });
+  }
+  for (const part of parts.filter((p) => !done.has(p.id))) {
+    if (progress.sent > 0 && job.env !== 'test' && (await waitOrHold(job, s, deps))) return;
+    await sendOne(job, s, deps, { part, parts, done, progress });
+    await pause(job, s, deps);
+  }
+}
+
+type Step = { part: Part; parts: Part[]; done: Map<string, string>; progress: Progress };
+
+async function sendOne(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, step: Step): Promise<void> {
+  const { part, parts, done, progress } = step;
+  const ref = { announcementId: s.announcement.id, channelId: job.channelId, partId: part.id };
+  await extendSendLock(deps.redis, s.keys, s.token, (s.settings.pauseMaxSeconds + 40 + PART_SECONDS) * 1000);
+  if (s.settings.typingEnabled) await deps.engine.showTyping(s.connectionId, s.jid, between(1000, 2000, deps.random));
+  const messageId = await sendPart(job, s, deps, part);
+  done.set(part.id, messageId);
+  progress.charge = null;
+  progress.sent += 1;
+  if (job.env !== 'test') await markPartDone(deps.redis, s.keys, { ...ref, messageId });
+  const last = progress.sent === progress.total;
+  if (last) await markSent(deps.db, job, parts, done);
+  await recordAfterSend(job, s, deps, last);
+}
+
+/** The longest one part can take: reading the file, uploading it and sending it. */
+const PART_SECONDS = 120 + 300 + 60;
+
+async function markSent(db: Db, job: LinkedSendJob, parts: Part[], done: Map<string, string>): Promise<void> {
+  const ids = parts.map((p) => done.get(p.id) ?? '').filter(Boolean);
+  await db
+    .update(deliveryLog)
+    .set(sentUpdate(ids[ids.length - 1] ?? '', undefined, ids))
+    .where(DELIVERY(job));
+}
+
+async function recordAfterSend(job: LinkedSendJob, s: Locked, deps: LinkedSendDeps, lastPart: boolean): Promise<void> {
   try {
     await recordSuccess(deps.redis, s.keys);
     await recordSend(deps.redis, s.keys, s.settings, nowOf(deps), deps.random);
-    await recordPartner(deps.db, job, s);
+    if (lastPart) await recordPartner(deps.db, job, s);
   } catch (err) {
     console.error('[whatsapp-linked] the message was sent but its counts could not be saved:', err);
   }
@@ -239,11 +323,20 @@ async function tellBreakerOpened(orgId: string, minutes: number): Promise<void> 
   ).catch((e) => console.error('[whatsapp-linked] could not send the notice:', e));
 }
 
+function failureNote(kind: string, progress: Progress): string {
+  if (progress.sent > 0) {
+    return `Only ${progress.sent} of ${progress.total} messages went out. The rest was not sent, so check the group before sending again.`;
+  }
+  return kind === 'unconfirmed'
+    ? 'WhatsApp did not confirm the message. It may have been delivered, so check the group before sending it again.'
+    : 'WhatsApp did not accept the message. It was not sent.';
+}
+
 async function failed(
   job: LinkedSendJob,
   s: Locked,
   deps: LinkedSendDeps,
-  what: { charge: Charge | null; err: unknown },
+  what: { progress: Progress; err: unknown },
 ): Promise<void> {
   const { db, redis } = deps;
   const row = {
@@ -251,7 +344,8 @@ async function failed(
     channelId: job.channelId,
     hold: payerToTell(s.announcement, job.env),
   };
-  if (await settleFailedSend(db, what.charge, what.err, row)) return;
+  if (await settleFailedSend(db, what.progress.charge, what.err, row)) return;
+  if (what.err instanceof FileProblem) return finish(db, job, 'failed', what.err.message);
   const kind = what.err instanceof LinkedSendError ? what.err.kind : 'other';
   if (kind === 'logged_out' || kind === 'not_connected') {
     if (kind === 'logged_out') {
@@ -262,14 +356,7 @@ async function failed(
     }
     return hold(db, job, NOT_LINKED);
   }
-  await finish(
-    db,
-    job,
-    'failed',
-    kind === 'unconfirmed'
-      ? 'WhatsApp did not confirm the message. It may have been delivered, so check the group before sending it again.'
-      : 'WhatsApp did not accept the message. It was not sent.',
-  );
+  await finish(db, job, 'failed', failureNote(kind, what.progress));
   if (await recordError(redis, s.keys, s.settings, nowOf(deps))) {
     await tellBreakerOpened(s.announcement.orgId, s.settings.breakerOpenMinutes);
   }

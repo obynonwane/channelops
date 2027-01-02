@@ -28,6 +28,13 @@ export async function takeSendLock(redis: Redis, keys: Keys, ttlMs: number = LOC
   return got === 'OK' ? token : null;
 }
 
+const EXTEND_IF_OWNER = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end`;
+
+/** Keeps the lock while a long send goes on. Does nothing when the lock has already passed to another send. */
+export async function extendSendLock(redis: Redis, keys: Keys, token: string, ttlMs: number): Promise<void> {
+  await redis.eval(EXTEND_IF_OWNER, 1, keys.sendLock, token, String(ttlMs));
+}
+
 export async function releaseSendLock(redis: Redis, keys: Keys, token: string): Promise<void> {
   await redis.eval(RELEASE_IF_OWNER, 1, keys.sendLock, token);
 }

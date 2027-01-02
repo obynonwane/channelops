@@ -4,6 +4,10 @@ import {
   type LinkedTarget,
   type TargetList,
   type LinkedWhatsAppEngine,
+  type MediaAudience,
+  type MediaFile,
+  type OutgoingMedia,
+  type PreparedMedia,
   type LinkState,
   type OutgoingMessage,
   type StartOptions,
@@ -16,6 +20,9 @@ export class FakeEngine implements LinkedWhatsAppEngine {
   readonly sent: SentRecord[] = [];
   readonly started: StartOptions[] = [];
   readonly typing: Array<{ connectionId: string; jid: string; ms: number }> = [];
+  readonly prepared: Array<{ connectionId: string; file: MediaFile; audience: MediaAudience }> = [];
+  readonly sentMedia: Array<{ connectionId: string; msg: OutgoingMedia; messageId: string }> = [];
+  failMediaSendAt: number | null = null;
   targets: LinkedTarget[] = [];
   failNextSendWith: LinkedSendError | null = null;
   private states = new Map<string, LinkState>();
@@ -49,6 +56,22 @@ export class FakeEngine implements LinkedWhatsAppEngine {
     if (this.state(connectionId) !== 'active') throw new LinkedSendError('Not connected', 'not_connected');
     const messageId = `fake-${this.sent.length + 1}`;
     this.sent.push({ connectionId, msg, messageId });
+    return { messageId };
+  }
+
+  async prepareMedia(connectionId: string, file: MediaFile, audience: MediaAudience): Promise<PreparedMedia> {
+    this.prepared.push({ connectionId, file, audience });
+    return `prepared-${this.prepared.length}:${file.name}:${audience}`;
+  }
+
+  async sendPrepared(connectionId: string, msg: OutgoingMedia): Promise<{ messageId: string }> {
+    if (this.failMediaSendAt === this.sentMedia.length) {
+      this.failMediaSendAt = null;
+      throw new LinkedSendError('Upload failed', 'other');
+    }
+    if (this.state(connectionId) !== 'active') throw new LinkedSendError('Not connected', 'not_connected');
+    const messageId = `fake-media-${this.sentMedia.length + 1}`;
+    this.sentMedia.push({ connectionId, msg, messageId });
     return { messageId };
   }
 

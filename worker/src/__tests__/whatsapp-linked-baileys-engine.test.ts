@@ -21,7 +21,15 @@ function memoryStore(): AuthStore & { data: Map<string, string> } {
 
 function fakeSocket() {
   const handlers = new Map<string, (u: never) => void>();
-  const calls = { sent: [] as unknown[], presence: [] as string[], codes: [] as string[], ended: 0, probes: 0 };
+  const calls = {
+    sent: [] as unknown[],
+    presence: [] as string[],
+    codes: [] as string[],
+    ended: 0,
+    probes: 0,
+    uploads: [] as unknown[],
+    relayed: [] as unknown[],
+  };
   const socket: SocketLike & {
     fire: (e: string, u: unknown) => void;
     groups: Record<string, unknown>;
@@ -50,6 +58,14 @@ function fakeSocket() {
       if (this.failWith) throw this.failWith;
       calls.sent.push({ jid, content, options });
       return { key: { id: `wamid-${calls.sent.length}` } };
+    },
+    async waUploadToServer(_path, opts) {
+      calls.uploads.push(opts);
+      return { mediaUrl: 'https://mmg.whatsapp.net/file', directPath: '/v/file' };
+    },
+    async relayMessage(jid, message, options) {
+      calls.relayed.push({ jid, message, options });
+      return options.messageId ?? '';
     },
     async sendPresenceUpdate(type) {
       calls.presence.push(type);
@@ -419,5 +435,82 @@ describe('the engine, with the library replaced by a fake socket', () => {
       messages: [{ key: { remoteJid: 'g@g.us', id: 'm1', fromMe: false } }],
     });
     expect(events).toEqual([]);
+  });
+});
+
+async function open() {
+  const run = await started();
+  run.socket.fire('connection.update', { connection: 'open' });
+  return run;
+}
+
+describe('sending files', () => {
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+
+  it('uploads a photo once, as encrypted media for a group and as plain media for a channel', async () => {
+    const { engine, calls } = await open();
+    const group = await engine.prepareMedia(
+      CONN,
+      { data: PNG, name: 'a.png', mimeType: 'image/png', kind: 'image' },
+      'group',
+    );
+    const channel = await engine.prepareMedia(
+      CONN,
+      { data: PNG, name: 'a.png', mimeType: 'image/png', kind: 'image' },
+      'channel',
+    );
+    expect(calls.uploads).toHaveLength(2);
+    expect(calls.uploads[0]).not.toMatchObject({ newsletter: true });
+    expect(calls.uploads[1]).toMatchObject({ newsletter: true });
+    expect(group).not.toBe(channel);
+  });
+
+  it('sends a prepared photo with the caption, and the same upload to a second target', async () => {
+    const { engine, calls } = await open();
+    const media = await engine.prepareMedia(
+      CONN,
+      { data: PNG, name: 'a.png', mimeType: 'image/png', kind: 'image' },
+      'group',
+    );
+    const one = await engine.sendPrepared(CONN, { jid: '120363000000000001@g.us', media, caption: 'Hello' });
+    const two = await engine.sendPrepared(CONN, { jid: '120363000000000002@g.us', media });
+    expect(one.messageId).not.toBe(two.messageId);
+    expect(calls.uploads).toHaveLength(1);
+    const [first, second] = calls.relayed as Array<{ jid: string; message: { imageMessage?: { caption?: string } } }>;
+    expect(first?.jid).toBe('120363000000000001@g.us');
+    expect(first?.message.imageMessage?.caption).toBe('Hello');
+    expect(second?.message.imageMessage?.caption ?? '').toBe('');
+  });
+
+  it('sends a voice note as a voice note, and a document with its name', async () => {
+    const { engine, calls } = await open();
+    const voice = await engine.prepareMedia(
+      CONN,
+      { data: Buffer.from('OggS'), name: 'n.ogg', mimeType: 'audio/ogg', kind: 'voice' },
+      'group',
+    );
+    const doc = await engine.prepareMedia(
+      CONN,
+      { data: Buffer.from('%PDF'), name: 'Plan Q1.pdf', mimeType: 'application/pdf', kind: 'document' },
+      'group',
+    );
+    await engine.sendPrepared(CONN, { jid: '120363000000000001@g.us', media: voice });
+    await engine.sendPrepared(CONN, { jid: '120363000000000001@g.us', media: doc, caption: 'Read this' });
+    const [a, b] = calls.relayed as Array<{
+      message: { audioMessage?: { ptt?: boolean }; documentMessage?: { fileName?: string; caption?: string } };
+    }>;
+    expect(a?.message.audioMessage?.ptt).toBe(true);
+    expect(b?.message.documentMessage).toMatchObject({ fileName: 'Plan Q1.pdf', caption: 'Read this' });
+  });
+
+  it('will not send when the phone is not connected', async () => {
+    const { engine } = await open();
+    await engine.stop(CONN);
+    await expect(engine.sendPrepared(CONN, { jid: '1@g.us', media: 'AA==' })).rejects.toMatchObject({
+      kind: 'not_connected',
+    });
   });
 });

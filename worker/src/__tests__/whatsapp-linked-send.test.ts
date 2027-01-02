@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { Redis } from 'ioredis';
+import { closeContext, createScenario, openContext, type Ctx, type Options } from './helpers/linked-send-scenario.js';
 
 const h = vi.hoisted(() => ({
   notified: vi.fn(async (..._args: unknown[]) => undefined),
@@ -21,158 +22,21 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send, against a real dat
   let LinkedSendError: typeof import('../lib/whatsapp-linked/engine.js').LinkedSendError;
   let processLinkedSend: typeof import('../processors/whatsapp-linked-send.js').processLinkedSend;
   let walKeys: typeof import('../lib/whatsapp-linked/keys.js').walKeys;
-  const orgIds: string[] = [];
+  let orgIds: string[];
   const GROUP = '120363000000000001@g.us';
   const production = { NODE_ENV: 'production' } as NodeJS.ProcessEnv;
 
   beforeAll(async () => {
-    vi.stubEnv('WHATSAPP_LINKED_ENABLED', 'true');
-    schema = await import('../db/index.js');
-    db = schema.createDb(dbUrl);
-    redis = new Redis(redisUrl!);
-    ({ FakeEngine } = await import('../lib/whatsapp-linked/fake-engine.js'));
+    const c = await openContext(dbUrl, redisUrl!);
+    ({ schema, db, redis, FakeEngine, processLinkedSend, orgIds } = c);
     ({ LinkedSendError } = await import('../lib/whatsapp-linked/engine.js'));
-    ({ processLinkedSend } = await import('../processors/whatsapp-linked-send.js'));
     ({ walKeys } = await import('../lib/whatsapp-linked/keys.js'));
   });
 
-  afterAll(async () => {
-    for (const orgId of orgIds) {
-      const anns = await db
-        .select({ id: schema.announcements.id })
-        .from(schema.announcements)
-        .where(eq(schema.announcements.orgId, orgId));
-      if (anns.length)
-        await db.delete(schema.frequencyLog).where(
-          inArray(
-            schema.frequencyLog.announcementId,
-            anns.map((a) => a.id),
-          ),
-        );
-      await db.delete(schema.announcements).where(eq(schema.announcements.orgId, orgId));
-      await db.delete(schema.channels).where(eq(schema.channels.orgId, orgId));
-      await db.delete(schema.platformConnections).where(eq(schema.platformConnections.orgId, orgId));
-      await db.delete(schema.spaces).where(eq(schema.spaces.orgId, orgId));
-      await db.delete(schema.users).where(eq(schema.users.orgId, orgId));
-      await db.delete(schema.systemSettings).where(eq(schema.systemSettings.key, `wal_enabled_org_${orgId}`));
-      await db.delete(schema.orgs).where(eq(schema.orgs.id, orgId));
-      const found = await redis.keys(`wal:${orgId}:*`);
-      if (found.length) await redis.del(...found);
-    }
-    await redis.quit();
-    vi.unstubAllEnvs();
-  });
+  afterAll(() => closeContext(ctx()));
 
-  type Options = {
-    jid?: string;
-    canPost?: boolean;
-    enabled?: boolean;
-    sendAt?: Date;
-    createdAt?: Date;
-    settings?: Record<string, string>;
-    urgent?: boolean;
-  };
-
-  async function insertSettings(orgId: string, o: Options) {
-    if (o.enabled !== false)
-      await db
-        .insert(schema.systemSettings)
-        .values({ key: `wal_enabled_org_${orgId}`, value: 'true', description: 'test' });
-    for (const [key, value] of Object.entries(o.settings ?? {}))
-      await db.insert(schema.systemSettings).values({ key: `wal_org_${orgId}_${key}`, value, description: 'test' });
-  }
-
-  async function scenario(o: Options = {}) {
-    const [org] = await db
-      .insert(schema.orgs)
-      .values({ name: 'wal', slug: `wal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` })
-      .returning();
-    const orgId = org!.id;
-    orgIds.push(orgId);
-    const [user] = await db
-      .insert(schema.users)
-      .values({ orgId, email: `wal-${orgId}@example.test`, name: 'Wal' } as never)
-      .returning();
-    const [space] = await db
-      .insert(schema.spaces)
-      .values({ orgId, name: 'Main', createdBy: user!.id } as never)
-      .returning();
-    const [conn] = await db
-      .insert(schema.platformConnections)
-      .values({ orgId, platform: 'whatsapp', name: 'Linked', meta: { method: 'linked' } })
-      .returning();
-    const [channel] = await db
-      .insert(schema.channels)
-      .values({
-        orgId,
-        spaceId: space!.id,
-        platformConnectionId: conn!.id,
-        platform: 'whatsapp',
-        externalId: o.jid ?? GROUP,
-        name: 'Group',
-      } as never)
-      .returning();
-    const [ann] = await db
-      .insert(schema.announcements)
-      .values({
-        orgId,
-        spaceId: space!.id,
-        title: 'Hello',
-        source: 'Hello',
-        createdBy: user!.id,
-        urgent: o.urgent ?? false,
-        ...(o.sendAt ? { sendAt: o.sendAt } : {}),
-        ...(o.createdAt ? { createdAt: o.createdAt } : {}),
-      } as never)
-      .returning();
-    await db.insert(schema.deliveryLog).values({ announcementId: ann!.id, channelId: channel!.id });
-    await db.insert(schema.whatsappLinkedSessions).values({ connectionId: conn!.id, orgId, status: 'active' });
-    await db.insert(schema.whatsappLinkedTargets).values({
-      channelId: channel!.id,
-      connectionId: conn!.id,
-      orgId,
-      jid: o.jid ?? GROUP,
-      kind: 'group',
-      canPost: o.canPost ?? true,
-    });
-    await insertSettings(orgId, o);
-    const engine = new FakeEngine();
-    engine.setState(conn!.id, 'active');
-    const requeue = vi.fn(async () => undefined);
-    const sleeps: number[] = [];
-    const job = {
-      announcementId: ann!.id,
-      channelId: channel!.id,
-      env: 'live',
-      text: 'Hello team',
-      ...(o.urgent ? { urgent: true } : {}),
-    };
-    const run = (env: NodeJS.ProcessEnv = production, now?: () => number) =>
-      processLinkedSend(job, {
-        db,
-        redis,
-        engine,
-        requeue,
-        sleep: async (ms) => void sleeps.push(ms),
-        random: () => 0,
-        environment: env,
-        ...(now ? { now } : {}),
-      });
-    const delivery = async () =>
-      (await db.select().from(schema.deliveryLog).where(eq(schema.deliveryLog.announcementId, ann!.id)))[0]!;
-    return {
-      orgId,
-      connId: conn!.id,
-      channelId: channel!.id,
-      annId: ann!.id,
-      engine,
-      requeue,
-      sleeps,
-      run,
-      delivery,
-      job,
-    };
-  }
+  const ctx = (): Ctx => ({ schema, db, redis, FakeEngine, processLinkedSend, orgIds, production, GROUP });
+  const scenario = (o: Options = {}) => createScenario(ctx(), o);
 
   it('sends the message, marks it sent and pauses before the next', async () => {
     const s = await scenario();

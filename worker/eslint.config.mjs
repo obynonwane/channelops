@@ -39,7 +39,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/lib/whatsapp-linked/baileys-engine.ts'],
+    ignores: ['src/lib/whatsapp-linked/baileys-engine.ts', 'src/lib/whatsapp-linked/baileys-media.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -49,7 +49,7 @@ export default tseslint.config(
             {
               group: ['@whiskeysockets/*', 'baileys', 'baileys/*'],
               message:
-                'The WhatsApp library is used only inside lib/whatsapp-linked/baileys-engine.ts, behind LinkedWhatsAppEngine (ADR 0043).',
+                'The WhatsApp library is used only inside lib/whatsapp-linked/baileys-engine.ts and baileys-media.ts, behind LinkedWhatsAppEngine (ADR 0043).',
             },
           ],
         },
