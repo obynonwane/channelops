@@ -390,7 +390,7 @@ function SettingsCard({ item }: { item: CardItem }) {
       }}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
-        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.05)';
+        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(var(--color-brand-rgb), 0.05)';
       }}
       onMouseLeave={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';

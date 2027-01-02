@@ -73,7 +73,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
       style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
     >
       <p className="text-slate-600 leading-relaxed">
-        Use this for a broadcast channel, where the invite link cannot be used. First make the ChannelOps bot an{' '}
+        Use this for a broadcast channel, where the invite link cannot be used. First make the Sako bot an{' '}
         <strong className="text-slate-700">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
         <code className="text-slate-700">-1001234567890</code>.
       </p>

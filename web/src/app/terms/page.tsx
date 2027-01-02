@@ -7,19 +7,19 @@ const SUB = '#6B6560';
 const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 
 const SECTIONS = [
   {
     id: 'acceptance',
     title: 'Acceptance of terms',
-    body: `By accessing or using ChannelOps ("the Service"), you agree to be bound by these Terms of Service. If you are using the Service on behalf of an organisation, you represent that you have authority to bind that organisation. If you do not agree to these Terms, do not use the Service.`,
+    body: `By accessing or using Sako ("the Service"), you agree to be bound by these Terms of Service. If you are using the Service on behalf of an organisation, you represent that you have authority to bind that organisation. If you do not agree to these Terms, do not use the Service.`,
   },
   {
     id: 'description',
     title: 'Description of service',
-    body: `ChannelOps is a multi-channel communication platform that allows teams to compose, format, and deliver messages to external stakeholders across connected messaging platforms including Slack, Telegram, Discord, WhatsApp, Microsoft Teams, and others. The Service also provides reminder scheduling, delivery tracking, and confirmation management.`,
+    body: `Sako is a multi-channel communication platform that allows teams to compose, format, and deliver messages to external stakeholders across connected messaging platforms including Slack, Telegram, Discord, WhatsApp, Microsoft Teams, and others. The Service also provides reminder scheduling, delivery tracking, and confirmation management.`,
   },
   {
     id: 'accounts',
@@ -29,12 +29,12 @@ const SECTIONS = [
   {
     id: 'acceptable-use',
     title: 'Acceptable use',
-    body: `You may use the Service only for lawful purposes. You must not use it to send unsolicited bulk messages (spam), harass or harm any person, distribute malware or phishing content, impersonate any person or organisation, or violate any applicable law. You are solely responsible for the content of messages you send. ChannelOps does not review message content before delivery.`,
+    body: `You may use the Service only for lawful purposes. You must not use it to send unsolicited bulk messages (spam), harass or harm any person, distribute malware or phishing content, impersonate any person or organisation, or violate any applicable law. You are solely responsible for the content of messages you send. Sako does not review message content before delivery.`,
   },
   {
     id: 'connected-platforms',
     title: 'Connected platforms',
-    body: `When you connect a third-party messaging platform, you authorise ChannelOps to send messages on your behalf. You remain responsible for compliance with each platform's own terms and policies. ChannelOps is not liable for changes to third-party APIs, rate limits, or policy restrictions that affect message delivery.`,
+    body: `When you connect a third-party messaging platform, you authorise Sako to send messages on your behalf. You remain responsible for compliance with each platform's own terms and policies. Sako is not liable for changes to third-party APIs, rate limits, or policy restrictions that affect message delivery.`,
   },
   {
     id: 'billing',
@@ -44,12 +44,12 @@ const SECTIONS = [
   {
     id: 'data-privacy',
     title: 'Data and privacy',
-    body: `Your use of the Service is governed by our Privacy Policy. You retain ownership of all message content and data you submit. You grant ChannelOps a limited licence to process and store that content solely to provide the Service.`,
+    body: `Your use of the Service is governed by our Privacy Policy. You retain ownership of all message content and data you submit. You grant Sako a limited licence to process and store that content solely to provide the Service.`,
   },
   {
     id: 'ip',
     title: 'Intellectual property',
-    body: `ChannelOps and its licensors own all rights in the Service, including the software, design, and documentation. These Terms do not grant you any right to use our trademarks, logos, or trade names. You may not copy, modify, reverse engineer, or create derivative works of the Service.`,
+    body: `Sako and its licensors own all rights in the Service, including the software, design, and documentation. These Terms do not grant you any right to use our trademarks, logos, or trade names. You may not copy, modify, reverse engineer, or create derivative works of the Service.`,
   },
   {
     id: 'warranty',
@@ -79,7 +79,7 @@ const SECTIONS = [
   {
     id: 'contact',
     title: 'Contact us',
-    body: `Questions about these Terms? Contact us at ${SUPPORT_EMAIL}. ChannelOps is operated by ChannelOps, Inc.`,
+    body: `Questions about these Terms? Contact us at ${SUPPORT_EMAIL}. Sako is operated by Sako, Inc.`,
   },
 ];
 
@@ -129,7 +129,7 @@ export default function TermsPage() {
           <div
             style={{
               background: ACCENT_L,
-              border: `1px solid rgba(200,64,0,0.2)`,
+              border: `1px solid rgba(var(--color-brand-rgb), 0.2)`,
               borderRadius: 8,
               padding: '12px 20px',
               fontSize: 13,

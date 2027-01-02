@@ -12,7 +12,7 @@ const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const BG = '#F7F6F3';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const SUCCESS = '#15803D';
 const SUCCESS_BG = '#F0FDF4';
 const SUCCESS_BORDER = '#BBF7D0';
@@ -47,7 +47,7 @@ export default function PartnerPortalPage() {
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [platformName, setPlatformName] = useState(process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps');
+  const [platformName, setPlatformName] = useState(process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako');
   const [acking, setAcking] = useState<Set<string>>(new Set());
   const [acked, setAcked] = useState<Set<string>>(new Set());
   const [prefLang, setPrefLang] = useState('');

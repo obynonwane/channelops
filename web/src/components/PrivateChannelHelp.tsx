@@ -12,7 +12,7 @@ const GUIDES: Record<HelpPlatform, Guide[]> = {
       steps: [
         'In Discord, open the private channel and click the gear icon (Edit Channel).',
         'Choose Permissions, then Add members or roles.',
-        'Pick the bot: the ChannelOps bot, or your own.',
+        'Pick the bot: the Sako bot, or your own.',
         'Switch on View Channel, Send Messages, Embed Links and Read Message History, then save.',
         'Come back here, close this window and choose Sync channels again.',
       ],

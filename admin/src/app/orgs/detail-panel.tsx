@@ -17,7 +17,7 @@ function BillingTab({ plan }: { plan: string }) {
       </p>
       <Banner tone="idle">
         Payments are handled by the payment provider. To give this organisation credits, use{' '}
-        <a href="/credit-settings" style={{ color: '#C84000', fontWeight: 650 }}>
+        <a href="/credit-settings" style={{ color: 'var(--ui-accent)', fontWeight: 650 }}>
           Price and credits
         </a>
         .

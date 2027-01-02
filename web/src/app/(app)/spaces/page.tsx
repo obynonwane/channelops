@@ -52,7 +52,10 @@ function SpaceActions({
         </Link>
       )}
       {space.isMember && !isCurrent && (
-        <button onClick={onSwitch} style={{ ...base, border: 'none', background: '#C84000', color: '#fff' }}>
+        <button
+          onClick={onSwitch}
+          style={{ ...base, border: 'none', background: 'var(--color-brand-ink)', color: '#fff' }}
+        >
           Switch to this Space
         </button>
       )}
@@ -86,7 +89,7 @@ function SpaceActions({
 
 function rowBackground(isCurrent: boolean, isMember: boolean) {
   if (isCurrent) return 'var(--color-brand-light)';
-  return isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)';
+  return isMember ? 'rgba(var(--color-brand-rgb), 0.04)' : 'var(--color-surface)';
 }
 
 function SpaceRow({
@@ -119,7 +122,7 @@ function SpaceRow({
         padding: '16px 20px',
         marginBottom: 10,
         borderRadius: 10,
-        border: `${isCurrent ? 2 : 1}px solid ${space.isMember ? '#C84000' : 'var(--color-border)'}`,
+        border: `${isCurrent ? 2 : 1}px solid ${space.isMember ? 'var(--color-brand)' : 'var(--color-border)'}`,
         background: rowBackground(isCurrent, space.isMember),
         display: 'flex',
         alignItems: 'center',
@@ -136,8 +139,8 @@ function SpaceRow({
                 fontWeight: 700,
                 padding: '2px 6px',
                 borderRadius: 4,
-                background: 'rgba(200,64,0,0.12)',
-                color: '#C84000',
+                background: 'rgba(var(--color-brand-rgb), 0.12)',
+                color: 'var(--color-brand)',
               }}
             >
               {isCurrent ? 'CURRENT' : 'JOINED'}
@@ -308,7 +311,7 @@ export default function SpacesDirectoryPage() {
               padding: '8px 16px',
               borderRadius: 6,
               border: 'none',
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               fontWeight: 600,
               fontSize: 13,
@@ -409,7 +412,7 @@ export default function SpacesDirectoryPage() {
                 padding: '7px 16px',
                 borderRadius: 6,
                 border: 'none',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 fontWeight: 600,
                 fontSize: 13,

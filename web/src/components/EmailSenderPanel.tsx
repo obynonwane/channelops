@@ -182,7 +182,7 @@ export function EmailSenderPanel({
                 fontWeight: 600,
                 borderRadius: 6,
                 border: 'none',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 cursor: 'pointer',
                 opacity: saving ? 0.7 : 1,

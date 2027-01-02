@@ -5,7 +5,7 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
@@ -14,7 +14,7 @@ const caps = [
   {
     icon: '🌐',
     title: 'Every community platform covered',
-    desc: 'Discord, Telegram, Slack, WhatsApp, Line, Viber — wherever your members gather. ChannelOps posts to all of them from one composer, formatted for each.',
+    desc: 'Discord, Telegram, Slack, WhatsApp, Line, Viber — wherever your members gather. Sako posts to all of them from one composer, formatted for each.',
   },
   {
     icon: '📅',
@@ -24,7 +24,7 @@ const caps = [
   {
     icon: '💬',
     title: 'Monitor and respond to replies',
-    desc: 'See member responses across all channels in one inbox. Reply back through ChannelOps — your answer arrives in their platform, in the right format.',
+    desc: 'See member responses across all channels in one inbox. Reply back through Sako — your answer arrives in their platform, in the right format.',
   },
 ];
 
@@ -53,7 +53,7 @@ export default function CommunityPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,7 +79,7 @@ export default function CommunityPage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Communities don&apos;t live in one place. Your members are on Discord, Telegram, WhatsApp, and Slack all at
-            once. ChannelOps posts your announcement to all of them in seconds — formatted correctly for each platform,
+            once. Sako posts your announcement to all of them in seconds — formatted correctly for each platform,
             tracked per-channel.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>

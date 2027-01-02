@@ -140,7 +140,7 @@ const S: Record<string, React.CSSProperties> = {
     borderRadius: 8,
     border: 'none',
     cursor: 'pointer',
-    background: 'var(--color-brand)',
+    background: 'var(--color-brand-ink)',
     color: '#fff',
   },
   btnSecondary: {

@@ -81,7 +81,10 @@ export default function InvitePage() {
       <AuthPage>
         <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: '#0F0E0C' }}>Invite not found</h1>
         <p style={{ fontSize: 14, color: '#6B6560', marginBottom: 20, lineHeight: 1.55 }}>{loadError}</p>
-        <Link href="/sign-in" style={{ fontSize: 13, color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
+        <Link
+          href="/sign-in"
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 600 }}
+        >
           Sign in instead →
         </Link>
       </AuthPage>
@@ -223,7 +226,7 @@ export default function InvitePage() {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginTop: 16 }}>
           <p style={{ textAlign: 'center', fontSize: 12, color: '#A09A93', margin: 0 }}>
             Already have an account?{' '}
-            <Link href="/sign-in" style={{ color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
+            <Link href="/sign-in" style={{ color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 600 }}>
               Sign in
             </Link>
           </p>

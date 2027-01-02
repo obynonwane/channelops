@@ -62,7 +62,7 @@ describe('the welcome window', () => {
     renderTour();
     const dialog = await screen.findByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(screen.getByText('Welcome to ChannelOps, Ada')).toBeTruthy();
+    expect(screen.getByText('Welcome to Sako, Ada')).toBeTruthy();
     expect(screen.getByText('Write once. Deliver everywhere. Track every response.')).toBeTruthy();
   });
 
@@ -97,7 +97,7 @@ describe('the welcome window', () => {
   it('is greeted without a name when the name is unknown', async () => {
     session.mockRejectedValue(new Error('down'));
     renderTour();
-    expect(await screen.findByText('Welcome to ChannelOps')).toBeTruthy();
+    expect(await screen.findByText('Welcome to Sako')).toBeTruthy();
   });
 
   it('is marked as seen, once, by "Skip for now"', async () => {

@@ -94,7 +94,7 @@ const btn = (variant: 'primary' | 'secondary' | 'danger' = 'primary'): React.CSS
   fontFamily: 'inherit',
   border: 'none',
   ...(variant === 'primary'
-    ? { background: '#C84000', color: '#fff' }
+    ? { background: 'var(--color-brand-ink)', color: '#fff' }
     : variant === 'danger'
       ? { background: '#fff', color: '#DC2626', border: '1px solid #FECACA' }
       : { background: '#fff', color: '#0F0E0C', border: '1px solid #E0DDD7' }),
@@ -421,7 +421,10 @@ export default function MonitorRulesPage() {
       }}
     >
       <div style={{ marginBottom: 24 }}>
-        <Link href="/settings/endpoint-monitors" style={{ fontSize: 13, color: '#C84000', textDecoration: 'none' }}>
+        <Link
+          href="/settings/endpoint-monitors"
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none' }}
+        >
           ← Endpoint monitors
         </Link>
         <h1 style={{ margin: '8px 0 4px', fontSize: 22, fontWeight: 700 }}>Routing rules</h1>
@@ -478,8 +481,8 @@ export default function MonitorRulesPage() {
             >
               <p style={{ fontSize: 15, color: '#6B6560', margin: '0 0 6px' }}>No routing rules yet</p>
               <p style={{ fontSize: 13, color: '#A09A93', margin: 0 }}>
-                Rules tell ChannelOps what to do when a monitor check fails — send an alert, create a ticket, or notify
-                a partner.
+                Rules tell Sako what to do when a monitor check fails — send an alert, create a ticket, or notify a
+                partner.
               </p>
             </div>
           )}
@@ -526,7 +529,7 @@ export default function MonitorRulesPage() {
                             padding: '2px 7px',
                             borderRadius: 4,
                             background: '#FEF0E7',
-                            color: '#C84000',
+                            color: 'var(--color-brand)',
                             fontWeight: 600,
                           }}
                         >
@@ -639,7 +642,7 @@ export default function MonitorRulesPage() {
       <div style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid #E0DDD7' }}>
         <Link
           href={`/settings/endpoint-monitors/${monitorId}/partner-mappings`}
-          style={{ fontSize: 13, color: '#C84000', textDecoration: 'none' }}
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none' }}
         >
           Partner field mappings →
         </Link>

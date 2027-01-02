@@ -8,7 +8,7 @@ export default async function SlackInstallDonePage({ searchParams }: { searchPar
   if (status === 'done') {
     return (
       <SlackInstallStatus tone="done" title="Slack is connected">
-        <p>ChannelOps is now connected to {workspace ? <strong>{workspace}</strong> : 'your Slack workspace'}.</p>
+        <p>Sako is now connected to {workspace ? <strong>{workspace}</strong> : 'your Slack workspace'}.</p>
         <p>You can close this tab. The person who sent you the link can take it from here.</p>
       </SlackInstallStatus>
     );

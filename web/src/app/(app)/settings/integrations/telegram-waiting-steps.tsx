@@ -15,7 +15,7 @@ interface Props {
 }
 
 function messageForAdmin(botUsername: string, link: string, connectLine: string, channelLink: string | undefined) {
-  const bot = botUsername ? `ChannelOps bot (@${botUsername})` : 'ChannelOps bot';
+  const bot = botUsername ? `Sako bot (@${botUsername})` : 'Sako bot';
   return [
     `Hi, please connect our ${bot} to our Telegram group, [group name]. It takes a minute in Telegram, on a phone or a computer.`,
     `1. Open this link and pick the group [group name]: ${link}`,
@@ -149,7 +149,7 @@ export function TelegramWaitingSteps({
         <PrivateChannelHelp platform="telegram" />
       </div>
       <div className="flex items-center gap-2 mt-3">
-        <span className="inline-block w-3 h-3 rounded-full bg-[#C84000] animate-pulse" />
+        <span className="inline-block w-3 h-3 rounded-full bg-[var(--color-brand)] animate-pulse" />
         <p className="text-slate-600 text-sm">Waiting for the link or the /connect message…</p>
       </div>
       <p className="text-slate-500 text-xs mt-1">The group shows up here within a few seconds.</p>

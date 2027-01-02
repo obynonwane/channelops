@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { auth } from '../lib/api';
 
 /* ─── Brand constants ───────────────────────────────────────────────────── */
-const BRAND = '#C84000';
+const BRAND = 'var(--color-brand)';
 const INK = '#0F172A';
 const INK_MED = '#475569';
 const INK_SUB = '#94A3B8';
@@ -16,8 +16,7 @@ const BORDER = '#E8E5E0';
 export function AuthLogo({ size = 22 }: { size?: number }) {
   return (
     <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-      <img src="/logo_orange.png" alt="" aria-hidden style={{ height: size, width: 'auto', display: 'block' }} />
-      <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.02em', color: INK }}>ChannelOps</span>
+      <img src="/brand/sako-logo.svg" alt="Sako" style={{ height: size + 10, width: 'auto', display: 'block' }} />
     </Link>
   );
 }
@@ -311,7 +310,7 @@ function LeftPanel() {
           zIndex: 0,
           pointerEvents: 'none',
           background:
-            'radial-gradient(ellipse at 10% 0%, rgba(200,64,0,0.07) 0%, transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(200,64,0,0.05) 0%, transparent 50%)',
+            'radial-gradient(ellipse at 10% 0%, rgba(var(--color-brand-rgb), 0.07) 0%, transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(var(--color-brand-rgb), 0.05) 0%, transparent 50%)',
         }}
       />
       {/* Subtle dot grid */}
@@ -347,8 +346,8 @@ function LeftPanel() {
             The partner communication platform built for scale.
           </h1>
           <p style={{ fontSize: 15, color: INK_MED, margin: 0, maxWidth: 380, lineHeight: 1.6 }}>
-            Write once in plain language. ChannelOps formats it natively for every connected platform and brings every
-            reply back to one place.
+            Write once in plain language. Sako formats it natively for every connected platform and brings every reply
+            back to one place.
           </p>
         </div>
 
@@ -361,8 +360,8 @@ function LeftPanel() {
                   width: 36,
                   height: 36,
                   borderRadius: 8,
-                  background: '#FEF0E6',
-                  border: '1px solid #F9C4A0',
+                  background: 'var(--color-brand-light)',
+                  border: '1px solid var(--color-brand-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

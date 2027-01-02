@@ -194,7 +194,7 @@ function AddFieldModal({
               disabled={saving}
               style={{
                 padding: '8px 16px',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: 'white',
                 border: 'none',
                 borderRadius: 6,
@@ -263,7 +263,7 @@ export default function CustomFieldsPage() {
             onClick={() => setShowModal(true)}
             style={{
               padding: '8px 16px',
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: 'white',
               border: 'none',
               borderRadius: 6,
@@ -284,7 +284,7 @@ export default function CustomFieldsPage() {
               width: 24,
               height: 24,
               border: '3px solid var(--color-border)',
-              borderTopColor: '#C84000',
+              borderTopColor: 'var(--color-brand)',
               borderRadius: '50%',
               animation: 'spin 0.8s linear infinite',
             }}
@@ -311,7 +311,7 @@ export default function CustomFieldsPage() {
               onClick={() => setShowModal(true)}
               style={{
                 padding: '8px 18px',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: 'white',
                 border: 'none',
                 borderRadius: 6,
@@ -363,7 +363,7 @@ export default function CustomFieldsPage() {
                         padding: '2px 6px',
                         borderRadius: 4,
                         fontSize: 12,
-                        color: '#C84000',
+                        color: 'var(--color-brand)',
                       }}
                     >{`{{${def.slug}}}`}</code>
                   </td>

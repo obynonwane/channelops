@@ -3,8 +3,8 @@ import type { BotConnection } from '../lib/connections-api';
 const PILLS = {
   ready: { text: '', bg: 'var(--color-success-light)', fg: 'var(--color-success)' },
   waiting: { text: 'Not installed yet', bg: 'var(--color-warning-light)', fg: 'var(--color-warning)' },
-  managed: { text: 'Set up by ChannelOps', bg: 'var(--color-brand-light)', fg: 'var(--color-brand)' },
-  shared: { text: 'Shared ChannelOps bot', bg: 'var(--color-surface-subtle)', fg: 'var(--color-text-secondary)' },
+  managed: { text: 'Set up by Sako', bg: 'var(--color-brand-light)', fg: 'var(--color-brand)' },
+  shared: { text: 'Shared Sako bot', bg: 'var(--color-surface-subtle)', fg: 'var(--color-text-secondary)' },
 } as const;
 
 function Pill({ kind, text }: { kind: keyof typeof PILLS; text?: string }) {

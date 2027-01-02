@@ -89,8 +89,8 @@ function MessageBubble({ msg }: { msg: Message }) {
           justifyContent: 'center',
           fontSize: 12,
           fontWeight: 700,
-          background: isPartner ? 'rgba(200,64,0,0.15)' : 'rgba(99,102,241,0.15)',
-          color: isPartner ? '#C84000' : '#818CF8',
+          background: isPartner ? 'rgba(var(--color-brand-rgb), 0.15)' : 'rgba(99,102,241,0.15)',
+          color: isPartner ? 'var(--color-brand)' : '#818CF8',
         }}
       >
         {msg.senderName.charAt(0).toUpperCase()}
@@ -490,7 +490,7 @@ export default function ConversationDetailPage() {
                 borderRadius: 8,
                 fontSize: 13,
                 fontWeight: 600,
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 border: 'none',
                 color: '#fff',
                 cursor: replying || !reply.trim() ? 'not-allowed' : 'pointer',

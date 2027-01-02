@@ -46,7 +46,7 @@ const SOURCE_META: Record<TriggerSource, { label: string; emoji: string; instruc
     label: 'Custom webhook',
     emoji: '🪝',
     instructions:
-      'Send a POST request to the URL below with a JSON body. ChannelOps will draft an announcement from the payload.',
+      'Send a POST request to the URL below with a JSON body. Sako will draft an announcement from the payload.',
   },
 };
 
@@ -169,7 +169,7 @@ export default function AgentTriggersPage() {
             setNewlyCreated(null);
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
-          style={{ background: 'var(--color-brand)', color: '#fff' }}
+          style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
         >
           + Add trigger
         </button>
@@ -266,7 +266,7 @@ export default function AgentTriggersPage() {
                 onClick={handleCreate}
                 disabled={creating || !newName.trim()}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
-                style={{ background: 'var(--color-brand)', color: '#fff' }}
+                style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
               >
                 {creating ? 'Creating…' : 'Create trigger'}
               </button>

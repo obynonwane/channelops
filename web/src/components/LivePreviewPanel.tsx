@@ -56,7 +56,7 @@ function ResizeHandle({
         zIndex: 10,
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'rgba(200,64,0,0.06)';
+        e.currentTarget.style.background = 'rgba(var(--color-brand-rgb), 0.06)';
       }}
       onMouseLeave={(e) => {
         if (!isDraggingRef.current) e.currentTarget.style.background = 'transparent';
@@ -157,7 +157,7 @@ function PanelHeader({
               height: 12,
               borderRadius: '50%',
               border: '2px solid var(--color-border)',
-              borderTopColor: '#C84000',
+              borderTopColor: 'var(--color-brand)',
               display: 'inline-block',
               animation: 'spin 0.7s linear infinite',
             }}
@@ -182,7 +182,7 @@ function PanelHeader({
                 cursor: 'pointer',
                 border: 'none',
                 transition: 'all 100ms',
-                background: previewPlatform === p ? '#C84000' : 'var(--color-surface)',
+                background: previewPlatform === p ? 'var(--color-brand)' : 'var(--color-surface)',
                 color: previewPlatform === p ? '#fff' : 'var(--color-text-secondary)',
               }}
             >

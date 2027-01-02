@@ -54,21 +54,21 @@ const CRM_DEFS: CrmPlatformDef[] = [
     id: 'attio',
     name: 'Attio',
     logo: '🔷',
-    description: 'Pull workspace members from Attio lists as ChannelOps partners.',
+    description: 'Pull workspace members from Attio lists as Sako partners.',
     connectType: 'oauth',
   },
   {
     id: 'notion',
     name: 'Notion',
     logo: '⬜',
-    description: 'Sync a Notion database of contacts directly as ChannelOps partners.',
+    description: 'Sync a Notion database of contacts directly as Sako partners.',
     connectType: 'oauth',
   },
   {
     id: 'airtable',
     name: 'Airtable',
     logo: '🟦',
-    description: 'Connect an Airtable base and table. Contacts sync as ChannelOps partners.',
+    description: 'Connect an Airtable base and table. Contacts sync as Sako partners.',
     connectType: 'pat',
   },
 ];
@@ -239,13 +239,13 @@ export default function CrmPage() {
         <div className="flex gap-6 flex-wrap">
           {[
             { step: '1', label: 'Connect', desc: 'Authorise your CRM account' },
-            { step: '2', label: 'Sync contacts', desc: 'Contacts import as ChannelOps partners' },
+            { step: '2', label: 'Sync contacts', desc: 'Contacts import as Sako partners' },
             { step: '3', label: 'Auto-updated', desc: 'Partners stay in sync automatically' },
           ].map((s) => (
             <div key={s.step} className="flex items-start gap-3 flex-1 min-w-[140px]">
               <div
                 className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ background: '#C84000', color: '#fff' }}
+                style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
               >
                 {s.step}
               </div>
@@ -358,7 +358,7 @@ export default function CrmPage() {
                         href="/settings/crm/notion/pick"
                         className="text-xs font-medium"
                         style={{
-                          background: '#C84000',
+                          background: 'var(--color-brand-ink)',
                           color: '#fff',
                           borderRadius: 6,
                           padding: '5px 12px',
@@ -388,7 +388,7 @@ export default function CrmPage() {
                     disabled={busy}
                     className="text-xs font-medium transition-colors shrink-0 disabled:opacity-50"
                     style={{
-                      background: '#C84000',
+                      background: 'var(--color-brand-ink)',
                       color: '#fff',
                       borderRadius: 6,
                       padding: '5px 12px',
@@ -548,7 +548,7 @@ export default function CrmPage() {
                 style={{
                   fontSize: 13,
                   fontWeight: 500,
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 8,

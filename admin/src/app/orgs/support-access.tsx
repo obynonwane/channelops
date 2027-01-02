@@ -39,7 +39,12 @@ export function SupportAccess({ org }: { org: OrgDetail }) {
         <Banner tone="good">
           <strong>Impersonation link ready.</strong> Expires {new Date(link.expiresAt).toLocaleString()}.
           <div style={{ marginTop: 8, display: 'flex', gap: 12, alignItems: 'center' }}>
-            <a href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 650, color: '#C84000' }}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontWeight: 650, color: 'var(--ui-accent)' }}
+            >
               Open in new tab →
             </a>
             <Btn small variant="secondary" onClick={() => setLink(null)}>

@@ -9,7 +9,7 @@ const TITLES = ['The bot', 'The channels', 'Confirm'];
 
 type Moving = { token: string; botUsername?: string; plan?: Plan; results?: ChatCheck[] };
 
-/** Moves a Telegram bot that already works elsewhere into ChannelOps: look it up, check its channels, then confirm. */
+/** Moves a Telegram bot that already works elsewhere into Sako: look it up, check its channels, then confirm. */
 export default function BringBotFlow({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);

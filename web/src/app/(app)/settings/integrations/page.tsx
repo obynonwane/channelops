@@ -85,7 +85,7 @@ const PLATFORM_COLOR: Record<string, string> = {
   slack: '#E01E5A',
   discord: '#5865F2',
   telegram: '#26A5E4',
-  email: '#C84000',
+  email: 'var(--color-brand)',
   whatsapp: '#25D366',
   sms: '#6B7280',
   teams: '#6264A7',
@@ -668,7 +668,11 @@ export default function IntegrationsPage() {
       {oauthError && (
         <div
           className="rounded-xl px-4 py-3 mb-6 text-sm"
-          style={{ background: 'rgba(200,64,0,0.08)', border: '1px solid rgba(200,64,0,0.25)', color: '#C84000' }}
+          style={{
+            background: 'rgba(var(--color-brand-rgb), 0.08)',
+            border: '1px solid rgba(var(--color-brand-rgb), 0.25)',
+            color: 'var(--color-brand)',
+          }}
         >
           {oauthError === 'discord_server_limit' && (
             <>
@@ -677,7 +681,13 @@ export default function IntegrationsPage() {
               We're resolving a platform issue — usually fixed within 24 hours. In the meantime, you can{' '}
               <button
                 className="underline font-semibold"
-                style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                style={{
+                  color: 'var(--color-brand)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
                 onClick={() => setDiscordWebhookModal(true)}
               >
                 connect a send-only webhook
@@ -687,12 +697,18 @@ export default function IntegrationsPage() {
           )}
           {oauthError === 'discord_missing_permissions' && (
             <>
-              <strong>You need "Manage Server" permission to install the ChannelOps bot.</strong>
+              <strong>You need "Manage Server" permission to install the Sako bot.</strong>
               <br />
-              Ask the server owner to connect ChannelOps, or{' '}
+              Ask the server owner to connect Sako, or{' '}
               <button
                 className="underline font-semibold"
-                style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                style={{
+                  color: 'var(--color-brand)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
                 onClick={() => setDiscordWebhookModal(true)}
               >
                 use a webhook instead
@@ -815,7 +831,7 @@ export default function IntegrationsPage() {
                 />
               </div>
               {discordWebhookError && (
-                <p className="text-xs mb-3" style={{ color: '#C84000' }}>
+                <p className="text-xs mb-3" style={{ color: 'var(--color-brand)' }}>
                   {discordWebhookError}
                 </p>
               )}
@@ -891,8 +907,8 @@ export default function IntegrationsPage() {
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <p className="text-slate-700 text-sm">
-                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your group and make it an
-                    admin. No chat ID needed.
+                    Add the Sako bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your group and make it an admin. No
+                    chat ID needed.
                   </p>
                   <TelegramBotChoice value={tgBotId} onChange={setTgBotId} />
                   <ChannelEnvAndAudience
@@ -1020,8 +1036,8 @@ export default function IntegrationsPage() {
                           justifyContent: 'center',
                           fontSize: 12,
                           fontWeight: 600,
-                          background: tgCustomStep >= i ? '#C84000' : 'var(--color-surface)',
-                          border: `1px solid ${tgCustomStep >= i ? '#C84000' : 'var(--color-border)'}`,
+                          background: tgCustomStep >= i ? 'var(--color-brand)' : 'var(--color-surface)',
+                          border: `1px solid ${tgCustomStep >= i ? 'var(--color-brand)' : 'var(--color-border)'}`,
                           color: tgCustomStep >= i ? '#fff' : 'var(--color-text-secondary)',
                           flexShrink: 0,
                         }}
@@ -1453,7 +1469,7 @@ export default function IntegrationsPage() {
                       <div className="flex items-center gap-2 mb-1">
                         <span
                           className="px-1.5 py-0.5 rounded font-mono font-bold"
-                          style={{ background: 'rgba(200,64,0,0.15)', color: '#C84000' }}
+                          style={{ background: 'rgba(var(--color-brand-rgb), 0.15)', color: 'var(--color-brand)' }}
                         >
                           {r.type}
                         </span>
@@ -2145,7 +2161,7 @@ function WebhookPlatformCard({
                 <a
                   href={oauthReconnectUrl}
                   className="text-xs font-medium hover:underline"
-                  style={{ color: '#C84000' }}
+                  style={{ color: 'var(--color-brand)' }}
                 >
                   Reconnect →
                 </a>

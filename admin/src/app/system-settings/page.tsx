@@ -212,7 +212,7 @@ function DeveloperApi() {
   return (
     <SettingsSection
       title="Developer API — MCP server"
-      description="AI assistants (Claude, Cursor, etc.) can connect to ChannelOps through the Model Context Protocol endpoint below. Authenticate with a per-org API key created in the workspace settings."
+      description="AI assistants (Claude, Cursor, etc.) can connect to Sako through the Model Context Protocol endpoint below. Authenticate with a per-org API key created in the workspace settings."
     >
       <Card
         footer={

@@ -7,7 +7,7 @@ import { ToastProvider } from '../components/Toast';
 import { AdminStyles } from '../components/ui';
 import { Sidebar } from '../components/sidebar';
 
-const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
+const APP_NAME = process.env['APP_NAME'] ?? 'Sako';
 export const metadata = { title: `${APP_NAME} Admin` };
 
 type AuthResult = { ok: false } | { ok: true; role: 'admin' | 'superadmin' | 'growth'; isBootstrap: boolean };

@@ -7,7 +7,7 @@ const BORDER = '#E0DDD7';
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
 const SUB = '#6B6560';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const SUCCESS = '#16A34A';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';

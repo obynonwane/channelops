@@ -180,7 +180,7 @@ export function SelfHostedChatModal({
             platform={platform}
             secret={secret}
             callbackUrl={callbackUrl}
-            intro="✓ Connected. Now let ChannelOps see partner replies."
+            intro="✓ Connected. Now let Sako see partner replies."
             onDone={finish}
           />
         ) : (

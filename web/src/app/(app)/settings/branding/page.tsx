@@ -141,7 +141,7 @@ export default function BrandingPage() {
   }
 
   async function handleRemoveDomain() {
-    if (!confirm('Remove this sending domain? Your emails will revert to the shared ChannelOps address.')) return;
+    if (!confirm('Remove this sending domain? Your emails will revert to the shared Sako address.')) return;
     setRemoving(true);
     setDomainError('');
     try {
@@ -206,7 +206,8 @@ export default function BrandingPage() {
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.5 : 1,
     border: 'none',
-    background: variant === 'primary' ? '#C84000' : variant === 'danger' ? '#FEF2F2' : 'var(--color-surface-subtle)',
+    background:
+      variant === 'primary' ? 'var(--color-brand)' : variant === 'danger' ? '#FEF2F2' : 'var(--color-surface-subtle)',
     color: variant === 'primary' ? '#fff' : variant === 'danger' ? 'var(--color-error)' : 'var(--color-text-secondary)',
   });
 

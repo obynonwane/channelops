@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Sidebar } from '../components/sidebar';
 
-const props = { appName: 'ChannelOps', isSuper: true, roleLabel: 'Super Admin' };
+const props = { appName: 'Sako', isSuper: true, roleLabel: 'Super Admin' };
 
 describe('sidebar', () => {
   it('marks only the page you are on', () => {

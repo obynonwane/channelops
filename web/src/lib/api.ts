@@ -5,7 +5,7 @@ import { forgetSharedRequests, sharedRequest } from './shared-request';
 import { threadOf, toConversation, type Conversation } from './conversation-row';
 
 /**
- * Typed API client for the ChannelOps API.
+ * Typed API client for the Sako API.
  * All requests go to NEXT_PUBLIC_API_URL (defaults to localhost:3001 in dev).
  */
 

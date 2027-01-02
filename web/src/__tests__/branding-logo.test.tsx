@@ -90,7 +90,7 @@ describe('WhatPartnersSee', () => {
 
   it('says what Slack shows without a logo', () => {
     render(<WhatPartnersSee hasLogo={false} slackNeedsReconnect={false} />);
-    expect(screen.getByText(/ChannelOps picture/)).toBeTruthy();
+    expect(screen.getByText(/Sako picture/)).toBeTruthy();
   });
 
   it('warns to reconnect Slack when the connection predates custom names and logos', () => {

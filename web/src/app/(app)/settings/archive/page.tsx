@@ -163,7 +163,7 @@ export default function ArchiveSettingsPage() {
           <div className="card" style={{ padding: 20 }}>
             <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Custom S3 storage (optional)</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 16 }}>
-              Leave blank to use ChannelOps managed storage (Cloudflare R2). Set a bucket name to archive to your own
+              Leave blank to use Sako managed storage (Cloudflare R2). Set a bucket name to archive to your own
               S3-compatible bucket.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

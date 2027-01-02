@@ -59,7 +59,7 @@ const btn = (variant: 'primary' | 'secondary' | 'danger' = 'primary'): React.CSS
   fontFamily: 'inherit',
   border: 'none',
   ...(variant === 'primary'
-    ? { background: '#C84000', color: '#fff' }
+    ? { background: 'var(--color-brand-ink)', color: '#fff' }
     : variant === 'danger'
       ? { background: '#fff', color: '#DC2626', border: '1px solid #FECACA' }
       : { background: '#fff', color: '#0F0E0C', border: '1px solid #E0DDD7' }),
@@ -167,7 +167,10 @@ export default function MonitorPartnerMappingsPage() {
       }}
     >
       <div style={{ marginBottom: 24 }}>
-        <Link href="/settings/endpoint-monitors" style={{ fontSize: 13, color: '#C84000', textDecoration: 'none' }}>
+        <Link
+          href="/settings/endpoint-monitors"
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none' }}
+        >
           ← Endpoint monitors
         </Link>
         <h1 style={{ margin: '8px 0 4px', fontSize: 22, fontWeight: 700 }}>Partner field mappings</h1>
@@ -180,7 +183,7 @@ export default function MonitorPartnerMappingsPage() {
       <div
         style={{
           background: '#FEF0E7',
-          border: '1px solid rgba(200,64,0,0.2)',
+          border: '1px solid rgba(var(--color-brand-rgb), 0.2)',
           borderRadius: 8,
           padding: '12px 16px',
           marginBottom: 20,
@@ -190,19 +193,27 @@ export default function MonitorPartnerMappingsPage() {
         }}
       >
         <strong>How it works:</strong> If your API returns an array like{' '}
-        <code style={{ fontSize: 12, background: 'rgba(200,64,0,0.1)', padding: '1px 5px', borderRadius: 3 }}>
+        <code
+          style={{ fontSize: 12, background: 'rgba(var(--color-brand-rgb), 0.1)', padding: '1px 5px', borderRadius: 3 }}
+        >
           {`[{"service":"payments","status":"down"}]`}
         </code>
         , set Array path to{' '}
-        <code style={{ fontSize: 12, background: 'rgba(200,64,0,0.1)', padding: '1px 5px', borderRadius: 3 }}>
+        <code
+          style={{ fontSize: 12, background: 'rgba(var(--color-brand-rgb), 0.1)', padding: '1px 5px', borderRadius: 3 }}
+        >
           services
         </code>
         , Field name to{' '}
-        <code style={{ fontSize: 12, background: 'rgba(200,64,0,0.1)', padding: '1px 5px', borderRadius: 3 }}>
+        <code
+          style={{ fontSize: 12, background: 'rgba(var(--color-brand-rgb), 0.1)', padding: '1px 5px', borderRadius: 3 }}
+        >
           service
         </code>
         , and Field value to{' '}
-        <code style={{ fontSize: 12, background: 'rgba(200,64,0,0.1)', padding: '1px 5px', borderRadius: 3 }}>
+        <code
+          style={{ fontSize: 12, background: 'rgba(var(--color-brand-rgb), 0.1)', padding: '1px 5px', borderRadius: 3 }}
+        >
           payments
         </code>{' '}
         to map that entry to a specific partner.
@@ -386,7 +397,7 @@ export default function MonitorPartnerMappingsPage() {
       <div style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid #E0DDD7' }}>
         <Link
           href={`/settings/endpoint-monitors/${monitorId}/rules`}
-          style={{ fontSize: 13, color: '#C84000', textDecoration: 'none' }}
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none' }}
         >
           ← Routing rules
         </Link>

@@ -5,7 +5,7 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
@@ -19,7 +19,7 @@ const caps = [
   {
     icon: '🔔',
     title: 'Automatic reminders',
-    desc: 'Set the interval and the cutoff. ChannelOps follows up with non-responders until they confirm or the deadline passes — no manual chasing.',
+    desc: 'Set the interval and the cutoff. Sako follows up with non-responders until they confirm or the deadline passes — no manual chasing.',
   },
   {
     icon: '🚨',
@@ -53,7 +53,7 @@ export default function UpgradeDeadlinePage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,8 +79,8 @@ export default function UpgradeDeadlinePage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             API versions sunsetting, compliance requirements, contract deadlines. Some partners respond immediately.
-            Others need three follow-ups. ChannelOps tracks who's done and keeps nudging those who aren't —
-            automatically, until the deadline.
+            Others need three follow-ups. Sako tracks who's done and keeps nudging those who aren't — automatically,
+            until the deadline.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

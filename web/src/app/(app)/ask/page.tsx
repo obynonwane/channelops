@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako';
 import { ask } from '../../../lib/api';
 import { PageContainer } from '../../../components/PageContainer';
 
@@ -80,7 +80,7 @@ export default function AskPage() {
       >
         <div
           className="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
-          style={{ background: 'rgba(200,64,0,0.15)', color: '#C84000' }}
+          style={{ background: 'rgba(var(--color-brand-rgb), 0.15)', color: 'var(--color-brand)' }}
         >
           ✦
         </div>
@@ -105,7 +105,7 @@ export default function AskPage() {
             {msg.role === 'assistant' && (
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
-                style={{ background: 'rgba(200,64,0,0.15)', color: '#C84000' }}
+                style={{ background: 'rgba(var(--color-brand-rgb), 0.15)', color: 'var(--color-brand)' }}
               >
                 ✦
               </div>
@@ -115,7 +115,7 @@ export default function AskPage() {
                 className="rounded-2xl px-4 py-2.5 text-sm leading-relaxed"
                 style={
                   msg.role === 'user'
-                    ? { background: '#C84000', color: '#fff', borderBottomRightRadius: 4 }
+                    ? { background: 'var(--color-brand-ink)', color: '#fff', borderBottomRightRadius: 4 }
                     : {
                         background: 'var(--surface)',
                         border: '1px solid var(--surface-border)',
@@ -134,7 +134,7 @@ export default function AskPage() {
           <div className="flex gap-3 justify-start">
             <div
               className="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
-              style={{ background: 'rgba(200,64,0,0.15)', color: '#C84000' }}
+              style={{ background: 'rgba(var(--color-brand-rgb), 0.15)', color: 'var(--color-brand)' }}
             >
               ✦
             </div>
@@ -206,7 +206,7 @@ export default function AskPage() {
             type="submit"
             disabled={loading || !input.trim()}
             className="px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-40"
-            style={{ background: '#C84000', color: '#fff', flexShrink: 0 }}
+            style={{ background: 'var(--color-brand-ink)', color: '#fff', flexShrink: 0 }}
           >
             Send
           </button>

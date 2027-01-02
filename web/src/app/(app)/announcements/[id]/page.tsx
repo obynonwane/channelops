@@ -20,7 +20,8 @@ import CorrectionDialog from '../../../../components/CorrectionDialog';
 import ConfirmationsList from '../../../../components/ConfirmationsList';
 import LinkClicksPanel from '../../../../components/LinkClicksPanel';
 import { sendSummary } from '../../../../lib/send-summary';
-import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-status';
+import StatusDot from '../../../../components/StatusDot';
+import { deliveryMarker, deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-status';
 import Markdown from '../../../../components/Markdown';
 import { useRefreshWhile } from '../../../../lib/use-refresh-while';
 import DeliveryRetryButton from '../../../../components/DeliveryRetryButton';
@@ -68,14 +69,6 @@ function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS;
     </div>
   );
 }
-
-const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
-  pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  waiting: { bg: 'var(--color-warning-light)', text: 'var(--color-warning)' },
-  sent: { bg: 'rgba(74,222,128,0.12)', text: 'var(--color-success)' },
-  failed: { bg: 'rgba(248,113,113,0.12)', text: 'var(--color-error)' },
-  skipped: { bg: 'rgba(100,116,139,0.12)', text: '#475569' },
-};
 
 const ANN_STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
@@ -589,7 +582,7 @@ export default function AnnouncementDetailPage() {
                   padding: '8px 16px',
                   borderRadius: 6,
                   border: 'none',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   cursor: 'pointer',
                   fontSize: 13,
@@ -723,7 +716,7 @@ export default function AnnouncementDetailPage() {
             onClick={() => handleApprove()}
             disabled={approving || rejecting}
             className="w-full rounded-lg font-semibold text-base disabled:opacity-50 mb-3"
-            style={{ minHeight: 48, background: 'var(--color-brand)', color: '#fff', border: 'none' }}
+            style={{ minHeight: 48, background: 'var(--color-brand-ink)', color: '#fff', border: 'none' }}
           >
             {approving ? 'Approving…' : 'Approve & send'}
           </button>
@@ -845,8 +838,6 @@ export default function AnnouncementDetailPage() {
           <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Delivery log</h2>
           <div className="space-y-2">
             {delivery.map((row) => {
-              const badge =
-                STATUS_BADGE[isFailedDelivery(row.status) ? 'failed' : row.status] ?? STATUS_BADGE['pending']!;
               const platformColor = PLATFORM_COLORS[row.channel.platform] ?? '#6B7280';
               return (
                 <div
@@ -866,12 +857,7 @@ export default function AnnouncementDetailPage() {
                     test
                   </span>
                   <span className="text-xs text-slate-600">{fmtDatetime(row.sentAt)}</span>
-                  <span
-                    className="text-xs px-2 py-0.5 rounded-full font-medium"
-                    style={{ background: badge.bg, color: badge.text }}
-                  >
-                    {deliveryStatusLabel(row.status, row)}
-                  </span>
+                  <StatusDot kind={deliveryMarker(row.status, row)} label={deliveryStatusLabel(row.status, row)} />
                   {row.canRetry && (
                     <DeliveryRetryButton announcementId={ann.id} channelId={row.channelId} onDone={refreshDelivery} />
                   )}

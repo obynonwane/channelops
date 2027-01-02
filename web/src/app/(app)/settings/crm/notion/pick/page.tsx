@@ -68,7 +68,7 @@ export default function NotionPickPage() {
 
       <h1 className="text-2xl font-bold mb-1">Choose a Notion database</h1>
       <p className="text-sm text-slate-600 mb-8">
-        Select the database you want to sync contacts from. Each row becomes a ChannelOps partner.
+        Select the database you want to sync contacts from. Each row becomes a Sako partner.
       </p>
 
       {error && (
@@ -114,7 +114,7 @@ export default function NotionPickPage() {
         >
           <p className="text-sm text-slate-600 mb-2">No databases found</p>
           <p className="text-xs text-slate-500">
-            Make sure you shared at least one Notion database with the ChannelOps integration during authorisation.
+            Make sure you shared at least one Notion database with the Sako integration during authorisation.
           </p>
           <a
             href="/settings/crm"
@@ -137,7 +137,7 @@ export default function NotionPickPage() {
                   gap: 12,
                   padding: '14px 16px',
                   background: 'var(--surface)',
-                  border: `1px solid ${selected === db.id ? '#C84000' : 'var(--surface-border)'}`,
+                  border: `1px solid ${selected === db.id ? 'var(--color-brand)' : 'var(--surface-border)'}`,
                   borderRadius: 10,
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -151,7 +151,9 @@ export default function NotionPickPage() {
                     {db.id}
                   </p>
                 </div>
-                {selected === db.id && <span style={{ color: '#C84000', fontSize: 16, flexShrink: 0 }}>✓</span>}
+                {selected === db.id && (
+                  <span style={{ color: 'var(--color-brand)', fontSize: 16, flexShrink: 0 }}>✓</span>
+                )}
               </button>
             ))}
           </div>
@@ -161,7 +163,7 @@ export default function NotionPickPage() {
             disabled={!selected || saving}
             style={{
               width: '100%',
-              background: selected ? '#C84000' : 'rgba(200,64,0,0.3)',
+              background: selected ? 'var(--color-brand)' : 'rgba(var(--color-brand-rgb), 0.3)',
               color: '#fff',
               border: 'none',
               borderRadius: 10,

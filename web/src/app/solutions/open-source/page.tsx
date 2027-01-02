@@ -5,7 +5,7 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
@@ -14,7 +14,7 @@ const caps = [
   {
     icon: '💬',
     title: 'Community-native channels',
-    desc: 'Open-source communities live in Discord, Slack, GitHub Discussions, and Telegram. ChannelOps reaches all of them without forcing anyone to leave where they are.',
+    desc: 'Open-source communities live in Discord, Slack, GitHub Discussions, and Telegram. Sako reaches all of them without forcing anyone to leave where they are.',
   },
   {
     icon: '📣',
@@ -32,12 +32,12 @@ const steps = [
   {
     n: 1,
     title: 'Connect Discord, Slack, and GitHub',
-    desc: 'Your community is already spread across multiple platforms. ChannelOps ties them together without disrupting where people hang out.',
+    desc: 'Your community is already spread across multiple platforms. Sako ties them together without disrupting where people hang out.',
   },
   {
     n: 2,
     title: 'Write announcements in plain text',
-    desc: 'No per-platform formatting knowledge needed. Write once — ChannelOps handles Discord markdown, Slack mrkdwn, and email HTML separately.',
+    desc: 'No per-platform formatting knowledge needed. Write once — Sako handles Discord markdown, Slack mrkdwn, and email HTML separately.',
   },
   {
     n: 3,
@@ -53,7 +53,7 @@ export default function OpenSourcePage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,8 +79,8 @@ export default function OpenSourcePage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Open-source projects span Discord servers, Slack workspaces, GitHub Discussions, and mailing lists. Managing
-            announcements across all of them by hand doesn&apos;t scale. ChannelOps sends once and reaches everyone, in
-            the format each platform expects.
+            announcements across all of them by hand doesn&apos;t scale. Sako sends once and reaches everyone, in the
+            format each platform expects.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

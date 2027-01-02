@@ -20,3 +20,17 @@ export function deliveryStatusLabel(
 export function isFailedDelivery(status: string): boolean {
   return status === 'failed' || status === 'permanently_failed';
 }
+
+export type DeliveryMarker = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed';
+
+/** Which Sako status marker a delivery shows: an open ring while it waits or sends, filled once it has arrived. */
+export function deliveryMarker(
+  status: string,
+  marks?: { deliveredAt?: string | null; readAt?: string | null },
+): DeliveryMarker {
+  if (isFailedDelivery(status)) return 'failed';
+  if (status === 'waiting' || status === 'pending') return 'waiting';
+  if (status === 'sent' && marks?.readAt) return 'read';
+  if (status === 'sent' && marks?.deliveredAt) return 'delivered';
+  return 'sent';
+}

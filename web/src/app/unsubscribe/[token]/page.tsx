@@ -167,7 +167,7 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
             </p>
             <p style={{ fontSize: 12.5, color: '#A09A93', margin: 0, lineHeight: 1.6 }}>
               Did this happen by mistake?{' '}
-              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000', textDecoration: 'none' }}>
+              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--color-brand)', textDecoration: 'none' }}>
                 Contact us
               </a>{' '}
               and we'll help you re-subscribe.

@@ -62,7 +62,7 @@ export function DiscoveryBanner({ id, icon, title, description, ctaLabel, ctaHre
           borderRadius: 7,
           fontSize: 13,
           fontWeight: 600,
-          background: 'var(--color-brand)',
+          background: 'var(--color-brand-ink)',
           color: '#fff',
           textDecoration: 'none',
           whiteSpace: 'nowrap',

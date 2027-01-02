@@ -231,7 +231,7 @@ export default function WhatsAppTemplatesPage() {
         </h1>
         <p style={{ color: '#6B7280' }}>
           No WhatsApp connections found. Connect a WhatsApp number in{' '}
-          <Link href="/settings/integrations" style={{ color: '#C84000' }}>
+          <Link href="/settings/integrations" style={{ color: 'var(--color-brand)' }}>
             Integrations
           </Link>{' '}
           first.
@@ -364,7 +364,7 @@ export default function WhatsAppTemplatesPage() {
               onClick={() => setShowModal(true)}
               style={{
                 padding: '6px 16px',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 border: 'none',
                 borderRadius: 6,
@@ -391,7 +391,7 @@ export default function WhatsAppTemplatesPage() {
                 onClick={() => setShowModal(true)}
                 style={{
                   padding: '8px 20px',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 6,
@@ -544,7 +544,7 @@ export default function WhatsAppTemplatesPage() {
             disabled={profileSaving}
             style={{
               padding: '8px 20px',
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -564,7 +564,7 @@ export default function WhatsAppTemplatesPage() {
             Number Migration Guide
           </h2>
           <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 1.5rem' }}>
-            Migrating a WhatsApp Business number to ChannelOps requires coordination with Meta and takes 5–15 days.
+            Migrating a WhatsApp Business number to Sako requires coordination with Meta and takes 5–15 days.
           </p>
 
           {[
@@ -585,7 +585,7 @@ export default function WhatsAppTemplatesPage() {
             },
             {
               step: '4',
-              title: 'Register with Meta via ChannelOps',
+              title: 'Register with Meta via Sako',
               body: 'Once the cooldown expires, go to Settings → Integrations and click Connect WhatsApp. Enter your Twilio credentials and your phone number. Meta will verify ownership via OTP.',
             },
             {
@@ -635,7 +635,7 @@ export default function WhatsAppTemplatesPage() {
           >
             <p style={{ fontSize: 13, color: '#92400E', margin: 0 }}>
               <strong>Need help?</strong> Number migration is complex. Contact your account manager or{' '}
-              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000' }}>
+              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--color-brand)' }}>
                 {SUPPORT_EMAIL}
               </a>{' '}
               and we'll walk you through it step by step.
@@ -850,7 +850,7 @@ export default function WhatsAppTemplatesPage() {
                 disabled={submitting}
                 style={{
                   padding: '8px 20px',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 6,

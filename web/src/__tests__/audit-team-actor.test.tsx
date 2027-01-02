@@ -28,8 +28,8 @@ vi.stubGlobal(
 import AuditLogPage from '../app/(app)/settings/audit/page';
 
 describe('an Audit log entry made by the team, not a person', () => {
-  it('names the ChannelOps team instead of a dash', async () => {
+  it('names the Sako team instead of a dash', async () => {
     render(<AuditLogPage />);
-    expect(await screen.findByText('ChannelOps team')).toBeTruthy();
+    expect(await screen.findByText('Sako team')).toBeTruthy();
   });
 });

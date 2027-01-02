@@ -67,7 +67,7 @@ export function RemoveControl({
   }
   return (
     <span style={{ fontSize: 12, display: 'inline-flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      <span>ChannelOps will stop sending to {channel.name} and leave it. Past messages stay in your history.</span>
+      <span>Sako will stop sending to {channel.name} and leave it. Past messages stay in your history.</span>
       <button type="button" style={linkButton} disabled={busy} onClick={() => void confirm()}>
         Yes, remove
       </button>

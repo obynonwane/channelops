@@ -77,7 +77,7 @@ export function TrialBanner() {
             borderRadius: 5,
             border: 'none',
             cursor: 'pointer',
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
           }}
         >

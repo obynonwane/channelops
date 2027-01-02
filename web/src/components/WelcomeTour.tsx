@@ -225,7 +225,7 @@ function WelcomeCard({ name, onStart, onSkip }: { name: string; onStart: () => v
             id="tour-welcome-title"
             style={{ fontFamily: FONT_DISPLAY, fontSize: 26, lineHeight: 1.2, margin: 0, color: 'var(--color-text)' }}
           >
-            {name ? `Welcome to ChannelOps, ${name}` : 'Welcome to ChannelOps'}
+            {name ? `Welcome to Sako, ${name}` : 'Welcome to Sako'}
           </h2>
           <p style={{ margin: '10px 0 22px', color: 'var(--color-text-secondary)', fontSize: 15, lineHeight: 1.5 }}>
             Write once. Deliver everywhere. Track every response.

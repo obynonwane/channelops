@@ -4,7 +4,7 @@ import { PublicPage } from '../../../components/PublicLayout';
 const INK = '#0F0E0C';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
@@ -17,7 +17,7 @@ const caps = [
   {
     icon: '🌐',
     title: 'Continuous endpoint polling',
-    desc: 'Configure any HTTP endpoint to be polled on a schedule. ChannelOps checks availability, response time, and status codes — and routes failures to the channels where your partners will act.',
+    desc: 'Configure any HTTP endpoint to be polled on a schedule. Sako checks availability, response time, and status codes — and routes failures to the channels where your partners will act.',
   },
   {
     icon: '🚨',
@@ -45,7 +45,7 @@ const steps = [
   {
     n: 3,
     title: 'Partners stay informed automatically',
-    desc: 'When something breaks, ChannelOps sends the alert on the right platform in the right format. No manual broadcast needed.',
+    desc: 'When something breaks, Sako sends the alert on the right platform in the right format. No manual broadcast needed.',
   },
 ];
 
@@ -114,7 +114,7 @@ export default function ApiPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features

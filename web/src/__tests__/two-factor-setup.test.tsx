@@ -17,7 +17,7 @@ import TwoFactorSetupPage from '../app/two-factor-setup/page';
 beforeEach(() => {
   vi.clearAllMocks();
   enable.mockResolvedValue({
-    totpURI: 'otpauth://totp/ChannelOps:ada@x.com?secret=JBSWY3DPEHPK3PXP&issuer=ChannelOps',
+    totpURI: 'otpauth://totp/Sako:ada@x.com?secret=JBSWY3DPEHPK3PXP&issuer=Sako',
     backupCodes: ['aaaa-1111', 'bbbb-2222'],
   });
   verify.mockResolvedValue({ status: true });

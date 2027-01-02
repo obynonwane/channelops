@@ -43,7 +43,7 @@ export function renderMarkdownPreview(md: string): string {
     // Blockquotes (must come before inline transforms)
     .replace(
       /^&gt; (.+)$/gm,
-      '<div style="border-left:3px solid #C84000;padding:4px 12px;color:rgba(0,0,0,0.55);font-style:italic;margin:4px 0">$1</div>',
+      '<div style="border-left:3px solid var(--color-brand);padding:4px 12px;color:rgba(0,0,0,0.55);font-style:italic;margin:4px 0">$1</div>',
     )
     // Headings
     .replace(/^### (.+)$/gm, '<strong style="font-size:1em">$1</strong>')
@@ -61,7 +61,10 @@ export function renderMarkdownPreview(md: string): string {
       '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:3px;font-size:0.88em;font-family:monospace">$1</code>',
     )
     // Links
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="#" style="color:#C84000;text-decoration:underline">$1</a>')
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      '<a href="#" style="color:var(--color-brand);text-decoration:underline">$1</a>',
+    )
     // Bullet lists
     .replace(/^[-*] (.+)$/gm, '<div style="padding-left:4px">&bull;&nbsp;$1</div>')
     // Numbered lists

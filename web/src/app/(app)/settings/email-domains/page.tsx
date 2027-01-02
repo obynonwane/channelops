@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { emailDomains as api, type EmailDomain, type DnsRecord } from '../../../../lib/api';
 import { DomainChecks } from '../../../../components/DomainChecks';
 
-const BRAND = '#C84000';
+const BRAND = 'var(--color-brand)';
 const INPUT_STYLE = {
   padding: '8px 12px',
   border: '1px solid var(--color-border)',
@@ -457,7 +457,7 @@ export default function EmailDomainsPage() {
                     fontWeight: 700,
                     padding: '2px 6px',
                     borderRadius: 4,
-                    background: 'rgba(200,64,0,0.1)',
+                    background: 'rgba(var(--color-brand-rgb), 0.1)',
                     color: BRAND,
                   }}
                 >

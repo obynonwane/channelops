@@ -118,7 +118,7 @@ export default function ChooseSpacePage() {
       ) : (
         <div className="cs-wrap">
           <div className="cs-top">
-            <p className="cs-brand">ChannelOps</p>
+            <p className="cs-brand">Sako</p>
             <button type="button" className="cs-quiet" disabled={busy} onClick={onSignOut}>
               Sign out
             </button>

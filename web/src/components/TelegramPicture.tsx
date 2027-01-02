@@ -19,8 +19,8 @@ export function TelegramPicture({ ownBot, logoUrl, jpeg, canEdit = true }: Props
   if (!ownBot) {
     return (
       <p style={note}>
-        Partners see ChannelOps as the bot&apos;s picture and your name as the first line of each message. A picture of
-        your own needs your own Telegram bot.
+        Partners see Sako as the bot&apos;s picture and your name as the first line of each message. A picture of your
+        own needs your own Telegram bot.
       </p>
     );
   }

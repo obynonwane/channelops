@@ -85,9 +85,9 @@ export default function DeliveryPage() {
               borderRadius: 6,
               cursor: 'pointer',
               fontWeight: range === r ? 600 : 400,
-              background: range === r ? '#C84000' : '#fff',
+              background: range === r ? 'var(--color-brand)' : '#fff',
               color: range === r ? '#fff' : '#6B7280',
-              border: `1px solid ${range === r ? '#C84000' : '#E5E3DF'}`,
+              border: `1px solid ${range === r ? 'var(--color-brand)' : '#E5E3DF'}`,
             }}
           >
             {r === '7d' ? 'Last 7 days' : r === '30d' ? 'Last 30 days' : 'Last 90 days'}
@@ -141,7 +141,7 @@ export default function DeliveryPage() {
               if (ready) load(range, spaceId);
             }}
             style={{
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,

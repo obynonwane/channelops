@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 width: 20,
                 height: 20,
                 borderRadius: 4,
-                background: '#C84000',
+                background: 'var(--color-brand)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -125,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <path d="M1 3h10M1 6h7M1 9h4" />
               </svg>
             </div>
-            <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.9)' }}>ChannelOps</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.9)' }}>Sako</span>
           </div>
         </div>
 

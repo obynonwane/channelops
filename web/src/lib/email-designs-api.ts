@@ -38,7 +38,7 @@ export const emptyBand = (): Band => ({ text: '', background: null, imageUrl: nu
 export const newDesign = (): DesignContent => ({
   version: 1,
   font: 'sans',
-  colors: { page: '#F4F1EC', card: '#FFFFFF', accent: '#C84000', text: '#1A1815' },
+  colors: { page: '#F4F1EC', card: '#FFFFFF', accent: 'var(--color-brand)', text: '#1A1815' },
   logoUrl: null,
   header: emptyBand(),
   footer: emptyBand(),

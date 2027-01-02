@@ -66,7 +66,7 @@ describe('Your Telegram bots', () => {
     ]);
     render(<TelegramBots />);
     expect(await screen.findByText('Acme Asia')).toBeTruthy();
-    expect(screen.getByText('Shared ChannelOps bot')).toBeTruthy();
+    expect(screen.getByText('Shared Sako bot')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: /^Manage/ })[0]!);
     expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /^Manage/ })[1]!);
@@ -190,7 +190,7 @@ describe('Your Slack apps', () => {
     });
     render(<TelegramBots platform="slack" />);
     expect(await screen.findByText('Your Slack apps')).toBeTruthy();
-    expect(screen.queryByText('Shared ChannelOps bot')).toBeNull();
+    expect(screen.queryByText('Shared Sako bot')).toBeNull();
     expect(screen.getByText('Not installed yet')).toBeTruthy();
     expect(screen.getByText('Install in Slack').getAttribute('href')).toBe(
       'http://api.test/api/connectors/slack/apps/own/install',

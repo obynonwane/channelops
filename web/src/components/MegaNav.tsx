@@ -14,7 +14,7 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const ACCENT_L = '#FEF0E7';
 const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
@@ -118,10 +118,7 @@ function Wordmark({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <ChorusMark s={ms} color={markColor} />
-      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>
-        {' '}
-        ChannelOps
-      </span>
+      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}> Sako</span>
     </div>
   );
 }
@@ -1162,7 +1159,7 @@ export function MegaNav() {
                 href="/docs"
                 icon={<IcoSignal />}
                 label="REST API & MCP"
-                desc="Integrate ChannelOps with your tools. Full REST API, webhooks, and MCP server."
+                desc="Integrate Sako with your tools. Full REST API, webhooks, and MCP server."
                 onClick={closeAll}
               />
             </div>

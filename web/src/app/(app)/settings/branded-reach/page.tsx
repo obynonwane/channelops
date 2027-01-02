@@ -293,7 +293,7 @@ export default function BrandedReachPage() {
                 borderRadius: 6,
                 border: 'none',
                 cursor: 'pointer',
-                background: 'var(--color-brand)',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 fontSize: 13,
                 fontWeight: 600,
@@ -465,7 +465,7 @@ export default function BrandedReachPage() {
               fontSize: 13,
               fontWeight: 500,
               border: 'none',
-              background: 'var(--color-brand)',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               cursor: locked || alphaDraft.length < 2 ? 'not-allowed' : 'pointer',
               opacity: locked || alphaSubmitting || alphaDraft.length < 2 ? 0.6 : 1,
@@ -520,8 +520,8 @@ export default function BrandedReachPage() {
       <Card title="Telegram Bot Username" locked={locked}>
         <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
           Your custom Telegram bot username (e.g. <code style={{ fontFamily: 'monospace' }}>@AcmeCorpBot</code>) is
-          provisioned under the ChannelOps service account. Partners share this username in their contacts — it shows
-          your brand, not the generic ChannelOps bot.
+          provisioned under the Sako service account. Partners share this username in their contacts — it shows your
+          brand, not the generic Sako bot.
         </p>
         <div
           style={{

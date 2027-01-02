@@ -30,9 +30,9 @@ function Problem({ text }: { text: string }) {
 function deliveryNote(bot: BotInspection): string {
   const { state, host } = bot.webhook;
   if (state === 'elsewhere') {
-    return `This bot's messages are being delivered to ${host} right now. Moving it here sends them to ChannelOps instead, and that system stops receiving them.`;
+    return `This bot's messages are being delivered to ${host} right now. Moving it here sends them to Sako instead, and that system stops receiving them.`;
   }
-  if (state === 'here') return 'This bot already delivers its messages to ChannelOps.';
+  if (state === 'here') return 'This bot already delivers its messages to Sako.';
   return 'This bot has no delivery address set. If another system reads its messages, it will stop seeing them once the bot is here.';
 }
 
@@ -282,7 +282,7 @@ export function StepConfirm({
       <p className="text-sm">
         Move <span className="font-semibold">@{botUsername}</span> here. {plan.ready}{' '}
         {plan.ready === 1 ? 'channel' : 'channels'} will be added{plan.audience ? ` for ${plan.audience}` : ''}.{' '}
-        {skipped > 0 ? `${skipped} will be left out. ` : ''}The bot starts delivering its messages to ChannelOps now.
+        {skipped > 0 ? `${skipped} will be left out. ` : ''}The bot starts delivering its messages to Sako now.
       </p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />
