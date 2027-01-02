@@ -7,7 +7,7 @@ const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 const caps = [
   {
@@ -94,7 +94,7 @@ export default function BrandedReachPage() {
           </div>
           <h1
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 'clamp(32px,5vw,52px)',
               fontWeight: 700,
               color: INK,
@@ -210,7 +210,7 @@ export default function BrandedReachPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
           <h2
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 28,
               fontWeight: 700,
               color: INK,
@@ -258,7 +258,7 @@ export default function BrandedReachPage() {
 
         {/* CTA */}
         <section style={{ background: INK, padding: '60px 24px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
+          <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
             Make every message unmistakably yours.
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 15, color: 'rgba(255,255,255,0.65)', margin: '0 0 28px' }}>

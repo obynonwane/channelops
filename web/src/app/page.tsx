@@ -33,7 +33,7 @@ const DK_SUB = 'rgba(245,241,235,0.52)';
 const DK_DIS = 'rgba(245,241,235,0.27)';
 const COPPER = '#D4700A'; // outgoing motion dots
 
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const INTER = "'Inter', system-ui, sans-serif";
 
 /* ─── Global CSS ────────────────────────────────────────────────────────── */
@@ -75,7 +75,7 @@ const GS = `
 .mn-label { font-family:${INTER}; font-size:13.5px; font-weight:600; color:${INK}; line-height:1.2; display:block; }
 .mn-desc  { font-family:${INTER}; font-size:12px; color:${TEXT_SUB}; line-height:1.4; margin-top:2px; display:block; }
 .mn-feat { background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:18px; display:flex; flex-direction:column; gap:10px; }
-.mn-feat-head { font-family:${FRAUNCES}; font-size:15px; font-weight:700; color:${INK}; line-height:1.25; margin:0; }
+.mn-feat-head { font-family:${DISPLAY_FONT}; font-size:15px; font-weight:700; color:${INK}; line-height:1.25; margin:0; }
 .mn-feat-sub  { font-family:${INTER}; font-size:12px; color:${TEXT_SUB}; line-height:1.5; margin:0; }
 .mn-feat-cta  { display:inline-flex; align-items:center; gap:4px; font-family:${INTER}; font-size:12.5px; font-weight:600; color:${ACCENT}; text-decoration:none; background:none; border:none; cursor:pointer; padding:0; transition:opacity 100ms; }
 .mn-feat-cta:hover { opacity:0.72; }
@@ -100,8 +100,8 @@ const GS = `
 @media(prefers-reduced-motion:reduce){ .mn-panel,.mn-drawer,.mn-overlay { transition:opacity 0.01ms!important; } }
 
 .hero-section { padding:64px 24px 0; text-align:center; max-width:620px; margin:0 auto; animation:fadeUp 0.6s ease both; }
-.hero-h1      { font-family:${FRAUNCES}; font-size:clamp(38px,5.5vw,58px); font-weight:700; line-height:1.1; letter-spacing:-0.028em; color:${INK}; margin:0 0 4px; }
-.hero-h1-accent { font-family:${FRAUNCES}; font-size:clamp(38px,5.5vw,58px); font-weight:700; font-style:italic; line-height:1.1; letter-spacing:-0.028em; color:${ACCENT}; margin:0 0 20px; }
+.hero-h1      { font-family:${DISPLAY_FONT}; font-size:clamp(38px,5.5vw,58px); font-weight:700; line-height:1.1; letter-spacing:-0.028em; color:${INK}; margin:0 0 4px; }
+.hero-h1-accent { font-family:${DISPLAY_FONT}; font-size:clamp(38px,5.5vw,58px); font-weight:700; font-style:italic; line-height:1.1; letter-spacing:-0.028em; color:${ACCENT}; margin:0 0 20px; }
 .hero-sub  { font-family:${INTER}; font-size:16px; color:${TEXT_SUB}; line-height:1.65; margin:0 0 28px; }
 .hero-ctas { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
 
@@ -119,9 +119,9 @@ const GS = `
 /* Sections */
 .section    { padding:80px 24px; max-width:1100px; margin:0 auto; }
 .sec-label  { font-family:${INTER}; font-size:11px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:${ACCENT}; margin-bottom:10px; }
-.sec-h2     { font-family:${FRAUNCES}; font-size:clamp(26px,3.5vw,38px); font-weight:700; letter-spacing:-0.022em; color:${INK}; margin:0 0 14px; line-height:1.18; }
+.sec-h2     { font-family:${DISPLAY_FONT}; font-size:clamp(26px,3.5vw,38px); font-weight:700; letter-spacing:-0.022em; color:${INK}; margin:0 0 14px; line-height:1.18; }
 .sec-sub    { font-family:${INTER}; font-size:15px; color:${TEXT_SUB}; line-height:1.65; max-width:500px; margin:0; }
-.dk-sec-h2  { font-family:${FRAUNCES}; font-size:clamp(28px,4vw,44px); font-weight:700; letter-spacing:-0.022em; color:${DK_TEXT}; margin:0 0 14px; line-height:1.15; }
+.dk-sec-h2  { font-family:${DISPLAY_FONT}; font-size:clamp(28px,4vw,44px); font-weight:700; letter-spacing:-0.022em; color:${DK_TEXT}; margin:0 0 14px; line-height:1.15; }
 .dk-sec-sub { font-family:${INTER}; font-size:15px; color:${DK_SUB}; line-height:1.65; max-width:480px; margin:0 auto; }
 
 /* Confirmation tracking */
@@ -561,7 +561,7 @@ function HeroText() {
         ].map((s, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
             <div style={{ textAlign: 'center', padding: '0 24px' }}>
-              <div style={{ fontFamily: FRAUNCES, fontSize: 22, fontWeight: 700, color: ACCENT, lineHeight: 1 }}>
+              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 22, fontWeight: 700, color: ACCENT, lineHeight: 1 }}>
                 {s.n}
               </div>
               <div style={{ fontFamily: INTER, fontSize: 11, color: TEXT_SUB, marginTop: 3 }}>{s.label}</div>
@@ -3157,7 +3157,7 @@ function GettingStarted() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontFamily: FRAUNCES,
+                  fontFamily: DISPLAY_FONT,
                   fontSize: 17,
                   fontWeight: 700,
                   color: ACCENT,
@@ -3293,7 +3293,7 @@ function CTABanner() {
       </p>
       <h2
         style={{
-          fontFamily: FRAUNCES,
+          fontFamily: DISPLAY_FONT,
           fontSize: 'clamp(28px,4.5vw,48px)',
           fontWeight: 700,
           letterSpacing: '-0.028em',

@@ -10,7 +10,7 @@ const apiOutage = createOutageGuard();
 const isBuild = process.env['NEXT_PHASE'] === 'phase-production-build';
 
 export function defaultAppName(): string {
-  return process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+  return process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako';
 }
 
 /**

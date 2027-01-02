@@ -4,7 +4,7 @@ import { getDb } from '../../database.js';
 import { aiMaxTokens, aiModel } from '../../lib/ai-models.js';
 
 const DEFAULTS: Record<string, string> = {
-  app_name: 'ChannelOps',
+  app_name: 'Sako',
   logo_url: '',
   get ai_format_model() {
     return aiModel('compose');
@@ -58,7 +58,7 @@ export async function getAppName(): Promise<string> {
     return _cachedAppName;
   }
   const val = await getSystemSetting('app_name');
-  const name = val || (process.env['APP_NAME'] ?? 'ChannelOps');
+  const name = val || (process.env['APP_NAME'] ?? 'Sako');
   _cachedAppName = name;
   _cacheExpiresAt = Date.now() + 60_000;
   return name;

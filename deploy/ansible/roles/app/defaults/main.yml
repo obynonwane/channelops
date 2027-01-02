@@ -75,6 +75,7 @@ app_env_whatsapp_linked: "{{ app_env_worker }}"
 # The web server process needs no secrets: INTERNAL_API_URL comes from compose, NEXT_PUBLIC_* are baked in.
 app_env_web_base:
   APP_NAME: "{{ channelops_app_name }}"
+  WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
 app_env_web: "{{ app_env_web_base | combine(channelops_web_env | default({})) }}"
 
 app_env_admin_base:

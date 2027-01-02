@@ -194,7 +194,12 @@ export default function PostForm({ initialData }: PostFormProps) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Your post title"
-            style={{ ...inputStyle, fontSize: 20, fontWeight: 600, fontFamily: "'Fraunces', Georgia, serif" }}
+            style={{
+              ...inputStyle,
+              fontSize: 20,
+              fontWeight: 600,
+              fontFamily: 'var(--font-sora), system-ui, sans-serif',
+            }}
           />
         </div>
 

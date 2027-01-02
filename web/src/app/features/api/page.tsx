@@ -11,7 +11,7 @@ const SUCCESS_L = '#DCFCE7';
 const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 const caps = [
   {
@@ -136,7 +136,7 @@ export default function ApiPage() {
           </div>
           <h1
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 'clamp(32px,5vw,52px)',
               fontWeight: 700,
               color: INK,
@@ -244,7 +244,7 @@ export default function ApiPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
           <h2
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 28,
               fontWeight: 700,
               color: INK,
@@ -292,7 +292,7 @@ export default function ApiPage() {
 
         {/* CTA */}
         <section style={{ background: INK, padding: '60px 24px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
+          <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
             Stop discovering outages from partner Slack messages.
           </h2>
           <p

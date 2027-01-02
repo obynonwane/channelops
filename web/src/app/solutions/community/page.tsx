@@ -8,7 +8,7 @@ const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 const caps = [
   {
@@ -64,7 +64,7 @@ export default function CommunityPage() {
           </p>
           <h1
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 'clamp(32px,4.5vw,52px)',
               fontWeight: 700,
               lineHeight: 1.1,
@@ -141,7 +141,7 @@ export default function CommunityPage() {
               <div style={{ fontSize: 28, marginBottom: 14 }}>{c.icon}</div>
               <h3
                 style={{
-                  fontFamily: FRAUNCES,
+                  fontFamily: DISPLAY_FONT,
                   fontSize: 19,
                   fontWeight: 700,
                   color: INK,
@@ -160,7 +160,7 @@ export default function CommunityPage() {
           <div style={{ maxWidth: 760, margin: '0 auto', padding: '64px 24px' }}>
             <h2
               style={{
-                fontFamily: FRAUNCES,
+                fontFamily: DISPLAY_FONT,
                 fontSize: 28,
                 fontWeight: 700,
                 color: INK,
@@ -204,7 +204,7 @@ export default function CommunityPage() {
         </section>
 
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 30, fontWeight: 700, color: INK, marginBottom: 14 }}>
+          <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 30, fontWeight: 700, color: INK, marginBottom: 14 }}>
             Stop posting the same thing in six places.
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, marginBottom: 28 }}>

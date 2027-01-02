@@ -7,7 +7,7 @@ const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const PAGE_SIZE = 12;
 
 interface BlogPost {
@@ -117,7 +117,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
         </p>
         <h1
           style={{
-            fontFamily: FRAUNCES,
+            fontFamily: DISPLAY_FONT,
             fontSize: 'clamp(32px,4.5vw,52px)',
             fontWeight: 700,
             lineHeight: 1.1,
@@ -198,7 +198,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                 </div>
                 <h2
                   style={{
-                    fontFamily: FRAUNCES,
+                    fontFamily: DISPLAY_FONT,
                     fontSize: 'clamp(22px,3vw,32px)',
                     fontWeight: 700,
                     color: INK,
@@ -295,7 +295,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                   )}
                   <h2
                     style={{
-                      fontFamily: FRAUNCES,
+                      fontFamily: DISPLAY_FONT,
                       fontSize: 20,
                       fontWeight: 700,
                       color: INK,

@@ -7,7 +7,7 @@ const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 const caps = [
   {
@@ -103,7 +103,7 @@ export default function CrmPage() {
           </div>
           <h1
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 'clamp(32px,5vw,52px)',
               fontWeight: 700,
               color: INK,
@@ -205,7 +205,7 @@ export default function CrmPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '0 24px 80px' }}>
           <h2
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 28,
               fontWeight: 700,
               color: INK,
@@ -253,7 +253,7 @@ export default function CrmPage() {
 
         {/* CTA */}
         <section style={{ background: INK, padding: '60px 24px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
+          <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, fontWeight: 700, color: '#fff', margin: '0 0 12px' }}>
             Your CRM already has the contacts. Now reach them.
           </h2>
           <p
