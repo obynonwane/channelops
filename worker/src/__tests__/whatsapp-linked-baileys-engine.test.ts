@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { BaileysEngine, authStateFrom, type SocketLike } from '../lib/whatsapp-linked/baileys-engine.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  BaileysEngine,
+  authStateFrom,
+  versionSource,
+  type SocketLike,
+  type WaVersion,
+} from '../lib/whatsapp-linked/baileys-engine.js';
 import { LinkedSendError, type LinkedEvent } from '../lib/whatsapp-linked/engine.js';
 import type { AuthStore } from '../lib/whatsapp-linked/auth-state.js';
 
@@ -20,13 +26,15 @@ function memoryStore(): AuthStore & { data: Map<string, string> } {
 
 function fakeSocket() {
   const handlers = new Map<string, (u: never) => void>();
-  const calls = { sent: [] as unknown[], presence: [] as string[], codes: [] as string[], ended: 0 };
+  const calls = { sent: [] as unknown[], presence: [] as string[], codes: [] as string[], ended: 0, probes: 0 };
   const socket: SocketLike & {
     fire: (e: string, u: unknown) => void;
     groups: Record<string, unknown>;
     channels: Record<string, string[]> | Error;
     channelNames: Record<string, string>;
     failWith: unknown;
+    hang: boolean;
+    probe: 'ok' | 'hang' | 'fail';
   } = {
     ev: { on: (event, handler) => void handlers.set(event, handler) },
     user: { id: '2348000000000:12@s.whatsapp.net' },
@@ -34,7 +42,16 @@ function fakeSocket() {
     channels: {},
     channelNames: {},
     failWith: null,
+    hang: false,
+    probe: 'ok',
+    async fetchPrivacySettings() {
+      calls.probes++;
+      if (this.probe === 'hang') return new Promise(() => undefined);
+      if (this.probe === 'fail') throw new Error('not connected');
+      return {};
+    },
     async sendMessage(jid, content, options) {
+      if (this.hang) return new Promise<never>(() => undefined);
       if (this.failWith) throw this.failWith;
       calls.sent.push({ jid, content, options });
       return { key: { id: `wamid-${calls.sent.length}` } };
@@ -70,15 +87,55 @@ async function started(method: 'qr' | 'code' = 'qr', phoneNumber?: string) {
   const store = memoryStore();
   const { socket, calls } = fakeSocket();
   const events: LinkedEvent[] = [];
+  const clock = { ms: new Date('2027-01-05T10:00:00Z').getTime() };
+  const configs: Array<{ version?: WaVersion }> = [];
   const engine = new BaileysEngine({
     authFor: async () => store,
-    makeSocket: async () => socket,
-    now: () => new Date('2027-01-05T10:00:00Z'),
+    makeSocket: async (config) => (configs.push(config), socket),
+    latestVersion: async () => [2, 3000, 42],
+    now: () => new Date(clock.ms),
+    sendTimeoutMs: 20,
+    health: { everyMs: 3_600_000, idleMs: 60_000, probeMs: 20 },
   });
   engine.onEvent((e) => events.push(e));
   await engine.start({ connectionId: CONN, method, ...(phoneNumber ? { phoneNumber } : {}) });
-  return { engine, socket, calls, events, store };
+  return { engine, socket, calls, events, store, clock, configs };
 }
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the WhatsApp Web version', () => {
+  const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  it('is read from WhatsApp, kept for an hour, then read again', async () => {
+    const fetchVersion = vi.fn(async () => ({ version: [2, 3000, 1] as WaVersion, isLatest: true }));
+    const clock = { ms: 0 };
+    const get = versionSource(fetchVersion, () => new Date(clock.ms));
+    expect(await get()).toEqual([2, 3000, 1]);
+    clock.ms = 59 * 60_000;
+    await get();
+    expect(fetchVersion).toHaveBeenCalledTimes(1);
+    clock.ms = 61 * 60_000;
+    await get();
+    expect(fetchVersion).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the built-in version, and says so, when WhatsApp does not give a current one', async () => {
+    const log = quiet();
+    const stale = versionSource(async () => ({ version: [2, 1, 1], isLatest: false }));
+    expect(await stale()).toBeUndefined();
+    const broken = versionSource(async () => {
+      throw new Error('offline');
+    });
+    expect(await broken()).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('is handed to the socket when it is opened', async () => {
+    const { configs } = await started();
+    expect(configs[0]?.version).toEqual([2, 3000, 42]);
+  });
+});
 
 describe('the auth state', () => {
   it('stores credentials and keys as text, and reads binary values back as they were', async () => {
@@ -227,6 +284,53 @@ describe('the engine, with the library replaced by a fake socket', () => {
     expect(calls.sent[1]).toMatchObject({
       options: { quoted: { key: { id: 'old', remoteJid: 'g@g.us', fromMe: true } } },
     });
+  });
+
+  it('ends a send that is never answered and holds it, so the supervisor reopens the socket', async () => {
+    const { engine, socket, calls } = await started();
+    socket.fire('connection.update', { connection: 'open' });
+    socket.hang = true;
+    await expect(engine.send(CONN, { jid: 'g@g.us', text: 'x' })).rejects.toMatchObject({ kind: 'not_connected' });
+    expect(calls.ended).toBe(1);
+  });
+
+  it('probes a socket that has been silent, and leaves it alone when it answers', async () => {
+    const { engine, socket, calls, clock } = await started();
+    socket.fire('connection.update', { connection: 'open' });
+    clock.ms += 30_000;
+    await engine.checkHealth();
+    expect(calls.probes).toBe(0);
+    clock.ms += 40_000;
+    await engine.checkHealth();
+    expect(calls.probes).toBe(1);
+    expect(calls.ended).toBe(0);
+    clock.ms += 30_000;
+    await engine.checkHealth();
+    expect(calls.probes).toBe(1);
+  });
+
+  it('ends a silent socket whose probe is not answered, or fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const hung = await started();
+    hung.socket.fire('connection.update', { connection: 'open' });
+    hung.socket.probe = 'hang';
+    hung.clock.ms += 120_000;
+    await hung.engine.checkHealth();
+    expect(hung.calls.ended).toBe(1);
+
+    const failed = await started();
+    failed.socket.fire('connection.update', { connection: 'open' });
+    failed.socket.probe = 'fail';
+    failed.clock.ms += 120_000;
+    await failed.engine.checkHealth();
+    expect(failed.calls.ended).toBe(1);
+  });
+
+  it('does not probe a number that is not connected', async () => {
+    const { engine, calls, clock } = await started();
+    clock.ms += 120_000;
+    await engine.checkHealth();
+    expect(calls.probes).toBe(0);
   });
 
   it('refuses to send when not active, and maps library errors to plain kinds', async () => {

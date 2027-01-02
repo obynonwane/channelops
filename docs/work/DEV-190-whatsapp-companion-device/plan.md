@@ -165,3 +165,8 @@ PR 5 (staff screens)
   When that lookup fails the list carries `channelsUnavailable` and the picker says so (#924). The risk notice now says
   "groups and channels" and its version is `2027-01-02`, so everyone who accepted the earlier text accepts again before
   linking another phone.
+- Socket health (#926): the engine reads the current WhatsApp Web version when it opens a socket (kept for an hour, with the
+  library's built-in version as the fallback and a log line), puts a 60 second limit on a send (a send that is never answered
+  ends the socket and is held), and probes a socket that has been silent for 15 minutes with a small query every minute it is
+  still silent, ending the socket when the probe is not answered in 20 seconds so the supervisor reopens it. These values are
+  constants in the engine, not staff settings.

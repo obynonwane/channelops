@@ -26,6 +26,7 @@ export interface SocketLike {
   ): Promise<{ key?: { id?: string | null | undefined } } | undefined>;
   sendPresenceUpdate(type: 'composing' | 'paused', jid: string): Promise<void>;
   groupFetchAllParticipating(): Promise<Record<string, GroupInfo>>;
+  fetchPrivacySettings(force?: boolean): Promise<unknown>;
   newsletterAdminCapabilities(): Promise<Record<string, string[]>>;
   newsletterMetadata(type: 'jid', key: string): Promise<{ name?: string } | null>;
   requestPairingCode(phoneNumber: string): Promise<string>;
@@ -41,8 +42,11 @@ type GroupInfo = {
   participants?: Array<{ id: string; admin?: string | null | undefined }>;
 };
 
+export type WaVersion = [number, number, number];
+
 export type SocketFactory = (config: {
   auth: AuthenticationState;
+  version?: WaVersion;
   agent?: Agent;
   browser: [string, string, string];
 }) => Promise<SocketLike>;
@@ -51,23 +55,75 @@ export type EngineDeps = {
   authFor: (connectionId: string) => Promise<AuthStore>;
   agentFor?: (connectionId: string) => Promise<Agent | undefined>;
   makeSocket?: SocketFactory;
+  latestVersion?: () => Promise<WaVersion | undefined>;
   now?: () => Date;
+  sendTimeoutMs?: number;
+  health?: { everyMs: number; idleMs: number; probeMs: number };
 };
 
-type Running = { socket: SocketLike; state: LinkState; store: AuthStore; stopping: boolean; codeAsked?: boolean };
+type Running = {
+  socket: SocketLike;
+  state: LinkState;
+  store: AuthStore;
+  stopping: boolean;
+  codeAsked?: boolean;
+  lastActivity: number;
+  probing: boolean;
+};
 
 const CHANNEL_LOOKUP_MS = 10_000;
+const VERSION_LOOKUP_MS = 5_000;
+const VERSION_KEPT_MS = 3_600_000;
+const SEND_TIMEOUT_MS = 60_000;
+const HEALTH_DEFAULTS = { everyMs: 60_000, idleMs: 15 * 60_000, probeMs: 20_000 };
 
-/** A call to WhatsApp that never answers must not hold back the groups. */
+class TimedOut extends Error {
+  constructor() {
+    super('timed out');
+    this.name = 'TimedOut';
+  }
+}
+
+/** A call to WhatsApp that never answers must not hold back the caller. */
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timed out')), ms);
+    const timer = setTimeout(() => reject(new TimedOut()), ms);
     work.then(
       (v) => (clearTimeout(timer), resolve(v)),
       (e: unknown) => (clearTimeout(timer), reject(e instanceof Error ? e : new Error(String(e)))),
     );
   });
 }
+
+type VersionFetch = () => Promise<{ version: WaVersion; isLatest: boolean }>;
+
+/** The WhatsApp Web version to present, read from WhatsApp and kept for an hour. Without one the library's built-in version is used. */
+export function versionSource(
+  fetchVersion: VersionFetch,
+  now: () => Date = () => new Date(),
+): () => Promise<WaVersion | undefined> {
+  let kept: { at: number; version: WaVersion } | undefined;
+  return async () => {
+    if (kept && now().getTime() - kept.at < VERSION_KEPT_MS) return kept.version;
+    try {
+      const got = await withTimeout(fetchVersion(), VERSION_LOOKUP_MS);
+      if (!got.isLatest) throw new Error('no current version in the answer');
+      kept = { at: now().getTime(), version: got.version };
+      return got.version;
+    } catch (err) {
+      console.error(
+        '[whatsapp-linked] could not read the current WhatsApp Web version, using the built-in one:',
+        err instanceof Error ? err.message : err,
+      );
+      return undefined;
+    }
+  };
+}
+
+const currentVersion = versionSource(async () => {
+  const { fetchLatestWaWebVersion } = await import('@whiskeysockets/baileys');
+  return fetchLatestWaWebVersion({});
+});
 
 const parse = (raw: string): unknown => JSON.parse(raw, BufferJSON.reviver);
 const serialise = (value: unknown): string => JSON.stringify(value, BufferJSON.replacer);
@@ -124,6 +180,16 @@ const STATE_AFTER: Record<CloseReason, LinkState> = {
   refused: 'logged_out',
 };
 
+function quotedReply(msg: OutgoingMessage): { quoted: unknown } | undefined {
+  if (!msg.replyToMessageId) return undefined;
+  return {
+    quoted: {
+      key: { remoteJid: msg.jid, id: msg.replyToMessageId, fromMe: true },
+      message: { conversation: '' },
+    },
+  };
+}
+
 function sendError(err: unknown): LinkedSendError {
   const status = (err as { output?: { statusCode?: number } })?.output?.statusCode;
   const text = err instanceof Error ? err.message : String(err);
@@ -139,6 +205,7 @@ async function defaultSocket(config: Parameters<SocketFactory>[0]): Promise<Sock
   const { makeWASocket } = await import('@whiskeysockets/baileys');
   return makeWASocket({
     auth: config.auth,
+    ...(config.version ? { version: config.version } : {}),
     browser: config.browser,
     ...(config.agent ? { agent: config.agent, fetchAgent: config.agent } : {}),
     printQRInTerminal: false,
@@ -170,18 +237,81 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     await store.resetCache();
     const { state, saveCreds } = await authStateFrom(store);
     const agent = await this.deps.agentFor?.(connectionId);
+    const version = await (this.deps.latestVersion ?? currentVersion)();
     const socket = await (this.deps.makeSocket ?? defaultSocket)({
       auth: state,
+      ...(version ? { version } : {}),
       ...(agent ? { agent } : {}),
       browser: ['ChannelOps', 'Chrome', '1.0.0'],
     });
-    const run: Running = { socket, state: 'linking', store, stopping: false };
+    const run: Running = {
+      socket,
+      state: 'linking',
+      store,
+      stopping: false,
+      lastActivity: this.clock(),
+      probing: false,
+    };
     this.running.set(connectionId, run);
-    socket.ev.on('creds.update', (() => void this.saveOrEnd(connectionId, run, saveCreds)) as never);
-    socket.ev.on('connection.update', ((u: ConnectionUpdate) =>
-      this.onConnection(connectionId, run, u, opts, state.creds.registered)) as never);
-    socket.ev.on('messages.upsert', ((u: MessagesUpsert) => this.onMessages(connectionId, u)) as never);
-    socket.ev.on('message-receipt.update', ((u: ReceiptUpdate[]) => this.onReceipts(connectionId, u)) as never);
+    const seen = <T>(handle: (u: T) => void) =>
+      ((u: T) => {
+        run.lastActivity = this.clock();
+        handle(u);
+      }) as never;
+    socket.ev.on(
+      'creds.update',
+      seen(() => void this.saveOrEnd(connectionId, run, saveCreds)),
+    );
+    socket.ev.on(
+      'connection.update',
+      seen((u: ConnectionUpdate) => this.onConnection(connectionId, run, u, opts, state.creds.registered)),
+    );
+    socket.ev.on(
+      'messages.upsert',
+      seen((u: MessagesUpsert) => this.onMessages(connectionId, u)),
+    );
+    socket.ev.on(
+      'message-receipt.update',
+      seen((u: ReceiptUpdate[]) => this.onReceipts(connectionId, u)),
+    );
+    this.watch();
+  }
+
+  private clock(): number {
+    return (this.deps.now ?? (() => new Date()))().getTime();
+  }
+
+  private timer: NodeJS.Timeout | undefined;
+
+  private watch(): void {
+    if (this.timer) return;
+    const { everyMs } = this.deps.health ?? HEALTH_DEFAULTS;
+    this.timer = setInterval(() => void this.checkHealth(), everyMs);
+    this.timer.unref();
+  }
+
+  /**
+   * A socket can stay open while WhatsApp stops answering. One that has been silent for the idle time gets a small
+   * query; if that is not answered in time the socket is ended, and the supervisor reopens it from the saved keys.
+   */
+  async checkHealth(): Promise<void> {
+    const { idleMs, probeMs } = this.deps.health ?? HEALTH_DEFAULTS;
+    for (const [connectionId, run] of [...this.running]) {
+      if (run.state !== 'active' || run.probing || this.clock() - run.lastActivity < idleMs) continue;
+      run.probing = true;
+      try {
+        await withTimeout(run.socket.fetchPrivacySettings(true), probeMs);
+        run.lastActivity = this.clock();
+      } catch (err) {
+        console.error(
+          `[whatsapp-linked] ${connectionId} stopped answering, reopening it:`,
+          err instanceof Error ? err.message : err,
+        );
+        run.socket.end(undefined);
+      } finally {
+        run.probing = false;
+      }
+    }
   }
 
   async stop(connectionId: string): Promise<void> {
@@ -228,22 +358,26 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
   async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {
     const run = this.running.get(connectionId);
     if (!run || run.state !== 'active') throw new LinkedSendError('Not connected', 'not_connected');
-    const quoted = msg.replyToMessageId
-      ? {
-          quoted: {
-            key: { remoteJid: msg.jid, id: msg.replyToMessageId, fromMe: true },
-            message: { conversation: '' },
-          },
-        }
-      : undefined;
     try {
-      const sent = await run.socket.sendMessage(msg.jid, { text: msg.text }, quoted);
+      const sent = await withTimeout(
+        run.socket.sendMessage(msg.jid, { text: msg.text }, quotedReply(msg)),
+        this.deps.sendTimeoutMs ?? SEND_TIMEOUT_MS,
+      );
       const messageId = sent?.key?.id;
       if (!messageId) throw new LinkedSendError('WhatsApp did not confirm the message', 'other');
+      run.lastActivity = this.clock();
       return { messageId };
     } catch (err) {
-      throw err instanceof LinkedSendError ? err : sendError(err);
+      throw this.failedSend(run, err);
     }
+  }
+
+  /** A send that is never answered ends the socket, so the supervisor reopens it, and is held for when it is back. */
+  private failedSend(run: Running, err: unknown): LinkedSendError {
+    if (err instanceof LinkedSendError) return err;
+    if (!(err instanceof TimedOut)) return sendError(err);
+    run.socket.end(undefined);
+    return new LinkedSendError('WhatsApp did not answer in time', 'not_connected');
   }
 
   async showTyping(connectionId: string, jid: string, ms: number): Promise<void> {
@@ -311,6 +445,8 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
 
   private onClose(connectionId: string, run: Running, code: number | undefined): void {
     const reason = closeReason(code);
+    if (reason === 'lost')
+      console.error(`[whatsapp-linked] ${connectionId} lost its connection (code ${code ?? 'none'})`);
     this.running.delete(connectionId);
     this.setState(connectionId, run, STATE_AFTER[reason]);
     if (reason === 'logged_out') {
