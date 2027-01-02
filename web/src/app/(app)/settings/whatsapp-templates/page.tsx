@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { SUPPORT_EMAIL } from '@/lib/support-email';
 import NoticePanel from './notice-panel';
 
@@ -103,11 +103,20 @@ export default function WhatsAppTemplatesPage() {
       })
       .catch(() => {});
 
-  const loadTemplates = () =>
-    fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)
-      .then((r) => r.json())
-      .then((d: { templates?: Template[] }) => setTemplates(d.templates ?? []))
+  const [templatesLoaded, setTemplatesLoaded] = useState(false);
+  const loadTemplates = () => {
+    const forConn = selectedConn;
+    return fetch(`${BASE}/api/whatsapp/${forConn}/templates`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('templates'))))
+      .then((d: { templates?: Template[] }) => {
+        if (forConn !== selectedConnRef.current) return;
+        setTemplates(d.templates ?? []);
+        setTemplatesLoaded(true);
+      })
       .catch(() => {});
+  };
+  const selectedConnRef = useRef('');
+  selectedConnRef.current = selectedConn;
 
   useEffect(() => {
     void loadConnections();
@@ -123,11 +132,9 @@ export default function WhatsAppTemplatesPage() {
   useEffect(() => {
     if (!selectedConn) return;
     setLoading(true);
-    fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)
-      .then((r) => r.json())
-      .then((d: { templates?: Template[] }) => setTemplates(d.templates ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    setTemplates([]);
+    setTemplatesLoaded(false);
+    void loadTemplates().finally(() => setLoading(false));
   }, [selectedConn]);
 
   const loadProfile = () => {
@@ -325,7 +332,7 @@ export default function WhatsAppTemplatesPage() {
 
       {profileTab === 'templates' && (
         <>
-          {selectedConn && (
+          {selectedConn && templatesLoaded && (
             <NoticePanel
               base={BASE}
               connectionId={selectedConn}

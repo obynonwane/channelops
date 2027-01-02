@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: done
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -77,3 +77,5 @@ Three PRs, one per step, each branched from the latest `main` after the one befo
 - PR 2: tests changed on purpose: `whatsapp-dispatch-helpers.test.ts` now covers only the media sender (the helper moved to `senders/whatsapp.ts`); `whatsapp-sender.test.ts` expects Meta's plain reason instead of the raw text.
 - Migration 0149 is merged, so it takes no `RAISE NOTICE`; the production count query goes in the deploy notes in PR 3.
 - PR 2 (review): a second reply job that loses the claim now ends without sending (the "pending means my own retry" branch is gone); a failed resume send is not retried, so the rate-limit reason no longer promises a retry; the no-notice failure still completes the announcement; a held-sends error no longer stops the waiting expiry; an undecryptable token leaves health unchanged.
+- PR 3 (review): the delivery page also refreshes (every 15 s) while a delivery is waiting or a WhatsApp send has no Read mark; waiting deliveries count in the send summary and get their own card, and the "Delivered" card is now "Sent"; the notice panel waits until the templates have loaded; the connect form checks the Account ID (5 to 30 digits) and the App Secret (8 or more characters) before enabling Next.
+- PR 3: plan status stays `in-progress` until the owner's test and browser walk-through are done; it is set to `done` after them.

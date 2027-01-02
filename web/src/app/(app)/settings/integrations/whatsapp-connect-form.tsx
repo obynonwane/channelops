@@ -55,7 +55,8 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
     phoneNumberId.trim() &&
     accessToken.trim() &&
     phoneNumber.trim() &&
-    wabaId.trim() &&
+    /^\d{5,30}$/.test(wabaId.trim()) &&
+    (!appSecret.trim() || appSecret.trim().length >= 8) &&
     audienceReady(env, audienceNames);
 
   async function connect() {
@@ -94,7 +95,7 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
         />
         <Field
           id="wa-waba"
-          label="WhatsApp Business Account ID"
+          label="WhatsApp Business Account ID (digits only)"
           value={wabaId}
           placeholder="1234567890"
           onChange={setWabaId}
@@ -116,7 +117,7 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
         />
         <Field
           id="wa-secret"
-          label="App secret (optional)"
+          label="App secret (optional, at least 8 characters)"
           type="password"
           value={appSecret}
           placeholder="Lets us confirm replies really come from Meta"

@@ -16,7 +16,9 @@ afterEach(cleanup);
 
 function fill() {
   fireEvent.change(screen.getByLabelText('Phone number ID'), { target: { value: '1234567890' } });
-  fireEvent.change(screen.getByLabelText('WhatsApp Business Account ID'), { target: { value: '9990001112' } });
+  fireEvent.change(screen.getByLabelText('WhatsApp Business Account ID (digits only)'), {
+    target: { value: '9990001112' },
+  });
   fireEvent.change(screen.getByLabelText('Access token'), { target: { value: 'tok' } });
   fireEvent.change(screen.getByLabelText('WhatsApp phone number'), { target: { value: '+15550001111' } });
 }
@@ -45,16 +47,18 @@ describe('WhatsAppConnectForm', () => {
     connect.mockResolvedValue({ connectionId: 'c1' });
     render(<WhatsAppConnectForm onBack={() => undefined} onConnected={() => undefined} />);
     fill();
-    fireEvent.change(screen.getByLabelText('App secret (optional)'), { target: { value: 'shhh-secret' } });
+    fireEvent.change(screen.getByLabelText('App secret (optional, at least 8 characters)'), {
+      target: { value: 'shhh-secret-1' },
+    });
     fireEvent.click(screen.getByLabelText(/^Test/));
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
-    await waitFor(() => expect(connect).toHaveBeenCalledWith(expect.objectContaining({ appSecret: 'shhh-secret' })));
+    await waitFor(() => expect(connect).toHaveBeenCalledWith(expect.objectContaining({ appSecret: 'shhh-secret-1' })));
   });
 
   it('cannot continue without the Business Account ID', () => {
     render(<WhatsAppConnectForm onBack={() => undefined} onConnected={() => undefined} />);
     fill();
-    fireEvent.change(screen.getByLabelText('WhatsApp Business Account ID'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('WhatsApp Business Account ID (digits only)'), { target: { value: '' } });
     fireEvent.click(screen.getByLabelText(/^Test/));
     expect(screen.getByRole('button', { name: 'Next →' })).toBeDisabled();
   });

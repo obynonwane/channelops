@@ -11,16 +11,16 @@ type Props = {
 };
 
 const box = {
-  background: '#fff',
-  border: '1px solid #E5E3DF',
+  background: 'var(--surface)',
+  border: '1px solid var(--color-border)',
   borderRadius: 8,
   padding: '16px 18px',
   marginBottom: '1rem',
 };
 const button = {
   padding: '7px 16px',
-  background: '#C84000',
-  color: '#fff',
+  background: 'var(--color-brand)',
+  color: 'var(--surface)',
   border: 'none',
   borderRadius: 6,
   fontSize: 13,
@@ -66,7 +66,7 @@ export default function NoticePanel({ base, connectionId, hasAccountId, hasNotic
   return (
     <div style={box}>
       <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Reaching people who have not written to you</div>
-      <p style={{ fontSize: 13, color: '#4B5563', margin: '0 0 12px' }}>
+      <p style={{ fontSize: 13, color: 'var(--color-text-secondary, #4B5563)', margin: '0 0 12px' }}>
         WhatsApp only lets you send a full message to someone who wrote in the last 24 hours. For everyone else we send
         a short notice first. When they reply, the full message follows.
       </p>
@@ -78,7 +78,13 @@ export default function NoticePanel({ base, connectionId, hasAccountId, hasNotic
             onChange={(e) => setAccountId(e.target.value)}
             placeholder="WhatsApp Business Account ID"
             autoComplete="off"
-            style={{ padding: '7px 10px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 13, minWidth: 260 }}
+            style={{
+              padding: '7px 10px',
+              border: '1px solid var(--color-border)',
+              borderRadius: 6,
+              fontSize: 13,
+              minWidth: 260,
+            }}
           />
           <button
             style={{ ...button, opacity: busy || !accountId.trim() ? 0.5 : 1 }}
@@ -87,10 +93,12 @@ export default function NoticePanel({ base, connectionId, hasAccountId, hasNotic
           >
             {busy ? 'Saving…' : 'Save Account ID'}
           </button>
-          <span style={{ fontSize: 12, color: '#6B7280' }}>Find it in Meta&apos;s WhatsApp settings.</span>
+          <span style={{ fontSize: 12, color: 'var(--color-text-secondary, #6B7280)' }}>
+            Find it in Meta&apos;s WhatsApp settings.
+          </span>
         </div>
       ) : hasNotice ? (
-        <div style={{ fontSize: 13, color: '#047857' }}>
+        <div style={{ fontSize: 13, color: 'var(--color-success)' }}>
           The notice message is set up. Its approval shows in the list below.
         </div>
       ) : (
@@ -98,7 +106,7 @@ export default function NoticePanel({ base, connectionId, hasAccountId, hasNotic
           {busy ? 'Creating…' : 'Create the notice message'}
         </button>
       )}
-      {error && <p style={{ color: '#DC2626', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
+      {error && <p style={{ color: 'var(--color-error)', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
     </div>
   );
 }

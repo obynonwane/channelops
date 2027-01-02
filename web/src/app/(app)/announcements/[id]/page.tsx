@@ -71,7 +71,7 @@ function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS;
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  waiting: { bg: 'rgba(217,119,6,0.12)', text: '#B45309' },
+  waiting: { bg: 'var(--color-warning-light)', text: 'var(--color-warning)' },
   sent: { bg: 'rgba(74,222,128,0.12)', text: 'var(--color-success)' },
   failed: { bg: 'rgba(248,113,113,0.12)', text: 'var(--color-error)' },
   skipped: { bg: 'rgba(100,116,139,0.12)', text: '#475569' },
@@ -241,6 +241,13 @@ export default function AnnouncementDetailPage() {
     refreshDelivery,
     4000,
   );
+  useRefreshWhile(
+    delivery.some(
+      (d) => d.status === 'waiting' || (d.status === 'sent' && d.channel?.platform === 'whatsapp' && !d.readAt),
+    ),
+    refreshDelivery,
+    15000,
+  );
 
   async function handleRetrySms() {
     if (!id) return;
@@ -283,6 +290,7 @@ export default function AnnouncementDetailPage() {
   }
 
   const sentCount = delivery.filter((d) => d.status === 'sent').length;
+  const waitingCount = delivery.filter((d) => d.status === 'waiting').length;
   const failedCount = delivery.filter((d) => isFailedDelivery(d.status)).length;
   const skippedCount = delivery.filter((d) => d.status === 'skipped').length;
   const totalCount = delivery.length;
@@ -653,7 +661,13 @@ export default function AnnouncementDetailPage() {
       {/* Post-send "what's next" banner */}
       {ann.status === 'sent' && (
         <SentBanner
-          summary={sendSummary({ sent: sentCount, failed: failedCount, total: totalCount, skipped: skippedCount })}
+          summary={sendSummary({
+            sent: sentCount,
+            failed: failedCount,
+            total: totalCount,
+            skipped: skippedCount,
+            waiting: waitingCount,
+          })}
         />
       )}
 
@@ -732,11 +746,12 @@ export default function AnnouncementDetailPage() {
       {/* Delivery summary */}
       {totalCount > 0 && (
         <div
-          className={`grid ${skippedCount > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3'} gap-2 md:gap-3 mb-6 md:mb-8`}
+          className={`grid ${skippedCount > 0 || waitingCount > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3'} gap-2 md:gap-3 mb-6 md:mb-8`}
         >
           {[
             { label: 'Total channels', value: totalCount },
-            { label: 'Delivered', value: sentCount, color: 'var(--color-success)' },
+            { label: 'Sent', value: sentCount, color: 'var(--color-success)' },
+            ...(waitingCount > 0 ? [{ label: 'Waiting for reply', value: waitingCount }] : []),
             ...(skippedCount > 0 ? [{ label: 'Skipped', value: skippedCount }] : []),
             { label: 'Failed', value: failedCount, color: failedCount > 0 ? 'var(--color-error)' : undefined },
           ].map((card) => (
