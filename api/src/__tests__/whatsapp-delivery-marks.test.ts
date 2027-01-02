@@ -3,8 +3,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, channels, deliveryLog, orgs, platformConnections } from '../db/index.js';
-import { listWaitingDeliveries, markDeliveryByMessageIdAcrossOrgs } from '../repositories/whatsapp.js';
+import { announcements, channels, deliveryLog, orgs, platformConnections, whatsappTemplates } from '../db/index.js';
+import {
+  listWaitingDeliveries,
+  markDeliveryByMessageIdAcrossOrgs,
+  updateTemplateStatusByMetaIdAcrossOrgs,
+} from '../repositories/whatsapp.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -98,6 +102,40 @@ describe('marks', () => {
   it('an unknown message id changes nothing', async () => {
     await markDeliveryByMessageIdAcrossOrgs(getDb(), 'wamid.NONE', { status: 'read', at: new Date() });
     expect((await row(ids.b)).readAt).toEqual(at('2027-01-02T11:00:00Z'));
+  });
+});
+
+describe('limited to one organisation', () => {
+  it('a mark for another organisation’s message id changes nothing, and the owner’s still works', async () => {
+    const db = getDb();
+    await markDeliveryByMessageIdAcrossOrgs(db, 'wamid.F', { status: 'read', at: new Date() }, org.orgId);
+    const foreign = await db.query.deliveryLog.findFirst({ where: eq(deliveryLog.messageId, 'wamid.F') });
+    expect(foreign?.readAt).toBeNull();
+    await markDeliveryByMessageIdAcrossOrgs(db, 'wamid.F', { status: 'read', at: new Date() }, other.orgId);
+    const owned = await db.query.deliveryLog.findFirst({ where: eq(deliveryLog.messageId, 'wamid.F') });
+    expect(owned?.readAt).not.toBeNull();
+  });
+
+  it('a template status for another organisation’s template id changes nothing', async () => {
+    const db = getDb();
+    const [conn] = await db
+      .insert(platformConnections)
+      .values({ orgId: other.orgId, platform: 'whatsapp', name: 'T', status: 'active' })
+      .returning({ id: platformConnections.id });
+    await db.insert(whatsappTemplates).values({
+      orgId: other.orgId,
+      connectionId: conn!.id,
+      templateName: 'n',
+      templateId: 'META-T-1',
+      bodyText: 'b',
+      status: 'APPROVED',
+    });
+    await updateTemplateStatusByMetaIdAcrossOrgs(db, 'META-T-1', 'REJECTED', 'x', org.orgId);
+    const t = await db.query.whatsappTemplates.findFirst({ where: eq(whatsappTemplates.templateId, 'META-T-1') });
+    expect(t?.status).toBe('APPROVED');
+    await updateTemplateStatusByMetaIdAcrossOrgs(db, 'META-T-1', 'REJECTED', 'x', other.orgId);
+    const after = await db.query.whatsappTemplates.findFirst({ where: eq(whatsappTemplates.templateId, 'META-T-1') });
+    expect(after?.status).toBe('REJECTED');
   });
 });
 

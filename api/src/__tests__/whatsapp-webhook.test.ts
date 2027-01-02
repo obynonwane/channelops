@@ -10,7 +10,7 @@ const updateTemplate = vi.hoisted(() => vi.fn());
 const ingest = vi.hoisted(() => vi.fn());
 const enqueue = vi.hoisted(() => vi.fn());
 
-vi.mock('../repositories/platform-connections.js', () => ({ listConnectionsForPlatformAcrossOrgs: listConnections }));
+vi.mock('../repositories/platform-connections.js', () => ({ listWhatsAppConnectionsNamedAcrossOrgs: listConnections }));
 vi.mock('../repositories/channels.js', () => ({ findChannelByExternalId: findChannel }));
 vi.mock('../repositories/whatsapp.js', () => ({
   extendWhatsappSession: extendSession,
@@ -93,8 +93,15 @@ describe('signature', () => {
     expect(ingest.mock.calls[0]![1]).toMatchObject({ orgId: 'org-a' });
   });
 
-  it('answers 400 for a body that is not JSON once the signature is valid', async () => {
+  it('answers 400 for a body that is not JSON, before any connection is read', async () => {
     expect(await handleWhatsAppWebhook(db, 'nope', sign(PLATFORM, 'nope'))).toMatchObject({ ok: false, status: 400 });
+    expect(listConnections).not.toHaveBeenCalled();
+  });
+
+  it('reads only the connections the body names, so an unsigned body cannot make it decrypt every secret', async () => {
+    const b = body(change('P-A', inbound()), { id: '222', changes: [] });
+    await handleWhatsAppWebhook(db, b, sign('wrong', b));
+    expect(listConnections).toHaveBeenCalledWith(db, { phoneNumberIds: ['P-A'], wabaIds: ['entry', '222'] });
   });
 });
 
@@ -119,6 +126,11 @@ describe('statuses', () => {
       status: 'failed',
       reason: 'This number cannot receive WhatsApp messages.',
     });
+  });
+
+  it('limits the change to the organisation of the connection that signed it', async () => {
+    await run(statusBody('read'));
+    expect(markDelivery.mock.calls[0]![3]).toBe('org-a');
   });
 
   it('ignores a status it does not track and one with no message id', async () => {
@@ -198,7 +210,7 @@ describe('template status updates', () => {
 
   it('applies the new status when signed by the account’s own secret', async () => {
     await handleWhatsAppWebhook(db, b, sign('secret-a', b));
-    expect(updateTemplate).toHaveBeenCalledWith(db, 'T1', 'REJECTED', 'X');
+    expect(updateTemplate).toHaveBeenCalledWith(db, 'T1', 'REJECTED', 'X', 'org-a');
   });
 
   it('ignores it when signed by another customer’s secret', async () => {

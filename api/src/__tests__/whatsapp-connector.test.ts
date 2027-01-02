@@ -264,8 +264,11 @@ describe('WhatsApp connect route', () => {
     expect(mockAddNumber.mock.calls[0]![1]).toMatchObject({ wabaId: '123456789012', appSecret: 'a-long-app-secret' });
   });
 
-  it('refuses a connection without a Business Account ID or with one that is not a number', async () => {
-    expect((await connect({ wabaId: undefined })).status).toBe(400);
+  it('still connects without a Business Account ID, which the screen asks for and can add later', async () => {
+    expect((await connect({ wabaId: undefined })).status).toBe(201);
+  });
+
+  it('refuses a Business Account ID that is not a number', async () => {
     expect((await connect({ wabaId: 'my-business' })).status).toBe(400);
     expect(mockAddNumber).not.toHaveBeenCalled();
   });

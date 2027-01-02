@@ -65,3 +65,8 @@ Three PRs, one per step, each branched from the latest `main` after the one befo
 - PR 1: listing templates stays open to every organisation member (the matrix row says `outsider`); changing them needs an Org Owner or Org Admin.
 - PR 1: two existing template route tests changed on purpose: a Meta failure used to store the template as pending and now answers 502 and stores nothing; the mocked Meta answers gained `ok: true`.
 - PR 1: the api lint ceiling moves from 92 to 90, because rewriting the webhook removed two warnings.
+- PR 1 (review): `wabaId` is optional on `POST /connect` until the web connect form sends it (PR 3); the service skips the account check when it is absent, and the templates screen asks for it. An api released alone keeps the old connect form working.
+- PR 1 (review): a webhook change can touch only the organisation of the connection whose secret signed it (template updates and delivery marks take an `orgId`); only a change that names no connection, signed by the platform secret, is unscoped as before. The body is read first and only the connections it names are loaded, so an unsigned request cannot make the api decrypt every secret.
+- PR 1 (review): the customer sees Meta's own user message for a refused template when it gives one, otherwise the mapped plain reason; the raw text and status go to the log.
+- PR 1 (review): the account check follows Meta's paging (five pages, Meta's own address only).
+- PR 2 must claim a `waiting` delivery atomically (`waiting` to `pending`) before sending the full text, so two quick replies cannot send it twice. The api's job id is per reply message.

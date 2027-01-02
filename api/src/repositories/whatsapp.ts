@@ -4,17 +4,20 @@ import type { Db } from '../db/index.js';
 
 type TemplateStatus = 'APPROVED' | 'REJECTED' | 'PAUSED' | 'PENDING';
 
-/** Cross-organisation: Meta's webhook names only its own template id, so the match is on that id alone. */
+/** Cross-organisation: Meta's webhook names only its own template id. `orgId` limits the change to one organisation's row. */
 export async function updateTemplateStatusByMetaIdAcrossOrgs(
   db: Db,
   metaTemplateId: string,
   status: TemplateStatus,
   rejectionReason: string | undefined,
+  orgId?: string,
 ) {
   await db
     .update(whatsappTemplates)
     .set({ status, ...(rejectionReason ? { rejectionReason } : {}), metaSyncedAt: new Date() })
-    .where(eq(whatsappTemplates.templateId, metaTemplateId));
+    .where(
+      and(eq(whatsappTemplates.templateId, metaTemplateId), orgId ? eq(whatsappTemplates.orgId, orgId) : undefined),
+    );
 }
 
 export async function extendWhatsappSession(db: Db, channelId: string, sessionExpiresAt: Date) {
@@ -75,11 +78,17 @@ export async function deleteTemplate(db: Db, orgId: string, id: string) {
 export type DeliveryMark = { status: 'delivered' | 'read' | 'failed'; at: Date; reason?: string };
 
 /**
- * Cross-organisation: Meta's status names only its own message id. Only the row with that id changes, and a mark never
+ * Cross-organisation: Meta's status names only its own message id. Only the row with that id changes (and, with `orgId`, only if it is that organisation's), and a mark never
  * moves a delivery backward: a late "delivered" does not undo "read", and a failure does not undo a delivery.
  */
-export async function markDeliveryByMessageIdAcrossOrgs(db: Db, messageId: string, mark: DeliveryMark) {
-  const byId = eq(deliveryLog.messageId, messageId);
+export async function markDeliveryByMessageIdAcrossOrgs(db: Db, messageId: string, mark: DeliveryMark, orgId?: string) {
+  const ofOrg = orgId
+    ? inArray(
+        deliveryLog.announcementId,
+        db.select({ id: announcements.id }).from(announcements).where(eq(announcements.orgId, orgId)),
+      )
+    : undefined;
+  const byId = and(eq(deliveryLog.messageId, messageId), ofOrg);
   if (mark.status === 'delivered') {
     await db
       .update(deliveryLog)

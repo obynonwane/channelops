@@ -21,17 +21,25 @@ export async function assertNumberBelongsToAccount(
   phoneNumberId: string,
   token: string,
 ): Promise<void> {
-  const res = await fetch(`${graphApiBase()}/${wabaId}/phone_numbers?fields=id`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    const { code, text } = await readMetaError(res);
-    console.warn(`WhatsApp account check failed: ${text}`);
-    throw new Error(`The Business Account ID could not be read. ${metaReason(code, res.status)}`);
+  let url: string | undefined = `${graphApiBase()}/${wabaId}/phone_numbers?fields=id&limit=200`;
+  for (let page = 0; url && page < 5; page++) {
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    } catch {
+      throw new Error('WhatsApp could not be reached. Try again in a moment.');
+    }
+    if (!res.ok) {
+      const { code, text } = await readMetaError(res);
+      console.warn(`WhatsApp account check failed: ${text}`);
+      throw new Error(`The Business Account ID could not be read. ${metaReason(code, res.status)}`);
+    }
+    const body = (await res.json()) as { data?: Array<{ id?: unknown }>; paging?: { next?: string } };
+    if (body.data?.some((n) => String(n.id) === phoneNumberId)) return;
+    const next = body.paging?.next;
+    url = next?.startsWith('https://graph.facebook.com/') ? next : undefined;
   }
-  const body = (await res.json()) as { data?: Array<{ id?: unknown }> };
-  if (!body.data?.some((n) => String(n.id) === phoneNumberId))
-    throw new Error('This phone number does not belong to that Business Account ID. Check both in Meta.');
+  throw new Error('This phone number does not belong to that Business Account ID. Check both in Meta.');
 }
 
 /**
@@ -54,7 +62,7 @@ export async function addWhatsAppNumber(
     phoneNumberId: string;
     accessToken: string;
     phoneNumber: string; // human-readable display number
-    wabaId: string;
+    wabaId?: string | undefined;
     appSecret?: string | undefined;
   },
 ): Promise<{ connectionId: string; channelId: string }> {
@@ -69,7 +77,7 @@ export async function addWhatsAppNumber(
     throw new Error(`WhatsApp verification failed. ${metaReason(code, verifyRes.status)}`);
   }
 
-  await assertNumberBelongsToAccount(opts.wabaId, opts.phoneNumberId, opts.accessToken);
+  if (opts.wabaId) await assertNumberBelongsToAccount(opts.wabaId, opts.phoneNumberId, opts.accessToken);
 
   const info = (await verifyRes.json()) as Record<string, unknown>;
   const displayName = String(info['verified_name'] ?? opts.phoneNumber);
@@ -84,7 +92,7 @@ export async function addWhatsAppNumber(
       phoneNumber: opts.phoneNumber,
       displayName,
       token: encryptSecret(opts.accessToken),
-      wabaId: opts.wabaId,
+      ...(opts.wabaId ? { wabaId: opts.wabaId } : {}),
       ...(opts.appSecret ? { appSecret: encryptSecret(opts.appSecret) } : {}),
     },
   });

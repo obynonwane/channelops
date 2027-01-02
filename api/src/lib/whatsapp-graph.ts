@@ -21,9 +21,11 @@ export function metaReason(code: number | undefined, status?: number): string {
 type MetaErrorBody = { error?: { message?: unknown; code?: unknown; error_user_msg?: unknown } };
 
 /** The code and the text Meta gave in a failed answer. */
-export async function readMetaError(res: Response): Promise<{ code: number | undefined; text: string }> {
+export async function readMetaError(
+  res: Response,
+): Promise<{ code: number | undefined; text: string; userText: string | undefined }> {
   const body = (await res.json().catch(() => ({}))) as MetaErrorBody;
   const code = typeof body.error?.code === 'number' ? body.error.code : undefined;
-  const text = String(body.error?.error_user_msg ?? body.error?.message ?? res.status);
-  return { code, text };
+  const userText = typeof body.error?.error_user_msg === 'string' ? body.error.error_user_msg : undefined;
+  return { code, text: String(userText ?? body.error?.message ?? res.status), userText };
 }

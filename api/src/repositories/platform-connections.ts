@@ -219,6 +219,30 @@ export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Pla
   });
 }
 
+/** Cross-organisation: only the WhatsApp connections a webhook body names, by number id or Business Account ID. */
+export async function listWhatsAppConnectionsNamedAcrossOrgs(
+  db: Db,
+  names: { phoneNumberIds: string[]; wabaIds: string[] },
+) {
+  const numbers = names.phoneNumberIds.length
+    ? sql`${platformConnections.meta}->>'phoneNumberId' in (${sql.join(
+        names.phoneNumberIds.map((n) => sql`${n}`),
+        sql`, `,
+      )})`
+    : undefined;
+  const accounts = names.wabaIds.length
+    ? sql`${platformConnections.meta}->>'wabaId' in (${sql.join(
+        names.wabaIds.map((n) => sql`${n}`),
+        sql`, `,
+      )})`
+    : undefined;
+  const named = numbers && accounts ? sql`(${numbers} or ${accounts})` : (numbers ?? accounts);
+  if (!named) return [];
+  return db.query.platformConnections.findMany({
+    where: and(eq(platformConnections.platform, 'whatsapp'), IN_USE, NOT_LINKED_PHONE, named),
+  });
+}
+
 export async function listConnectionSummariesByOrg(db: Db, orgId: string, platform: Platform) {
   return db
     .select({ id: platformConnections.id, name: platformConnections.name, meta: platformConnections.meta })

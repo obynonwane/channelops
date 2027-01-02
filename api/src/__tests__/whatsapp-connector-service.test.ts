@@ -63,6 +63,24 @@ describe('assertNumberBelongsToAccount', () => {
     await expect(assertNumberBelongsToAccount('999', 'P1', 'tok')).rejects.toThrow('does not belong');
   });
 
+  it('follows Meta’s paging to the next page, and only to Meta’s own address', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        ok({ data: [{ id: 'P0' }], paging: { next: 'https://graph.facebook.com/v27.0/999/phone_numbers?after=X' } }),
+      )
+      .mockResolvedValueOnce(ok({ data: [{ id: 'P1' }] }));
+    await expect(assertNumberBelongsToAccount('999', 'P1', 'tok')).resolves.toBeUndefined();
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(ok({ data: [], paging: { next: 'https://evil.example/steal' } }));
+    await expect(assertNumberBelongsToAccount('999', 'P1', 'tok')).rejects.toThrow('does not belong');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a plain message when Meta cannot be reached', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('ECONNRESET 10.0.0.1'));
+    await expect(assertNumberBelongsToAccount('999', 'P1', 'tok')).rejects.toThrow('could not be reached');
+  });
+
   it('gives a plain reason, not Meta’s text, when the account cannot be read', async () => {
     fetchMock.mockResolvedValueOnce(refused(401, 190));
     const err = await assertNumberBelongsToAccount('999', 'P1', 'tok').catch((e: Error) => e);
@@ -87,6 +105,13 @@ describe('addWhatsAppNumber', () => {
     fetchMock.mockResolvedValueOnce(ok({})).mockResolvedValueOnce(ok({ data: [{ id: 'P1' }] }));
     await addWhatsAppNumber(db, opts);
     expect(createConnection.mock.calls[0]![1].meta).not.toHaveProperty('appSecret');
+  });
+
+  it('connects without a Business Account ID and keeps none', async () => {
+    fetchMock.mockResolvedValueOnce(ok({}));
+    await addWhatsAppNumber(db, { ...opts, wabaId: undefined });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(createConnection.mock.calls[0]![1].meta).not.toHaveProperty('wabaId');
   });
 
   it('stores nothing when the number check or the account check fails', async () => {

@@ -20,7 +20,10 @@ const connectSchema = audienceRule(
     phoneNumberId: z.string().min(1),
     accessToken: z.string().min(1),
     phoneNumber: z.string().min(1),
-    wabaId: z.string().regex(/^\d{5,30}$/, 'The Business Account ID is a number. Copy it from Meta.'),
+    wabaId: z
+      .string()
+      .regex(/^\d{5,30}$/, 'The Business Account ID is a number. Copy it from Meta.')
+      .optional(),
     appSecret: z.string().min(8).optional(),
     ...envAndAudienceFields,
   }),

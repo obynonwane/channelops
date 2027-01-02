@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Db } from '../db/index.js';
-import { listConnectionsForPlatformAcrossOrgs } from '../repositories/platform-connections.js';
+import { listWhatsAppConnectionsNamedAcrossOrgs } from '../repositories/platform-connections.js';
 import { findChannelByExternalId } from '../repositories/channels.js';
 import {
   extendWhatsappSession,
@@ -15,7 +15,7 @@ import { channelDispatchQueue } from '../queues.js';
 
 export type WebhookResult = { ok: true } | { ok: false; status: 400 | 401 | 503; error: string };
 
-type Conn = Awaited<ReturnType<typeof listConnectionsForPlatformAcrossOrgs>>[number];
+type Conn = Awaited<ReturnType<typeof listWhatsAppConnectionsNamedAcrossOrgs>>[number];
 type Obj = Record<string, unknown>;
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -49,13 +49,13 @@ function connectionFor(conns: Conn[], entryId: string, value: Obj): Conn | undef
   return entryId ? conns.find((c) => metaOf(c)['wabaId'] === entryId) : undefined;
 }
 
-async function handleTemplateUpdate(db: Db, value: Obj): Promise<void> {
+async function handleTemplateUpdate(db: Db, value: Obj, orgId: string | undefined): Promise<void> {
   const metaTemplateId = String(value['message_template_id'] ?? '');
   if (!metaTemplateId) return;
   const event = String(value['event'] ?? '');
   const reason = value['reason'] as string | undefined;
   const status = event === 'APPROVED' || event === 'REJECTED' || event === 'PAUSED' ? event : 'PENDING';
-  await updateTemplateStatusByMetaIdAcrossOrgs(db, metaTemplateId, status, reason);
+  await updateTemplateStatusByMetaIdAcrossOrgs(db, metaTemplateId, status, reason, orgId);
 }
 
 const errorCodeOf = (status: Obj): number | undefined => {
@@ -63,16 +63,16 @@ const errorCodeOf = (status: Obj): number | undefined => {
   return typeof code === 'number' ? code : undefined;
 };
 
-async function handleStatus(db: Db, status: Obj): Promise<void> {
+async function handleStatus(db: Db, orgId: string, status: Obj): Promise<void> {
   const messageId = String(status['id'] ?? '');
   const kind = String(status['status'] ?? '');
   if (!messageId) return;
   const at = new Date(Number(status['timestamp'] ?? 0) * 1000 || Date.now());
   if (kind === 'delivered' || kind === 'read') {
-    await markDeliveryByMessageIdAcrossOrgs(db, messageId, { status: kind, at });
+    await markDeliveryByMessageIdAcrossOrgs(db, messageId, { status: kind, at }, orgId);
   } else if (kind === 'failed') {
     const reason = metaReason(errorCodeOf(status));
-    await markDeliveryByMessageIdAcrossOrgs(db, messageId, { status: 'failed', at, reason });
+    await markDeliveryByMessageIdAcrossOrgs(db, messageId, { status: 'failed', at, reason }, orgId);
   }
 }
 
@@ -116,8 +116,22 @@ async function handleInbound(db: Db, conn: Conn, msg: Obj): Promise<void> {
 }
 
 async function handleMessagesChange(db: Db, conn: Conn, value: Obj): Promise<void> {
-  for (const status of (value['statuses'] as Obj[] | undefined) ?? []) await handleStatus(db, status);
+  for (const status of (value['statuses'] as Obj[] | undefined) ?? []) await handleStatus(db, conn.orgId, status);
   for (const msg of (value['messages'] as Obj[] | undefined) ?? []) await handleInbound(db, conn, msg);
+}
+
+const phoneNumberIdOf = (value: Obj | undefined): string =>
+  String((value?.['metadata'] as Obj | undefined)?.['phone_number_id'] ?? value?.['phone_number_id'] ?? '');
+
+function namesIn(payload: Obj): { phoneNumberIds: string[]; wabaIds: string[] } {
+  const entries = (payload['entry'] as Obj[] | undefined) ?? [];
+  const changes = entries.flatMap((e) => (e['changes'] as Obj[] | undefined) ?? []);
+  const phoneNumberIds = changes.map((c) => phoneNumberIdOf(c['value'] as Obj | undefined));
+  const wabaIds = entries.map((e) => String(e['id'] ?? ''));
+  return {
+    phoneNumberIds: [...new Set(phoneNumberIds.filter(Boolean))],
+    wabaIds: [...new Set(wabaIds.filter(Boolean))],
+  };
 }
 
 function parse(rawBody: string): Obj | null {
@@ -154,24 +168,25 @@ async function handleChange(db: Db, conns: Conn[], trust: Trust, entryId: string
   if (!value) return;
   const conn = connectionFor(conns, entryId, value);
   if (!trust.platformValid && !(conn && trust.validFor(conn))) return;
-  if (change['field'] === 'message_template_status_update') await handleTemplateUpdate(db, value);
+  if (change['field'] === 'message_template_status_update') await handleTemplateUpdate(db, value, conn?.orgId);
   else if (conn) await handleMessagesChange(db, conn, value);
 }
 
 /**
  * Meta signs each delivery with the App Secret of the app that sends it. A connection may hold its own (a customer's
  * own Meta app); the platform secret covers the rest. The body is read before the signature is checked only to learn
- * which connection each change names: a change is acted on only when the signature is valid for that connection.
+ * which connections to look up, so only those secrets are decrypted. A change is acted on only when the signature is
+ * valid for the connection it names, and it can touch only that connection's organisation.
  */
 export async function handleWhatsAppWebhook(db: Db, rawBody: string, signature: string): Promise<WebhookResult> {
-  const conns = await listConnectionsForPlatformAcrossOrgs(db, 'whatsapp');
+  const payload = parse(rawBody);
+  if (!payload) return { ok: false, status: 400, error: 'Invalid payload' };
+
+  const conns = await listWhatsAppConnectionsNamedAcrossOrgs(db, namesIn(payload));
   const trust = trustOf(conns, rawBody, signature);
   if (!trust) return { ok: false, status: 503, error: 'WhatsApp webhook is not configured' };
   if (!trust.platformValid && !conns.some(trust.validFor))
     return { ok: false, status: 401, error: 'Invalid signature' };
-
-  const payload = parse(rawBody);
-  if (!payload) return { ok: false, status: 400, error: 'Invalid payload' };
 
   for (const entry of (payload['entry'] as Obj[] | undefined) ?? []) {
     for (const change of (entry['changes'] as Obj[] | undefined) ?? []) {

@@ -113,6 +113,14 @@ describe('submit', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
+  it('says it in plain words, with no status code, when Meta gives no reason of its own', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) });
+    const res = await json('POST', '/w/conn-1/templates', body);
+    const { error } = (await res.json()) as { error: string };
+    expect(error).toContain('refused the message');
+    expect(error).not.toMatch(/\b400\b/);
+  });
+
   it('stores nothing when Meta cannot be reached', async () => {
     fetchMock.mockRejectedValueOnce(new Error('down'));
     expect((await json('POST', '/w/conn-1/templates', body)).status).toBe(502);

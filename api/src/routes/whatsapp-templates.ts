@@ -85,9 +85,9 @@ async function submitToMeta(ctx: Ctx, body: Submission): Promise<{ id: string | 
     return 'WhatsApp could not be reached. Try again in a moment.';
   }
   if (!res.ok) {
-    const { code, text } = await readMetaError(res);
+    const { code, text, userText } = await readMetaError(res);
     console.warn(`WhatsApp template refused: ${text}`);
-    return `WhatsApp did not accept this template. ${text || metaReason(code, res.status)}`;
+    return `WhatsApp did not accept this template. ${userText ?? metaReason(code, res.status)}`;
   }
   const data = (await res.json()) as Record<string, unknown>;
   return { id: data['id'] as string | undefined, status: (data['status'] as string | undefined) ?? 'PENDING' };
