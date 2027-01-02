@@ -43,7 +43,7 @@ const SESSION = {
   email: 'sam@example.com',
   role: 'super_admin',
   issuedAt: '2027-01-01T00:00:00Z',
-  expiresAt: '2027-01-02T00:00:00Z',
+  expiresAt: '2099-01-01T00:00:00Z',
   lastSeenAt: null,
   userAgent: null,
   revokedAt: null,
