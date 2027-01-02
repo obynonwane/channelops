@@ -4,7 +4,7 @@ import { sendEmail } from '../services/mailer.js';
 import { ownerInactiveEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
-const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
+const APP_NAME = process.env['APP_NAME'] ?? 'Sako';
 const APP_URL = webAppUrl('http://localhost:3000');
 
 export async function processOwnerSuccession(): Promise<void> {

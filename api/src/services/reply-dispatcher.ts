@@ -265,7 +265,7 @@ export async function dispatchReply(
           receiver: channel.externalId,
           type: 'text',
           text: replyText,
-          sender: { name: process.env['APP_NAME'] ?? 'ChannelOps' },
+          sender: { name: process.env['APP_NAME'] ?? 'Sako' },
         }),
       });
       if (!viberRes.ok) throw new Error(`Viber reply error ${viberRes.status}`);
@@ -294,7 +294,7 @@ export async function dispatchReply(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text: `**Reply**\n\n${replyText}`,
-            username: process.env['APP_NAME'] ?? 'ChannelOps',
+            username: process.env['APP_NAME'] ?? 'Sako',
           }),
         });
         if (!gcRes.ok) {
@@ -311,7 +311,7 @@ export async function dispatchReply(
       const whRes = await fetch(token, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
+        body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'Sako' }),
       });
       if (!whRes.ok) {
         const body = await whRes.text();

@@ -2,8 +2,8 @@ import { safeFetch } from '../lib/safe-fetch.js';
 import { decryptSecret } from '../db/index.js';
 import { gatewayEnabled } from '../lib/discord-gateway-live.js';
 
-// ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
-const EMBED_COLOR = 0xc84000;
+// Signal coral as the Discord embed colour (#FF5A3C → decimal)
+const EMBED_COLOR = 0xff5a3c;
 // Ack reaction emoji — white check mark (✅)
 export const ACK_REACTION = '%E2%9C%85';
 
@@ -32,8 +32,8 @@ const FORUM = 15;
 const MEDIA = 16;
 const POST_TITLE_MAX = 100;
 const NO_POST_PERMISSION =
-  'Forum posts need the ChannelOps bot to have permission to create posts. Connect this server again to grant it.';
-const TAG_REQUIRED = 'This forum needs a tag on every post, and ChannelOps cannot choose one yet.';
+  'Forum posts need the Sako bot to have permission to create posts. Connect this server again to grant it.';
+const TAG_REQUIRED = 'This forum needs a tag on every post, and Sako cannot choose one yet.';
 
 type Payload = {
   title: string;

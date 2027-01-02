@@ -60,9 +60,9 @@ type Provider = ReturnType<typeof getProvider>;
 
 async function activeProvider(db: Db) {
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
-  if (!name) throw new BillingError('No payment provider is set up yet. Ask ChannelOps support.');
+  if (!name) throw new BillingError('No payment provider is set up yet. Ask Sako support.');
   if (!(await isProviderEnabled(db, name))) {
-    throw new BillingError('The payment provider is switched off. Ask ChannelOps support.');
+    throw new BillingError('The payment provider is switched off. Ask Sako support.');
   }
   return getProvider(name);
 }
@@ -75,7 +75,7 @@ export async function planSignupInvoice(db: Db, input: { orgId: string; interval
   const pricing = await getPricing(db);
   const unitPriceCents = periodPriceCents(pricing, input.interval);
   if (pricing.seatPriceCents <= 0 || unitPriceCents <= 0) {
-    throw new BillingError('The price per seat has not been set yet. Ask ChannelOps support.');
+    throw new BillingError('The price per seat has not been set yet. Ask Sako support.');
   }
   const seats = Math.max(1, await countSeats(db, input.orgId));
   const now = new Date();

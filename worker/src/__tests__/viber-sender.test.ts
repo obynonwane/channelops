@@ -68,13 +68,13 @@ describe('Viber sender — text message', () => {
     expect(body.sender.name).toBe('MyApp');
   });
 
-  it('falls back to ChannelOps when no orgName or APP_NAME', async () => {
+  it('falls back to Sako when no orgName or APP_NAME', async () => {
     delete process.env['APP_NAME'];
     await sendViberMessage('enc:tok', 'uid', { title: 'T', text: 'B' });
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { sender: { name: string } };
-    expect(body.sender.name).toBe('ChannelOps');
+    expect(body.sender.name).toBe('Sako');
   });
 
   it('combines title and text in message body', async () => {

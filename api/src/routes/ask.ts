@@ -65,7 +65,7 @@ askRoute.post('/', zValidator('json', askSchema), async (c) => {
     );
   }
 
-  const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+  const appName = process.env['APP_NAME'] ?? 'Sako';
   const model = aiModel('ask');
 
   let answer: string;

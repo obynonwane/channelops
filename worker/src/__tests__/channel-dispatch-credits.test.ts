@@ -195,7 +195,7 @@ describe('channel-dispatch credits', () => {
     expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
   });
 
-  it('charges an SMS on ChannelOps own number from the wallet, and no longer touches the old balance table', async () => {
+  it('charges an SMS on Sako own number from the wallet, and no longer touches the old balance table', async () => {
     const smsRows = [
       announcement,
       org,

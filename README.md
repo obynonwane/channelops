@@ -1,8 +1,8 @@
-# ChannelOps
+# Sako
 
 Write once. Deliver everywhere. Track every response.
 
-ChannelOps is a multi-tenant B2B platform for sending announcements and recurring reminders to
+Sako is a multi-tenant B2B platform for sending announcements and recurring reminders to
 partners across messaging platforms (Slack, Teams, WhatsApp, Telegram, email, SMS and more),
 then tracking who confirmed.
 

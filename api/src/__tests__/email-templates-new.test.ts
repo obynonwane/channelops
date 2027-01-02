@@ -21,7 +21,7 @@ describe('announcementApprovedEmail', () => {
       appName: 'TestApp',
     });
     expect(html).toContain('<!DOCTYPE html>');
-    expect(html).toContain('#C84000');
+    expect(html).toContain('#141A33');
     expect(html).toContain('Alice');
     expect(html).toContain('Q4 Update');
     expect(html).toContain('approved');

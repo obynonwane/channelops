@@ -86,7 +86,7 @@ export async function ingestMessage(
   id?: string;
   skipped?: 'unknown_channel' | 'not_monitored' | 'disconnected' | 'noise' | 'duplicate';
 }> {
-  // Find the ChannelOps channel record for this incoming message
+  // Find the Sako channel record for this incoming message
   const channel = await db.query.channels.findFirst({
     where: and(
       eq(channels.orgId, opts.orgId),

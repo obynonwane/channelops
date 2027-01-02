@@ -27,7 +27,7 @@ export async function startPackPurchase(db: Db, input: Buy): Promise<{ url: stri
   }
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
   if (!name || !(await isProviderEnabled(db, name))) {
-    throw new BillingError('Payments are not available right now. Ask ChannelOps support.');
+    throw new BillingError('Payments are not available right now. Ask Sako support.');
   }
   const provider = getProvider(name);
   const now = new Date();

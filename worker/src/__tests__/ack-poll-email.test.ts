@@ -110,7 +110,7 @@ describe('processAckPoll — overdue nudge emails', () => {
     expect(call.to).toBe('partner@acme.com');
     expect(call.subject).toContain('Q4 Compliance');
     expect(call.html).toContain('<!DOCTYPE html>');
-    expect(call.html).toContain('#C84000');
+    expect(call.html).toContain('#141A33');
     expect(call.html).toContain('https://app.channelops.io/ack/tok-abc');
     expect(call.text).toContain('https://app.channelops.io/ack/tok-abc');
   });

@@ -29,7 +29,7 @@ export type Outcome =
 
 export type SlackKeys = { clientId: string; clientSecret: string; signingSecret: string };
 
-const appName = () => process.env['APP_NAME'] ?? 'ChannelOps';
+const appName = () => process.env['APP_NAME'] ?? 'Sako';
 
 async function whoToTell(db: Db, request: Request) {
   if (request.requestedBy) {

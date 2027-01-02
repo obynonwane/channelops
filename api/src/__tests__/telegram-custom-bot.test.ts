@@ -1,5 +1,5 @@
 /**
- * A bot of the organisation's own (connected with its token, or managed by ChannelOps): the token is saved encrypted,
+ * A bot of the organisation's own (connected with its token, or managed by Sako): the token is saved encrypted,
  * its webhook is registered with its own secret, and its updates only act for its own organisation.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';

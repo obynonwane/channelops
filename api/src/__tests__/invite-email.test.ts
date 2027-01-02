@@ -30,7 +30,7 @@ describe('sendInviteEmail', () => {
     expect(call.subject).toContain('Acme Corp');
   });
 
-  it('sends branded HTML (contains ChannelOps header and CTA colour)', async () => {
+  it('sends branded HTML (contains Sako header and CTA colour)', async () => {
     const { sendInviteEmail } = await import('../services/invite-email.js');
     await sendInviteEmail({
       to: 'alice@partner.com',
@@ -42,7 +42,7 @@ describe('sendInviteEmail', () => {
 
     const call = mockSendEmail.mock.calls[0]![0];
     expect(call.html).toContain('<!DOCTYPE html>');
-    expect(call.html).toContain('#C84000');
+    expect(call.html).toContain('#141A33');
     expect(call.html).toContain('http://localhost:3000/invite/tok456');
   });
 

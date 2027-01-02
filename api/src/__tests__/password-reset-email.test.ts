@@ -47,7 +47,7 @@ vi.mock('../db/index.js', () => ({
 vi.mock('../db/lib/system-settings.js', () => ({
   getSystemSetting: vi.fn().mockResolvedValue('14'),
   // auth.ts also reads the platform name and logo when it builds emails
-  getAppName: vi.fn().mockResolvedValue('ChannelOps'),
+  getAppName: vi.fn().mockResolvedValue('Sako'),
   getLogoUrl: vi.fn().mockResolvedValue(''),
 }));
 
@@ -86,7 +86,7 @@ describe('password-reset email via auth.ts', () => {
     expect(to).toBe('ada@example.com');
     expect(subject).toContain('password');
     expect(html).toContain('<!DOCTYPE html>');
-    expect(html).toContain('#C84000');
+    expect(html).toContain('#141A33');
     expect(html).toContain('https://app.channelops.io/reset?token=abc');
     expect(text).toContain('https://app.channelops.io/reset?token=abc');
   });

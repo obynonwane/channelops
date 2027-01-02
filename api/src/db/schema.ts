@@ -544,7 +544,7 @@ export const auditLog = pgTable(
       .notNull()
       .references(() => orgs.id),
     spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }), // null for org-level actions
-    actorId: uuid('actor_id').references(() => users.id), // null when the ChannelOps team acted
+    actorId: uuid('actor_id').references(() => users.id), // null when the Sako team acted
     action: text('action').notNull(), // 'announcement.sent' | 'member.invited' | etc.
     targetType: text('target_type'), // 'announcement' | 'member' | 'space' | 'channel' | etc.
     targetId: text('target_id'),
@@ -2670,7 +2670,7 @@ export const blogPosts = pgTable(
     slug: text('slug').notNull().unique(),
     excerpt: text('excerpt'),
     contentHtml: text('content_html').notNull().default(''),
-    authorName: text('author_name').notNull().default('ChannelOps Team'),
+    authorName: text('author_name').notNull().default('Sako Team'),
     status: text('status').notNull().default('draft'),
     featured: boolean('featured').notNull().default(false),
     featuredImageUrl: text('featured_image_url'),

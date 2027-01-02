@@ -1,4 +1,4 @@
-# ChannelOps — full local stack: Postgres, Redis, api, worker, web, admin.
+# Sako — full local stack: Postgres, Redis, api, worker, web, admin.
 #
 #   docker compose up --build
 #

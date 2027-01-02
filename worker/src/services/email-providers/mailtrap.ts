@@ -18,7 +18,7 @@ export const mailtrapProvider: EmailProvider = {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: { email: message.from, name: message.fromName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
+        from: { email: message.from, name: message.fromName ?? process.env['APP_NAME'] ?? 'Sako' },
         to: recipients.map((email) => ({ email })),
         subject: message.subject,
         ...(message.html && { html: message.html }),

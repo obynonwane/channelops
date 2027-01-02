@@ -1,5 +1,8 @@
 # ChannelOps — Claude Context
 
+The product is called **Sako** (getsako.app); ChannelOps is the internal name of the repo, packages, `CHANNELOPS_*` env
+vars, images, database and cookies, and stays so (ADR 0046). Every customer-visible string says Sako.
+
 ChannelOps is a multi-tenant B2B communication platform for teams managing large
 networks of external stakeholders across messaging platforms — Slack, Teams, WhatsApp,
 Telegram, Google Chat, Discord, Line, Viber, Mattermost, Email, SMS, and more.
@@ -286,13 +289,14 @@ The landing page is live at `web/src/app/page.tsx`. It is fully self-contained
 **Headline:** "One message out. / Every response back."
 **Badge:** "Announcement platform for partner networks"
 
-**Colour palette (locked):**
-- Background: `#F7F6F3` (warm off-white)
-- Accent: `#C84000` (burnt orange)
-- Ink: `#0F0E0C`
-- Dark showcase bg: `#0D0B09` (used inside animated scenes only)
+**Colour palette (locked, ADR 0046):**
+- Background (Paper): `#F7F6F3`
+- Ink: `#141A33` (text, default button, sidebar)
+- Signal coral: `#FF5A3C` (status markers, focus ring, the one call to action, with ink text on it)
+- Coral deep: `#C42E14` (links and small text; never white text on plain Signal)
+- Dark scenes: `#0D1126`, inside animated scenes only
 
-**Typography:** Inter (UI) + Fraunces (display headings)
+**Typography:** Inter (UI) + Sora Bold (headings and the wordmark). No synthetic italics.
 
 **Sections in order:** MegaNav → Hero → DarkNetworkScene → PlatformStrip →
 PublicDemo → PartnerRepliesScene → ConfirmationTrackingScene → ApiHealthScene →

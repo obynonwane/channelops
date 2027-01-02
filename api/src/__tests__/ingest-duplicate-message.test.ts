@@ -1,5 +1,5 @@
 /**
- * The same partner message reaching ChannelOps twice is stored once: two bots in one group each receive it, and
+ * The same partner message reaching Sako twice is stored once: two bots in one group each receive it, and
  * platforms retry a webhook they think failed. Real app and test database; no classifier key.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';

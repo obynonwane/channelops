@@ -157,7 +157,7 @@ export async function requestInstallByEmail(
   try {
     await sendEmail({
       to: request.adminEmail,
-      subject: `${senderName} wants to connect ChannelOps to ${request.workspaceName ?? 'your Slack workspace'}`,
+      subject: `${senderName} wants to connect Sako to ${request.workspaceName ?? 'your Slack workspace'}`,
       html: slackInstallRequestEmail({ senderName, workspaceName: request.workspaceName, installUrl: made.url }),
     });
   } catch {

@@ -177,7 +177,7 @@ export class LinkedSupervisor {
       await this.deps.notify(
         entry.orgId,
         'Your linked WhatsApp phone needs to be linked again',
-        'The phone linked to ChannelOps was logged out of WhatsApp or replaced. Messages for it will wait until you link it again.',
+        'The phone linked to Sako was logged out of WhatsApp or replaced. Messages for it will wait until you link it again.',
       );
     }
   }
@@ -244,7 +244,7 @@ export class LinkedSupervisor {
       await this.deps.notify(
         row.orgId,
         'Open WhatsApp on your linked phone',
-        `The phone linked to ChannelOps has not been seen for ${settings.inactivityDays} days. WhatsApp removes a linked device that stays unused for too long, so open WhatsApp on that phone soon.`,
+        `The phone linked to Sako has not been seen for ${settings.inactivityDays} days. WhatsApp removes a linked device that stays unused for too long, so open WhatsApp on that phone soon.`,
       );
       told++;
     }

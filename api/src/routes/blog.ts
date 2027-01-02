@@ -93,7 +93,7 @@ blogRoute.post('/admin/posts', zValidator('json', createSchema), async (c) => {
     slug: body.slug,
     excerpt: body.excerpt ?? null,
     contentHtml: body.contentHtml,
-    authorName: body.authorName ?? 'ChannelOps Team',
+    authorName: body.authorName ?? 'Sako Team',
     featuredImageUrl: body.featuredImageUrl || null,
     tags: body.tags ?? [],
     readTimeMinutes: body.readTimeMinutes ?? 3,

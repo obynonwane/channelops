@@ -119,7 +119,7 @@ export async function connectOwnBot(
   const existing = await existingBotConnection(db, orgId, guildId);
   if (existing && !existing.own) {
     throw new OwnBotError(
-      'That server is already connected through the ChannelOps bot. Disconnect it first, then connect your own bot.',
+      'That server is already connected through the Sako bot. Disconnect it first, then connect your own bot.',
     );
   }
 

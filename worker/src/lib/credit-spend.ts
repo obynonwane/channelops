@@ -78,7 +78,7 @@ async function priceOf(db: Db, input: ChargeInput): Promise<number> {
   const type = input.platform;
   const country = type === 'email' || type === 'line' ? FALLBACK_COUNTRY : phoneToCountryCode(input.externalId);
   const amount = await rateFor(db, type, country, categoryOf(type, input.category));
-  if (amount === null) throw new Error(`No credit price is set for ${LABELS[type]} sends. Ask ChannelOps support.`);
+  if (amount === null) throw new Error(`No credit price is set for ${LABELS[type]} sends. Ask Sako support.`);
   return amount;
 }
 

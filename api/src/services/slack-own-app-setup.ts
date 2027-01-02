@@ -40,7 +40,7 @@ const NAME_LIMIT = 35;
 
 /** A Slack app manifest holding every permission, event and address, ready to paste into the app's App Manifest page. */
 export function ownAppManifest(appName: string, connectionId: string): Record<string, unknown> {
-  const name = appName.trim().slice(0, NAME_LIMIT) || 'ChannelOps';
+  const name = appName.trim().slice(0, NAME_LIMIT) || 'Sako';
   return {
     display_information: { name },
     features: { bot_user: { display_name: name, always_online: false } },

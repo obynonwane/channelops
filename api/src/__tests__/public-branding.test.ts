@@ -13,10 +13,10 @@ describe('public branding route', () => {
   });
 
   it('returns the platform name without any login', async () => {
-    getAppName.mockResolvedValue('ChannelOps');
+    getAppName.mockResolvedValue('Sako');
     const res = await get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ appName: 'ChannelOps' });
+    expect(await res.json()).toEqual({ appName: 'Sako' });
   });
 
   it('returns whatever name is configured', async () => {
@@ -25,7 +25,7 @@ describe('public branding route', () => {
   });
 
   it('exposes nothing but the name', async () => {
-    getAppName.mockResolvedValue('ChannelOps');
+    getAppName.mockResolvedValue('Sako');
     const body = (await (await get()).json()) as Record<string, unknown>;
     expect(Object.keys(body)).toEqual(['appName']);
   });

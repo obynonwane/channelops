@@ -62,7 +62,7 @@ function post(path: string, body: Record<string, string>, ip: string) {
   );
 }
 
-/** What ChannelOps sends the provider when a person starts sign-in: the id of the request it made. */
+/** What Sako sends the provider when a person starts sign-in: the id of the request it made. */
 async function startLogin(
   ip = `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
 ): Promise<string> {
@@ -175,7 +175,7 @@ afterAll(async () => {
 });
 
 describe('SAML sign-in against a real identity provider implementation', () => {
-  it('signs the person in when the provider answers a request ChannelOps made', async () => {
+  it('signs the person in when the provider answers a request Sako made', async () => {
     const id = await startLogin();
     const res = await post(
       `/api/auth/saml/callback/${orgId}`,
@@ -221,7 +221,7 @@ describe('SAML sign-in against a real identity provider implementation', () => {
     expect(second.headers.get('set-cookie')).toBeNull();
   });
 
-  it('refuses a correctly signed reply to a request ChannelOps never made', async () => {
+  it('refuses a correctly signed reply to a request Sako never made', async () => {
     const res = await post(
       `/api/auth/saml/callback/${orgId}`,
       { SAMLResponse: await signedReply(idp, `_never-asked-${TS}`) },

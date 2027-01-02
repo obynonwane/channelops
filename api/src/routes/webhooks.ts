@@ -133,7 +133,7 @@ webhooksRoute.post('/:id/test', async (c) => {
   const testPayload = {
     event: 'test',
     timestamp: new Date().toISOString(),
-    data: { message: 'This is a test event from ChannelOps.' },
+    data: { message: 'This is a test event from Sako.' },
   };
 
   let deliveryStatus: 'ok' | 'error' = 'ok';

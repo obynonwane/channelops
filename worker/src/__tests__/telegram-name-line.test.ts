@@ -14,7 +14,7 @@ describe('the bold name line that opens a Telegram message', () => {
     expect(telegramNameLine(shared, true, 'Silyo')).toBe('Silyo');
   });
 
-  it('is off for the shared ChannelOps bot unless the organisation turned it on', () => {
+  it('is off for the shared Sako bot unless the organisation turned it on', () => {
     expect(telegramNameLine(shared, false, 'Silyo')).toBeNull();
     expect(telegramNameLine({ ...shared, showNameLine: true }, false, 'Silyo')).toBe('Silyo');
     expect(telegramNameLine({ ...shared, showNameLine: false }, false, 'Silyo')).toBeNull();

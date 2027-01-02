@@ -16,7 +16,7 @@ export class AiCreditsError extends Error {}
 export async function withAiCredits<T>(db: Db, orgId: string, tier: AiTier, run: () => Promise<T>): Promise<T> {
   if (!(await creditsEnforced(db))) return run();
   const price = await aiPrice(db, tier);
-  if (price === null) throw new AiCreditsError('No credit price is set for AI help. Ask ChannelOps support.');
+  if (price === null) throw new AiCreditsError('No credit price is set for AI help. Ask Sako support.');
   if (price === 0) return run();
   const charge = { orgId, userId: null, type: 'ai', reference: `ai:${randomUUID()}` };
   const result = await spendCredits(db, { ...charge, amount: price });

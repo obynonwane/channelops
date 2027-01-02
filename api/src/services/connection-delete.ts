@@ -14,9 +14,9 @@ import type { Platform } from '../types/index.js';
 
 const PREVIEW_LIMIT = 50;
 
-export const SHARED_CANNOT_BE_DELETED = 'This is the ChannelOps bot. It is shared, so it cannot be deleted.';
+export const SHARED_CANNOT_BE_DELETED = 'This is the Sako bot. It is shared, so it cannot be deleted.';
 
-/** The ChannelOps bot and app are shared by every organisation; only a customer's own bot or app can be deleted. */
+/** The Sako bot and app are shared by every organisation; only a customer's own bot or app can be deleted. */
 export function isSharedConnection(conn: { platform: string; meta: unknown }): boolean {
   const meta = (conn.meta ?? {}) as Record<string, unknown>;
   if (conn.platform === 'telegram') return meta['sharedBot'] !== false;

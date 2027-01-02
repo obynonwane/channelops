@@ -60,7 +60,7 @@ export function isOrgStorageUrl(raw: string, orgId: string): boolean {
   }
 }
 
-export const FOREIGN_ATTACHMENT_MESSAGE = 'Attachments must be files uploaded to ChannelOps.';
+export const FOREIGN_ATTACHMENT_MESSAGE = 'Attachments must be files uploaded to Sako.';
 
 /** True when a link is not in the organisation's upload folder and was not already saved on the item being changed. */
 export function hasForeignAttachment(

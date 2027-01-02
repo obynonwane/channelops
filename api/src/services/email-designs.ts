@@ -21,7 +21,7 @@ import { imageAddressesOf, type DesignContent, designContentSchema } from './ema
 export const NO_ACCESS_TO_SAVE = 'You do not have access to save designs in that Space.';
 export const NO_ACCESS_TO_CHANGE = 'You do not have access to change this design.';
 export const NAME_TAKEN = 'A design with that name already exists in this Space. Choose another name.';
-export const FOREIGN_IMAGE = 'Pictures must be uploaded to ChannelOps first.';
+export const FOREIGN_IMAGE = 'Pictures must be uploaded to Sako first.';
 
 type Design = NonNullable<Awaited<ReturnType<typeof getEmailDesign>>>;
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: string; status: 400 | 403 | 404 | 409 };

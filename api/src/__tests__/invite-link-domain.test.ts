@@ -19,7 +19,7 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 vi.mock('../services/mailer.js', () => ({ sendEmail }));
 vi.mock('../db/lib/system-settings.js', () => ({
-  getAppName: async () => 'ChannelOps',
+  getAppName: async () => 'Sako',
   getLogoUrl: async () => null,
 }));
 vi.mock('../repositories/orgs.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getOrg }));

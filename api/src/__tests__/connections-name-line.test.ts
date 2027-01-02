@@ -26,7 +26,7 @@ beforeAll(async () => {
   const rows = await getDb()
     .insert(platformConnections)
     .values([
-      { orgId: org.orgId, platform: 'telegram', name: 'ChannelOps', status: 'active', meta: { sharedBot: true } },
+      { orgId: org.orgId, platform: 'telegram', name: 'Sako', status: 'active', meta: { sharedBot: true } },
       {
         orgId: org.orgId,
         platform: 'telegram',
@@ -36,7 +36,7 @@ beforeAll(async () => {
       },
     ])
     .returning({ id: platformConnections.id, name: platformConnections.name });
-  sharedId = rows.find((r) => r.name === 'ChannelOps')!.id;
+  sharedId = rows.find((r) => r.name === 'Sako')!.id;
   ownId = rows.find((r) => r.name === '@own')!.id;
 }, 60_000);
 
@@ -54,10 +54,10 @@ describe('the shared bot name line setting', () => {
     expect((await listed()).find((c) => c.id === sharedId)?.showNameLine).toBe(false);
   });
 
-  it('is only for the shared ChannelOps bot', async () => {
+  it('is only for the shared Sako bot', async () => {
     const res = await put(ownId, false);
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toBe('Only the shared ChannelOps bot has this setting.');
+    expect(((await res.json()) as { error: string }).error).toBe('Only the shared Sako bot has this setting.');
   });
 
   it('answers 404 for a bot that is not the organisation’s, and 400 for a bad value', async () => {

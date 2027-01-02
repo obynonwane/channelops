@@ -68,7 +68,7 @@ emailDesignsRoute.post('/preview', jsonBodyLimit, zValidator('json', previewSche
     return c.json({ error: NO_ACCESS_TO_CHANGE }, 403);
   }
   if (hasForeignImage(caller.orgId, body.design))
-    return c.json({ error: 'Pictures must be uploaded to ChannelOps first.' }, 400);
+    return c.json({ error: 'Pictures must be uploaded to Sako first.' }, 400);
   const rendered = await renderEmail({
     design: body.design,
     signature: body.signature,

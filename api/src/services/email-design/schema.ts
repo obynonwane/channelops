@@ -35,7 +35,7 @@ export function defaultDesign(): DesignContent {
   return {
     version: 1,
     font: 'sans',
-    colors: { page: '#F4F2EE', card: '#FFFFFF', accent: '#C84000', text: '#2A2824' },
+    colors: { page: '#F4F2EE', card: '#FFFFFF', accent: '#C42E14', text: '#2A2824' },
     logoUrl: null,
     header: { text: '', background: null, imageUrl: null, textColor: null },
     footer: { text: '', background: null, imageUrl: null, textColor: null },

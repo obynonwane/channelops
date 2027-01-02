@@ -102,7 +102,7 @@ describe('endpoint-monitor — DOWN email', () => {
     expect(call.to).toEqual(['ops@acme.com']);
     expect(call.subject).toContain('DOWN');
     expect(call.html).toContain('<!DOCTYPE html>');
-    expect(call.html).toContain('#C84000');
+    expect(call.html).toContain('#141A33');
     expect(call.html).toContain('API Health');
   });
 

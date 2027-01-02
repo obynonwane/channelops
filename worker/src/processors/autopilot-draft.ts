@@ -44,7 +44,7 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
     );
   }
   const client = new Anthropic();
-  const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+  const appName = process.env['APP_NAME'] ?? 'Sako';
 
   // The draft is saved inside the charged call, so a failure after the model answered gives the credits back.
   const announcement = await withAiCredits(db, trigger.orgId, 'draft', async () => {

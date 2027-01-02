@@ -1,4 +1,4 @@
-/** What every payment company adapter implements (ADR 0021). A provider only takes payments; ChannelOps owns the subscription. */
+/** What every payment company adapter implements (ADR 0021). A provider only takes payments; Sako owns the subscription. */
 
 export type PaymentStatus = 'succeeded' | 'failed' | 'pending' | 'unknown';
 

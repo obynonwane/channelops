@@ -159,7 +159,7 @@ describe('MESSAGE_REACTION_ADD', () => {
     expect(marked).toEqual([]);
   });
 
-  it('ignores a message that was not sent by ChannelOps', async () => {
+  it('ignores a message that was not sent by Sako', async () => {
     delivery = undefined;
     await handleDispatch(ctx(), 'MESSAGE_REACTION_ADD', reaction());
     expect(marked).toEqual([]);

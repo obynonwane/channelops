@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe('Slack callback for an install that began with a link', () => {
-  it('connects without a ChannelOps session and shows the done page with the workspace name', async () => {
+  it('connects without a Sako session and shows the done page with the workspace name', async () => {
     connect.mockResolvedValue({ ok: true, connectionId: 'c1', workspaceName: 'Acme Slack' });
     const res = await callback('code=abc&state=link.secret-1');
     expect(connect).toHaveBeenCalledWith(expect.anything(), 'abc', 'secret-1');

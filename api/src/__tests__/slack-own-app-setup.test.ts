@@ -51,7 +51,7 @@ describe('the manifest', () => {
   it('keeps the name within what Slack allows and never leaves it empty', () => {
     expect(manifest.display_information.name).toBe('Acme Updates');
     expect(setup.ownAppManifest('x'.repeat(80), ID)).toMatchObject({ display_information: { name: 'x'.repeat(35) } });
-    expect(setup.ownAppManifest('   ', ID)).toMatchObject({ display_information: { name: 'ChannelOps' } });
+    expect(setup.ownAppManifest('   ', ID)).toMatchObject({ display_information: { name: 'Sako' } });
   });
 
   it('carries no secret', () => {

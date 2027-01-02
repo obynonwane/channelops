@@ -301,10 +301,10 @@ describe('disconnecting', () => {
     expect((await toWebhook(connectionId, webhookSecret, groupMessage('hi'))).status).toBe(401);
   });
 
-  it('says plainly that a connection on the ChannelOps bot has no bot of its own to disconnect', async () => {
+  it('says plainly that a connection on the Sako bot has no bot of its own to disconnect', async () => {
     const res = await asUser('DELETE', `/api/connectors/telegram/connections/${connectionId}`);
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toContain('ChannelOps bot');
+    expect(((await res.json()) as { error: string }).error).toContain('Sako bot');
   });
 
   it('connecting another bot adds a second connection and leaves the first one and its groups alone', async () => {

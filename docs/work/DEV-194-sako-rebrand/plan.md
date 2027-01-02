@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -74,3 +74,8 @@ are green (ADR 0023). Release: after PR 4 unless you choose otherwise; no tag wi
 - PR 2 (review): the confirmation and channel-health badges keep their pills for now and move to PR 3 with the public pages; only the delivery list uses `StatusDot` in this PR. A `skipped` marker (open grey ring) was added so a skipped send is not read as arrived. The admin sidebar tile shows the Sako mark. The legal pages keep the mechanical rename ("Sako, Inc."); the owner must confirm the legal entity name before release.
 - PR 3: the landing page keeps its structure and scenes; the dark scenes move to Ink (`#0D1126` family), the motion dots to Signal, and the hero gets one Signal call to action with ink text and a small out-and-back dot (stopped under reduced motion). Italic accent headlines lose the synthetic italic. `PoweredBySako` sits under the partner portal. The old `logo_*.png` files are deleted. The confirmation and channel-health pills stay for now (a later unit), so the spec item on one status marker is met for delivery only.
 - PR 3 (review): text on light tints uses Coral deep, not Signal; the landing `INK` is now the brand Ink `#141A33`; the unused landing `Wordmark` is removed. Accepted: `PoweredBySako` is unconditional on the Sako-hosted portal (branding gate later if an org asks); the italic guard stays line-based. `CLAUDE.md`'s landing section and the PRD move in PR 4 as planned.
+- PR 4: api and worker strings (emails, Slack, Teams, Telegram, webhook test text, errors) say Sako by one mechanical pass; kept: `X-ChannelOps-*` headers, `managedByChannelOps`, and the `ChannelOpsBot` agent and test handle. Migration 0152 changes the blog author default to `Sako Team`. Emails: ink button, Signal top line, Coral deep links, Sako logo image for the default brand, the sans stack for headings. Sender addresses and `channelops.io` fallbacks stay until the owner confirms the getsako.app mailboxes and DNS.
+- PR 4: `email-templates.test.ts` XSS check now looks for the injected `<img src=x` instead of any `<img`, because the header now holds the logo image.
+- PR 4: the PRD visual identity section and `CLAUDE.md` landing section are rewritten to the Sako tokens; `domain-names.md` is marked historical.
+- Follow-up unit (not part of this PR): a real landing redesign in the Linear, Mercury and Resend direction; the current landing is the old layout in the new look. Confirmation and channel-health pills also still to move to `StatusDot`.
+- PR 4 (review): the worker email layout, Discord, Viber and Line colours follow the Sako palette; example env files and compose say Sako; migration 0152 also renames stored blog authors (an edited migration, as 0152 was not yet applied anywhere but the local test database); the guard test also forbids the old orange in api and worker sources. Accepted: the email logo is chosen by the name 'Sako' and its address comes from WEB_APP_URL, which every deploy sets.

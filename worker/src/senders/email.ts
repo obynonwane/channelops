@@ -107,7 +107,7 @@ export async function sendEmailMessage(
   const { orgFromName, orgId, branding, ackToken, brandedReach, provider, replyTo } = ctx;
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
-  const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
+  const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'Sako';
 
   const { unsubUrl, oneClickUrl } = unsubscribeLinks(toEmail, orgId);
   const ackUrl = apiPublicUrl();

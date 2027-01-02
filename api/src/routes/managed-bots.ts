@@ -1,5 +1,5 @@
 /**
- * Customers ask ChannelOps to make a Telegram bot or a Slack app for them. Staff finish each request in the admin app
+ * Customers ask Sako to make a Telegram bot or a Slack app for them. Staff finish each request in the admin app
  * (routes/admin-managed-bots.ts). Several requests can be open at once.
  */
 

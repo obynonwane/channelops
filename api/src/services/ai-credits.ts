@@ -22,7 +22,7 @@ async function shortMessage(db: Db, payer: Payer, short: { needed: number; have:
 export async function withAiCredits<T>(db: Db, payer: Payer, tier: AiTier, run: () => Promise<T>): Promise<T> {
   if (!(await creditsEnforced(db))) return run();
   const rate = await getRate(db, { creditType: 'ai', country: FALLBACK_COUNTRY, category: aiRateClass(tier) });
-  if (rate === null) throw new AiCreditsError('No credit price is set for AI help. Ask ChannelOps support.');
+  if (rate === null) throw new AiCreditsError('No credit price is set for AI help. Ask Sako support.');
   if (rate === 0) return run();
   const charge = { orgId: payer.orgId, userId: payer.userId, type: 'ai' as const, reference: `ai:${randomUUID()}` };
   const result = await spendCredits(db, { ...charge, amount: rate });

@@ -11,7 +11,7 @@ export function esc(s: string): string {
 }
 
 export function appName(): string {
-  return process.env['APP_NAME'] ?? 'ChannelOps';
+  return process.env['APP_NAME'] ?? 'Sako';
 }
 
 function appUrl(): string {
@@ -51,13 +51,13 @@ export interface EmailTemplateOptions {
 }
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
-export const SERIF = "Georgia,'Times New Roman',serif";
+export const HEADING_FONT = FONT;
 
 function ctaButton(label: string, url: string): string {
   return `
 <table cellpadding="0" cellspacing="0" role="presentation" style="margin:8px 0 6px;">
-  <tr><td align="center" bgcolor="#C84000" style="border-radius:8px;background:#C84000;">
-    <a href="${esc(url)}" style="display:inline-block;background:#C84000;color:#ffffff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px;line-height:1.2;font-family:${FONT};">${esc(label)}</a>
+  <tr><td align="center" bgcolor="#141A33" style="border-radius:8px;background:#141A33;">
+    <a href="${esc(url)}" style="display:inline-block;background:#141A33;color:#ffffff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px;line-height:1.2;font-family:${FONT};">${esc(label)}</a>
   </td></tr>
 </table>
 <p style="margin:14px 0 24px;font-size:12px;line-height:1.5;color:#8A857E;">Button not working? Copy this link into your browser:<br><a href="${esc(url)}" style="color:#8A857E;word-break:break-all;">${esc(url)}</a></p>`;
@@ -73,7 +73,7 @@ function detailsPanel(rows: Array<{ label: string; value: string }>, tone: keyof
   const cells = rows
     .map(
       (r) =>
-        `<tr><td style="padding:6px 16px 6px 0;font-size:13px;color:#8A857E;white-space:nowrap;vertical-align:top;">${esc(r.label)}</td><td style="padding:6px 0;font-size:14px;color:#0F0E0C;font-weight:600;">${esc(r.value)}</td></tr>`,
+        `<tr><td style="padding:6px 16px 6px 0;font-size:13px;color:#8A857E;white-space:nowrap;vertical-align:top;">${esc(r.label)}</td><td style="padding:6px 0;font-size:14px;color:#141A33;font-weight:600;">${esc(r.value)}</td></tr>`,
     )
     .join('');
   return `
@@ -86,7 +86,10 @@ function brandMark(name: string, logo: string): string {
   if (logo) {
     return `<img src="${esc(logo)}" alt="${esc(name)}" height="32" style="height:32px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`;
   }
-  return `<span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;font-family:${FONT};"><span style="display:inline-block;width:10px;height:10px;background:#C84000;border-radius:3px;margin-right:9px;"></span>${esc(name)}</span>`;
+  if (name === 'Sako') {
+    return `<img src="${esc(appUrl())}/brand/sako-logo-email.png" alt="Sako" height="32" style="height:32px;width:auto;display:block;border:0;">`;
+  }
+  return `<span style="font-size:18px;font-weight:700;color:#141A33;letter-spacing:-0.02em;font-family:${FONT};"><span style="display:inline-block;width:10px;height:10px;background:#FF5A3C;border-radius:3px;margin-right:9px;"></span>${esc(name)}</span>`;
 }
 
 function preheaderHtml(preheader: string | undefined): string {
@@ -97,7 +100,7 @@ function preheaderHtml(preheader: string | undefined): string {
 function afterCta(opts: EmailTemplateOptions): string {
   const link = opts.secondaryLink;
   const second = link
-    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.55;color:#6B6560;">${esc(link.prefix)} <a href="${esc(link.url)}" style="color:#C84000;text-decoration:underline;">${esc(link.label)}</a></p>`
+    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.55;color:#6B6560;">${esc(link.prefix)} <a href="${esc(link.url)}" style="color:#C42E14;text-decoration:underline;">${esc(link.label)}</a></p>`
     : '';
   const note = opts.note
     ? `<p style="margin:0 0 24px;font-size:13px;line-height:1.55;color:#6B6560;">${esc(opts.note)}</p>`
@@ -109,7 +112,7 @@ function cardContent(opts: EmailTemplateOptions): string {
   const panel =
     opts.details && opts.details.length > 0 ? detailsPanel(opts.details, opts.detailsTone ?? 'neutral') : '';
   const button = opts.cta ? ctaButton(opts.cta.label, opts.cta.url) : '';
-  return `<h1 style="margin:0 0 22px;font-family:${SERIF};font-size:26px;font-weight:700;color:#0F0E0C;letter-spacing:-0.01em;line-height:1.25;">${esc(opts.heading)}</h1>
+  return `<h1 style="margin:0 0 22px;font-family:${HEADING_FONT};font-size:26px;font-weight:700;color:#141A33;letter-spacing:-0.01em;line-height:1.25;">${esc(opts.heading)}</h1>
               <div style="font-size:16px;color:#2A2824;line-height:1.65;">
                 ${opts.body}
               </div>
@@ -147,7 +150,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
         ${header}
 
-        <tr><td style="background:#ffffff;border:1px solid #E8E5E0;border-top:4px solid #C84000;border-radius:12px;">
+        <tr><td style="background:#ffffff;border:1px solid #E8E5E0;border-top:4px solid #FF5A3C;border-radius:12px;">
           <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
             <tr><td class="pad" style="padding:36px 40px 12px;">
               ${cardContent(opts)}
@@ -169,7 +172,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 const URL_IN_TEXT_SPLIT = /(\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/;
 
 /** Plain text as paragraphs: escaped, line breaks kept, web addresses turned into links. */
-export function textToHtml(text: string, linkColor = '#C84000'): string {
+export function textToHtml(text: string, linkColor = '#C42E14'): string {
   return text
     .trim()
     .split(/\n{2,}/)

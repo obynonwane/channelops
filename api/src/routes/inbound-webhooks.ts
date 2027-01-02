@@ -64,8 +64,8 @@ inboundWebhooksRoute.post('/linear', async (c) => {
   const replyText = body.replace(/\[customer-reply\]\s*/g, '').trim();
   if (!replyText) return c.json({ ok: true });
 
-  // Look up the conversation by the issue's ChannelOps metadata label
-  // Linear issues created by ChannelOps include a label: channelops_conversation_id:{uuid}
+  // Look up the conversation by the issue's Sako metadata label
+  // Linear issues created by Sako include a label: channelops_conversation_id:{uuid}
   const labels = (data['labels'] as Array<Record<string, unknown>> | undefined) ?? [];
   const conversationLabel = labels.find((l) => String(l['name'] ?? '').startsWith('channelops_conversation_id:'));
   if (!conversationLabel) return c.json({ ok: true });
@@ -117,7 +117,7 @@ inboundWebhooksRoute.post('/jira', async (c) => {
   const replyText = body.replace(/\[customer-reply\]\s*/g, '').trim();
   if (!replyText) return c.json({ ok: true });
 
-  // Jira issues created by ChannelOps include a custom field: channelops_conversation_id
+  // Jira issues created by Sako include a custom field: channelops_conversation_id
   const issue = payload['issue'] as Record<string, unknown> | undefined;
   const fields = issue?.['fields'] as Record<string, unknown> | undefined;
   const conversationId = String(fields?.['customfield_channelops_conversation_id'] ?? '').trim();

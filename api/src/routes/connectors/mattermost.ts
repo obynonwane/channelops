@@ -95,7 +95,7 @@ mattermostRoute.post('/connections/:id/webhook-secret', orgContext, requireSecre
  *
  * Set up in Mattermost Admin Console → Integrations → Outgoing Webhooks:
  *   Callback URL: https://api.channelops.io/webhooks/mattermost
- * Mattermost sends the webhook's token in the body; it must equal the secret ChannelOps showed when the connection was made.
+ * Mattermost sends the webhook's token in the body; it must equal the secret Sako showed when the connection was made.
  * Resolves false when the request does not carry a valid secret for a monitored channel.
  */
 export async function handleMattermostInbound(rawBody: string): Promise<boolean> {

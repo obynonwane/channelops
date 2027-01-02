@@ -282,7 +282,7 @@ describe('checking that a bot is in a group', () => {
 });
 
 describe('deleting a bot', () => {
-  it('cannot delete the shared ChannelOps bot', async () => {
+  it('cannot delete the shared Sako bot', async () => {
     expect((await org.call('GET', `/api/connections/${sharedId}/delete-preview`)).status).toBe(400);
     expect((await org.call('DELETE', `/api/connections/${sharedId}`)).status).toBe(400);
   });

@@ -1,4 +1,4 @@
-# ChannelOps — SaaS PRD & Architecture
+# Sako — SaaS PRD & Architecture
 
 > Multi-tenant B2B platform for any team managing a large network of external
 > stakeholders across any messaging platform — Slack, Teams, WhatsApp, Telegram,
@@ -87,7 +87,7 @@ from healthy, an alert goes directly to their channel — before they report it.
 ### Pillar 4 — Acknowledge & Remind
 Any announcement can request acknowledgment from recipients. Partners confirm they
 have acted on the message using the mechanism native to their platform — button tap,
-reaction, card click, email link, or SMS keyword reply. ChannelOps tracks confirmation
+reaction, card click, email link, or SMS keyword reply. Sako tracks confirmation
 per partner and automatically follows up with anyone who has not yet responded, on a
 configurable interval, until all partners confirm or the deadline passes. Operators
 see a live progress dashboard and can override, escalate, or end the cycle at any time.
@@ -97,7 +97,7 @@ Standalone recurring reminders are also supported independently of announcements
 
 ## 4. UI Design Principles
 
-These are the binding design principles for ChannelOps. Every product decision —
+These are the binding design principles for Sako. Every product decision —
 screen layout, copy, feature placement, default value, error message — is evaluated
 against this list. When in doubt, refer here. When a principle is violated, fix it.
 
@@ -115,7 +115,7 @@ The full composer, live platform previews, and link unfurl all work without a co
 channel. The user sees exactly what their announcement will look like on Slack,
 Telegram, WhatsApp, and email before they have given us access to any of them.
 
-**Test:** Can a new user understand what ChannelOps does and feel confident it works
+**Test:** Can a new user understand what Sako does and feel confident it works
 for their use case — before touching a single settings screen? If no, we have failed.
 
 ---
@@ -245,7 +245,7 @@ has a clear next action. If it doesn't, it is a bug.
 
 ### Principle 8 — Be Honest About What the Bot Does
 
-**Statement:** When a channel admin adds the ChannelOps bot to their group, they
+**Statement:** When a channel admin adds the Sako bot to their group, they
 have a right to know what the bot is and is not doing. Monitoring (reading inbound
 messages) must be disclosed clearly — not buried in terms of service.
 
@@ -272,7 +272,7 @@ For most platforms the answer is "nothing." For WhatsApp, the kit includes a one
 link. All ready to copy, email, or download as a PDF. See §5.15.
 
 **Test:** After connecting a channel, could the operator answer "what do my partners
-need to do?" without leaving ChannelOps? If not, the kit is incomplete.
+need to do?" without leaving Sako? If not, the kit is incomplete.
 
 ---
 
@@ -320,7 +320,7 @@ requirements. §4 is the why. §45 is the how.
 
 ### 5.0 Platform-Agnostic Architecture
 
-ChannelOps treats every messaging platform as a **channel adapter** — a pluggable
+Sako treats every messaging platform as a **channel adapter** — a pluggable
 module handling connection, formatting, delivery, and acknowledgment. The core engine
 does not change as new adapters are added.
 
@@ -345,7 +345,7 @@ different mental models and scale differently.
 
 **Bot identity and branding — set expectations before setup:**
 
-Messages arrive from the shared ChannelOps bot identity
+Messages arrive from the shared Sako bot identity
 (`@ChannelOpsBot`, a Twilio number, a shared email subdomain). Most partners quickly
 learn to associate the bot with your organisation. Full branding details per platform
 are in **§5.5.8** — read that section before setup if bot identity matters to your use case.
@@ -455,7 +455,7 @@ Customers immediately see the result in their own device/inbox. No extra configu
 
 ### 5.0.3 Shared Sender Display Name
 
-Messages come from the shared ChannelOps bot/number/address.
+Messages come from the shared Sako bot/number/address.
 The platform username (`@ChannelOpsBot`, a Twilio number) cannot be changed (a per-customer
 branded bot is not built yet; it is planned for every customer).
 
@@ -480,7 +480,7 @@ Email from name: [Acme Corp Comms              ]
 
 This is meaningfully different from a fully branded bot (not built yet), where the bot username itself is
 branded and the number/domain is owned by the customer. But it reduces confusion
-for partners who see "Acme Corp Comms" instead of "ChannelOps" — at no extra cost.
+for partners who see "Acme Corp Comms" instead of "Sako" — at no extra cost.
 
 ---
 
@@ -493,8 +493,8 @@ but they are fundamentally different actions with different frequencies.
 ```
 PLATFORM CONNECTION (done once per platform — ever)
 ─────────────────────────────────────────────────────────────────────
-You connect Slack once. You give ChannelOps a bot token for that workspace.
-You connect Telegram once. You give ChannelOps the bot.
+You connect Slack once. You give Sako a bot token for that workspace.
+You connect Telegram once. You give Sako the bot.
 You connect Discord once. You authorise the server.
 You connect WhatsApp once (with the Meta process).
 
@@ -504,12 +504,12 @@ CHANNEL REGISTRATION (done continuously — for the life of the product)
 ─────────────────────────────────────────────────────────────────────
 Every time a new partner joins:
   → you create their Telegram group / Slack channel / Discord server
-  → you add it to ChannelOps in 30 seconds
+  → you add it to Sako in 30 seconds
   → it immediately receives announcements and alerts
 
 Every time a new internal need arises:
   → you create the Slack channel for the alert
-  → you register it in ChannelOps as a monitoring destination
+  → you register it in Sako as a monitoring destination
   → it is live that moment
 
 This happens endlessly. It is normal daily operations, not setup.
@@ -550,12 +550,12 @@ Platform:
 (Shows only platforms already connected — "Connect a new platform →" at the bottom)
 
 For Telegram (already connected):
-  How to add this group to ChannelOps:
+  How to add this group to Sako:
 
   1. Copy this link and send it in the Telegram group:
      t.me/ChannelOpsBot?start=add_abc123xyz   [Copy →]
 
-  2. When someone in the group sends that link, ChannelOps detects the group
+  2. When someone in the group sends that link, Sako detects the group
      automatically and appears here:
 
      Detected: FastCo Partners Group  (ID: -1001234567890)  [✓ Add this channel →]
@@ -584,7 +584,7 @@ Environment:
 | --------------- | ------------------------------------------------ | ----- | ------------------------------------------------------------ |
 | **Telegram**    | Chat ID, or bot-detection link                   | < 30s | Paste invite link in group → auto-detected. Or enter chat\_id directly. |
 | **Slack**       | Pick channel from workspace                      | < 15s | Dropdown of all channels the bot has access to in the connected workspace. Bot auto-invited on select. |
-| **Discord**     | Paste webhook URL, pick from connected server, or use your own bot | < 20s | ChannelOps lists every text, announcement, voice, stage, forum and media channel in the connected server; tick the ones to connect. |
+| **Discord**     | Paste webhook URL, pick from connected server, or use your own bot | < 20s | Sako lists every text, announcement, voice, stage, forum and media channel in the connected server; tick the ones to connect. |
 | **Email**       | Address or list                                  | < 10s | Type or paste. No OAuth needed.                              |
 | **SMS**         | Phone number                                     | < 10s | Type or paste.                                               |
 | **WhatsApp**    | New group (same WABA)                            | < 30s | Generate bot-add deeplink for the group admin. Bot joins group → auto-detected. |
@@ -625,7 +625,7 @@ Partner name:     [FastCo                    ]
     Each added channel appears in a list below. "Done" returns to the partner page.
 ```
 
-This makes "partner joins → group created → ChannelOps updated" a single unbroken
+This makes "partner joins → group created → Sako updated" a single unbroken
 flow taking under 2 minutes regardless of which platform the partner uses.
 
 **Internal channels — same flow, different context:**
@@ -664,7 +664,7 @@ Environment: ● Production
 - Bot joins only the channels the customer ticks, never the whole workspace
 - A Slack channel shared with another company (Slack Connect) is labelled "Shared with another company" in the picker, with a warning that people from that company can read what is sent; private and shared channels appear only after the bot is added to them in Slack
 - A message sent to a shared channel (Slack, or a Telegram group two customers use) always names the sending company: the display name, else the organisation name
-- When two customers link the same Telegram group, both can send; the second sees "Another ChannelOps customer also uses this group", and the other customer is never named
+- When two customers link the same Telegram group, both can send; the second sees "Another Sako customer also uses this group", and the other customer is never named
 - Connecting a workspace that is already connected refreshes the existing connection (no second entry)
 - "Choose channels" on the Slack card reopens the picker, with the channels already added ticked
 - "Remove" on a channel stops sends to it and has the bot leave when Slack allows; past deliveries stay in the history
@@ -685,7 +685,7 @@ In-app re-auth prompt when additional scopes are needed — one click, not a new
 
 ```
 Not a Slack admin? Get your admin to connect it
-[Make link and message]   a message with a link the admin opens; no ChannelOps login
+[Make link and message]   a message with a link the admin opens; no Sako login
 [Send email]              the same link, emailed to the admin
 ```
 
@@ -733,21 +733,21 @@ in Slack as well.
 
 **Slack app listed in workspace app directory:**
 
-When the ChannelOps Slack app is installed in any workspace, it appears in that
+When the Sako Slack app is installed in any workspace, it appears in that
 workspace's installed apps list — visible to all workspace members and admins.
-It shows the app name "ChannelOps," the ChannelOps logo, and links to channelops.io.
+It shows the app name "Sako," the Sako logo, and links to channelops.io.
 Partners' IT administrators who audit installed apps will see this.
 
 This is disclosed at connection time:
 
 ```
-ℹ When installed, the ChannelOps app appears in this workspace's app directory
-  visible to all members and admins as "ChannelOps."
+ℹ When installed, the Sako app appears in this workspace's app directory
+  visible to all members and admins as "Sako."
 
   Registering your own Slack app under your own name and logo is not built
   yet; it is planned for every customer.
 
-  [Continue with ChannelOps app →]
+  [Continue with Sako app →]
 ```
 
 **Moving a Slack app you already use (built; DEV-167):**
@@ -757,7 +757,7 @@ Org Owners and Org Admins only. Six numbered cards, then the channels:
 
 ```
 1  Copy the app's keys: a name for it here, Client ID, Client Secret, Signing Secret. A
-   warning says the Events and Interactivity addresses will point at ChannelOps, so replies,
+   warning says the Events and Interactivity addresses will point at Sako, so replies,
    removal events and button taps from this app go here only; "I understand, and the old
    system does not need these." must be ticked. Nothing changes in Slack before step 6.
 2  Choose how to set the app up: keep what it has and add only what is missing (steps 3 to 5),
@@ -783,7 +783,7 @@ manifest, stopping the old system, importing history.
 
 **Multi-workspace — adding channels from different Slack workspaces:**
 
-Partners at different companies use different Slack workspaces. The ChannelOps
+Partners at different companies use different Slack workspaces. The Sako
 bot cannot cross workspace boundaries with one token. Each additional workspace
 requires a separate OAuth connection.
 
@@ -811,15 +811,15 @@ Slack Connect channels are shared between two (or more) separate Slack workspace
 They are a common pattern for enterprise partnerships: Acme Corp and FastCo share
 a `#acme-fastco` channel that appears in both companies' Slack instances.
 
-ChannelOps treats Slack Connect channels differently from standard channels in
+Sako treats Slack Connect channels differently from standard channels in
 two specific ways:
 
 1. **Bot invite requires both workspace admins.** A Slack Connect channel is owned
-   by the inviting workspace but visible in both. The ChannelOps bot must be invited
+   by the inviting workspace but visible in both. The Sako bot must be invited
    from the workspace that owns the channel (the workspace whose Slack token is
-   configured in ChannelOps). If the operator's workspace is the *guest* side of
+   configured in Sako). If the operator's workspace is the *guest* side of
    the channel, bot invitation may be blocked by the owning workspace's admin settings.
-   ChannelOps detects this and shows:
+   Sako detects this and shows:
 
    ```
    ⚠ #acme-fastco appears to be a Slack Connect channel owned by another workspace.
@@ -828,7 +828,7 @@ two specific ways:
      [Enter Channel ID manually →]
    ```
 
-2. **Monitoring scope.** The ChannelOps bot only reads messages sent while it is a
+2. **Monitoring scope.** The Sako bot only reads messages sent while it is a
    member. In a Slack Connect channel, messages from the *other* workspace's members
    are visible to the bot exactly like any other channel member's messages —
    this is expected Slack Connect behaviour and is disclosed in the monitoring
@@ -836,7 +836,7 @@ two specific ways:
 
 No special configuration is required once the bot is invited. A Slack Connect
 channel is registered, targeted, and monitored exactly like a standard Slack channel.
-The display name in ChannelOps shows the channel name as seen in the owning workspace.
+The display name in Sako shows the channel name as seen in the owning workspace.
 
 ---
 
@@ -932,7 +932,7 @@ We surface this at connection time:
 
 The single biggest setup blocker for Telegram is historically the chat_id —
 a negative number the user must find by opening a raw API URL and parsing JSON.
-ChannelOps eliminates this entirely. The user never sees a chat_id.
+Sako eliminates this entirely. The user never sees a chat_id.
 
 **Channel add flow — three steps, all on mobile:**
 
@@ -972,7 +972,7 @@ The dashboard shows a "waiting" state with a troubleshooter:
 ```
 
 **What if the bot is already in the group from a previous attempt?**
-The bot sends a self-identification message when added: "ChannelOps is now
+The bot sends a self-identification message when added: "Sako is now
 connected to this group." If the bot is already a member, the user can type
 `/connect` in the group and the bot re-registers — no need to remove and re-add.
 
@@ -989,7 +989,7 @@ at [time]" — visible to the whole group.
 **Bot "About" text — visible to all group members:**
 
 Every Telegram bot has an "About" description visible when any group member taps
-the bot's name. By default this shows generic ChannelOps copy. Operators can set their own:
+the bot's name. By default this shows generic Sako copy. Operators can set their own:
 
 ```
 Settings → Branding → Telegram
@@ -1022,7 +1022,7 @@ Step 3  Confirm names the bot. An optional test message (off by default, text ed
 ```
 
 Nothing changes before step 3. Connecting moves the bot's incoming messages (replies, button
-taps) to ChannelOps, so the system that received them stops getting them; sending with the same
+taps) to Sako, so the system that received them stops getting them; sending with the same
 token still works elsewhere. Telegram cannot list a bot's chats, so channels are always supplied
 by the person. "Add a channel or group by chat ID" fills and requires the Name the same way.
 Not included: finding channels automatically, importing history, per-channel
@@ -1081,7 +1081,7 @@ Before the customer proceeds past Step 1, we surface this once:
 
   Your partners receive messages individually — like BCC email.
   They cannot see or reply to each other. This is a WhatsApp
-  platform constraint, not a ChannelOps limitation.
+  platform constraint, not a Sako limitation.
 
   If your partners need to discuss with each other in a shared space,
   Telegram groups allow full multi-participant conversation and take
@@ -1092,14 +1092,14 @@ Before the customer proceeds past Step 1, we surface this once:
 
 **No personal Facebook account required — BSP model:**
 
-ChannelOps provisions WhatsApp Business Accounts as a registered Meta Business
+Sako provisions WhatsApp Business Accounts as a registered Meta Business
 Solution Provider (BSP) using a System User — not a personal Facebook account.
 The customer never needs to link a personal profile. If the person who set up
 the account leaves the company, the WABA remains fully operational and can be
 transferred to a new admin. This is disclosed at connection time:
 
 ```
-ℹ Your WhatsApp Business Account is managed by ChannelOps as your BSP.
+ℹ Your WhatsApp Business Account is managed by Sako as your BSP.
   No personal Facebook account is required. If your team changes, your
   WhatsApp channel is unaffected.
   [Learn more about how this works →]
@@ -1187,12 +1187,12 @@ Meta frequently rejects interactive templates for reasons unrelated to content
 (formatting, button text length, category mismatch). Each rejection scenario is
 handled explicitly:
 
-| Scenario                                | What the operator sees                                       | What ChannelOps does                                         |
+| Scenario                                | What the operator sees                                       | What Sako does                                         |
 | --------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | Both templates approved                 | Nothing — full functionality active                          | Normal operation                                             |
 | Standard approved, interactive rejected | Banner in ack config: "WhatsApp button template pending — follow-ups will be text-only until approved" | Auto-resubmit with corrected template; notify when approved  |
-| Both rejected                           | Email + in-product alert with rejection reason and common causes listed | Escalation to ChannelOps support; editable template text for resubmission |
-| Standard rejected                       | Email + in-product alert; sending blocked until resolved     | Escalation to ChannelOps support                             |
+| Both rejected                           | Email + in-product alert with rejection reason and common causes listed | Escalation to Sako support; editable template text for resubmission |
+| Standard rejected                       | Email + in-product alert; sending blocked until resolved     | Escalation to Sako support                             |
 
 No template rejection is ever silent. The operator always knows the state of
 their templates and what the fallback behaviour is until approval is granted.
@@ -1243,16 +1243,16 @@ arrive normally.
 **The circular bootstrap problem — when WhatsApp is your ONLY channel to a partner:**
 
 If you have no other way to reach a partner (no email, no Slack, no Telegram), you
-cannot send them the "save our number" link via ChannelOps WhatsApp — because they
+cannot send them the "save our number" link via Sako WhatsApp — because they
 haven't saved the number yet.
 
 Options:
 1. **Send from your personal WhatsApp.** The operator sends the wa.me link from their
-   own personal phone. One-time only. Not through ChannelOps.
+   own personal phone. One-time only. Not through Sako.
 2. **Use email or SMS as the bootstrap channel.** Even if not managing email/SMS
-   through ChannelOps long-term, add the partner's email/phone temporarily to send
+   through Sako long-term, add the partner's email/phone temporarily to send
    the one-time "save our number" instruction.
-3. **Reach out before setting up ChannelOps.** If you already communicate with
+3. **Reach out before setting up Sako.** If you already communicate with
    partners on any channel, share the wa.me link there before going live.
 
 We surface this at WhatsApp go-live with platform-specific wording:
@@ -1263,7 +1263,7 @@ number saved yet?
 
 ○ I'll share it via email or another channel I already use with them
 ○ I'll message them from my personal WhatsApp (one time only)
-○ I'll add their emails temporarily and send it through ChannelOps Email
+○ I'll add their emails temporarily and send it through Sako Email
 
 [Choose and continue →]
 ```
@@ -1383,7 +1383,7 @@ Connect your contacts system:
 [HubSpot]  [Salesforce]  [Pipedrive]  [Airtable]  [Notion]
                           or  [Use our webhook API →]
 
-→ New contacts in your CRM are auto-added to ChannelOps lists.
+→ New contacts in your CRM are auto-added to Sako lists.
 → Contacts removed in your CRM are auto-removed (no stale entries).
 ```
 
@@ -1421,15 +1421,15 @@ discovering it after paying causes churn.
 | **WhatsApp**                         | Shared Twilio number · "[Acme Corp]" text prefix · display name | Own WhatsApp Business number                              |
 | **SMS**                              | Dedicated Twilio long code (credit-funded) · "[Acme Corp]" text prefix | Own short code or long code                               |
 | **Email**                            | From: "Acme Corp Comms" `<noreply@acmecorp.channelops.io>`; custom domain `<noreply@acmecorp.com>` once verified | Same                                                      |
-| **Teams**                            | Messages posted as "ChannelOps" app · custom display name in card | Own Azure bot registration                                |
-| **Discord**                          | Bot: `@ChannelOpsBot` · ChannelOps logo · shared bot (max 100 servers total) · custom display name and avatar | Own Discord app (own bot, own branding)                   |
+| **Teams**                            | Messages posted as "Sako" app · custom display name in card | Own Azure bot registration                                |
+| **Discord**                          | Bot: `@ChannelOpsBot` · Sako logo · shared bot (max 100 servers total) · custom display name and avatar | Own Discord app (own bot, own branding)                   |
 | **Line**                             | `@ChannelOpsBot` (verified green badge) · display name       | Own LINE Official Account                                 |
-| **Viber**                            | ChannelOps service account · display name                    | Own Viber Business Account                                |
-| **Partner portal link**              | `channelops.io/portal/...` · "Powered by ChannelOps"; company subdomain `acmecorp.channelops.io/portal/...` with a small footer link | `portal.acmecorp.com` · no ChannelOps mention             |
+| **Viber**                            | Sako service account · display name                    | Own Viber Business Account                                |
+| **Partner portal link**              | `channelops.io/portal/...` · "Powered by Sako"; company subdomain `acmecorp.channelops.io/portal/...` with a small footer link | `portal.acmecorp.com` · no Sako mention             |
 | **Email ack link**                   | `channelops.io/ack/...`; company subdomain `acmecorp.channelops.io/ack/...` | `acmecorp.com/ack/...`                                    |
-| **Invite page**                      | `channelops.io/invite/...` · "Powered by ChannelOps"; company subdomain `acmecorp.channelops.io/invite/...` with a small footer | `connect.acmecorp.com/invite/...` · no mention            |
-| **Slack app in workspace directory** | Listed as "ChannelOps" in all workspace app directories      | Listed under own app name and logo                        |
-| **What partners can Google**         | Twilio number → Twilio/ChannelOps. `@ChannelOpsBot` → ChannelOps product page | Own number and own bot — points to customer's org        |
+| **Invite page**                      | `channelops.io/invite/...` · "Powered by Sako"; company subdomain `acmecorp.channelops.io/invite/...` with a small footer | `connect.acmecorp.com/invite/...` · no mention            |
+| **Slack app in workspace directory** | Listed as "Sako" in all workspace app directories      | Listed under own app name and logo                        |
+| **What partners can Google**         | Twilio number → Twilio/Sako. `@ChannelOpsBot` → Sako product page | Own number and own bot — points to customer's org        |
 
 > **Not built:** the company-subdomain and custom-domain addresses in the Email, Partner portal link, Email ack link and Invite page rows. Invite links use `WEB_APP_URL` and invite mail uses the company's verified email domain or `EMAIL_FROM`, on every plan (see the note in section 5.12).
 
@@ -1476,7 +1476,7 @@ This is enough for most use cases. A bot with its own username is not built yet.
   keep working.
 - Slack messages carry the org display name and the logo. When a Slack connection was made before the
   `chat:write.customize` permission was requested, Branding says so and asks the customer to reconnect Slack.
-- Telegram, shared bot: the bot's picture stays the ChannelOps picture; the org display name is the first line of each
+- Telegram, shared bot: the bot's picture stays the Sako picture; the org display name is the first line of each
   message. Branding says so in plain words and sends no picture with messages.
 - Telegram, the customer's own bot: a button "Use my logo as the bot's picture" sets the logo as the bot's picture
   (Bot API `setMyProfilePhoto`, JPG only). With a PNG logo the page asks for a JPG instead.
@@ -1497,7 +1497,7 @@ in under 24 hours.
 
 **WhatsApp Business Profile editor (dedicated number required):**
 
-For customers with a dedicated WhatsApp number, ChannelOps exposes a
+For customers with a dedicated WhatsApp number, Sako exposes a
 WhatsApp Business Profile editor so operators can manage their business identity
 without needing to log into Meta Business Manager:
 
@@ -1517,18 +1517,18 @@ Settings → Platforms → WhatsApp → Business Profile
 
 Changes are pushed to the Meta API immediately. Partners see the updated profile
 in their WhatsApp contacts within minutes. This editor is not available on
-the shared number — shared numbers display ChannelOps's registered profile.
+the shared number — shared numbers display Sako's registered profile.
 
 **WhatsApp number migration:**
 
 When a customer wants to migrate an existing WhatsApp Business number to
-ChannelOps (e.g., migrating from direct WhatsApp Business App or a competing BSP),
+Sako (e.g., migrating from direct WhatsApp Business App or a competing BSP),
 the Settings page provides a guided migration flow:
 
 ```
 Settings → Platforms → WhatsApp → Number migration
 
-  I want to migrate an existing number to ChannelOps.
+  I want to migrate an existing number to Sako.
 
   Before you start, check:
   ✓ The number must NOT be currently registered to another BSP
@@ -1542,13 +1542,13 @@ Settings → Platforms → WhatsApp → Number migration
 
 Status screen during migration:
 ```
-  Migrating +1 (415) 555-0198 to ChannelOps...
+  Migrating +1 (415) 555-0198 to Sako...
 
   ⏳ Step 1/3: Verifying number ownership (OTP sent to +1 415-555-0198)
       Enter the OTP you received: [ 6-digit code ]
 
   ○ Step 2/3: Registering with Meta Business Platform
-  ○ Step 3/3: Activating on your ChannelOps account
+  ○ Step 3/3: Activating on your Sako account
 ```
 
 If the migration fails (common: number still registered elsewhere), the error
@@ -1556,7 +1556,7 @@ explains the exact step to take next. A support link is always available.
 
 **WhatsApp read receipt disclosure in delivery log:**
 
-WhatsApp's delivery API returns three states: sent, delivered, and read. ChannelOps
+WhatsApp's delivery API returns three states: sent, delivered, and read. Sako
 shows all three in the delivery log but adds an inline disclosure for "read":
 
 ```
@@ -1598,7 +1598,7 @@ picture and description the customer chose for each.
   reaches are removed; past messages stay). Channels can be filtered by the bot that reaches them.
 - **Slack events.** Each own app has its own events address and its own signing secret, checked before the body is read;
   an uninstall of one app never affects another.
-- **Not changed:** the shared ChannelOps bot and app stay the default, and a customer with one bot sees no new choice.
+- **Not changed:** the shared Sako bot and app stay the default, and a customer with one bot sees no new choice.
 
 ### 5.6 Line — Deep Link, Same Pattern as Telegram
 
@@ -1658,7 +1658,7 @@ Connect partner.
   typically approved within 1–5 business days.
 
   Organisations outside these markets:
-  approval timelines vary. ChannelOps support can assist with Line
+  approval timelines vary. Sako support can assist with Line
   Business Connect partnership applications if needed.
 
   Unverified accounts can still send and receive messages — partners
@@ -1685,7 +1685,7 @@ Viber Rich Messages with keyboard buttons for ack. Near-identical adapter to Tel
 Unlike Telegram, Viber Business API messages are not free. Viber charges per message
 sent via the Business API (rates vary by country, typically €0.004–€0.015/message).
 This cost is **passed through to the customer** as a platform add-on cost — it is NOT
-absorbed into the ChannelOps plan price. Customers are shown an estimate before
+absorbed into the Sako plan price. Customers are shown an estimate before
 enabling Viber:
 
 ```
@@ -1703,7 +1703,7 @@ instead (free per message) if their partners are on both platforms.
 
 **Technical note:** Discord webhooks are one-way — they can POST messages but cannot
 receive reaction events or Gateway events. A webhook-only approach silently breaks
-acknowledgment and inbound monitoring. ChannelOps uses a **full bot install** with
+acknowledgment and inbound monitoring. Sako uses a **full bot install** with
 Gateway intents (`GUILD_MESSAGE_REACTIONS`, `GUILD_MESSAGES`) for all Discord
 connections. Reaction polling for ack works because the bot is a real member of the
 server, not just a webhook endpoint.
@@ -1725,18 +1725,18 @@ a member with **Manage Server** permission to authorise the bot scopes.
 If the connecting user doesn't have the required permission:
 
 ```
-⚠ You need "Manage Server" permission to install the ChannelOps bot.
+⚠ You need "Manage Server" permission to install the Sako bot.
 
 The server owner needs to either:
   • Grant you Manage Server permission, or
-  • Connect ChannelOps themselves.
+  • Connect Sako themselves.
 
 [Send invite to server owner →]  ← generates a message they can forward
 ```
 
 The invite link for the server owner is a pre-authenticated URL — the owner clicks
 it, approves, and the bot is added under the connecting user's account. The owner
-does not need a ChannelOps account.
+does not need a Sako account.
 
 **Live replies (Gateway):** a small `discord-gateway` process keeps one live connection per bot (the shared bot and each
 customer's own bot) and stores replies and confirmation reactions within seconds. Polling stays as a safety net, every 5
@@ -1746,17 +1746,17 @@ down for 10 minutes or Message Content Intent is off. Switched on with `DISCORD_
 
 **Confirm button:** while the live connection is on, a Discord announcement that asks for confirmation also carries a
 **Confirm** button (bot connections only; a webhook cannot carry one). A person presses it, sees a private "Thanks, you are
-confirmed" within 3 seconds, and ChannelOps records their Discord name in `announcement_confirmations`. The first press marks
+confirmed" within 3 seconds, and Sako records their Discord name in `announcement_confirmations`. The first press marks
 the channel confirmed, as the ✅ reaction does; a second press by the same person changes nothing. The announcement page shows
 who confirmed. The ✅ reaction and the link keep working. A customer's own bot must leave Interactions Endpoint URL empty.
 
 **Discord shared bot — 100-server limit (important):**
 
-Discord limits unverified bots to 100 servers. ChannelOps uses a shared bot across
+Discord limits unverified bots to 100 servers. Sako uses a shared bot across
 all customers. Once the bot exceeds 100 servers, Discord requires the app to go
 through its verification process (Discord App Verification).
 
-**ChannelOps must obtain Discord verified app status before launch.** This is a
+**Sako must obtain Discord verified app status before launch.** This is a
 product-level prerequisite, not a customer-facing feature. Once verified, the shared
 bot can join unlimited servers.
 
@@ -1830,7 +1830,7 @@ We detect the server version and warn immediately if incompatible:
 
 ```
 ⚠ Your Mattermost server is version 5.38.
-  ChannelOps requires version 7.0 or higher.
+  Sako requires version 7.0 or higher.
   Please ask your IT team to upgrade before connecting.
 ```
 
@@ -1845,7 +1845,7 @@ us via outgoing webhooks.
 ```
 Mattermost — Inbound monitoring setup:
 
-ChannelOps cannot reach your internal server directly.
+Sako cannot reach your internal server directly.
 Use an outgoing webhook instead — your server pushes new messages to us.
 
 Step 1: Mattermost Admin Console → Integrations → Outgoing Webhooks
@@ -1952,7 +1952,7 @@ EMEA Partners (Email)   47 active  |  2 bounced  |  1 unsubscribed
 
 #### 5.10.3 Unsubscribe — Legal Requirement
 
-Every email sent through ChannelOps includes a mandatory unsubscribe link in the
+Every email sent through Sako includes a mandatory unsubscribe link in the
 footer. This is required by CAN-SPAM (US), GDPR (EU), CASL (Canada), and most
 other jurisdictions.
 
@@ -2125,7 +2125,7 @@ Registry (TCR) before messages can be delivered reliably. Without registration,
 messages are blocked by major carriers.
 
 On activation, we register the customer's dedicated number under a shared
-ChannelOps A2P brand. This covers the customer without requiring them to
+Sako A2P brand. This covers the customer without requiring them to
 complete their own TCR application. Registration takes 1–2 business days.
 
 ```
@@ -2186,17 +2186,17 @@ Share this with the group admin:
 
 **Invite page URL and branding — what the external admin sees:**
 
-The default invite page URL (`channelops.io/invite/...`) shows the ChannelOps domain
-and includes "Powered by ChannelOps" in the footer. For most customers this is fine
+The default invite page URL (`channelops.io/invite/...`) shows the Sako domain
+and includes "Powered by Sako" in the footer. For most customers this is fine
 — the page prominently shows the customer's logo and name.
 
 For customers who need more brand control:
 
-| Option           | Invite page URL                     | ChannelOps branding                     |
+| Option           | Invite page URL                     | Sako branding                     |
 | ---------------- | ----------------------------------- | --------------------------------------- |
-| Default          | `channelops.io/invite/...`          | "Powered by ChannelOps" in footer       |
-| Company subdomain | `acmecorp.channelops.io/invite/...` | "Powered by ChannelOps" in small footer |
-| Custom domain    | `connect.acmecorp.com/invite/...`   | No ChannelOps mention (white-label)     |
+| Default          | `channelops.io/invite/...`          | "Powered by Sako" in footer       |
+| Company subdomain | `acmecorp.channelops.io/invite/...` | "Powered by Sako" in small footer |
+| Custom domain    | `connect.acmecorp.com/invite/...`   | No Sako mention (white-label)     |
 
 > **Current behaviour:** invite emails link to the platform address on every plan, read from the
 > `WEB_APP_URL` setting (so a change of domain is one setting). Company subdomains and custom
@@ -2351,7 +2351,7 @@ still accessible. If any channel is gone (deleted, bot removed, renamed):
 
 ⚠ 1 channel could not be restored:
   #old-partners (FastCo Teams) — channel no longer exists or bot was removed.
-  [Remove from ChannelOps →]   [Keep as disconnected — I'll fix it later]
+  [Remove from Sako →]   [Keep as disconnected — I'll fix it later]
 ```
 
 ---
@@ -2487,7 +2487,7 @@ recipients are already there. The exception is WhatsApp.
 
 **The save-our-number kit (WhatsApp broadcast only)**
 
-After WhatsApp goes live, ChannelOps generates a ready-to-forward message the
+After WhatsApp goes live, Sako generates a ready-to-forward message the
 operator shares with their partners exactly once:
 
 ```
@@ -2537,12 +2537,12 @@ Takes about 30 seconds. Any questions? Reply to this message.
 ```
 
 Operators can edit this message before sharing. It arrives from the operator, not
-from ChannelOps — the partner relationship is preserved.
+from Sako — the partner relationship is preserved.
 
 **The add-Official-Account kit (Line groups)**
 
 Line groups require the group admin to add the Official Account via a deep link.
-ChannelOps generates a ready-to-forward message:
+Sako generates a ready-to-forward message:
 
 ```
 Share with your Line group admin:
@@ -2799,7 +2799,7 @@ new announcement — the template is never modified.
 
 **Built-in templates (pre-loaded for every new account):**
 
-ChannelOps ships a starter library of 7 category-specific templates written
+Sako ships a starter library of 7 category-specific templates written
 in plain, professional English. Each includes a source Markdown draft with
 placeholder markers:
 
@@ -2879,7 +2879,7 @@ Add these 4 records in your domain registrar
 Not sure how? [Send setup instructions to IT →]
   → Generates a complete email with every record pre-filled, a link to the
     registrar's help page, and a verification link for when it's done.
-  → Your IT person doesn't need a ChannelOps account.
+  → Your IT person doesn't need a Sako account.
 ```
 
 **First login is never an empty dashboard.**
@@ -2890,7 +2890,7 @@ specific group or channel are different things. Both must complete before the
 operator has anything to test or send to.
 
 ```
-Welcome to ChannelOps — let's send your first announcement.
+Welcome to Sako — let's send your first announcement.
 
   Step 1a  ○  Connect a platform
   Step 1b  ○  Add your first group or channel     (unlocks after 1a)
@@ -2934,7 +2934,7 @@ Now add the first group that will receive announcements.
 
      t.me/ChannelOpsBot?start=add_abc123xyz    [Copy →]
 
-  3. ChannelOps will detect the group automatically:
+  3. Sako will detect the group automatically:
 
      ┌──────────────────────────────────────────────────┐
      │  ⏳ Waiting for group detection...               │
@@ -3104,8 +3104,8 @@ SETUP — happens once (days 1–3):
 
 OPERATIONS — happens forever, starting day 1:
   ─────────────────────────────────────────────────────────────────
-  New partner onboards → create their group → add channel to ChannelOps (30s)
-  New alert need       → create Slack channel → add to ChannelOps (15s)
+  New partner onboards → create their group → add channel to Sako (30s)
+  New alert need       → create Slack channel → add to Sako (15s)
   Endpoint added       → add monitoring target → pick alert destination (60s)
   This is daily work. [+ Add channel] is always one click away from anywhere.
 ```
@@ -3119,8 +3119,8 @@ Week 1  — "See what partners are saying — turn on partner replies for your m
 Week 2  — "Route partner messages to Linear / PagerDuty so nothing gets missed."
 Week 3  — "Watch a partner API for issues before they report them — set up an API health check."
 Month 2 — "Automate acknowledgment follow-up reminders."
-Month 3 — "A second team wants to use ChannelOps — create a new Space for them."
-Month 4 — "Connect ChannelOps to your AI workflow with the MCP server."
+Month 3 — "A second team wants to use Sako — create a new Space for them."
+Month 4 — "Connect Sako to your AI workflow with the MCP server."
 ```
 
 All banners: dismissible, 7-day cooldown, one active at a time, never stack.
@@ -3276,7 +3276,7 @@ When a new team member signs up with a different email domain, or an existing
 member requests access to a separate operational context, a nudge appears:
 
 ```
-  Sarah Chen wants to use ChannelOps for "Marketing & Community".
+  Sarah Chen wants to use Sako for "Marketing & Community".
   This looks like a separate team from "Tech Operations".
 
   Create a new Space for Marketing & Community?  [Yes, create Space →]  [Add to existing Space →]
@@ -3316,7 +3316,7 @@ Space role options in the invite dropdown, with inline descriptions:
 
 Why this matters: teams that involve at least 2 people in the first week have
 dramatically lower churn. Solo operators have no one to hand off to when they
-leave the company — and an orphaned ChannelOps account is a support problem.
+leave the company — and an orphaned Sako account is a support problem.
 
 ### 7.0.4 Welcome Tour
 
@@ -3839,7 +3839,7 @@ shows the truncation point with a dashed line and a label:
 ⚠ Message exceeds Telegram limit. [Split into two messages →] [Shorten content →]
 ```
 
-"Split into two messages" is available for Telegram and Slack — ChannelOps sends
+"Split into two messages" is available for Telegram and Slack — Sako sends
 multiple sequential messages for the same announcement. The split point is
 suggested at the last natural paragraph break before the limit. The operator
 can drag the split point to any paragraph boundary.
@@ -4033,7 +4033,7 @@ targeting rules change.
 When enabled:
 - The announcement goes out with the confirmation mechanism added per platform
   (tap button, reaction, card button, email link, or SMS keyword — see §19)
-- ChannelOps tracks who has confirmed, per partner
+- Sako tracks who has confirmed, per partner
 - Follow-up reminders fire automatically to unconfirmed partners on the set interval
 - Operator sees the live progress view on the announcement detail page (§19.4)
 
@@ -4090,7 +4090,7 @@ Composer toolbar:  [B]  [I]  [Link]  [📎 Attach]  [Improve ✦]  [Preview]
 | WhatsApp                 | Image as an image message; PDF as a document message; separate from text |
 | Discord                  | File attached to the embed message                           |
 | Email                    | Standard email attachment; also linked in the message body   |
-| SMS                      | PDF/image stored on ChannelOps CDN; short link included in message body |
+| SMS                      | PDF/image stored on Sako CDN; short link included in message body |
 | Line / Viber             | Image as image message; other files as file message          |
 | Mattermost / Rocket.Chat | Uploaded via API; inline preview                             |
 | Google Chat              | Uploaded as a Drive file or inline image                     |
@@ -4146,7 +4146,7 @@ one who received but ignored.
 
 Link tracking is opt-in per announcement (not per link). When enabled, every
 URL in the announcement is automatically wrapped in a tracked short link hosted
-on ChannelOps:
+on Sako:
 
 ```
 Composer → Send options
@@ -4414,7 +4414,7 @@ sees the Space's designs; there is no default design and no organisation-wide sh
 - **A design** holds a name, four colours (page behind the message, message background, buttons and links, text), the lettering (clean or classic), a logo,
   and a band at the top and at the bottom, each with text, an optional colour and an optional picture. A design is stored as data, never as HTML: the api
   builds the table-based HTML and the plain-text copy itself, and everything a person types is escaped.
-- **Pictures** are uploaded to ChannelOps (PNG, JPG, GIF or WebP, up to 5 MB, checked by their contents and scanned when a scanner is set up). A design cannot
+- **Pictures** are uploaded to Sako (PNG, JPG, GIF or WebP, up to 5 MB, checked by their contents and scanned when a scanner is set up). A design cannot
   point at a picture stored anywhere else.
 - **The Designs page** (Email designs in the sidebar) lists the Space's designs. Choosing one shows its colours, lettering, logo and bands with a live
   preview at a computer and a phone width, with or without the confirmation button. Space Drafters and above make designs; the maker and Space Admins change
@@ -5185,7 +5185,7 @@ Linear issue — "BlockPartners: error 0x4A2"
                         ↑ this one is sent to partner channel
 ```
 
-ChannelOps receives the webhook from Linear/Jira, reads the `[customer-reply]`
+Sako receives the webhook from Linear/Jira, reads the `[customer-reply]`
 label, and sends the comment text to the partner's original channel.
 
 **Marking resolved:**
@@ -5209,7 +5209,7 @@ Default: off. Some teams prefer to not send closing messages as it generates noi
 **What the ops channel looks like with multiple active alerts:**
 
 ```
-#ops-alerts  ——  ChannelOps
+#ops-alerts  ——  Sako
 ─────────────────────────────────────────────────────────────────
 ⚠ QUESTION   BlockPartners TG        [OPEN]      14:23  ↩ Reply
 ⚠ INCIDENT   FastCo WA Group         [OPEN]      13:51  ↩ Reply
@@ -5262,11 +5262,11 @@ wrong draft.
 
 **Email replies — as built (ADR 0037):**
 
-A reply to an announcement email reaches ChannelOps through the email provider, not through a mailbox we run. The
+A reply to an announcement email reaches Sako through the email provider, not through a mailbox we run. The
 provider holds the receiving record and posts each message to `POST /webhooks/email/:provider`. The api checks the
 signature first, then fetches and stores the message.
 
-| Header        | Value set by ChannelOps                                    | Purpose                                  |
+| Header        | Value set by Sako                                    | Purpose                                  |
 | ------------- | ---------------------------------------------------------- | ---------------------------------------- |
 | `Reply-To`    | `r+<token>@<reply domain>` (22-character random token)     | Routes the reply to its thread           |
 | `Message-ID`  | Generated per send                                         | Canonical ID for threading               |
@@ -7009,7 +7009,7 @@ DELETE /api-keys/:id                          revoke key
 
 ### 14.1 Pricing — One Plan, Paid Per Seat
 
-ChannelOps has one plan. Every customer gets every feature and pays for the number of
+Sako has one plan. Every customer gets every feature and pays for the number of
 seats (people with a login). The price is one global amount in US dollars per seat per
 month, with an annual option that gives some months free. Nothing here is a fixed number
 in code or in this document: **staff set the price per seat, the annual discount, the
@@ -7024,7 +7024,7 @@ the old and the new value (ADR 0020).
   allowance that resets monthly and expires, and a top-up that never expires. The org has
   a reserve that admins buy into and move credits out of. Slack, Teams, Telegram and
   Discord sends use no credits.
-- **Billing:** ChannelOps owns the seat and renewal logic. A payment provider only takes
+- **Billing:** Sako owns the seat and renewal logic. A payment provider only takes
   payments, through one `PaymentProvider` interface, and the active provider is an admin
   setting (ADR 0021). The first adapter is Flutterwave. Prices are in USD.
 - **Failed payment:** a 14-day grace period (setting), then the org is read-only.
@@ -7072,7 +7072,7 @@ work the operator may have forgotten about.
 **Plan downgrade:** there is no channel limit, so a change of seat count never forces the customer to remove channels. A change takes effect at the next billing cycle.
 
 The operator is shown a list of their channels sorted by last-active date, making
-it easy to archive the least-used ones first. Channels removed from ChannelOps are
+it easy to archive the least-used ones first. Channels removed from Sako are
 not deleted from the platforms (the bot stays in the group) — they can be re-added
 later if the customer upgrades.
 
@@ -7113,7 +7113,7 @@ Bring-your-own-key (BYOK) is built and available to every customer (Settings →
 
 ### 14.4 Implementation
 
-- Billing is owned by ChannelOps (seats, renewals, credits, grace period). A payment provider only takes the payment,
+- Billing is owned by Sako (seats, renewals, credits, grace period). A payment provider only takes the payment,
   through the `PaymentProvider` interface (ADR 0021). The first adapter is Flutterwave.
 - Annual billing is the same plan with the discount months set by staff. An invoice-based option is not built yet.
 - Settings → Billing shows the plan, the seats, the next renewal, the payment method and the invoices
@@ -7129,7 +7129,7 @@ Bring-your-own-key (BYOK) is built and available to every customer (Settings →
 
 ```
 1. Customer product    app.channelops.io        Next.js — what customers use
-2. Internal admin panel  admin.channelops.io    Next.js — ChannelOps team only
+2. Internal admin panel  admin.channelops.io    Next.js — Sako team only
 3. Background scheduler  (internal service)     Node.js — announcements, reminders, monitoring, AI agent triggers
 ```
 
@@ -7170,7 +7170,7 @@ take it down.
 | Notifications            | None                    | Email + Slack opt-in for all send outcomes                   |
 | AI (composition)         | None                    | Optional "Improve ✦" per platform (formatting itself is by fixed rules) + "Check my message" tone checks + smart schedule suggestions; every customer |
 | AI (conversational)      | None                    | Natural language queries + send commands; every customer     |
-| AI (Developer API)       | None                    | ChannelOps as MCP tool source; every customer; rate-limited |
+| AI (Developer API)       | None                    | Sako as MCP tool source; every customer; rate-limited |
 | AI (Auto-pilot triggers) | None                    | PagerDuty / incident.io / Datadog / Grafana / GitHub / webhook → auto-draft; every customer |
 | Audit log                | None                    | Customer audit log (Space-scoped, 2yr) + internal admin audit log (permanent) |
 | Admin panel              | None                    | Internal ops console: plan config, per-org overrides, feature flags, trial management, impersonation, cross-org analytics |
@@ -7256,7 +7256,7 @@ any of these mid-build is months of rework.
 
 ### Repo Structure — Self-contained Apps
 
-ChannelOps is three independent apps under a single `apps/` folder. Each app
+Sako is three independent apps under a single `apps/` folder. Each app
 has its own `package.json`, `tsconfig.json`, `node_modules`, and `.env.example`.
 There is no shared package layer — the database schema, types, and utilities
 are inlined into `src/db/` and `src/types/` within each app that needs them.
@@ -7363,7 +7363,7 @@ without the constraints of the Next.js runtime.
 | Auth             | Better Auth              | Self-hosted, open-source (MIT). Sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC), org membership, invite flows. Runs on our infrastructure — no third party holds user credentials. |
 | ORM              | Drizzle ORM              | TypeScript-first, SQL-close, fast. No magic — queries are readable      |
 | Job queue        | BullMQ + Redis           | Scheduled announcements, reminder fire-and-retry, ack polling, AI jobs. Dead-letter queues and per-platform rate limiting built in |
-| Payments         | `PaymentProvider` interface (Flutterwave first) | ChannelOps owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
+| Payments         | `PaymentProvider` interface (Flutterwave first) | Sako owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
 | Email            | `EmailProvider` interface (Resend and Amazon SES) | Invite emails, approval notifications, scheduled PDF reports; a provider only sends, holds domains, reports bounces and receives replies (ADR 0036, 0039) |
 | Object storage   | Cloudflare R2            | Announcement attachments, exported reports. No egress fees              |
 | Platform SDK     | `@slack/web-api`         | Slack — existing, keep                                                  |
@@ -7413,7 +7413,7 @@ is higher than any DX benefit.
 
 ### 16.1 Overview — The Three Layers
 
-Access control in ChannelOps operates at three levels:
+Access control in Sako operates at three levels:
 
 ```
 Organisation  (one billing account, one subscription)
@@ -7615,9 +7615,9 @@ Settings → Team → [+ Invite member]
 
 Sarah receives:
 ```
-Subject: You've been invited to join Acme Corp on ChannelOps
+Subject: You've been invited to join Acme Corp on Sako
 
-  Alice Chen invited you to Acme Corp's ChannelOps account.
+  Alice Chen invited you to Acme Corp's Sako account.
 
   You'll have access to:
     • Tech Operations (Operator)
@@ -7627,7 +7627,7 @@ Subject: You've been invited to join Acme Corp on ChannelOps
 ```
 
 Accepting redirects to account creation (or sign-in if Sarah already has a
-ChannelOps account — invite links to existing accounts, not duplicate account
+Sako account — invite links to existing accounts, not duplicate account
 creation).
 
 **Pending invites:**
@@ -7671,7 +7671,7 @@ Settings → Security → SAML SSO
 
   Give your identity provider these two things   [Copy] [Copy]
     Reply address   (where it sends people back; some call it the ACS URL)
-    Identifier      (the name it knows ChannelOps by; some call it the Entity ID)
+    Identifier      (the name it knows Sako by; some call it the Entity ID)
 
   Your provider's metadata address, or pasted metadata  → [Save configuration]
   Email domain (proved with a DNS record)
@@ -7686,21 +7686,21 @@ How it behaves:
 - **Certificates.** Every signing certificate in the provider's metadata is saved and trusted, so a provider that
   publishes the old and the new certificate during a rotation keeps working. Only the provider's own sign-in description
   counts; keys for other entities or for encryption are ignored. If a sign-in fails its signature check and the saved
-  setup has a metadata *address*, ChannelOps reads it once (at most once a minute per company) and tries again.
-- **Sign-in must start at ChannelOps** ("Sign in with SSO"). A reply is accepted only for a request ChannelOps made in
+  setup has a metadata *address*, Sako reads it once (at most once a minute per company) and tries again.
+- **Sign-in must start at Sako** ("Sign in with SSO"). A reply is accepted only for a request Sako made in
   the last 10 minutes, and only once; starting from the provider's own app tile is refused.
 - **Test connection** runs a sign-in at the provider that creates no account and no session, runs every check a real
   sign-in runs (including the verified email domain) and records when it passed. Changing the provider settings or the
   email domain clears it and turns SSO only off. The Org Owner can turn on **SSO only** only after a test has passed.
 - **Certificate expiry** is shown on the page from 30 days before the latest saved certificate expires.
-- Signing out of ChannelOps ends the ChannelOps session only.
+- Signing out of Sako ends the Sako session only.
 - The reply address and identifier are built from `BETTER_AUTH_URL`, which must be the api's public https address.
 
 **SCIM provisioning (every plan):**
 
 SCIM automates member lifecycle from the IdP:
-- New hire in Okta → ChannelOps account created automatically
-- Leaver deactivated in Okta → ChannelOps access removed within 5 minutes
+- New hire in Okta → Sako account created automatically
+- Leaver deactivated in Okta → Sako access removed within 5 minutes
 - Group mapping: IdP group "Tech Ops" → Space "Tech Operations" with
   configured role
 
@@ -7766,7 +7766,7 @@ Deactivation is immediate. Access is revoked before the confirmation screen clos
 
 ### 16.9 Audit Log
 
-Every action taken in ChannelOps is recorded. Org Admins and Owners see the
+Every action taken in Sako is recorded. Org Admins and Owners see the
 full cross-Space log. Space Admins see their Space's log only.
 
 ```
@@ -7999,7 +7999,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] Discord as inbound message source
 - [x] MFA enforcement for all org members (organisation setting; members who sign in with a password must set up two-factor before they can use the app; sign-ins through Google or SAML follow that provider's own rules)
 - [ ] **MCP Server (§43.2):**
-      - ChannelOps as an MCP server endpoint
+      - Sako as an MCP server endpoint
       - Tools: create_announcement, send_announcement, get_delivery_status,
         list_channels, check_ack_progress, add_channel
       - Auth: API key scoped to org + Space
@@ -8078,7 +8078,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 51  | No support for setup questions                               | Self-serve only at $99-$799                                  | Intercom in-app chat for paid plans                          |
 | 52  | Account compromise sends to all partner channels             | No MFA                                                       | TOTP MFA for Owner; enforcement for all members is an organisation setting that blocks a password member until they set it up |
 | 53  | Non-tech user doesn't know what a "bot token" is             | Technical term shown in UI                                   | Never surface "token" in non-admin flows; IT request flow handles Mattermost/Rocket.Chat entirely |
-| 54  | DNS record setup (SPF/DKIM) is foreign to non-developers     | Requires DNS knowledge                                       | "Send setup to IT" button generates complete email with every record pre-filled; IT doesn't need a ChannelOps account |
+| 54  | DNS record setup (SPF/DKIM) is foreign to non-developers     | Requires DNS knowledge                                       | "Send setup to IT" button generates complete email with every record pre-filled; IT doesn't need a Sako account |
 | 55  | "How do I add my partners' emails/phone numbers?" — no answer visible | Recipient import is undocumented in UI                       | CSV template downloadable from every list; manual entry + CRM sync clearly surfaced at list creation |
 | 56  | CSV column format unknown — user guesses wrong               | No template provided                                         | Always offer "Download CSV template" first; importer shows preview + row-level errors before committing |
 | 57  | "What do I tell my partners they need to do?" — nowhere answered | Recipient onboarding not in product                          | §5.15 partner instructions; auto-generated shareable kit per platform shown after each channel connects |
@@ -8097,7 +8097,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 70  | Operator panic: "Did my message actually send?" — no confirmation | Success state unclear                                        | Post-send confirmation page shows: green checkmark, channel count, timestamp, and link to delivery log. Also emailed. |
 | 71  | New customer shocked: "@ChannelOpsBot" posting in their partner channels | Bot identity is shared; recipients ask "who is this?"        | §5.5.8 branding table shown at connection time so customer knows before they send; every customer gets bot display name + logo |
 | 72  | No self-serve path to a fully branded bot | Hard jump from "shared bot" to a branded bot | Branded Reach Add-on at $49/mo: dedicated WhatsApp/SMS number + Telegram bot username. Self-serve, 24h activation |
-| 73  | WhatsApp "save our number" deeplink uses ChannelOps number — saved contact says "ChannelOps" not org name | wa.me link pre-fills wrong name                              | The wa.me deeplink encodes the org's display name as the contact name, not "ChannelOps" |
+| 73  | WhatsApp "save our number" deeplink uses Sako number — saved contact says "Sako" not org name | wa.me link pre-fills wrong name                              | The wa.me deeplink encodes the org's display name as the contact name, not "Sako" |
 | 74  | Logo settings ask for a URL — non-tech users have a PNG file, not a URL | URL input field assumes technical knowledge                  | Logo field = file upload (PNG/JPG, hosted by us). URL input as secondary option |
 | 75  | Signup requires creating a new password — most corporate users have Google/Microsoft accounts | Missing SSO shortcuts                                        | "Continue with Google" at signup from Phase 1 (the Microsoft button was removed on 2026-12-21) |
 | 76  | Email verification email delayed by corporate mail filters — user sits waiting | Verification email can take minutes                          | 6-digit OTP alternative to link click; onboarding wizard starts immediately without verification (send blocked until verified) |
@@ -8112,7 +8112,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 85  | Accidental double-send — operator clicks Send twice          | No duplicate guard                                           | Duplicate-send guard: if same announcement was sent to same channels < 2 hours ago, require explicit confirmation |
 | 86  | "AI ✦" button in composer is unexplained                     | Jargon                                                       | Renamed to "Improve ✦". Tooltip: "Improve clarity and format for each platform." Side-by-side preview before accepting |
 | 87  | Composer toolbar icons are unlabeled (B, I, <>, etc.)        | Icon-only buttons                                            | All toolbar buttons have visible text labels. Icons as secondary decoration only |
-| 88  | Discord: non-server-owner can't connect                      | Missing permissions flow                                     | Detect missing Manage Webhooks permission; generate invite for server owner who can approve without a ChannelOps account |
+| 88  | Discord: non-server-owner can't connect                      | Missing permissions flow                                     | Detect missing Manage Webhooks permission; generate invite for server owner who can approve without a Sako account |
 | 89  | No teammate invitation during onboarding                     | Solo operators churn when they leave the company             | After first send, prompt to invite a teammate. Pre-configured as Operator role. Magic link, expires 7 days |
 | 90  | First channel connection drops operator back on a blank list | No success moment                                            | Post-connection celebration: "Connected! Send a test message now." Named, visible, one clear next action |
 | 91  | Two operators editing the same announcement simultaneously — silent conflict | Last write wins with no warning                              | Presence indicator shows who else is viewing. Conflict dialog on save: Compare / Keep mine / Use theirs |
@@ -8129,8 +8129,8 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 102 | After deadline, operator has no way to send one final push to non-responders | Automatic reminders stop at deadline                         | Post-deadline "Send one final follow-up" manual action available from the dashboard |
 | 103 | Scheduled announcement: ack clock starts at schedule time, not send time — operator confused | Timing ambiguity                                             | Ack clock starts at actual send time; progress dashboard shows "tracking starts when message is delivered" |
 | 104 | Discord: webhook cannot read reactions — ack silently broken | Webhook is write-only; reactions require Gateway intents     | Discord always installs a full bot (bot OAuth scope), not just a webhook. Webhook-only available for send-only mode with a visible limitation note |
-| 105 | Discord: non-server-owner without Manage Server can't install the bot | OAuth bot scope requires broader permissions than webhook    | Detect at OAuth; generate server-owner invite with pre-auth URL; owner doesn't need a ChannelOps account |
-| 106 | WhatsApp circular bootstrap: can't send "save our number" link via ChannelOps before number is saved | Partners haven't saved the number yet                        | On WhatsApp go-live, prompt operator to choose a bootstrap channel: personal WA, email, or temporary ChannelOps Email list |
+| 105 | Discord: non-server-owner without Manage Server can't install the bot | OAuth bot scope requires broader permissions than webhook    | Detect at OAuth; generate server-owner invite with pre-auth URL; owner doesn't need a Sako account |
+| 106 | WhatsApp circular bootstrap: can't send "save our number" link via Sako before number is saved | Partners haven't saved the number yet                        | On WhatsApp go-live, prompt operator to choose a bootstrap channel: personal WA, email, or temporary Sako Email list |
 | 107 | Invite page URL shows "channelops.io" — erodes customer's brand with external partners | Shared domain exposes product name                           | Company subdomain (acmecorp.channelops.io) and white-label domain (connect.acmecorp.com) open to every customer once built |
 | 108 | Price jump between tiers with no intermediate option | No tier between them | Resolved: one seat plan (ADR 0020, 0029) |
 | 109 | Mattermost: very locked-down environments block even outbound HTTPS by IP | Firewall policy stricter than port-level                     | Publish static IP range for webhook receiver; IT request email includes IP range for allowlisting |
@@ -8144,11 +8144,11 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 117 | Annual renewal catches customer by surprise — card expired, sends stop mid-campaign | No renewal warning cadence                                   | Renewal warning emails at 30 days and 7 days before billing date; 3-retry grace period (7 days) before read-only mode; queued scheduled sends held and fired on payment restore |
 | 118 | Agency managing 5 clients must maintain 5 separate logins and switch accounts manually | No multi-org support                                         | Open question §22 Q27 — not offered yet; single-login org switcher is a Phase 4 candidate |
 | 119 | No partner offboarding documented anywhere — partners never removed from channels | Platform considers partner gone, channels still have bot     | §5.14 partner offboarding flow: suppress → prompt to remove bot from groups → leave command sent; re-adding requires Invite Admin flow |
-| 120 | Invite page says "Powered by ChannelOps" even for paying customers | Shared branding on a paid plan | Company subdomain (acmecorp.channelops.io) with "Powered by ChannelOps" minimised to a small footer link once built; white-label domain for every customer once built |
+| 120 | Invite page says "Powered by Sako" even for paying customers | Shared branding on a paid plan | Company subdomain (acmecorp.channelops.io) with "Powered by Sako" minimised to a small footer link once built; white-label domain for every customer once built |
 | 121 | Monitoring is buried as a one-line checkbox — operator doesn't know what it does or what to expect | Monitoring UX not documented                                 | §11.2 full monitoring section: what gets classified vs ignored, noise threshold slider, activity log per channel, invite page variant auto-update |
 | 122 | Team has to switch to Telegram/WhatsApp/Slack to reply to a partner question — defeats the ops channel | No reply path from ops destination back to source            | Bidirectional reply (§11.3): "Reply to partner" modal in every ops alert; reply lands in original thread; ops card shows full conversation history |
 | 123 | Internal team discussion in the ops thread gets accidentally sent to the partner | Thread reply and partner reply are the same action           | Internal notes (thread replies) vs partner replies (explicit button/modal) are visually distinct and technically separate paths |
-| 124 | Team member using Linear to triage has no way to reply to the partner without switching apps | No Linear→partner channel bridge                             | `[customer-reply]` label on Linear/Jira comments triggers ChannelOps to send that comment to the partner channel |
+| 124 | Team member using Linear to triage has no way to reply to the partner without switching apps | No Linear→partner channel bridge                             | `[customer-reply]` label on Linear/Jira comments triggers Sako to send that comment to the partner channel |
 | 125 | No way to see what a monitored channel has been receiving — operator blind to classification quality | No monitoring activity view                                  | Per-channel activity log: last 7 days, received / classified / routed / ignored counts + per-message classification with override option |
 | 126 | Team doesn't know who is handling which partner question     | No assignment or ownership on alerts                         | "Assign →" action on every ops alert card; assigned user gets notified; ops card shows who owns it; filter by assignee in ops channel |
 | 127 | Plan downgrade removes channel access immediately — operator loses data and panics | No graceful offboarding path on downgrade                    | No channel limit, so a change of seats never removes channel access (ADR 0020, 0029) |
@@ -8206,7 +8206,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 169 | incident.io and PagerDuty both fire on the same incident — partner receives two near-identical announcements | No deduplication across trigger sources                      | Agent trigger event log detects duplicate incident drafts within 5 minutes (same Space, same channels, similar body) and shows "Possible duplicate — review before approving" on the second draft |
 | 170 | Grafana alert flaps (fires, resolves, fires) — agent creates 3 drafts in rapid succession | No flap detection                                            | Per-trigger rule: configurable minimum interval between fires (default 15 minutes). If a trigger fires again within the interval, the new event is logged but no draft is created; the operator sees "Suppressed — too soon after last fire (fired 4 min ago)" |
 
-**Internal Admin Panel friction (ChannelOps team, not customers):**
+**Internal Admin Panel friction (Sako team, not customers):**
 
 | #   | Friction Point                                               | Root Cause                                           | Mitigation                                                   |
 | --- | ------------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------ |
@@ -8261,7 +8261,7 @@ The conflict prompt is identical either way:
 [Choose →]
 ```
 
-If "continue with both" is selected, ChannelOps ensures at least 4 hours between
+If "continue with both" is selected, Sako ensures at least 4 hours between
 any two messages to the same channel from both sources (configurable). The conflict
 badge persists on both the reminder and the announcement until resolved.
 
@@ -8299,7 +8299,7 @@ After tapping "Need more time":
 ⏳ In progress — noted by @johndoe · 12 Nov 14:35
    Please confirm when complete.
 ```
-ChannelOps records the extension flag and continues sending follow-ups until
+Sako records the extension flag and continues sending follow-ups until
 the partner taps Done or the deadline passes.
 
 #### Slack / Mattermost / Discord — Reaction instruction
@@ -8313,7 +8313,7 @@ Full guide: docs.example.com/v3-upgrade
 👉 React ✅ to confirm — one reaction from your team is enough.
 ```
 
-ChannelOps polls `reactions.get` on the message every tick (~2.5 min). The first
+Sako polls `reactions.get` on the message every tick (~2.5 min). The first
 ✅ from any member of the channel marks the partner as confirmed.
 
 There is no "Need more time" option on reaction-based platforms — the binary
@@ -8408,7 +8408,7 @@ Inbound keyword matching:
 
 ### 19.3 The Follow-up Reminder
 
-24 hours after the initial send (or at the configured interval), ChannelOps checks
+24 hours after the initial send (or at the configured interval), Sako checks
 which partners have not yet confirmed. The follow-up goes **only to unconfirmed
 or extension-flagged partners** — confirmed partners receive nothing.
 
@@ -8526,7 +8526,7 @@ even though automatic reminders have stopped.
 ### 19.5 One Confirmation Per Partner, Not Per Channel
 
 A partner with multiple channels (Slack + Telegram + Email) is confirmed when
-**any one of their channels** sends an acknowledgment. ChannelOps does not require
+**any one of their channels** sends an acknowledgment. Sako does not require
 them to confirm on every channel.
 
 Once Acme Corp confirms on Slack, their Telegram and Email channels are removed
@@ -8839,14 +8839,14 @@ whether any existing account shares the same email domain:
 ```
   Organisation name: [ Acme Corp ]
 
-  ⓘ We found an existing ChannelOps account with @acmecorp.com addresses.
+  ⓘ We found an existing Sako account with @acmecorp.com addresses.
     Did a colleague already set up your team's account?
 
     [Request access to the existing account →]   [Create a new account →]
 ```
 
 "Request access" sends an email to the existing org's Owner and Admins:
-"[Name] from @acmecorp.com is requesting access to your ChannelOps account."
+"[Name] from @acmecorp.com is requesting access to your Sako account."
 They can invite the requester directly from that email. This prevents fragmented
 accounts where two people in the same company set up separate workspaces without
 knowing about each other.
@@ -8859,7 +8859,7 @@ At signup, the operator provides two separate names:
 
 ```
   Organisation name:    [ Acme Corp                    ]
-  ← Internal only. Used in ChannelOps UI and billing.
+  ← Internal only. Used in Sako UI and billing.
 
   Sender display name:  [ Acme Corp Partner Updates     ]
   ← Shown to your partners. This appears as the sender
@@ -8867,7 +8867,7 @@ At signup, the operator provides two separate names:
     WhatsApp business name.
 ```
 
-The organisation name is the internal identifier — it appears in the ChannelOps
+The organisation name is the internal identifier — it appears in the Sako
 dashboard, audit logs, and invoices. The sender display name is what partners
 see when they receive messages. They are pre-filled the same but can diverge
 (e.g., org name "Acme Corp", sender name "Acme Partner Network").
@@ -9003,7 +9003,7 @@ a context anchor. On single-Space orgs it is not shown (section 7.0.2). On multi
 it is a dropdown that lets the user switch without leaving the current page:
 
 ```
-[ChannelOps logo]  Tech Operations ▾     [New announcement]  [Help]  [Avatar]
+[Sako logo]  Tech Operations ▾     [New announcement]  [Help]  [Avatar]
                    ↑ always visible            single-Space = plain text
                    ↑ multi-Space = dropdown    switch = saves current draft first
 ```
@@ -9070,7 +9070,7 @@ composing a message and sending it to the wrong Space's channels.
 | Setting                          | Default                   |
 | -------------------------------- | ------------------------- |
 | Which group (deep link invite)   | —                         |
-| Branded bot username (not built yet) | Provisioned by ChannelOps |
+| Branded bot username (not built yet) | Provisioned by Sako |
 
 #### WhatsApp
 | Setting                                      | Default                           |
@@ -9099,7 +9099,7 @@ composing a message and sending it to the wrong Space's channels.
 | Setting                                                      | Default                                                      |
 | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | Server + channel (OAuth — full bot install)                  | —                                                            |
-| Server owner invite (if connecting user lacks Manage Server permission) | Generated automatically; owner doesn't need a ChannelOps account |
+| Server owner invite (if connecting user lacks Manage Server permission) | Generated automatically; owner doesn't need a Sako account |
 | Send-only mode (webhook, no Gateway intents)                 | Available — shown as a visible limitation; ack and monitoring not available |
 
 #### Mattermost / Rocket.Chat
@@ -9114,7 +9114,7 @@ composing a message and sending it to the wrong Space's channels.
 | Setting                                            | Default                   |
 | -------------------------------------------------- | ------------------------- |
 | Group (deep link invite)                           | —                         |
-| Own Official Account / Service Account (not built yet) | Provisioned by ChannelOps |
+| Own Official Account / Service Account (not built yet) | Provisioned by Sako |
 
 ---
 
@@ -9142,7 +9142,7 @@ setting themselves:
 Channel added: Operations Telegram Group ✓
 
 Want to see when partners send you messages in this channel?
-ChannelOps can read incoming messages and send the important ones to your team.
+Sako can read incoming messages and send the important ones to your team.
 
 [Yes — see partner replies →]   [No thanks, send-only]
 ```
@@ -9188,7 +9188,7 @@ A confirmation step lists how many channels will be affected before committing.
 | Assign to partner           | Multi-select → [Assign partner ▾]                   | Groups all selected under one partner                        |
 | See partner replies         | Multi-select → [See partner replies]                | Enables partner reply reading + updates invite page variant for all selected |
 | Stop seeing partner replies | Multi-select → [Stop seeing replies]                | Turns off partner reply reading for all selected             |
-| Disconnect                  | Multi-select → [Disconnect] (two-step confirmation) | Removes channels from ChannelOps; does not delete the channel on the platform |
+| Disconnect                  | Multi-select → [Disconnect] (two-step confirmation) | Removes channels from Sako; does not delete the channel on the platform |
 
 Bulk disconnect requires typing the count of affected channels to confirm
 (e.g., "disconnect 14 channels") — deliberate friction to prevent accidental removal.
@@ -9384,14 +9384,14 @@ Some things are intentionally fixed to prevent misconfiguration:
 
 ## 22. Open Questions
 
-1. **Name:** `ChannelOps`, `Relay`, `Dispatch`, `Cascade`, `Herald`? Decision required before domain/bot registration.
+1. **Name:** `Sako`, `Relay`, `Dispatch`, `Cascade`, `Herald`? Decision required before domain/bot registration.
 2. **Go-to-market wedge:** Specific high-pain vertical (developer tools, fintech, blockchain) or generic from day one?
 3. **Who builds it:** New venture, or part of an existing product?
 4. **WhatsApp BSP:** Twilio as default, or offer Vonage/MessageBird as alternatives?
 5. **WhatsApp templates:** Pre-submit 5 generic templates on account approval, or let customers define their own templates from day one?
 6. **SMS pricing:** Twilio pass-through at cost, or absorb and bundle?
 7. **Line/Viber:** Phase 2 or Phase 3? Depends on early customer geography.
-8. **Managed bot provisioning (Telegram):** ChannelOps service accounts, or partner with a Telegram-certified provider?
+8. **Managed bot provisioning (Telegram):** Sako service accounts, or partner with a Telegram-certified provider?
 9. **Teams external channels:** Document the limitation clearly and push customers to alternatives, or invest in building the guest-invite flow?
 10. **Approval workflow:** On by default for new Spaces, or always opt-in?
 11. **Partner entity:** Auto-detect and suggest grouping, or always manual?
@@ -9408,7 +9408,7 @@ Some things are intentionally fixed to prevent misconfiguration:
 22. **Feature flag granularity:** The current spec has global flags and per-org overrides. Is there a need for per-Space feature flags (e.g., enable agent triggers in one Space of an org but not another)?
 23. **Dual-approval scope:** Current spec requires dual approval for org deletion, and overage waives >$500. Is this the right set? Should all per-org override creations require dual approval regardless of value?
 24. **Agent trigger rule count:** Closed: there is no per-plan rule limit (ADR 0029).
-25. **incident.io vs PagerDuty priority:** Both are incident management. For customers who use both, should ChannelOps deduplicate if both fire on the same incident? Deduplication requires correlating incident IDs across sources.
+25. **incident.io vs PagerDuty priority:** Both are incident management. For customers who use both, should Sako deduplicate if both fire on the same incident? Deduplication requires correlating incident IDs across sources.
 26. **Mobile app:** Native mobile (iOS/Android) for on-the-go approvals, or mobile-responsive web only?
 27. **Multi-org / agency accounts:** Agencies managing communications for multiple clients today must create separate accounts and log in/out. Should we offer an "agency account" type — one login, org switcher, consolidated billing? Or is this a separate product decision?
 28. **Designated contact per partner:** Should the "designated contact" for ack enforcement be a CRM field (name/email/phone), or do we ask the operator to tag a specific channel member? CRM integration means it's automatable.
@@ -9418,7 +9418,7 @@ Some things are intentionally fixed to prevent misconfiguration:
 
 ## 23. Analytics & Reporting
 
-ChannelOps generates a significant operational record: every send, every acknowledgment,
+Sako generates a significant operational record: every send, every acknowledgment,
 every alert, every partner response. This section defines what operators can see,
 analyse, and export from that record.
 
@@ -9613,7 +9613,7 @@ Click-to-ack correlation:
 ### 23.6 SLA Tracking
 
 For customers with contractual or operational SLAs around partner communication,
-ChannelOps can track whether communication timelines were met.
+Sako can track whether communication timelines were met.
 
 ```
 Analytics → SLA Tracker
@@ -9635,7 +9635,7 @@ SLA configurations:
 ─────────────────────────────────────────────────────────────────
 ```
 
-SLA tracking is defined by the customer — ChannelOps measures against it.
+SLA tracking is defined by the customer — Sako measures against it.
 A scheduled monthly PDF report can be emailed to a defined recipient list.
 
 ---
@@ -9662,7 +9662,7 @@ Analytics → Scheduled Reports
 ```
 
 Reports are generated as PDF (formatted) + CSV (raw data) on schedule and emailed.
-No ChannelOps login required for the recipient — the report is in the email body
+No Sako login required for the recipient — the report is in the email body
 and as an attachment.
 
 **First-month activity digest (automated, sent at day 30):**
@@ -9672,11 +9672,11 @@ distinct from scheduled reports — it is triggered once, automatically, and is
 designed to show value and prompt expansion.
 
 ```
-Subject: Your first month with ChannelOps — here's what you accomplished
+Subject: Your first month with Sako — here's what you accomplished
 
   Hi Sarah,
 
-  It's been 30 days since Acme Corp started using ChannelOps. Here's a summary:
+  It's been 30 days since Acme Corp started using Sako. Here's a summary:
 
   ✓ 12 announcements sent to 28 channels across 3 platforms
   ✓ 847 partner notifications delivered (99.3% delivery rate)
@@ -9688,7 +9688,7 @@ Subject: Your first month with ChannelOps — here's what you accomplished
 
   Your 3 non-responding partners: [View →]
 
-  — The ChannelOps team
+  — The Sako team
 ```
 
 The digest:
@@ -9746,10 +9746,10 @@ CREATE MATERIALIZED VIEW partner_ack_stats AS
 
 ## 24. Compliance & Security Posture
 
-ChannelOps transmits partner communications, processes message content, and stores
+Sako transmits partner communications, processes message content, and stores
 delivery and acknowledgment records. Customers in regulated industries
 (fintech, healthcare, legal, government) ask about security posture before signing.
-This section defines what ChannelOps commits to and on what timeline.
+This section defines what Sako commits to and on what timeline.
 
 ### 24.1 Data Handling
 
@@ -9774,7 +9774,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | MFA                    | TOTP-based MFA available for all users. MFA enforcement for all org members is an organisation setting: a password member is blocked until they set it up |
 | Session management     | JWT tokens. Short-lived (1h) with refresh. Revoked on password change or suspicious activity |
 | Brute force protection | Rate limiting on auth endpoints; account lockout after 10 failed attempts |
-| SSO                    | SAML 2.0 (Okta, Entra, Google Workspace and others), for every customer. Replies must answer a sign-in ChannelOps started, are accepted once, and must be signed by a certificate saved from the provider's metadata |
+| SSO                    | SAML 2.0 (Okta, Entra, Google Workspace and others), for every customer. Replies must answer a sign-in Sako started, are accepted once, and must be signed by a certificate saved from the provider's metadata |
 | IP allowlisting        | API access can be restricted to specified IP ranges. Not built yet; planned for every customer |
 | API key management     | API keys can be scoped to read-only or write; per-key rate limits; revocable |
 
@@ -9792,14 +9792,14 @@ This section defines what ChannelOps commits to and on what timeline.
 | CAN-SPAM          | Covered by email unsubscribe + org name enforcement          | In product                   |
 | HIPAA             | Not in scope for v1. Evaluation on request                   | Phase 4 (if customer demand) |
 | ISO 27001         | Phase 4                                                      | 36 months from GA            |
-| PCI DSS           | Not applicable — ChannelOps does not process payment card data | —                            |
+| PCI DSS           | Not applicable — Sako does not process payment card data | —                            |
 
 **GDPR Data Processing Agreement (DPA):**
 
 Available as a signed PDF on request for any paid customer. The DPA covers:
-- ChannelOps as a Data Processor; customer as Data Controller
+- Sako as a Data Processor; customer as Data Controller
 - Processing purposes limited to: message delivery, classification, and ack tracking
-- Data subject access requests: customer is responsible for responding; ChannelOps
+- Data subject access requests: customer is responsible for responding; Sako
   provides export tooling to support this
 - Right to erasure: org deletion purges all data as described in §24.1
 - Sub-processors disclosed: AWS, Anthropic, SendGrid/SES, Twilio, Stripe
@@ -9885,13 +9885,13 @@ the most common questions are:
 
 ## 25. Outbound Webhooks — Events to Your Own Systems
 
-ChannelOps can push event data to an operator's own systems in real-time — alerting
+Sako can push event data to an operator's own systems in real-time — alerting
 downstream tools when something significant happens, without the operator having to
 poll our API.
 
 ### 25.1 What This Is
 
-Every significant event in ChannelOps can be forwarded to a customer-configured
+Every significant event in Sako can be forwarded to a customer-configured
 HTTPS endpoint as a JSON POST. Typical use cases:
 
 - Trigger a Zapier workflow when a partner confirms an announcement
@@ -9997,7 +9997,7 @@ attacks.
 
 ### 25.5 Retry & Delivery Guarantees
 
-ChannelOps provides at-least-once delivery. If the endpoint returns a non-2xx
+Sako provides at-least-once delivery. If the endpoint returns a non-2xx
 status or times out:
 
 ```
@@ -10060,7 +10060,7 @@ CREATE TABLE outbound_webhook_deliveries (
 
 As an organisation grows to 250 channels, 50 partners, and hundreds of
 announcements, finding anything specific becomes a problem. Global search
-provides a single query interface across all of ChannelOps' data.
+provides a single query interface across all of Sako' data.
 
 ### 26.1 What Can Be Searched
 
@@ -10595,7 +10595,7 @@ Settings → CRM Integration → Contact field mapping
 ```
 
 When a CRM contact's details change (new email, changed phone), the sync updates
-the designated contact record in ChannelOps automatically.
+the designated contact record in Sako automatically.
 
 ### 30.4 Escalation Routing to Designated Contacts
 
@@ -10612,15 +10612,15 @@ with a warning: "No designated contact for PartnerX — escalation sent to ops o
 
 | CRM              | Sync direction                      | Data pulled                            |
 | ---------------- | ----------------------------------- | -------------------------------------- |
-| HubSpot          | CRM → ChannelOps (one-way, polling) | Companies, Contacts                    |
-| Salesforce       | CRM → ChannelOps (one-way, polling) | Accounts, Contacts                     |
-| Pipedrive        | CRM → ChannelOps (one-way, polling) | Organisations, Persons                 |
-| Airtable         | CRM → ChannelOps (one-way, webhook) | Any configured base                    |
-| Notion           | CRM → ChannelOps (one-way, polling) | Any configured database                |
+| HubSpot          | CRM → Sako (one-way, polling) | Companies, Contacts                    |
+| Salesforce       | CRM → Sako (one-way, polling) | Accounts, Contacts                     |
+| Pipedrive        | CRM → Sako (one-way, polling) | Organisations, Persons                 |
+| Airtable         | CRM → Sako (one-way, webhook) | Any configured base                    |
+| Notion           | CRM → Sako (one-way, polling) | Any configured database                |
 | Webhook (custom) | Push from any system                | JSON payload, operator-defined mapping |
 
 Bidirectional sync (writing ack status back to CRM) is a Phase 4 feature.
-Phase 2 is read-only: ChannelOps pulls partner and contact data from the CRM.
+Phase 2 is read-only: Sako pulls partner and contact data from the CRM.
 
 ### 31.2 HubSpot Connection Flow
 
@@ -10628,12 +10628,12 @@ Phase 2 is read-only: ChannelOps pulls partner and contact data from the CRM.
 Settings → Integrations → [Connect HubSpot]
 
   → HubSpot OAuth screen
-  → "Allow ChannelOps to access your HubSpot account"
+  → "Allow Sako to access your HubSpot account"
 
   ✓ Connected to HubSpot (Acme Corp workspace)
 
   ── Sync configuration ──────────────────────────────────────────
-  Pull from:     [Companies ▾]  (creates Partners in ChannelOps)
+  Pull from:     [Companies ▾]  (creates Partners in Sako)
                  [Contacts ▾]   (creates designated contacts)
 
   Company → Partner mapping:
@@ -10672,9 +10672,9 @@ HubSpot sync preview — 47 companies, 134 contacts
   [Apply all →]   [Review conflicts first →]
 ```
 
-Conflicts (CRM value differs from ChannelOps value) are surfaced before import.
+Conflicts (CRM value differs from Sako value) are surfaced before import.
 The operator decides which source wins per field, or sets a global policy:
-"CRM always wins" / "ChannelOps always wins" / "Ask each time."
+"CRM always wins" / "Sako always wins" / "Ask each time."
 
 ### 31.4 Sync Scope
 
@@ -10684,7 +10684,7 @@ The operator decides which source wins per field, or sets a global policy:
 | Contact → Designated contact (name, email, phone)            | Delivery logs                                            |
 | Company deletion → Partner marked "CRM deleted" (not auto-suppressed — operator decides) | Acknowledgment records                                   |
 
-Company deletion in the CRM does not auto-suppress the partner in ChannelOps —
+Company deletion in the CRM does not auto-suppress the partner in Sako —
 a CRM cleanup might not mean the business relationship has ended. Instead, the
 operator sees a badge: "CRM: deleted" and can choose to suppress or not.
 
@@ -10708,9 +10708,9 @@ Settings → Integrations → HubSpot → Last sync: 2 hours ago
 
 ### 32.1 Zapier
 
-ChannelOps provides a Zapier app exposing:
+Sako provides a Zapier app exposing:
 
-**Triggers (ChannelOps → Zapier):**
+**Triggers (Sako → Zapier):**
 
 | Trigger                 | Description                                       |
 | ----------------------- | ------------------------------------------------- |
@@ -10720,7 +10720,7 @@ ChannelOps provides a Zapier app exposing:
 | Monitor alert           | When an endpoint health check trips               |
 | Partner question routed | When an inbound question is classified and routed |
 
-**Actions (Zapier → ChannelOps):**
+**Actions (Zapier → Sako):**
 
 | Action                    | Description                                            |
 | ------------------------- | ------------------------------------------------------ |
@@ -10730,7 +10730,7 @@ ChannelOps provides a Zapier app exposing:
 | Update partner field      | Set a custom field value on a partner                  |
 | Create reminder           | Create a standalone reminder                           |
 
-**Example Zap:** HubSpot deal closes → Zapier → ChannelOps `Send announcement`
+**Example Zap:** HubSpot deal closes → Zapier → Sako `Send announcement`
 to the new partner with a welcome message. No code required.
 
 ### 32.2 Make.com (formerly Integromat)
@@ -10741,14 +10741,14 @@ its more powerful conditional logic and lower per-operation cost.
 
 ### 32.3 n8n
 
-Self-hosted n8n users can use the ChannelOps REST API directly via n8n's
+Self-hosted n8n users can use the Sako REST API directly via n8n's
 built-in HTTP Request node. An official n8n community node (`n8n-nodes-channelops`)
 is published for every customer, providing a node-based UI for all API actions
 without manual URL construction.
 
 ### 32.4 Webhook-to-ChannelOps (inbound trigger)
 
-Any system that can send an HTTP POST can trigger a ChannelOps action:
+Any system that can send an HTTP POST can trigger a Sako action:
 
 ```
 Settings → Integrations → Inbound triggers → [+ New trigger]
@@ -10776,7 +10776,7 @@ This is the no-Zapier alternative for teams with existing webhook infrastructure
 
 ## 33. Content Moderation & Abuse Prevention
 
-ChannelOps operates shared infrastructure — shared Twilio numbers, shared Slack
+Sako operates shared infrastructure — shared Twilio numbers, shared Slack
 and Telegram bot accounts, shared email sending domains. A bad actor using the
 platform to send spam, harassment, or malicious content damages every other
 customer's deliverability and violates the terms of service of the underlying
@@ -10812,19 +10812,19 @@ content would be worse than the alternative.
 | **Opt-out always honoured**             | STOP (SMS), unsubscribe (email) suppression cannot be disabled by any operator |
 | **Org name prefix on SMS**              | Mandatory — cannot be removed. Carriers inspect and block bulk SMS without sender identification |
 | **WhatsApp template enforcement**       | Pre-approved templates cannot be modified to remove sender identification |
-| **No cold outreach**                    | Consent acknowledgment required at email/phone import. ChannelOps cannot verify consent but records that the operator acknowledged it — creating legal accountability on the operator, not ChannelOps |
+| **No cold outreach**                    | Consent acknowledgment required at email/phone import. Sako cannot verify consent but records that the operator acknowledged it — creating legal accountability on the operator, not Sako |
 | **Rate limiting per org**               | Each org is allocated a maximum of N messages per hour per platform (scales with plan size). Bursts above this are queued, not dropped |
 | **Shared number reputation protection** | If a Twilio number receives more than 5 STOP replies from new recipients in 24 hours, the org is flagged for review. Shared numbers are quarantined if spam scores rise above threshold |
 
 ### 33.3 Platform ToS Compliance
 
-ChannelOps is bound by the ToS of each integrated platform. Actions that would
+Sako is bound by the ToS of each integrated platform. Actions that would
 violate platform ToS are blocked at the product level:
 
 | Platform | Enforced restriction                                         |
 | -------- | ------------------------------------------------------------ |
 | WhatsApp | No cold-contact messages. All recipients must have an existing relationship (enforced by Meta template requirement for first contact) |
-| SMS      | A2P 10DLC registration required for US numbers. Carrier filtering is independent of ChannelOps — prohibited content will be blocked by carriers regardless |
+| SMS      | A2P 10DLC registration required for US numbers. Carrier filtering is independent of Sako — prohibited content will be blocked by carriers regardless |
 | Slack    | Messages sent via bot cannot impersonate users. Bot identity is always shown |
 | Email    | Unsubscribe link is mandatory and cannot be removed          |
 | Telegram | Mass-messaging unrelated users is against Telegram ToS. Bot can only message groups/channels it has been explicitly added to |
@@ -10835,7 +10835,7 @@ Accounts found to violate content policies are suspended with a 24-hour notice:
 
 ```
 To: owner@acmecorp.com
-Subject: ChannelOps: Action required — content policy violation
+Subject: Sako: Action required — content policy violation
 
 We've detected sends from your account that may violate our acceptable use policy.
 Your account has been placed in read-only mode pending review.
@@ -10853,18 +10853,18 @@ their data at any point before suspension becomes permanent.
 
 ## 34. Reliability & Disaster Recovery
 
-### 34.1 ChannelOps Uptime Commitment
+### 34.1 Sako Uptime Commitment
 
-No uptime SLA is promised as part of a plan. ChannelOps aims for high availability of the
+No uptime SLA is promised as part of a plan. Sako aims for high availability of the
 API and scheduler and reports incidents on the status page below. Planned maintenance is
 announced at least 24h ahead on `status.channelops.io`.
 
-### 34.2 ChannelOps Status Page
+### 34.2 Sako Status Page
 
 `status.channelops.io` — public, always accessible, no login required.
 
 ```
-ChannelOps Status
+Sako Status
 ─────────────────────────────────────────────────────────────────────
 Overall status:   ✓ All systems operational   (last updated 2 min ago)
 
@@ -10883,8 +10883,8 @@ Past 90 days:     ████████████████████�
 ```
 
 Customers can subscribe specific channels (their own Slack ops channel,
-a PagerDuty service) to ChannelOps status changes via webhook — so their on-call
-engineer is alerted automatically if ChannelOps has an incident that could affect
+a PagerDuty service) to Sako status changes via webhook — so their on-call
+engineer is alerted automatically if Sako has an incident that could affect
 scheduled sends.
 
 ### 34.3 Recovery Time Objectives
@@ -10928,7 +10928,7 @@ as part of their vendor review process.
 
 ## 35. White-Label — Full Specification
 
-White-labeling (not built yet; open to every customer once built) means ChannelOps is completely invisible to the
+White-labeling (not built yet; open to every customer once built) means Sako is completely invisible to the
 end user (partner admins who install the bot, partners who receive messages, and
 the operator's own team members using the dashboard). This section defines exactly
 what is white-labelled and what requires custom provisioning.
@@ -10937,7 +10937,7 @@ what is white-labelled and what requires custom provisioning.
 
 | Component                    | White-label implementation                                   |
 | ---------------------------- | ------------------------------------------------------------ |
-| **Dashboard URL**            | `app.acmecorp.com` (CNAME to ChannelOps infrastructure)      |
+| **Dashboard URL**            | `app.acmecorp.com` (CNAME to Sako infrastructure)      |
 | **All system emails**        | `From: "Acme Corp Comms" <no-reply@acmecorp.com>` — including account creation, approval requests, delivery summaries, trial expiry |
 | **Invite page URL**          | `connect.acmecorp.com/invite/...` (CNAME)                    |
 | **Partner portal URL**       | `partners.acmecorp.com/...` (CNAME)                          |
@@ -10948,16 +10948,16 @@ what is white-labelled and what requires custom provisioning.
 | **Error pages**              | `/404`, `/500` styled with customer branding                 |
 | **Login page**               | Branded: `app.acmecorp.com/login` with customer logo + SSO button |
 | **Help link**                | Points to `help.acmecorp.com` (customer's own docs) or removed |
-| **"Powered by" footer**      | Removed entirely. No ChannelOps mention anywhere in the UI   |
+| **"Powered by" footer**      | Removed entirely. No Sako mention anywhere in the UI   |
 
 ### 35.2 What Cannot Be White-Labelled (Limitations)
 
 | Component                                           | Reason                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------ |
 | Twilio's `Powered by Twilio` in SMS footers         | Twilio carrier-level requirement. Customers using their own Twilio account via BYOK bypass this |
-| Meta's WhatsApp Business account verification badge | Shows "Registered business" not ChannelOps — already business-neutral |
+| Meta's WhatsApp Business account verification badge | Shows "Registered business" not Sako — already business-neutral |
 | Line Official Account footer links                  | Line platform requirement — cannot be removed                |
-| Underlying Stripe receipts                          | Billing emails come from Stripe. ChannelOps sets the statement descriptor and support email but cannot fully white-label Stripe receipts. Alternative: invoice-only billing (not built yet) |
+| Underlying Stripe receipts                          | Billing emails come from Stripe. Sako sets the statement descriptor and support email but cannot fully white-label Stripe receipts. Alternative: invoice-only billing (not built yet) |
 
 ### 35.3 Provisioning Timeline
 
@@ -10966,15 +10966,15 @@ White-label is provisioned at setup, not self-serve:
 | Step                                               | Owner                    | Time      |
 | -------------------------------------------------- | ------------------------ | --------- |
 | Customer provides domain + CNAME targets           | Customer IT              | 1 day     |
-| ChannelOps configures tenant routing               | ChannelOps onboarding    | 1 day     |
+| Sako configures tenant routing               | Sako onboarding    | 1 day     |
 | DNS propagation                                    | —                        | Up to 24h |
-| Bot provisioning (Telegram, Slack, Teams)          | ChannelOps + customer    | 1–3 days  |
+| Bot provisioning (Telegram, Slack, Teams)          | Sako + customer    | 1–3 days  |
 | WhatsApp Business number migration or registration | Customer + Meta          | 5–15 days |
 | SMS number / 10DLC registration                    | Customer + Twilio        | 5–10 days |
-| SSO (Okta / Azure AD) configuration                | Customer IT + ChannelOps | 1–3 days  |
+| SSO (Okta / Azure AD) configuration                | Customer IT + Sako | 1–3 days  |
 
 Total expected provisioning time from the start of setup: **2–4 weeks** (WhatsApp
-and SMS are the longest poles). Operators can use the ChannelOps shared identity
+and SMS are the longest poles). Operators can use the Sako shared identity
 while custom provisioning is in progress — the transition is seamless from the
 partner's perspective.
 
@@ -10997,7 +10997,7 @@ avoiding any data flow through ChannelOps-managed accounts:
 
 ### 36.1 Coming From Another Tool
 
-Customers evaluating ChannelOps typically run something today — Make.com workflows,
+Customers evaluating Sako typically run something today — Make.com workflows,
 manual copy-paste, n8n, a basic Zapier setup, or a bespoke internal tool. The
 migration path must be clear before they commit to switching.
 
@@ -11014,7 +11014,7 @@ migration path must be clear before they commit to switching.
 
 **What cannot be imported:**
 
-Announcement history from other tools is not imported in v1. ChannelOps starts
+Announcement history from other tools is not imported in v1. Sako starts
 fresh — historical sends stay in the old tool for reference. The migration risk
 is low: partners don't see the tool change, only the messages.
 
@@ -11052,20 +11052,20 @@ in the in-app import wizard.
 
 ### 36.3 "Parallel Run" Period
 
-Customers often want to run ChannelOps alongside their old tool for 2–4 weeks
-before fully switching. This is explicitly supported — ChannelOps is additive,
+Customers often want to run Sako alongside their old tool for 2–4 weeks
+before fully switching. This is explicitly supported — Sako is additive,
 not a replacement that must be all-or-nothing. Guidance:
 
 ```
-ChannelOps co-exists with your existing tools.
+Sako co-exists with your existing tools.
 
 During your transition:
-  → Use ChannelOps for new announcements to specific groups
+  → Use Sako for new announcements to specific groups
   → Keep your old workflow for other groups until ready
   → Partners will see messages from both — consider a "we're moving to a new
     announcement system" message via your old tool before switching
 
-No announcement is sent by ChannelOps to groups you haven't connected.
+No announcement is sent by Sako to groups you haven't connected.
 Nothing happens automatically. You are always in control.
 ```
 
@@ -11090,7 +11090,7 @@ does not try to replicate the full dashboard.
 
 ```
 ┌─────────────────────────────────┐
-│  ChannelOps  ≡  🔔              │
+│  Sako  ≡  🔔              │
 ├─────────────────────────────────┤
 │  ⚠ URGENT: Approval needed      │
 │  "Network incident — 14 Nov"    │
@@ -11154,9 +11154,9 @@ an extra step worth the friction for an irreversible action.
 
 ## 38. API Rate Limiting, Versioning & Deprecation
 
-### 38.1 ChannelOps API Rate Limits
+### 38.1 Sako API Rate Limits
 
-These are limits on customers calling the **ChannelOps API** — separate from
+These are limits on customers calling the **Sako API** — separate from
 the per-platform rate limits the dispatcher enforces internally.
 
 One rate limit applies to every customer. The requests-per-minute and burst values are settings staff edit in the admin app, not tied to a plan.
@@ -11225,12 +11225,12 @@ developer dashboard: "3 new API additions since you last checked."
 Under GDPR (EU), CCPA (California), and equivalent laws, individuals have the
 right to request a copy of their personal data and the right to erasure.
 
-**Who the data subjects are in ChannelOps:**
+**Who the data subjects are in Sako:**
 
-Individual people whose data ChannelOps may hold:
+Individual people whose data Sako may hold:
 - Partners' employees (their @username in Telegram/Slack, phone number for SMS/WA,
   email address, and any messages sent to them)
-- ChannelOps operator accounts (the customer's team members)
+- Sako operator accounts (the customer's team members)
 
 **How an operator handles a DSAR from a partner's employee:**
 
@@ -11258,7 +11258,7 @@ The generated report is a PDF including:
   SMS keyword replies attributed to their number)
 - No other users' data; no internal notes; no operator-side delivery logs
 
-The operator downloads the report and sends it to the subject manually. ChannelOps
+The operator downloads the report and sends it to the subject manually. Sako
 does not send it directly — the operator controls the subject relationship.
 
 **Erasure request:**
@@ -11274,7 +11274,7 @@ Erasure is permanent and cannot be undone.
 ### 39.2 Message Archiving for Compliance
 
 Regulated industries (financial services, healthcare, legal) are required to retain
-records of all external communications. ChannelOps message archiving stores every
+records of all external communications. Sako message archiving stores every
 outbound announcement — content, recipients, timestamps — in a tamper-evident log.
 
 **Enabling archiving (every customer):**
@@ -11358,7 +11358,7 @@ all retention and deletion policies, including account deletion requests.
 This section is a ground-up rethink of the friction audit, explicitly structured around
 three root causes of churn that are present across the entire PRD:
 
-1. **Third-party branding leakage** — the customer's partners see ChannelOps, Twilio,
+1. **Third-party branding leakage** — the customer's partners see Sako, Twilio,
    Meta, or some shared identity instead of the customer's brand
 2. **Setup complexity that third parties own** — Meta verification, 10DLC registration,
    Discord app limits, Line regional restrictions — processes that burn trial time and
@@ -11377,16 +11377,16 @@ points that remain even when a customer believes they have "their brand" on a pl
 
 | Leakage point                                                | Platforms affected | When it matters                                              | Fix                                                          |
 | ------------------------------------------------------------ | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| Bot `@username` appears in Slack @mentions and search        | Slack              | Partners search "channelopsbot" — finds ChannelOps product page | Own username is not built yet (planned for every customer). Until then: acknowledge in branding notice |
+| Bot `@username` appears in Slack @mentions and search        | Slack              | Partners search "channelopsbot" — finds Sako product page | Own username is not built yet (planned for every customer). Until then: acknowledge in branding notice |
 | Telegram bot username in URL and share links                 | Telegram           | Partners share bot link — exposes `t.me/channelopsbot`       | Branded Reach Add-on gives own `@username`; make this explicit in the add-on pitch |
-| WhatsApp Business Profile (About, business category, website) | WhatsApp           | Partners tap the sending number — see ChannelOps profile, not customer's | **New: Business Profile editor in ChannelOps** — customer sets About text, category, and URL; pushed to Twilio WABA profile via API |
-| WhatsApp number Google search                                | WhatsApp           | Partners Google the shared Twilio number — see Twilio/ChannelOps | Dedicated number (Branded Add-on) is the only fix; make explicit in setup |
-| Teams app identity in Microsoft AppSource                    | Teams              | Partners' IT team searches the app — see "ChannelOps" in the Microsoft marketplace | Own Azure Bot registration required (not built yet); document clearly |
-| Discord verified bot badge                                   | Discord            | Partners see "ChannelOps" in the bot's profile page          | Own bot (not built yet). Disclose clearly in §5.8                 |
+| WhatsApp Business Profile (About, business category, website) | WhatsApp           | Partners tap the sending number — see Sako profile, not customer's | **New: Business Profile editor in Sako** — customer sets About text, category, and URL; pushed to Twilio WABA profile via API |
+| WhatsApp number Google search                                | WhatsApp           | Partners Google the shared Twilio number — see Twilio/Sako | Dedicated number (Branded Add-on) is the only fix; make explicit in setup |
+| Teams app identity in Microsoft AppSource                    | Teams              | Partners' IT team searches the app — see "Sako" in the Microsoft marketplace | Own Azure Bot registration required (not built yet); document clearly |
+| Discord verified bot badge                                   | Discord            | Partners see "Sako" in the bot's profile page          | Own bot (not built yet). Disclose clearly in §5.8                 |
 | Email ack one-click URL domain                               | Email              | Ack link goes to `channelops.io/ack/...`; partners see domain briefly | Company subdomain `acmecorp.channelops.io/ack/...` or custom domain `confirm.acmecorp.com/ack/...`, open to every customer once built |
-| Partner portal URL                                           | All                | Portal at `channelops.io/portal/{token}` — partners see ChannelOps | Company subdomain `acmecorp.channelops.io/portal/...` for every customer, once built |
-| Ack "powered by" in email footer                             | Email ack          | Footer text mentions ChannelOps in text-only acknowledgment emails | Footer replaceable with customer's own text, for every customer         |
-| Discord unverified bot server limit                          | Discord            | Shared ChannelOps Discord bot can only join 100 servers total (Discord limit for unverified apps) | ChannelOps must maintain Discord verified app status; currently not stated in PRD. Add to §5.8 explicitly. Per-customer Discord apps are not built yet (planned for every customer) |
+| Partner portal URL                                           | All                | Portal at `channelops.io/portal/{token}` — partners see Sako | Company subdomain `acmecorp.channelops.io/portal/...` for every customer, once built |
+| Ack "powered by" in email footer                             | Email ack          | Footer text mentions Sako in text-only acknowledgment emails | Footer replaceable with customer's own text, for every customer         |
+| Discord unverified bot server limit                          | Discord            | Shared Sako Discord bot can only join 100 servers total (Discord limit for unverified apps) | Sako must maintain Discord verified app status; currently not stated in PRD. Add to §5.8 explicitly. Per-customer Discord apps are not built yet (planned for every customer) |
 
 **WhatsApp Business Profile — new feature spec:**
 
@@ -11402,7 +11402,7 @@ Settings → Channels → WhatsApp → Business Profile
 
   [Save and push to WhatsApp →]  — updates within ~5 minutes
 
-  ⚠ On the shared number: this profile is shared with all ChannelOps
+  ⚠ On the shared number: this profile is shared with all Sako
     customers using the same number. Individual profile cannot be set.
     [Upgrade to Branded Reach to get a dedicated number →]
 ```
@@ -11449,16 +11449,16 @@ Meta Business Manager ties the WhatsApp Business Account to a specific Facebook
 user (the manager admin). If that person leaves the company:
 - The WABA is orphaned
 - Meta's recovery process is slow and requires business documentation
-- ChannelOps loses the ability to act on the customer's behalf
+- Sako loses the ability to act on the customer's behalf
 
-**Fix:** ChannelOps should provision WABAs under its own Meta Business Manager
+**Fix:** Sako should provision WABAs under its own Meta Business Manager
 (as a "System User") and attach the customer as a business partner, not a primary
 owner. This is how enterprise WhatsApp BSPs (Business Solution Providers) operate.
 The customer never has personal-account dependency. Add to §5.5:
 
 ```
-Your WhatsApp Business Account is managed by ChannelOps as your BSP (Business
-Solution Provider). You do not need a personal Facebook account. No ChannelOps
+Your WhatsApp Business Account is managed by Sako as your BSP (Business
+Solution Provider). You do not need a personal Facebook account. No Sako
 employee is personally linked to your WhatsApp channel. If you move to a different
 BSP or to your own number, your WABA can be transferred.
 ```
@@ -11473,7 +11473,7 @@ simultaneously" but doesn't handle the rejection path:
 | --------------------------------------- | ------------------------------------ | ------------------------------------------------------------ |
 | Both templates approved                 | Full functionality                   | No change                                                    |
 | Standard approved, interactive rejected | Ack follow-ups silently lose buttons | Show warning in ack config: "WhatsApp button template pending. Until approved, follow-up reminders will use text-only format." + auto-resubmit with corrected template |
-| Both rejected                           | Platform blocked                     | Escalation to ChannelOps support + customer notified; typical causes listed + editable template text for resubmission |
+| Both rejected                           | Platform blocked                     | Escalation to Sako support + customer notified; typical causes listed + editable template text for resubmission |
 | Standard rejected                       | Cannot send any WhatsApp             | Same escalation path                                         |
 
 Template rejection must surface explicitly — never silently.
@@ -11493,7 +11493,7 @@ When connecting WhatsApp:
   ⚠ WhatsApp Business API sends as a broadcast, not a group chat.
 
   Your partners receive the message individually and cannot see or reply to each other.
-  This is a WhatsApp platform constraint, not a ChannelOps limitation.
+  This is a WhatsApp platform constraint, not a Sako limitation.
 
   If you need a true group discussion, Telegram groups allow full multi-participant
   conversation and are easier to set up.
@@ -11513,7 +11513,7 @@ compliance deadlines) is `Mixed` or `Customer Care`, NOT `Marketing`. Using the 
 type is a common mistake that leads to churn (customer thinks platform is broken
 when the issue is invisible carrier filtering).
 
-**Fix:** Campaign type is selected by ChannelOps on behalf of the customer, but the
+**Fix:** Campaign type is selected by Sako on behalf of the customer, but the
 customer must confirm their use case to ensure the right type is registered:
 
 ```
@@ -11570,18 +11570,18 @@ Line Official Account signup is available internationally, BUT:
   and may reduce trust.
 
   If you need verified status and are outside Line's primary markets, contact
-  ChannelOps support — we can assist with Line Business Connect partnerships.
+  Sako support — we can assist with Line Business Connect partnerships.
 ```
 
 #### 40.2.4 Discord — Shared Bot Server Limit (Critical)
 
-Discord limits unverified bots to 100 servers. ChannelOps uses a shared bot.
-Once the ChannelOps shared Discord bot exceeds 100 servers, Discord requires
+Discord limits unverified bots to 100 servers. Sako uses a shared bot.
+Once the Sako shared Discord bot exceeds 100 servers, Discord requires
 the app to go through an approval process (Discord App Verification). This must
 be completed before onboarding customer 101.
 
 This is not a customer-facing friction point per se, but it IS a product-level
-risk — if ChannelOps hasn't obtained Discord app verification by the time
+risk — if Sako hasn't obtained Discord app verification by the time
 the 100th Discord customer connects, every subsequent customer's Discord
 connection will fail silently.
 
@@ -11708,7 +11708,7 @@ as the customer's, and have no way to verify it's legitimate.
 
 **Gap 1: First message has no context for the partner**
 
-The first message a partner receives from ChannelOps — before any relationship is
+The first message a partner receives from Sako — before any relationship is
 established — is the announcement itself. There's no "hello, this is Acme Corp
 official comms channel" pre-message.
 
@@ -11736,7 +11736,7 @@ Auto-suggested when a new production channel is activated. Sending is one click.
 **Gap 2: Partners can't opt into or out of specific channels**
 
 If a partner organisation has both a Telegram group and a Slack channel connected
-to ChannelOps, their members get messages on both. If they find one channel noisy
+to Sako, their members get messages on both. If they find one channel noisy
 or prefer the other, they have no way to indicate a preference — the operator
 has to manually suppress a channel on their behalf.
 
@@ -11765,7 +11765,7 @@ Operators see partner preferences in the channel list.
 or Slack ID as the designated contact. There's no verification that this person
 exists in the channel. A typo silently means ack monitoring targets the wrong person.
 
-**Fix:** When a designated contact is saved, ChannelOps makes a platform-appropriate
+**Fix:** When a designated contact is saved, Sako makes a platform-appropriate
 check:
 - Telegram: looks up the username via bot API (returns user if found, error if not)
 - Slack: looks up the user ID in the workspace member list
@@ -11825,7 +11825,7 @@ Clicking a low-engagement channel opens a "why this might be happening" guide:
 30 days after first send, an automated email:
 
 ```
-Subject: Your first month with ChannelOps — here's what happened
+Subject: Your first month with Sako — here's what happened
 
 You sent 4 announcements to 43 channels (15 partners).
 ✓ Delivery rate: 97%  (1 temporary failure, auto-retried)
@@ -11852,7 +11852,7 @@ For channels with monitoring off, the channel list shows:
 FastCo Telegram Group   — monitoring off   [3 messages received — view with monitoring →]
 ```
 
-When monitoring is off, ChannelOps still has access to messages (if the bot has
+When monitoring is off, Sako still has access to messages (if the bot has
 read permissions) but simply doesn't classify them. Show the count of unclassified
 messages to create urgency without requiring monitoring to be on first.
 
@@ -11915,15 +11915,15 @@ These rows extend the §18 friction audit with issues identified in this re-audi
 
 | #   | Friction Point                                               | Root Cause                                                   | Mitigation                                                   |
 | --- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| 154 | WhatsApp Business Profile shows ChannelOps info — partners tap sending number and see wrong business | Shared WABA profile uneditable on shared number              | Business Profile editor in ChannelOps (dedicated number required). Shared-number customers see clear limitation notice |
+| 154 | WhatsApp Business Profile shows Sako info — partners tap sending number and see wrong business | Shared WABA profile uneditable on shared number              | Business Profile editor in Sako (dedicated number required). Shared-number customers see clear limitation notice |
 | 155 | Interactive WhatsApp template rejected by Meta — ack follow-ups silently send text with no button | Meta rejects interactive templates separately from standard templates | Rejection detected at submission; operator notified; fallback to text-only shown in ack config; resubmission with corrected template auto-triggered |
 | 156 | Customer assumes WhatsApp = group chat where partners reply to each other | WhatsApp Business API is broadcast (one-way), not group chat | Broadcast-vs-group clarification modal at connection time; "Telegram is better for discussion" option offered |
-| 157 | SMS campaign wrong type → messages silently carrier-filtered | 10DLC campaign type must match use case; wrong type causes filtering | Use case questionnaire at 10DLC registration; ChannelOps auto-selects correct campaign type; business info collection form in setup |
+| 157 | SMS campaign wrong type → messages silently carrier-filtered | 10DLC campaign type must match use case; wrong type causes filtering | Use case questionnaire at 10DLC registration; Sako auto-selects correct campaign type; business info collection form in setup |
 | 158 | Trial burns while waiting on Meta/10DLC/DNS — customer has only 8 real days of usage | External processes consume trial days customer can't control | Trial clock pauses during verified-external-pending states; effective days tracked and shown |
-| 159 | Line unverified badge reduces partner trust for non-Asian market customers | Line Official Account verification restricted by region      | Explicit notice in §5.6 setup; ChannelOps support path for Line Business Connect partnership |
-| 160 | Discord shared bot hits 100-server limit — connections fail for customer 101+ | Discord verifies apps above 100 servers; shared bot must be verified | ChannelOps must obtain Discord verified app status before launch; document limit in §5.8 |
+| 159 | Line unverified badge reduces partner trust for non-Asian market customers | Line Official Account verification restricted by region      | Explicit notice in §5.6 setup; Sako support path for Line Business Connect partnership |
+| 160 | Discord shared bot hits 100-server limit — connections fail for customer 101+ | Discord verifies apps above 100 servers; shared bot must be verified | Sako must obtain Discord verified app status before launch; document limit in §5.8 |
 | 161 | Google Chat: partner can't join Space because they're on free Gmail | External guests require Google Workspace Business Plus on partner side | Prerequisite check at connection: "Your partners also need Workspace Business Plus. Free Gmail users cannot join." |
-| 162 | WhatsApp WABA tied to individual's Facebook account — person leaves company, WABA orphaned | Meta Business Manager admin is a person, not an org          | ChannelOps provisions WABA under its own BSP account using System User; no personal account dependency; WABA transferable |
+| 162 | WhatsApp WABA tied to individual's Facebook account — person leaves company, WABA orphaned | Meta Business Manager admin is a person, not an org          | Sako provisions WABA under its own BSP account using System User; no personal account dependency; WABA transferable |
 | 163 | Partners getting duplicate messages on 2+ platforms — no way for partner to set preference | No partner-facing preference mechanism                       | Partner portal channel preferences: partner can pause one channel and mark another as preferred |
 | 164 | Designated contact unverified — typo means wrong person monitored silently | No verification step when contact is saved                   | Platform-specific verification: Telegram username lookup, Slack ID lookup, email verification message, WhatsApp/SMS ping |
 | 165 | Channel count billing confuses customers who think in "partners" | Channel = technical unit; customer unit = partner            | Show partner count alongside channel count throughout; plan recommendation based on partner count |
@@ -11938,8 +11938,8 @@ These rows extend the §18 friction audit with issues identified in this re-audi
 | 174 | Adding a new partner channel requires navigating to Settings — operators lose context mid-workflow | Channel registration treated as a setup activity, not operations | Quick-add modal accessible from anywhere: composer, alert config, partner page, channel list. Never requires a page navigation. Partner creation flow surfaces channel add immediately. |
 | 175 | Operator creates a new partner entity but there's no prompt to add their channels — they forget, partner misses first announcement | Partner creation and channel registration are disconnected   | Partner creation flow: "Create and add their channels now" opens the quick-add modal pre-assigned to the new partner. Inline, in the same flow. |
 | 176 | Operator composing an announcement realises a new partner channel isn't in the system — has to abandon draft, go to settings, add channel, return | No channel-add shortcut in the composer                      | Composer send panel shows "Channel not here? [Add →]" link; opens quick-add modal inline; channel appears in the picker immediately after adding without disrupting the draft |
-| 177 | Internal alert destination (a Slack channel for infra alerts) created in Slack but must be added to ChannelOps separately — no obvious path | No "internal channel" concept distinct from partner channels | Internal channels are added via same quick-add modal with partner field left blank; tagged "internal"; shown separately in channel list |
-| 178 | New partner added on Telegram but the operator doesn't know the chat_id — has to look it up elsewhere | Chat ID is non-obvious                                       | Quick-add provides a bot-detection link to paste in the Telegram group; ChannelOps detects the chat_id automatically when a group member uses the link; no manual lookup needed |
+| 177 | Internal alert destination (a Slack channel for infra alerts) created in Slack but must be added to Sako separately — no obvious path | No "internal channel" concept distinct from partner channels | Internal channels are added via same quick-add modal with partner field left blank; tagged "internal"; shown separately in channel list |
+| 178 | New partner added on Telegram but the operator doesn't know the chat_id — has to look it up elsewhere | Chat ID is non-obvious                                       | Quick-add provides a bot-detection link to paste in the Telegram group; Sako detects the chat_id automatically when a group member uses the link; no manual lookup needed |
 
 ---
 
@@ -12051,14 +12051,14 @@ Resolved: one seat plan (ADR 0020, 0029). Customers pay per seat and there is no
 
 **Gap 4: No duplicate org detection at signup**
 
-If a colleague has already signed up for ChannelOps, a new person from the same
+If a colleague has already signed up for Sako, a new person from the same
 company signing up creates a second, orphaned account. Two accounts, none connected,
 no channels shared.
 
-Fix: on signup, detect if the email domain already has an active ChannelOps org:
+Fix: on signup, detect if the email domain already has an active Sako org:
 
 ```
-We found an existing ChannelOps account for acmecorp.com.
+We found an existing Sako account for acmecorp.com.
 
   Org: Acme Corp Comms
   Owner: sarah@acmecorp.com
@@ -12149,7 +12149,7 @@ Before you set up: which platforms do your partners use?
 
 **Gap 8: The bot's system message when it joins a group**
 
-When the ChannelOps bot is added to a Telegram group, WhatsApp group, or Discord
+When the Sako bot is added to a Telegram group, WhatsApp group, or Discord
 server, the platform posts an automatic system message:
 
 ```
@@ -12158,7 +12158,7 @@ Discord:   "ChannelOpsBot joined #partner-alerts"
 WhatsApp:  "[+1-415-xxxxxxx] was added to the group"
 ```
 
-This is the partner's very first impression of the channel — and it names ChannelOps, not the customer's organisation. Partners ask "who added this
+This is the partner's very first impression of the channel — and it names Sako, not the customer's organisation. Partners ask "who added this
 bot?" and the operator has to explain it's their announcement tool.
 
 Fix: immediately after the bot joins, it sends a configurable greeting message
@@ -12170,7 +12170,7 @@ channel templates and the operator approves it in the dashboard:
 ```
 A new channel is ready: FastCo Partners Group (Telegram)
 
-  ChannelOps has joined the group. Would you like to send an introduction?
+  Sako has joined the group. Would you like to send an introduction?
 
   Suggested message:
   ┌──────────────────────────────────────────────────────┐
@@ -12186,7 +12186,7 @@ A new channel is ready: FastCo Partners Group (Telegram)
 **Gap 9: Telegram bot "About" text is visible to all group members**
 
 Every Telegram bot has an "About" description visible when members tap the bot's
-name. By default, this says something generic about ChannelOps. Partners
+name. By default, this says something generic about Sako. Partners
 who are curious tap the bot and see the product name.
 
 Fix: operators can set the bot's "About" text:
@@ -12205,27 +12205,27 @@ Settings → Branding → Telegram
 
 This updates via the Telegram Bot API.
 
-**Gap 10: Slack app listed in workspace App Directory as "ChannelOps"**
+**Gap 10: Slack app listed in workspace App Directory as "Sako"**
 
-When the ChannelOps Slack app is installed in a partner's workspace (via Slack
+When the Sako Slack app is installed in a partner's workspace (via Slack
 Connect or direct install), it appears in that workspace's app directory visible
-to all workspace members and admins. It lists "ChannelOps" as the app name,
-the ChannelOps logo, and a link to channelops.io.
+to all workspace members and admins. It lists "Sako" as the app name,
+the Sako logo, and a link to channelops.io.
 
 Partners' IT administrators who review installed apps see this and may ask the
-partner why they have a "ChannelOps" app installed that they don't recognise.
+partner why they have a "Sako" app installed that they don't recognise.
 
 Fix: transparent disclosure at connection time:
 
 ```
 ℹ When the bot is added to a Slack workspace, it appears in that workspace's
-  installed apps list as "ChannelOps". Members and admins of the workspace
+  installed apps list as "Sako". Members and admins of the workspace
   can see this.
 
   Registering your own Slack app (custom name and logo) is not built yet;
   it is planned for every customer.
 
-  [Continue with ChannelOps app]
+  [Continue with Sako app]
 ```
 
 **Gap 11: WhatsApp read receipts behave differently for Business API**
@@ -12269,7 +12269,7 @@ Settings → Channels → Discord → [Show URL] with Owner authentication requi
 
 Many customers have partners who use different Slack workspaces. Partner A uses
 "PartnerA.slack.com", Partner B uses "PartnerB.slack.com". These are completely
-separate Slack instances — the ChannelOps bot cannot cross workspace boundaries
+separate Slack instances — the Sako bot cannot cross workspace boundaries
 with one token.
 
 The PRD mentions "one token per workspace" but doesn't walk through what the
@@ -12358,7 +12358,7 @@ accessible. If any channels are gone (deleted, renamed, bot removed):
 
 ⚠ 1 channel could not be restored:
   #old-partners (Slack) — channel no longer exists or bot was removed.
-  [Remove from ChannelOps →]   [Keep as disconnected]
+  [Remove from Sako →]   [Keep as disconnected]
 ```
 
 **Gap 16: What happens when you send to a platform that is not yet connected**
@@ -12552,7 +12552,7 @@ recently, not just disconnected channels in general:
 
 **Gap 23: Shared number reputation contamination — not disclosed**
 
-On shared Twilio numbers, if another ChannelOps customer
+On shared Twilio numbers, if another Sako customer
 on the same number sends content that violates carrier policies or Meta ToS,
 all customers on that number are affected: deliverability drops, messages are
 filtered, or the number is flagged.
@@ -12566,12 +12566,12 @@ Fix: this risk must be disclosed at signup:
 ```
 Shared sending infrastructure
 
-  Your messages are sent via shared Twilio numbers used by multiple ChannelOps
+  Your messages are sent via shared Twilio numbers used by multiple Sako
   customers. This keeps the price low but means:
 
   • Your sender reputation is shared. If another customer's messages cause
     carrier or Meta complaints, it may affect your deliverability.
-  • ChannelOps monitors shared number health and can re-route your sends to
+  • Sako monitors shared number health and can re-route your sends to
     a clean number if a shared number is flagged.
   • For isolated reputation, use a dedicated number:
     WhatsApp/SMS: $2–5/mo add-on
@@ -12636,7 +12636,7 @@ WhatsApp Business API pricing is:
 - Authentication messages: lower
 
 A customer with 200 WhatsApp recipients sending daily would generate significant
-Twilio costs that ChannelOps absorbs. There must be a fair-use cap:
+Twilio costs that Sako absorbs. There must be a fair-use cap:
 
 Fix: specify and display the WhatsApp fair-use cap:
 
@@ -12714,8 +12714,8 @@ Cancel subscription — Acme Corp
 | 183 | Signing up with personal Gmail creates an account not tied to company domain — breaks domain-based features | No guidance toward company email                             | Soft prompt to use company email if free consumer domain detected |
 | 184 | Org name at signup used directly as partner-facing display name — wrong name in messages | No distinction between internal org name and partner-facing display name | Separate fields: "Organisation name (billing)" and "Display name (what partners see)" |
 | 185 | Bot system message "@ChannelOpsBot joined the group" is the partner's first impression — ChannelOps-branded | Platform-generated system messages can't be controlled       | Auto-suggested introduction message sent seconds after bot joins, turning the second impression into the real first impression |
-| 186 | Telegram bot "About" text shows ChannelOps description — partners see product brand when they tap the bot | Shared bot About text not customisable by default | Bot About text editor for every customer — updates via Telegram Bot API |
-| 187 | Slack app appears as "ChannelOps" in partner workspace app directory — confuses partner IT admins | Shared Slack app registration shows product brand            | Disclosed at connection time; own Slack app registration is not built yet (planned for every customer) |
+| 186 | Telegram bot "About" text shows Sako description — partners see product brand when they tap the bot | Shared bot About text not customisable by default | Bot About text editor for every customer — updates via Telegram Bot API |
+| 187 | Slack app appears as "Sako" in partner workspace app directory — confuses partner IT admins | Shared Slack app registration shows product brand            | Disclosed at connection time; own Slack app registration is not built yet (planned for every customer) |
 | 188 | WhatsApp double-tick read receipts misread as "partner has read" — delivery ≠ read | Business API delivery semantics differ from personal WhatsApp | Inline note in delivery log: "delivered to device ≠ read"; ack prompt shown |
 | 189 | Discord webhook URL stored and displayed in logs — security risk | Sensitive URL shown in cleartext                             | Webhook URLs stored encrypted; displayed as partial (last 5 chars only); full URL requires Owner auth |
 | 190 | Customer has partners in 3 different Slack workspaces — not obvious you can connect multiple workspaces | Multi-workspace case undocumented                            | Quick-add modal shows connected workspaces with "Connect another workspace →" option clearly visible |
@@ -12727,7 +12727,7 @@ Cancel subscription — Acme Corp
 | 196 | Ack follow-up reminders counted as broadcasts — one ack campaign depletes monthly allowance unexpectedly | Broadcast cost of follow-ups not shown at ack setup          | Broadcast cost estimate (1 + up to N follow-ups) shown before enabling ack, with current remaining count |
 | 197 | Partner receives follow-up reminders after replying in natural language — ack not detected | Free-text ack replies not wired to ack system                | Monitoring classifier ack detections auto-mark channel as acknowledged; shown in ack dashboard with "(auto-detected)" label |
 | 198 | Token expiry detected but operator doesn't check email for 3 days — announcement already skipped silently | Notification exists but urgency insufficient                 | Extra banner on dashboard for channels that disconnected since a recent send; escalation email if a send was affected |
-| 199 | Shared number reputation contamination — another ChannelOps customer damages shared number health | Shared infrastructure risk not disclosed                     | Shared infrastructure risk section on pricing page; ChannelOps health monitoring re-routes affected customers to clean number |
+| 199 | Shared number reputation contamination — another Sako customer damages shared number health | Shared infrastructure risk not disclosed                     | Shared infrastructure risk section on pricing page; Sako health monitoring re-routes affected customers to clean number |
 | 200 | Partner wants to stop email but keep Telegram — no self-service option | Partner preferences require operator action                  | Partner portal channel preferences: partner pauses individual channels; operator notified |
 | 201 | WhatsApp message overage cost undefined — "absorbed" creates unlimited cost expectation | No fair-use cap on WhatsApp messages                         | WhatsApp message inclusion with overage rate defined in pricing table |
 | 202 | AI classification count ambiguous — customers don't know they may hit limits with monitoring enabled | No classification usage visibility                           | Classification usage shown in dashboard usage bar alongside broadcasts and channels |
@@ -12739,13 +12739,13 @@ Cancel subscription — Acme Corp
 
 ### 42.1 Product Name
 
-**Current working title: ChannelOps**
+**Current working title: Sako**
 
 Assessment: functional but generic. "Ops" is one of the most overloaded words
 in B2B SaaS (DevOps, MLOps, RevOps, SecOps, DataOps). "Channel" is ambiguous
 outside tech contexts — it means TV channels or sales channels to non-technical
 audiences. Together the name reads like a tool category, not a product. "We use
-ChannelOps" sounds like saying "we use project management."
+Sako" sounds like saying "we use project management."
 
 **Recommended alternatives (in order of preference):**
 
@@ -12760,7 +12760,7 @@ ChannelOps" sounds like saying "we use project management."
 Telegram bot username, email sender identity, and every partner-facing touchpoint.
 Changing after launch is costly.
 
-Until a final name is decided, this document uses **ChannelOps** as the placeholder.
+Until a final name is decided, this document uses **Sako** as the placeholder.
 
 ---
 
@@ -13193,13 +13193,13 @@ two different features.
 
 ### 44.1 Overview
 
-The internal admin panel is the ChannelOps team's own operations console. It is
+The internal admin panel is the Sako team's own operations console. It is
 entirely separate from the customer-facing product and is never visible to customers.
-Its purpose is to let the ChannelOps operations, support, and growth teams manage
+Its purpose is to let the Sako operations, support, and growth teams manage
 the platform without touching code or deploying a new release.
 
 **Who has access:**
-- ChannelOps internal team only
+- Sako internal team only
 - Access controlled by a separate authentication system (not customer auth)
 - Every action taken in the admin panel is recorded in an internal audit log
   with actor identity, timestamp, and before/after state
@@ -13300,7 +13300,7 @@ Override expiry: when an override expires, the org reverts to the plan defaults
 automatically and is notified by email 7 days before expiry:
 
 ```
-Subject: Your ChannelOps expanded allowance expires in 7 days
+Subject: Your Sako expanded allowance expires in 7 days
 
   Your extended AI classification allowance (50,000) expires on 31 Dec 2025.
   After that date you'll return to the plan allowance.
@@ -13453,7 +13453,7 @@ Admin → Orgs → Acme Corp → [Impersonate →]
     while impersonating (all send/write actions are blocked)
   • Every page you view is logged in the internal audit trail
   • A visible banner appears at the top of the screen:
-    "[ChannelOps Support] Impersonating Acme Corp — Read-only"
+    "[Sako Support] Impersonating Acme Corp — Read-only"
   • Session ends automatically after 30 minutes or when you close the tab
 
   Reason (required): [ Investigating delivery failure — ticket #4821    ]
@@ -13483,7 +13483,7 @@ Admin → Orgs → Acme Corp → [Suspend →]
   • Scheduled announcements are held (not cancelled)
   • Active reminders are paused
   • API access returns 403 for all calls
-  • The Owner receives an email: "Your ChannelOps account has been suspended"
+  • The Owner receives an email: "Your Sako account has been suspended"
     with a link to contact support
   • Team members see: "This account is suspended — contact your administrator"
 
@@ -13529,7 +13529,7 @@ remove the bot from connected channels within 1 hour.
 ### 44.8 Cross-Org Analytics (Internal View)
 
 The admin panel provides a read-only analytics dashboard across all orgs — used
-by the ChannelOps growth and product teams.
+by the Sako growth and product teams.
 
 ```
 Admin → Analytics
@@ -13590,7 +13590,7 @@ The internal audit log is:
 - Append-only (no deletion, even by super admins)
 - Retained permanently (not subject to the customer 2-year retention policy)
 - Exportable as CSV for compliance review
-- Reviewed monthly by the ChannelOps security lead
+- Reviewed monthly by the Sako security lead
 
 ---
 
@@ -13604,7 +13604,7 @@ The admin panel is a separate application on a separate subdomain:
 | Login                           | Separate credential store — not linked to customer auth      |
 | MFA                             | Required for all admin panel users — cannot be disabled      |
 | Session                         | 4-hour session timeout, re-auth required                     |
-| IP allowlist                    | Admin panel only accessible from ChannelOps office IPs + approved VPN |
+| IP allowlist                    | Admin panel only accessible from Sako office IPs + approved VPN |
 | Roles                           | Super Admin (full access) / Support (read + impersonate, no billing or delete) / Growth (analytics only) |
 | Actions requiring dual approval | Org deletion, waiving overages >$500 |
 
@@ -13724,7 +13724,7 @@ that checks them. There are no hardcoded constants for them anywhere in the appl
 
 ---
 
-## 43. AI — Developer API, Auto-pilot & Ask ChannelOps
+## 43. AI — Developer API, Auto-pilot & Ask Sako
 
 > **Note:** This section (§43) appears after §44 in this document due to the order
 > in which sections were drafted. Logically it belongs between §42 and §44.
@@ -13742,15 +13742,15 @@ that checks them. There are no hardcoded constants for them anywhere in the appl
 > | Native AI Agent | Auto-pilot |
 > | Agent trigger rule | Auto-pilot trigger |
 > | Prompt template | "What should it say?" |
-> | Conversational UI | Ask ChannelOps |
+> | Conversational UI | Ask Sako |
 
-AI in ChannelOps is structured as three distinct and independently shippable
+AI in Sako is structured as three distinct and independently shippable
 capability layers. Each layer builds on the previous but can be adopted independently.
 
 ```
 Layer 1 — Developer API       (Phase 4)
-  ChannelOps as a tool source for any external AI agent or workflow.
-  Developers call ChannelOps tools via the MCP protocol from their own systems.
+  Sako as a tool source for any external AI agent or workflow.
+  Developers call Sako tools via the MCP protocol from their own systems.
   Customer sees: Settings → Developer API → Get API key
   Use case: your internal AI workflow triggers partner comms.
 
@@ -13761,15 +13761,15 @@ Layer 2 — Auto-pilot          (Phase 4)
   Customer sees: Settings → Auto-pilot → Set up a trigger
   Use case: P0 alert fires → Auto-pilot drafts an announcement → you tap Approve.
 
-Layer 3 — Ask ChannelOps      (Phase 4)
-  Natural language interface inside ChannelOps. Query your data and trigger
+Layer 3 — Ask Sako      (Phase 4)
+  Natural language interface inside Sako. Query your data and trigger
   actions by typing plain English. Scoped to your accessible Spaces.
   Customer sees: Search bar with "Ask a question..." placeholder
   Use case: "Which partners haven't confirmed the upgrade yet?" → live breakdown.
 ```
 
 **Core principle across all layers: AI never sends on your behalf.**
-Every Auto-pilot draft lands in your approval queue. Every Ask ChannelOps
+Every Auto-pilot draft lands in your approval queue. Every Ask Sako
 send command shows a confirmation screen before anything is dispatched.
 You are always the final step. This is shown explicitly in onboarding and
 in every Auto-pilot setup screen — operators should never wonder whether
@@ -13777,19 +13777,19 @@ something sent itself.
 
 ---
 
-### 43.2 Developer API — ChannelOps as a Tool Source
+### 43.2 Developer API — Sako as a Tool Source
 
 *(Internal/protocol name: MCP Server. Customer-facing name: Developer API.)*
 
-The Developer API exposes ChannelOps capabilities via the Model Context Protocol
+The Developer API exposes Sako capabilities via the Model Context Protocol
 to any MCP-compatible AI agent or workflow: Claude, GPT-4o with tool use, or a
 custom internal orchestration layer.
 
 **What this enables:**
 
 An operator's internal AI workflow — running in their own infrastructure — can
-control ChannelOps without a human touching the UI. The workflow detects an
-incident from Datadog, drafts a message using its own LLM, calls ChannelOps
+control Sako without a human touching the UI. The workflow detects an
+incident from Datadog, drafts a message using its own LLM, calls Sako
 to create the announcement, and submits it for approval — all in one automated
 pipeline.
 
@@ -13797,8 +13797,8 @@ pipeline.
 External AI workflow:
   1. Datadog fires P0 alert
   2. Your AI pipeline calls: create_announcement(title, body, Space="Tech Ops")
-  3. ChannelOps creates the draft (status: pending_approval)
-  4. ChannelOps sends push notification to Space Admin: "Agent draft awaiting approval"
+  3. Sako creates the draft (status: pending_approval)
+  4. Sako sends push notification to Space Admin: "Agent draft awaiting approval"
   5. Admin reviews → approves → sends
 ```
 
@@ -13851,7 +13851,7 @@ and the key name, so operators can see exactly what their external agents did.
 
 **Published to the MCP server directory:**
 
-ChannelOps is listed on the public MCP server directory so any Claude or
+Sako is listed on the public MCP server directory so any Claude or
 MCP-compatible deployment can discover and install it without custom setup.
 The listing includes: tool descriptions, auth instructions, and example prompts.
 
@@ -13909,8 +13909,8 @@ announcement drafts when events match defined rules. It is configured per Space.
 | ------------------- | ------------------------------------------------------------ | ------------------------------------ | ------------------------------------------ |
 | **PagerDuty**       | Incident created at severity P0/P1 (configurable)            | On-call engineering teams            | PagerDuty API key                          |
 | **incident.io**     | Incident declared at severity level; uses incident's `affected_services` and `severity` fields to scope channels and urgency | Incident management teams            | incident.io API key                        |
-| **Datadog**         | Monitor alert or composite alert triggered (threshold, anomaly, forecast) | Infrastructure / SRE teams           | Datadog webhook URL → ChannelOps           |
-| **Grafana**         | Alert rule fired from any Grafana data source                | DevOps / infrastructure teams        | Grafana webhook contact point → ChannelOps |
+| **Datadog**         | Monitor alert or composite alert triggered (threshold, anomaly, forecast) | Infrastructure / SRE teams           | Datadog webhook URL → Sako           |
+| **Grafana**         | Alert rule fired from any Grafana data source                | DevOps / infrastructure teams        | Grafana webhook contact point → Sako |
 | **GitHub Releases** | New release tag published on a configured repo               | Developer tools / API platform teams | GitHub fine-grained token (read releases)  |
 | **Generic webhook** | Any POST to a ChannelOps-issued webhook URL                  | Any system not listed above          | Webhook secret (HMAC-SHA256 signature)     |
 
@@ -13933,7 +13933,7 @@ investigating. Do not speculate on cause. Include the incident page link for
 status updates. Use Markdown formatting.
 ```
 
-The `affected_services` field maps naturally to ChannelOps channel tags —
+The `affected_services` field maps naturally to Sako channel tags —
 if an incident affects "payment-gateway", the trigger rule can filter to
 channels tagged `payments` automatically.
 
@@ -13997,7 +13997,7 @@ Settings → Agent → [+ New trigger]
 **What happens when a trigger fires:**
 
 ```
-1. PagerDuty fires P0 → ChannelOps agent receives the webhook
+1. PagerDuty fires P0 → Sako agent receives the webhook
 2. Agent calls Claude claude-sonnet-4-6 with the prompt template + alert data
 3. Draft is created in Tech Operations Space (status: pending_approval)
    Title: "[Agent] Payment gateway P0 — 14 Nov 09:38"
@@ -14044,9 +14044,9 @@ but this is a deliberate opt-in with a confirmation screen:
 
 ---
 
-### 43.4 Conversational Interface — Ask ChannelOps
+### 43.4 Conversational Interface — Ask Sako
 
-A natural language interface inside the ChannelOps dashboard. Operators type
+A natural language interface inside the Sako dashboard. Operators type
 questions or commands; the system queries its own data and responds in plain
 language, optionally with action buttons.
 
@@ -14056,7 +14056,7 @@ A persistent input at the top of every page (like a global search bar, but for
 intent rather than just lookup). Keyboard shortcut: `Cmd+K` / `Ctrl+K`.
 
 ```
-┌── Ask ChannelOps ────────────────────────────────────────────────────────────┐
+┌── Ask Sako ────────────────────────────────────────────────────────────┐
 │  [Which partners haven't acked the v4.2 upgrade?                         ]  │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -14126,7 +14126,7 @@ Agent:  Here's a draft based on your request:
 
 **Underlying implementation:**
 
-- Claude claude-sonnet-4-6 with function-calling against the ChannelOps internal REST API
+- Claude claude-sonnet-4-6 with function-calling against the Sako internal REST API
 - Functions available to the model: same as MCP tools plus read-only analytics queries
 - Context window includes: current Space, current user role, last 30 announcements metadata
   (not full bodies — for privacy and token efficiency)
@@ -14475,7 +14475,7 @@ design, support, and docs must use the same words.
 | Agent trigger rule | Auto-pilot trigger           |
 | Prompt template    | "What should it say?"        |
 | AI classification  | AI reading (if shown at all) |
-| Conversational UI  | Ask ChannelOps               |
+| Conversational UI  | Ask Sako               |
 | LLM / model        | (never shown to customers)   |
 
 **Confirmation tracking:**
@@ -14504,7 +14504,7 @@ design, support, and docs must use the same words.
 
 ### 45.8 Responsive Behaviour
 
-ChannelOps is used on laptops and large monitors. Mobile is a secondary
+Sako is used on laptops and large monitors. Mobile is a secondary
 use case (approvals, quick checks). The breakpoints:
 
 | Breakpoint  | Layout                                                       |
@@ -14523,7 +14523,7 @@ configuration, Developer API, API health checks.
 ## 46. Design References & Inspiration
 
 This section documents the products, frameworks, and writing that shaped
-ChannelOps' design decisions. It exists so that designers, engineers, and
+Sako' design decisions. It exists so that designers, engineers, and
 new team members know the intended feel of the product — and have a starting
 point for visual design work that has not yet been done.
 
@@ -14535,7 +14535,7 @@ These products were studied for specific patterns. We are not cloning any of
 them. We are borrowing the idea that works, applied to our context.
 
 **Linear** — overall product feel
-The closest single reference for how ChannelOps should feel. Linear is a
+The closest single reference for how Sako should feel. Linear is a
 project management tool but its design philosophy is identical to what we want:
 fast, minimal, defaults that work, no onboarding friction, power features
 discoverable rather than upfront. Study Linear's keyboard navigation, its
@@ -14586,7 +14586,7 @@ step between signup and the moment the product works.
 Zapier has connected more third-party services than any other product. Their
 OAuth connection screens — simple, consistent, clearly showing what permissions
 are requested and why — are the reference for our platform connection flows
-(§5 per-platform setup). Every platform connect in ChannelOps should feel as
+(§5 per-platform setup). Every platform connect in Sako should feel as
 clean as a Zapier connection.
 → Reference: zapier.com/app/editor (any Zap with an OAuth step)
 
@@ -14624,7 +14624,7 @@ component library. Reasons:
 - Built on Radix UI: accessibility is handled correctly by default (focus
   management, ARIA, keyboard navigation — see §45.7)
 - Tailwind CSS alignment: consistent with the styling system throughout
-- Growing ecosystem: most ChannelOps UI patterns (data tables, comboboxes,
+- Growing ecosystem: most Sako UI patterns (data tables, comboboxes,
   command palette, toasts, sheets) have a shadcn/ui component that is
   production-ready
 → Reference: ui.shadcn.com
@@ -14637,7 +14637,7 @@ display, right-aligned metadata (dates, counts), keyboard-navigable rows.
 
 **Visual inspiration — settings pages: Vercel**
 Vercel's settings UI (vercel.com/dashboard → project → settings) is the
-reference for ChannelOps settings pages. Clean section headers, clear input
+reference for Sako settings pages. Clean section headers, clear input
 labels above fields (not placeholder-as-label), save buttons at the bottom
 of each section (not a global save), destructive actions separated at the
 bottom with red text.
@@ -14652,7 +14652,7 @@ empty states (§45.4).
 
 **Visual inspiration — pricing page: Vercel / Linear**
 Both use a clean card layout. The most important number (price)
-is large. Feature lists use simple checkmarks, not long prose. Unlike them, ChannelOps has one plan
+is large. Feature lists use simple checkmarks, not long prose. Unlike them, Sako has one plan
 and no "Contact us" column (ADR 0029). Matching §14.1 — the public pricing
 card shows the seat price, the annual discount and the allowances.
 
@@ -14661,70 +14661,38 @@ card shows the seat price, the annual discount and the allowances.
 The visual identity has been decided and implemented. Do not revisit without
 a concrete product reason.
 
-Light mode (primary — used across the product and landing page):
+The product is called Sako (getsako.app). The look is set in ADR 0046 and `docs/work/DEV-194-sako-rebrand/`.
+
+Light mode (the whole product and landing page; the app sidebar is dark Ink):
 
 ```
-Background        #F7F6F3   warm off-white canvas
+Paper             #F7F6F3   canvas
 Surface           #FFFFFF   card and panel background
-Surface subtle    #F0EEE9   secondary surface, sidebar bg
-Border            #E0DDD7   default border
-Border strong     #C8C4BE   emphasis border, input outlines
-Ink               #0F0E0C   primary text
-Ink medium        #3D3B38   secondary headings
-Text secondary    #6B6560   helper text, labels
-Text disabled     #A09A93   placeholders, muted
-Accent            #C84000   burnt orange — brand, CTAs, links
-Accent light      #FEF0E7   accent tint (badge backgrounds etc.)
-Success           #15803D   delivery confirmed, ack received
-Success light     #DCFCE7   success tint
-Warning           #B45309   caution states
-Warning light     #FEF3C7   warning tint
+Ink               #141A33   primary text, default button, sidebar
+Ink hover         #262D4D
+Signal            #FF5A3C   coral: status markers, focus ring, the one marketing call to action (ink text on it)
+Coral deep        #C42E14   links and small text on Paper (never white text on plain Signal)
+Error             #B42318   failed states
+Status sent       #9AA0B8   grey "sent" dot
 ```
 
-Dark showcase tokens (used within animated product scenes on the landing page,
-not as a site-wide dark mode):
+Status language: an open Signal ring is waiting, a grey dot is sent, an Ink dot is delivered, a filled Signal dot is
+read or confirmed, a deep-red square with the word and a reason is failed. The word always sits beside the marker.
 
-```
-Dark background   #0D0B09
-Dark surface 1    #1C1914
-Dark surface 2    #252118
-Dark border       rgba(255,255,255,0.09)
-Dark border 2     rgba(255,255,255,0.14)
-Dark text         #F5F1EB
-Dark text sub     rgba(245,241,235,0.52)
-Dark text dis     rgba(245,241,235,0.27)
-Copper (motion)   #D4700A   animated delivery dots
-```
+Dark Ink scenes (inside landing scenes only, not a site-wide dark mode): background `#0D1126`, surfaces `#161C38` and
+`#1E2546`, text `#F5F1EB`. Motion dots are Signal.
 
-**Typography — implemented**
+**Typography:** Sora Bold for headings and the wordmark (self-hosted, ADR 0009), Inter for everything else. No synthetic italics.
 
-- Display / section headings: **Fraunces** (Google Fonts, serif) — adds editorial
-  weight to hero headlines and section titles
-- All UI text: **Inter** (Google Fonts, sans-serif) — navigation, body, labels,
-  buttons
-- Monospace: system monospace — used only for code snippets; no custom font loaded
-
-**Logo — implemented**
-
-A geometric C mark in `#C84000`. Two interlocking hexagonal pieces with a
-diagonal divide — the top piece forms the upper arm and spine, the bottom
-piece mirrors it. All outer corners chamfered at 45°. Used at three sizes:
-
-```
-sm  22px mark  14px wordmark
-md  26px mark  16px wordmark  (default)
-lg  30px mark  19px wordmark
-```
-
-On dark backgrounds: `markColor="rgba(255,255,255,0.6)"` (footer).
-The mark and wordmark are always rendered together as `<Wordmark/>` in the UI.
+**Logo:** the Sako mark and wordmark from `web/public/brand/` (`sako-logo.svg`, `sako-logo-white.svg`, `sako-icon.svg`,
+`sako-logo-email.png`, `sako-og-image.jpg`). Partner pages end with "Powered by Sako" linking to getsako.app.
 
 ---
 
 ### 46.3 Writing and Frameworks That Shaped the Principles
 
 These books and essays are recommended reading for any product or engineering
-team member joining the ChannelOps project. They explain the "why" behind
+team member joining the Sako project. They explain the "why" behind
 decisions that might otherwise seem opinionated without justification.
 
 **"Getting Real" — Basecamp (free online)**
@@ -14734,7 +14702,7 @@ a decision in this PRD.
 → basecamp.com/books/getting-real
 
 **"Shape Up" — Basecamp (free online)**
-Product process companion to Getting Real. Relevant for how ChannelOps should
+Product process companion to Getting Real. Relevant for how Sako should
 be built in phases: fixed time, variable scope, no backlogs. The Phase 1–5
 roadmap in §17 was shaped by this thinking.
 → basecamp.com/shapeup
@@ -14747,7 +14715,7 @@ Required reading before designing any error message or status indicator.
 → nngroup.com/articles/ten-usability-heuristics
 
 **"Jobs To Be Done" — Clayton Christensen**
-The framing behind why ChannelOps features are described as tasks the user
+The framing behind why Sako features are described as tasks the user
 is trying to accomplish, not as system capabilities. "People don't want a
 quarter-inch drill; they want a quarter-inch hole." Applied here: operators
 don't want an announcement tool; they want their partners to take action.
@@ -14756,7 +14724,7 @@ don't want an announcement tool; they want their partners to take action.
 **Stripe's API Design Principles (public blog)**
 The reference for the Developer API (§43.2) design: consistent naming,
 predictable error codes, human-readable error messages in the response body,
-idempotency keys, versioned endpoints. When designing any ChannelOps API
+idempotency keys, versioned endpoints. When designing any Sako API
 surface, ask: "would this feel at home in the Stripe API?"
 → stripe.com/blog/payment-api-design
 
@@ -14791,7 +14759,7 @@ be maintained and extended without re-reading the source.
 Badge:    "Announcement platform for partner networks"
 H1:       "One message out."
 Accent:   "Every response back."
-Sub:      "Write once in plain language. ChannelOps formats it natively for
+Sub:      "Write once in plain language. Sako formats it natively for
            each platform — Slack, Telegram, WhatsApp, and more — and brings
            every reply back to one place."
 CTAs:     [Get started →]  [Try the demo]
@@ -15159,7 +15127,7 @@ GET  /api/approval-availability/org-members
 
 > New feature — not previously documented.
 
-ChannelOps listens for bounce and complaint events from the email provider and
+Sako listens for bounce and complaint events from the email provider and
 automatically adds affected email addresses to the org's suppression list,
 preventing future sends to those addresses. Each provider is an adapter behind
 one `EmailProvider` interface (ADR 0036): it verifies the signature and turns the
@@ -15349,8 +15317,8 @@ POST /api/agent-triggers/:id/test
 > Cross-reference: §43 mentions MCP server as a developer feature. This section
 > is the endpoint and capability specification.
 
-ChannelOps exposes a Model Context Protocol (MCP) server endpoint that lets AI
-agents (Claude, GPT-4o, etc.) read and write ChannelOps data using standardised
+Sako exposes a Model Context Protocol (MCP) server endpoint that lets AI
+agents (Claude, GPT-4o, etc.) read and write Sako data using standardised
 JSON-RPC tool calls. The endpoint is authenticated by an API key with `mcp:*` scope.
 
 **Endpoint:**

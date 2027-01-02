@@ -1,4 +1,4 @@
-/** An event the ChannelOps team made has no user, and the organisation's Audit log still lists it. Requires a live DATABASE_URL. */
+/** An event the Sako team made has no user, and the organisation's Audit log still lists it. Requires a live DATABASE_URL. */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';

@@ -1,4 +1,4 @@
-import { SERIF, esc, textToHtml, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
+import { HEADING_FONT, esc, textToHtml, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
 
 export { appName, esc, textToHtml, withBrandedLayout, wrapEmail } from './email-layout.js';
 export type { EmailTemplateOptions };
@@ -44,7 +44,7 @@ export function ownerInactiveEmail(opts: {
     heading: 'Owner has been inactive for 7 days',
     body: `
 <p style="margin:0 0 16px;">Hi ${esc(opts.adminName)},</p>
-<p style="margin:0 0 20px;">The workspace owner of <strong>${esc(opts.orgName)}</strong> (<a href="mailto:${esc(opts.ownerEmail)}" style="color:#C84000;">${esc(opts.ownerEmail)}</a>) has not logged in for more than 7 days.</p>
+<p style="margin:0 0 20px;">The workspace owner of <strong>${esc(opts.orgName)}</strong> (<a href="mailto:${esc(opts.ownerEmail)}" style="color:#C42E14;">${esc(opts.ownerEmail)}</a>) has not logged in for more than 7 days.</p>
 <p style="margin:0 0 20px;">As the most senior admin in the organisation, you can request an ownership transfer at any time from Team Settings — no action is required unless you need to make billing or ownership changes.</p>`,
     cta: { label: 'Go to Team Settings', url: opts.teamSettingsUrl },
     footerText: `You received this because you are an admin of ${opts.orgName}.`,
@@ -57,7 +57,7 @@ export function ackOverdueEmail(opts: { announcementTitle: string; ackUrl: strin
     heading: 'Your confirmation is overdue',
     body: `
 <p style="margin:0 0 16px;">We are still waiting for you to confirm this message:</p>
-<p style="margin:0 0 20px;font-size:18px;font-weight:600;color:#0F0E0C;">${esc(opts.announcementTitle)}</p>
+<p style="margin:0 0 20px;font-size:18px;font-weight:600;color:#141A33;">${esc(opts.announcementTitle)}</p>
 <p style="margin:0 0 20px;">Please confirm as soon as you can. It takes one click.</p>`,
     cta: { label: 'Confirm now', url: opts.ackUrl },
     secondaryLink: { prefix: 'Need more time?', label: 'Request an extension', url: opts.extendUrl },
@@ -117,7 +117,7 @@ export function statTiles(stats: Array<{ value: number | string; label: string }
   for (let i = 0; i < stats.length; i += 2) {
     const tile = (st?: { value: number | string; label: string }) =>
       st
-        ? `<td width="50%" style="padding:6px;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FAF9F7;border:1px solid #ECE9E4;border-radius:10px;"><tr><td align="center" style="padding:18px 8px;"><div style="font-family:${SERIF};font-size:32px;font-weight:700;color:#C84000;line-height:1.1;">${esc(String(st.value))}</div><div style="margin-top:6px;font-size:13px;color:#6B6560;">${esc(st.label)}</div></td></tr></table></td>`
+        ? `<td width="50%" style="padding:6px;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FAF9F7;border:1px solid #ECE9E4;border-radius:10px;"><tr><td align="center" style="padding:18px 8px;"><div style="font-family:${HEADING_FONT};font-size:32px;font-weight:700;color:#C42E14;line-height:1.1;">${esc(String(st.value))}</div><div style="margin-top:6px;font-size:13px;color:#6B6560;">${esc(st.label)}</div></td></tr></table></td>`
         : '<td width="50%"></td>';
     rows.push(`<tr>${tile(stats[i])}${tile(stats[i + 1])}</tr>`);
   }
