@@ -304,6 +304,15 @@ describe.skipIf(!local || !redisUrl)('a linked WhatsApp send, against a real dat
     expect((await s.delivery()).status).toBe('held');
   });
 
+  it('fails, without trying again, a message WhatsApp never confirmed', async () => {
+    const s = await scenario();
+    s.engine.failNextSendWith = new LinkedSendError('no answer', 'unconfirmed');
+    await s.run(production, () => Date.UTC(2027, 0, 5, 12, 0, 0));
+    const d = await s.delivery();
+    expect(d.status).toBe('failed');
+    expect(d.error).toMatch(/check the group before sending it again/);
+  });
+
   it('marks the link as logged out and holds the message', async () => {
     const s = await scenario();
     s.engine.failNextSendWith = new LinkedSendError('logged out', 'logged_out');

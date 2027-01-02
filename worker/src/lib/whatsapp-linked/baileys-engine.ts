@@ -2,6 +2,7 @@ import type { Agent } from 'node:https';
 import { BufferJSON, DisconnectReason, initAuthCreds, jidNormalizedUser, proto } from '@whiskeysockets/baileys';
 import type { AuthenticationCreds, AuthenticationState, SignalDataTypeMap } from '@whiskeysockets/baileys';
 import type { AuthStore } from './auth-state.js';
+import { TimedOut, versionSource, withTimeout, type WaVersion } from './timing.js';
 import {
   LinkedSendError,
   type CloseReason,
@@ -42,8 +43,6 @@ type GroupInfo = {
   participants?: Array<{ id: string; admin?: string | null | undefined }>;
 };
 
-export type WaVersion = [number, number, number];
-
 export type SocketFactory = (config: {
   auth: AuthenticationState;
   version?: WaVersion;
@@ -72,53 +71,8 @@ type Running = {
 };
 
 const CHANNEL_LOOKUP_MS = 10_000;
-const VERSION_LOOKUP_MS = 5_000;
-const VERSION_KEPT_MS = 3_600_000;
 const SEND_TIMEOUT_MS = 60_000;
 const HEALTH_DEFAULTS = { everyMs: 60_000, idleMs: 15 * 60_000, probeMs: 20_000 };
-
-class TimedOut extends Error {
-  constructor() {
-    super('timed out');
-    this.name = 'TimedOut';
-  }
-}
-
-/** A call to WhatsApp that never answers must not hold back the caller. */
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new TimedOut()), ms);
-    work.then(
-      (v) => (clearTimeout(timer), resolve(v)),
-      (e: unknown) => (clearTimeout(timer), reject(e instanceof Error ? e : new Error(String(e)))),
-    );
-  });
-}
-
-type VersionFetch = () => Promise<{ version: WaVersion; isLatest: boolean }>;
-
-/** The WhatsApp Web version to present, read from WhatsApp and kept for an hour. Without one the library's built-in version is used. */
-export function versionSource(
-  fetchVersion: VersionFetch,
-  now: () => Date = () => new Date(),
-): () => Promise<WaVersion | undefined> {
-  let kept: { at: number; version: WaVersion } | undefined;
-  return async () => {
-    if (kept && now().getTime() - kept.at < VERSION_KEPT_MS) return kept.version;
-    try {
-      const got = await withTimeout(fetchVersion(), VERSION_LOOKUP_MS);
-      if (!got.isLatest) throw new Error('no current version in the answer');
-      kept = { at: now().getTime(), version: got.version };
-      return got.version;
-    } catch (err) {
-      console.error(
-        '[whatsapp-linked] could not read the current WhatsApp Web version, using the built-in one:',
-        err instanceof Error ? err.message : err,
-      );
-      return undefined;
-    }
-  };
-}
 
 const currentVersion = versionSource(async () => {
   const { fetchLatestWaWebVersion } = await import('@whiskeysockets/baileys');
@@ -295,22 +249,26 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
    * query; if that is not answered in time the socket is ended, and the supervisor reopens it from the saved keys.
    */
   async checkHealth(): Promise<void> {
-    const { idleMs, probeMs } = this.deps.health ?? HEALTH_DEFAULTS;
-    for (const [connectionId, run] of [...this.running]) {
-      if (run.state !== 'active' || run.probing || this.clock() - run.lastActivity < idleMs) continue;
-      run.probing = true;
-      try {
-        await withTimeout(run.socket.fetchPrivacySettings(true), probeMs);
-        run.lastActivity = this.clock();
-      } catch (err) {
-        console.error(
-          `[whatsapp-linked] ${connectionId} stopped answering, reopening it:`,
-          err instanceof Error ? err.message : err,
-        );
-        run.socket.end(undefined);
-      } finally {
-        run.probing = false;
-      }
+    const { idleMs } = this.deps.health ?? HEALTH_DEFAULTS;
+    const silent = [...this.running].filter(
+      ([, run]) => run.state === 'active' && !run.probing && this.clock() - run.lastActivity >= idleMs,
+    );
+    await Promise.all(silent.map(([connectionId, run]) => this.probe(connectionId, run)));
+  }
+
+  private async probe(connectionId: string, run: Running): Promise<void> {
+    run.probing = true;
+    try {
+      await withTimeout(run.socket.fetchPrivacySettings(true), (this.deps.health ?? HEALTH_DEFAULTS).probeMs);
+      run.lastActivity = this.clock();
+    } catch (err) {
+      console.error(
+        `[whatsapp-linked] ${connectionId} stopped answering, reopening it:`,
+        err instanceof Error ? err.message : err,
+      );
+      run.socket.end(undefined);
+    } finally {
+      run.probing = false;
     }
   }
 
@@ -372,12 +330,12 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     }
   }
 
-  /** A send that is never answered ends the socket, so the supervisor reopens it, and is held for when it is back. */
+  /** A send that is never answered ends the socket, so the supervisor reopens it. It may still have gone out, so it is not sent again. */
   private failedSend(run: Running, err: unknown): LinkedSendError {
     if (err instanceof LinkedSendError) return err;
     if (!(err instanceof TimedOut)) return sendError(err);
     run.socket.end(undefined);
-    return new LinkedSendError('WhatsApp did not answer in time', 'not_connected');
+    return new LinkedSendError('WhatsApp did not answer in time', 'unconfirmed');
   }
 
   async showTyping(connectionId: string, jid: string, ms: number): Promise<void> {

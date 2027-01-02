@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  BaileysEngine,
-  authStateFrom,
-  versionSource,
-  type SocketLike,
-  type WaVersion,
-} from '../lib/whatsapp-linked/baileys-engine.js';
+import { BaileysEngine, authStateFrom, type SocketLike } from '../lib/whatsapp-linked/baileys-engine.js';
+import { versionSource, type WaVersion } from '../lib/whatsapp-linked/timing.js';
 import { LinkedSendError, type LinkedEvent } from '../lib/whatsapp-linked/engine.js';
 import type { AuthStore } from '../lib/whatsapp-linked/auth-state.js';
 
@@ -129,6 +124,22 @@ describe('the WhatsApp Web version', () => {
     });
     expect(await broken()).toBeUndefined();
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not asked for again for a minute after it could not be read', async () => {
+    quiet();
+    const clock = { ms: 0 };
+    const fetchVersion = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    const get = versionSource(fetchVersion, () => new Date(clock.ms));
+    await get();
+    clock.ms = 30_000;
+    await get();
+    expect(fetchVersion).toHaveBeenCalledTimes(1);
+    clock.ms = 61_000;
+    await get();
+    expect(fetchVersion).toHaveBeenCalledTimes(2);
   });
 
   it('is handed to the socket when it is opened', async () => {
@@ -286,11 +297,11 @@ describe('the engine, with the library replaced by a fake socket', () => {
     });
   });
 
-  it('ends a send that is never answered and holds it, so the supervisor reopens the socket', async () => {
+  it('ends a send that is never answered and reports it as unconfirmed, so it is not sent again', async () => {
     const { engine, socket, calls } = await started();
     socket.fire('connection.update', { connection: 'open' });
     socket.hang = true;
-    await expect(engine.send(CONN, { jid: 'g@g.us', text: 'x' })).rejects.toMatchObject({ kind: 'not_connected' });
+    await expect(engine.send(CONN, { jid: 'g@g.us', text: 'x' })).rejects.toMatchObject({ kind: 'unconfirmed' });
     expect(calls.ended).toBe(1);
   });
 
@@ -324,6 +335,21 @@ describe('the engine, with the library replaced by a fake socket', () => {
     failed.clock.ms += 120_000;
     await failed.engine.checkHealth();
     expect(failed.calls.ended).toBe(1);
+  });
+
+  it('probes every silent socket at once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const a = await started();
+    const b = await started();
+    for (const x of [a, b]) {
+      x.socket.fire('connection.update', { connection: 'open' });
+      x.socket.probe = 'hang';
+      x.clock.ms += 120_000;
+    }
+    const began = Date.now();
+    await Promise.all([a.engine.checkHealth(), b.engine.checkHealth()]);
+    expect(Date.now() - began).toBeLessThan(35);
+    expect([a.calls.ended, b.calls.ended]).toEqual([1, 1]);
   });
 
   it('does not probe a number that is not connected', async () => {
