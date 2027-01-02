@@ -54,11 +54,11 @@ describe('Discord sender — bot mode', () => {
     expect(body.embeds[0]!['title']).toBe('Q4 Update');
   });
 
-  it('uses burnt-orange embed color (#C84000)', async () => {
+  it('uses Signal coral embed color (#FF5A3C)', async () => {
     await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: '', text: 'Hi' });
     const [, init] = writes()[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { embeds: Array<Record<string, unknown>> };
-    expect(body.embeds[0]!['color']).toBe(0xc84000);
+    expect(body.embeds[0]!['color']).toBe(0xff5a3c);
   });
 
   it('sends Bot authorization header', async () => {

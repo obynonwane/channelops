@@ -74,7 +74,7 @@ describe('processOwnerSuccession', () => {
     expect(call.to).toBe('admin@acme.com');
     expect(call.subject).toContain('inactive');
     expect(call.html).toContain('<!DOCTYPE html>');
-    expect(call.html).toContain('#C84000');
+    expect(call.html).toContain('#141A33');
     expect(call.html).toContain('owner@acme.com');
   });
 

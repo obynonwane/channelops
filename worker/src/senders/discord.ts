@@ -2,8 +2,8 @@ import { safeFetch } from '../lib/safe-fetch.js';
 import { decryptSecret } from '../db/index.js';
 import { gatewayEnabled } from '../lib/discord-gateway-live.js';
 
-// Sako brand colour as Discord embed colour (burnt orange #C84000 → decimal)
-const EMBED_COLOR = 0xc84000;
+// Signal coral as the Discord embed colour (#FF5A3C → decimal)
+const EMBED_COLOR = 0xff5a3c;
 // Ack reaction emoji — white check mark (✅)
 export const ACK_REACTION = '%E2%9C%85';
 

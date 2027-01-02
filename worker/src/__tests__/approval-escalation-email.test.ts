@@ -65,7 +65,7 @@ describe('approval-escalation — OOO backup email', () => {
     expect(call.to).toBe('backup@acme.com');
     expect(call.subject).toContain('OOO');
     expect(call.html).toContain('<!DOCTYPE html>');
-    expect(call.html).toContain('#C84000');
+    expect(call.html).toContain('#141A33');
     expect(call.html).toContain('Carol');
     expect(call.html).toContain('ann1');
   });
@@ -130,7 +130,7 @@ describe('approval-escalation — escalation stuck email', () => {
     expect(mockSendEmail).toHaveBeenCalledTimes(2);
     for (const [call] of mockSendEmail.mock.calls) {
       expect(call.html).toContain('<!DOCTYPE html>');
-      expect(call.html).toContain('#C84000');
+      expect(call.html).toContain('#141A33');
       expect(call.html).toContain('Q4 Update');
       expect(call.subject).toContain('stuck');
       expect(call.html).toContain('ann2');

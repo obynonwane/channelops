@@ -23,4 +23,11 @@ describe('brand-visible strings (ADR 0046)', () => {
     );
     expect(offenders).toEqual([]);
   });
+
+  it('keeps the old burnt orange out of api and worker sources', () => {
+    const offenders = sources(join(__dirname, '..')).filter((file) =>
+      /#C84000|0xc84000/i.test(readFileSync(file, 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
 });

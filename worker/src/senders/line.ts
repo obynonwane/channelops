@@ -46,7 +46,7 @@ export async function sendLineMessage(
             {
               type: 'button',
               style: 'primary',
-              color: '#C84000',
+              color: '#C42E14',
               action: {
                 type: 'uri',
                 label: 'Confirm',

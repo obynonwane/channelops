@@ -43,7 +43,7 @@ export async function sendViberMessage(
           TextSize: 'regular',
           ActionType: 'open-url',
           ActionBody: ackUrl,
-          BgColor: '#C84000',
+          BgColor: '#C42E14',
           TextVAlign: 'middle',
           TextHAlign: 'center',
           Silent: true,
