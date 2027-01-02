@@ -1,0 +1,59 @@
+---
+stage: plan
+status: draft
+spec: ./spec.md
+intent: ./intent.md
+author: claude
+created: 2027-01-02
+branch: feat/dev-194-sako-rebrand
+---
+
+# Plan: Rebrand ChannelOps to Sako
+
+Four pull requests turn the product into Sako. First the foundation: the colours, the font, the logos and icons, the
+name setting and one shared status marker, so later work only uses them. Then the app and admin screens, then the landing
+and public pages, and last the emails and messages, the docs and a test that keeps the old name from coming back. Each is
+checked in the browser in light mode, and nothing is released between them unless you say so.
+
+## Execution detail
+
+### Files that change
+- `web/src/app/globals.css`, `admin/src/app/globals.css` (modified): brand variables (coral, ink, coral deep, shades, focus ring, shadcn overrides), error red separate.
+- `web/src/app/layout.tsx`, `admin/src/app/layout.tsx` (modified): Sora via `next/font/local`, Fraunces removed, theme colour, icons, manifest, default name.
+- `web/package.json`, `admin/package.json` (modified): add `@fontsource-variable/sora`, remove `@fontsource-variable/fraunces`.
+- `web/public/*`, `admin/public/*` (modified, new): Sako logos, favicons, apple touch icon, manifest, link preview image, email logo PNG; old `logo_*` and `icon-*` removed once unused.
+- `web/src/components/StatusDot.tsx` (new): the shared status marker; used by the delivery list, confirmations, channel health.
+- `web/src/lib/app-name.ts`, `api/src/db/lib/system-settings.ts`, `api/src/auth.ts` (modified): default name Sako, TOTP issuer.
+- `api/migrations/NNNN_rename_app_name_to_sako.sql` (new): reversible name setting change.
+- About 100 files in `web/src` and `admin/src` (modified): literal orange to variables, logos, buttons.
+- `web/src/app/page.tsx` and `web/src/app/features/*` (modified): landing and feature pages in the new look.
+- `api/src` email templates and message footers, `worker/src` messages (modified): the name.
+- `web/src/__tests__/brand-visible-strings.test.ts`, `brand-colours.test.ts` (new): fail on the old name in visible strings and on old brand hex values.
+- `CLAUDE.md`, `SAAS_PRD.md`, `SAAS_PRD.html`, `deploy/*.md`, `domain-names.md` (modified).
+
+### Order of work
+1. PR 1 foundation. Variables, Sora, assets, manifest, name defaults, migration, StatusDot, ADR 0046 Accepted. Verify: `cd web && npm run typecheck && npm run lint && npm run format:check && npm test`; `cd api && npm run typecheck && npm run lint`; migration up, down, up on local Postgres; browser: login and dashboard show the tab title, favicon and coral/ink variables.
+2. PR 2 app and admin. Replace literal colours with variables, swap logos and sidebar, button styles, StatusDot in delivery list, confirmations and channel health. Verify: web and admin typecheck, lint (ceilings not raised), tests; `brand-colours.test.ts` passes; browser walk of dashboard, announcements list and detail, channels, settings, admin home.
+3. PR 3 landing and public. Landing in the new look with Ink dark scenes and the coral signal animation, feature pages, pricing, docs page, partner portal, invite and acknowledgement pages, "Powered by Sako". Verify: same checks; browser walk of each public page; animation stops under reduced motion.
+4. PR 4 emails, messages, docs. Email headers and text, Slack, Teams, Telegram and webhook text, worker messages, `brand-visible-strings.test.ts`, `CLAUDE.md`, PRD (`python3 build_prd_html.py`), deploy docs, `domain-names.md`. Verify: api, worker and web typecheck, lint, tests; a welcome and a reset email rendered locally show the name and logo; plan `done`.
+
+### Pull requests
+Four PRs, `feat/dev-194-sako-rebrand-N`, each branched from the latest `main` after the one before merges; the intent, spec, ADR
+and plan commits ride in PR 1. Each runs `/code-review`, is recorded in a `## /code-review` comment, and merges when checks
+are green (ADR 0023). Release: after PR 4 unless you choose otherwise; no tag without your yes. The owner's own steps
+(getsako.app DNS, mailboxes, social handles, the `nginx`/server steps) are not part of any PR.
+
+### Risks and mitigations
+- A hundred-file colour change hides a broken screen -> the colour test, and a browser walk of every screen group per PR, light mode only.
+- Coral on paper fails contrast -> only Coral deep for text; ink text on coral; the test forbids white on coral in buttons.
+- The lint ceilings or duplicate threshold rise -> each PR measures before and after and lowers them when they drop; nothing is raised.
+- Old name leaks into a string nobody greps -> the visible-strings test with a reasoned allowlist.
+- Mixed names between PRs -> no release until PR 4.
+- Email clients reject SVG logos -> a PNG hosted from `web/public`.
+- Stored `app_name` edited by hand -> the migration changes it only where it still says ChannelOps.
+
+### Proof
+- Tests: requirement 1 by the migration round trip and name-default tests; 2 and 6 by the two source tests; 3 and 4 by asset and manifest tests plus the browser; 5 to 9 by component tests and the browser; 10 and 11 by the browser; 12 by a test that the addresses come from settings; 13 by review.
+- Manual (you): open the app, admin, landing and a partner page and look at them; send yourself a test email; check the link preview in a chat app once deployed.
+
+## Deviations log
