@@ -375,7 +375,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     drafter: callerOf(c),
   });
   if (wrong) return c.json({ error: wrong.error }, wrong.status);
-  const change = await attachmentChange(inputs);
+  const change = await attachmentChange(inputs, announcement.attachments);
   if (change.error) return c.json({ error: change.error }, 400);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);

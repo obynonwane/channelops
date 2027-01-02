@@ -1,4 +1,5 @@
 import type { Db } from '../db/index.js';
+import { detailsFromAddresses } from './announcement-attachments.js';
 import type { announcements } from '../db/index.js';
 import { RecipientError } from './can-send.js';
 import { targetProblems } from '../lib/attachment-kinds.js';
@@ -62,10 +63,11 @@ const LINKED_TARGET = /@(g\.us|newsletter)$/;
 
 /** The first plain reason a chosen linked WhatsApp group or channel cannot take this announcement's files, or null. */
 export function attachmentProblem(
-  announcement: Pick<Announcement, 'attachments'>,
+  announcement: Pick<Announcement, 'attachments'> & { attachmentUrls?: string[] },
   recipients: { platform: string; externalId: string; name: string }[],
 ): string | null {
-  const files = announcement.attachments ?? [];
+  const saved = announcement.attachments ?? [];
+  const files = saved.length > 0 ? saved : detailsFromAddresses(announcement.attachmentUrls ?? []);
   if (files.length === 0) return null;
   for (const ch of recipients) {
     if (ch.platform !== 'whatsapp' || !LINKED_TARGET.test(ch.externalId)) continue;

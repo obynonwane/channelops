@@ -10,12 +10,24 @@ import {
   isAccepted,
   kindOf,
   maxBytes,
+  type MediaLimits,
+  OTHER_PLATFORMS_MAX_BYTES,
   voiceProblem,
 } from '../lib/attachment-kinds.js';
 import { getDb } from '../database.js';
 import { mediaLimits } from '../services/whatsapp-linked-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+
+async function fileRefusal(file: File, type: string, voice: boolean, limits: MediaLimits): Promise<string | null> {
+  if (!isAccepted(type)) return `File type not supported. Allowed: ${ACCEPTED_LIST}`;
+  const limit = maxBytes(type, limits);
+  if (file.size > limit) return `File too large. The limit for this kind of file is ${Math.floor(limit / 1048576)} MB.`;
+  if (!bytesMatch(type, new Uint8Array(await file.slice(0, 32).arrayBuffer()))) {
+    return 'This file is not what its name says it is. Check the file and try again.';
+  }
+  return voiceProblem(type, voice);
+}
 
 export const attachmentsRoute = new Hono<HonoEnv>();
 
@@ -32,6 +44,12 @@ attachmentsRoute.post('/upload', async (c) => {
 
   const orgId = c.get('orgId');
 
+  const limits = await mediaLimits(getDb());
+  const biggest = Math.max(...Object.values(limits), OTHER_PLATFORMS_MAX_BYTES / 1048576) * 1048576;
+  if (Number(c.req.header('content-length') ?? 0) > biggest + 1048576) {
+    return c.json({ error: `File too large. The limit is ${Math.floor(biggest / 1048576)} MB.` }, 400);
+  }
+
   let formData: FormData;
   try {
     formData = await c.req.formData();
@@ -46,26 +64,10 @@ attachmentsRoute.post('/upload', async (c) => {
     return c.json({ error: 'No file provided' }, 400);
   }
 
-  const type = effectiveType(file.name, file.type);
-  if (!isAccepted(type)) {
-    return c.json({ error: `File type not supported. Allowed: ${ACCEPTED_LIST}` }, 400);
-  }
-
-  const limit = maxBytes(type, await mediaLimits(getDb()));
-  if (file.size > limit) {
-    return c.json(
-      { error: `File too large. The limit for this kind of file is ${Math.floor(limit / 1048576)} MB.` },
-      400,
-    );
-  }
-
-  if (!bytesMatch(type, new Uint8Array(await file.slice(0, 16).arrayBuffer()))) {
-    return c.json({ error: 'This file is not what its name says it is. Check the file and try again.' }, 400);
-  }
-
   const voice = formData.get('voice') === 'true';
-  const voiceRefusal = voiceProblem(type, voice);
-  if (voiceRefusal) return c.json({ error: voiceRefusal }, 400);
+  const type = effectiveType(file.name, file.type);
+  const refusal = await fileRefusal(file, type, voice, limits);
+  if (refusal) return c.json({ error: refusal }, 400);
 
   const announcementSegment =
     typeof announcementId === 'string' && /^[0-9a-f-]{36}$/.test(announcementId) ? announcementId : 'drafts';
@@ -95,6 +97,7 @@ attachmentsRoute.post('/upload', async (c) => {
         Key: key,
         Body: buffer,
         ContentType: type,
+        Metadata: { name: encodeURIComponent(file.name).slice(0, 400) },
         ContentDisposition: `attachment; filename="${safeName}"`,
       }),
     );

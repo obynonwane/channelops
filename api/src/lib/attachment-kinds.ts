@@ -36,6 +36,13 @@ const BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
   docx: DOCX,
   xlsx: XLSX,
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
 };
 
 /** Browsers often send no type, or a generic one, for calendar and Office files; the extension then decides. */
@@ -64,7 +71,7 @@ export function voiceProblem(mimeType: string, voice: boolean): string | null {
   return 'A voice note must be an OGG audio file. Send this file as audio instead, or convert it to OGG.';
 }
 
-/** The largest size in bytes for a file, or the plain reason it cannot be too large. */
+/** The largest size in bytes for a file of this type. */
 export function maxBytes(mimeType: string, limits: MediaLimits): number {
   const kind = SENDABLE[mimeType];
   return kind ? limits[kind] * 1024 * 1024 : OTHER_PLATFORMS_MAX_BYTES;
@@ -85,7 +92,13 @@ const SIGNATURES: Record<string, (head: Uint8Array) => boolean> = {
   'application/pdf': (h) => ascii(h, '%PDF'),
   [DOCX]: (h) => startsWith(h, [0x50, 0x4b, 0x03, 0x04]),
   [XLSX]: (h) => startsWith(h, [0x50, 0x4b, 0x03, 0x04]),
-  'text/calendar': (h) => ascii(h, 'BEGIN:VCALENDAR'),
+  'text/calendar': (h) =>
+    new TextDecoder()
+      .decode(h)
+      .replace(/^\uFEFF/, '')
+      .trimStart()
+      .toUpperCase()
+      .startsWith('BEGIN:VCALENDAR'),
 };
 
 /** True when the first bytes of the file agree with the type it claims, so a renamed file is not taken at its word. */

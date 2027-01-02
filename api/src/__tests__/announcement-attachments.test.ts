@@ -17,7 +17,10 @@ const STORED: Record<string, { contentType: string; size: number }> = {
 vi.mock('../lib/object-storage.js', async (original) => ({
   ...(await original<typeof import('../lib/object-storage.js')>()),
   getR2Client: () => ({ send: async (cmd: { input: { Key: string } }) => (puts.push(cmd.input.Key), {}) }),
-  headObject: async (key: string) => STORED[key.split('.').pop() ?? ''] ?? null,
+  headObject: async (key: string) => {
+    const found = STORED[key.split('.').pop() ?? ''];
+    return found ? { ...found, name: key.includes('Plan_Q1') ? 'Plan Q1.pdf' : null } : null;
+  },
 }));
 
 let org: TestOrg;
@@ -91,6 +94,30 @@ describe('what an announcement remembers about its files', () => {
     expect([row.attachments, row.attachmentUrls]).toEqual([[], []]);
   });
 
+  it('keeps the original file name the upload stored, not the cleaned one in the address', async () => {
+    const res = await create({ attachments: [{ url: urlOf('Plan_Q1.pdf') }] });
+    expect((await saved(((await res.json()) as Created).announcement.id)).attachments[0]?.name).toBe('Plan Q1.pdf');
+  });
+
+  it('keeps a saved voice note as a voice note when the draft is saved again with the addresses only', async () => {
+    const id = ((await (await create({ attachments: [{ url: urlOf('note.ogg'), voice: true }] })).json()) as Created)
+      .announcement.id;
+    const res = await org.call('PATCH', `/api/announcements/${id}`, { attachmentUrls: [urlOf('note.ogg')] });
+    expect(res.status).toBe(200);
+    expect((await saved(id)).attachments[0]?.kind).toBe('voice');
+  });
+
+  it('guesses a photo from its extension when the stored file cannot be read, and never answers 500 for a bad %', async () => {
+    const unknown = await create({ attachments: [{ url: urlOf('photo.jpg') }] });
+    expect(unknown.status).toBe(201);
+    expect((await saved(((await unknown.json()) as Created).announcement.id)).attachments[0]).toMatchObject({
+      mimeType: 'image/jpeg',
+      kind: 'image',
+    });
+    const bad = await create({ attachments: [{ url: urlOf('%zz.pdf') }] });
+    expect(bad.status).toBeLessThan(500);
+  });
+
   it('answers with a warning for a shortened link, and saves the draft all the same', async () => {
     const res = await create({ source: 'Sign up: https://bit.ly/abc' });
     expect(res.status).toBe(201);
@@ -142,6 +169,12 @@ describe('the upload route', () => {
     const bad = await upload('song.mp3', 'audio/mpeg', ascii('ID3'), { voice: 'true' });
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as Up).error).toMatch(/OGG/);
+  });
+
+  it('takes a calendar file that starts with a byte order mark', async () => {
+    const bom = new Uint8Array(32);
+    [0xef, 0xbb, 0xbf, ...[...'BEGIN:VCALENDAR'].map((c) => c.charCodeAt(0))].forEach((b, i) => (bom[i] = b));
+    expect((await upload('outlook.ics', 'text/calendar', bom)).status).toBe(201);
   });
 
   it('refuses a type it does not know and a file that is not what its type says', async () => {
