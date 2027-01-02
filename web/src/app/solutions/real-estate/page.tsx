@@ -75,7 +75,7 @@ export default function RealEstatePage() {
           >
             Reach every agent
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>before the deadline.</em>
+            <span style={{ color: ACCENT }}>before the deadline.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Real estate networks span hundreds of agents and brokers on WhatsApp, SMS, and email. Sako sends listing

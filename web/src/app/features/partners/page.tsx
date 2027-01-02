@@ -72,7 +72,7 @@ export default function PartnersPage() {
           >
             Your partner network,
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>always current.</em>
+            <span style={{ color: ACCENT }}>always current.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Partners are the recipients at the heart of Sako. Each partner record tracks contact details, preferred

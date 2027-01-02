@@ -128,7 +128,7 @@ export default function SolutionsPage() {
           >
             How teams use
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>Sako.</em>
+            <span style={{ color: ACCENT }}>Sako.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Whether you manage integration partners, run an open-source ecosystem, or coordinate a network of agents and

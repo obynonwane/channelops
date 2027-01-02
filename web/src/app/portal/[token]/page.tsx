@@ -1,5 +1,6 @@
 'use client';
 
+import PoweredBySako from '@/components/PoweredBySako';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 
@@ -589,6 +590,7 @@ export default function PartnerPortalPage() {
         <p style={{ marginTop: 40, fontSize: 11.5, color: DIS, textAlign: 'center', lineHeight: 1.6 }}>
           Delivered by {platformName} · This link is private to {data.partner.name}
         </p>
+        <PoweredBySako />
       </div>
     </div>
   );

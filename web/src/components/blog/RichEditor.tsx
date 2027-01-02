@@ -288,7 +288,7 @@ export default function RichEditor({
         .ProseMirror a { color: ${ACCENT}; text-decoration: underline; }
         .ProseMirror blockquote { border-left: 3px solid ${ACCENT}; margin: 0 0 1em; padding: 2px 0 2px 16px; color: ${SUB}; font-style: italic; }
         .ProseMirror code { font-family: 'SF Mono', monospace; font-size: 0.875em; background: #F0EEE9; border: 1px solid ${BORDER}; border-radius: 4px; padding: 1px 5px; }
-        .ProseMirror pre { background: #0D0B09; border-radius: 8px; padding: 16px 20px; overflow-x: auto; margin: 0 0 1em; }
+        .ProseMirror pre { background: #0D1126; border-radius: 8px; padding: 16px 20px; overflow-x: auto; margin: 0 0 1em; }
         .ProseMirror pre code { background: none; border: none; padding: 0; color: #E8E5DF; font-size: 14px; }
         .ProseMirror ul, .ProseMirror ol { padding-left: 1.5em; margin: 0 0 1em; }
         .ProseMirror li { margin-bottom: 0.3em; }

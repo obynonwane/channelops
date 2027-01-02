@@ -75,7 +75,7 @@ export default function SaasPage() {
           >
             Keep your integration partners
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>in sync.</em>
+            <span style={{ color: ACCENT }}>in sync.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             SaaS platforms live and die by their integrations. When your API changes, your partners need to know —

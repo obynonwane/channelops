@@ -53,7 +53,7 @@ export default function CampaignsPage() {
           >
             Group your announcements.
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>Tell a coherent story.</em>
+            <span style={{ color: ACCENT }}>Tell a coherent story.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Campaigns let you sequence related announcements together — a product launch, a compliance deadline, a

@@ -88,7 +88,7 @@ export default function AIPage() {
           >
             An AI that knows
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>your partner network.</em>
+            <span style={{ color: ACCENT }}>your partner network.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Autopilot drafts announcements from triggers. The Ask bar answers questions about your data in plain

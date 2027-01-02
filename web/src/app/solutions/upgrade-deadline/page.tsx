@@ -75,7 +75,7 @@ export default function UpgradeDeadlinePage() {
           >
             No partner misses a deadline
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>on your watch.</em>
+            <span style={{ color: ACCENT }}>on your watch.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             API versions sunsetting, compliance requirements, contract deadlines. Some partners respond immediately.

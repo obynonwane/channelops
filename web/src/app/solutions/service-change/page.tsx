@@ -75,7 +75,7 @@ export default function ServiceChangePage() {
           >
             Service change communications
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>that actually land.</em>
+            <span style={{ color: ACCENT }}>that actually land.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Downtime, deprecations, breaking changes. Partners need to know — and they need to know on the platform they

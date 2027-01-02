@@ -21,6 +21,23 @@ describe('brand colours (ADR 0046)', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('no longer points at the old ChannelOps logo files or uses a synthetic italic on Sora headings', () => {
+    const files = sources(join(__dirname, '..'));
+    const oldLogo = files.filter((f) => /logo_(orange|white|black)\.png/.test(readFileSync(f, 'utf8')));
+    expect(oldLogo).toEqual([]);
+    const italicHeadline = files.filter((f) => {
+      const text = readFileSync(f, 'utf8');
+      return text
+        .split('\n')
+        .some(
+          (l) =>
+            /<em style=\{\{ color: ACCENT/.test(l) ||
+            (/italic/.test(l) && (/hero-h1/.test(l) || /fontStyle.*ACCENT|ACCENT.*fontStyle/.test(l))),
+        );
+    });
+    expect(italicHeadline).toEqual([]);
+  });
+
   it('keeps Signal coral, Ink and Coral deep defined once, in globals.css', () => {
     const css = readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8');
     expect(css).toMatch(/--color-signal:\s*#ff5a3c/i);
