@@ -2,8 +2,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, audiences } from '../db/index.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { announcements, audiences, channels, platformConnections } from '../db/index.js';
+import { upsertChannel } from '../repositories/channels.js';
+import { removeTestOrg, signUpTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 const HOST = 'https://files.channelops.test';
 const puts: string[] = [];
@@ -190,5 +191,43 @@ describe('the upload route', () => {
     const res = await upload('big.jpg', 'image/jpeg', big);
     expect(res.status).toBe(400);
     expect(((await res.json()) as Up).error).toBe('File too large. The limit for this kind of file is 16 MB.');
+  });
+});
+
+describe('the note about a chosen linked channel', () => {
+  it('tells the composer which file a chosen channel cannot take, and nothing when all can', async () => {
+    const db = getDb();
+    const [conn] = await db
+      .insert(platformConnections)
+      .values({ orgId: org.orgId, platform: 'whatsapp', name: 'Linked', status: 'active', meta: { method: 'linked' } })
+      .returning({ id: platformConnections.id });
+    const channel = await upsertChannel(
+      db,
+      {
+        orgId: org.orgId,
+        platformConnectionId: conn!.id,
+        platform: 'whatsapp',
+        externalId: '120363000000000099@newsletter',
+        name: 'Partner news',
+      },
+      { audienceIds: [await testAudienceId(org.orgId, 'Validators')] },
+    );
+    const choose = { audienceMode: 'channels', channelIds: [channel.id] };
+    const withPdf = ((await (await create({ attachments: [{ url: urlOf('report.pdf') }] })).json()) as Created)
+      .announcement.id;
+    await org.call('PATCH', `/api/announcements/${withPdf}`, choose);
+    const asked = async (id: string) =>
+      ((await (await org.call('GET', `/api/announcements/${id}/recipients`)).json()) as { fileProblem: string | null })
+        .fileProblem;
+    expect(await asked(withPdf)).toBe(
+      'Channel Partner news takes photos and videos only. Remove report.pdf or choose groups instead.',
+    );
+    const withVideo = ((await (await create({ attachments: [{ url: urlOf('clip.mp4') }] })).json()) as Created)
+      .announcement.id;
+    await org.call('PATCH', `/api/announcements/${withVideo}`, choose);
+    expect(await asked(withVideo)).toBeNull();
+    await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
+    await db.delete(channels).where(eq(channels.orgId, org.orgId));
+    await db.delete(platformConnections).where(eq(platformConnections.orgId, org.orgId));
   });
 });
