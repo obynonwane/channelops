@@ -35,10 +35,11 @@ export interface LinkedWhatsAppEngine {
   onEvent(handler: (event: LinkedEvent) => void): void;
 }
 
+/** `unconfirmed`: WhatsApp did not answer, so the message may or may not have gone out and must not be sent again on its own. */
 export class LinkedSendError extends Error {
   constructor(
     message: string,
-    readonly kind: 'rate_limit' | 'logged_out' | 'not_connected' | 'other',
+    readonly kind: 'rate_limit' | 'logged_out' | 'not_connected' | 'unconfirmed' | 'other',
   ) {
     super(message);
     this.name = 'LinkedSendError';

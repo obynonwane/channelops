@@ -52,6 +52,7 @@ official route is not touched. Nothing is switched on for any customer until the
 ### Order of work
 
 PR 1 (foundation)
+
 1. Confirm the library on the day: `npm view @whiskeysockets/baileys license version dependencies`, and a lockfile licence check
    of the result. Verify: every licence is MIT, Apache-2.0, BSD, ISC or BlueOak; record the exact version in the PR.
 2. Write the migration and both schemas. Verify: the migration replays up, down, up on a throwaway local Postgres.
@@ -61,38 +62,28 @@ PR 1 (foundation)
 5. Update the lint rule and the lint ceiling if it drops. Verify: `npm run lint` at or below the ceiling; a test file that imports
    Baileys outside the engine fails lint.
 
-PR 2 (controlled sending)
-6. Write the per-number lock, burst window, daily cap with warm-up, quiet hours and breaker. Verify: tests on a real Redis for
-   two workers contending, the 15-send cool-down, the cap, the breaker opening, half-opening and closing.
-7. Write the `wal-send` job: the test-list check, the limit checks, a delay with a `held` reason when a check fails, the send, the
-   delivery result, the pause, the release of the lock. Verify: send tests with the fake engine, including a send refused outside
-   production and a send to an individual chat refused.
-8. Hand linked sends from the dispatcher to the queue, and release held deliveries when their reason ends. Verify: dispatcher
-   tests; an announcement completes only when the queued sends finish.
+PR 2 (controlled sending) 6. Write the per-number lock, burst window, daily cap with warm-up, quiet hours and breaker. Verify: tests on a real Redis for
+two workers contending, the 15-send cool-down, the cap, the breaker opening, half-opening and closing. 7. Write the `wal-send` job: the test-list check, the limit checks, a delay with a `held` reason when a check fails, the send, the
+delivery result, the pause, the release of the lock. Verify: send tests with the fake engine, including a send refused outside
+production and a send to an individual chat refused. 8. Hand linked sends from the dispatcher to the queue, and release held deliveries when their reason ends. Verify: dispatcher
+tests; an announcement completes only when the queued sends finish.
 
-PR 3 (the real engine and the process)
-9. Write the Baileys implementation of the interface: start with QR or pairing code, state, target list with `can_post`, send with
-   an optional reply, event hooks. Verify: typecheck; a test that the implementation maps each library event to a `LinkedEvent`,
-   with the library mocked.
-10. Write the process entry point: the session lease, reconnect with backoff and jitter, the logout and restore paths, the
-    `wal-events` worker, the activity time and the daily reminder job. Verify: lifecycle tests with the fake engine for every
-    state change and for held sends released after a new link.
-11. Add the container, limits and env to `deploy/`, the local guide, and the PRD and CLAUDE.md text. Verify: `docker compose -f
+PR 3 (the real engine and the process) 9. Write the Baileys implementation of the interface: start with QR or pairing code, state, target list with `can_post`, send with
+an optional reply, event hooks. Verify: typecheck; a test that the implementation maps each library event to a `LinkedEvent`,
+with the library mocked. 10. Write the process entry point: the session lease, reconnect with backoff and jitter, the logout and restore paths, the
+`wal-events` worker, the activity time and the daily reminder job. Verify: lifecycle tests with the fake engine for every
+state change and for held sends released after a new link. 11. Add the container, limits and env to `deploy/`, the local guide, and the PRD and CLAUDE.md text. Verify: `docker compose -f
     deploy/docker-compose.cloud.yml config`; the guide followed from a clean checkout on a spare number, with the result recorded.
 
-PR 4 (operator screens)
-12. Write the repository, service and routes, with the role matrix test. Verify: each route called as each role; a connection in
-    another organisation answers 404; no secret in any answer.
-13. Write the web screens in the product's design: method choice, risk notice, QR or code, target picker, status card with "Link
-    again". Verify: component tests, then the golden path in a browser in light mode with a fake engine, and a check of the
-    adjacent Integrations pages.
+PR 4 (operator screens) 12. Write the repository, service and routes, with the role matrix test. Verify: each route called as each role; a connection in
+another organisation answers 404; no secret in any answer. 13. Write the web screens in the product's design: method choice, risk notice, QR or code, target picker, status card with "Link
+again". Verify: component tests, then the golden path in a browser in light mode with a fake engine, and a check of the
+adjacent Integrations pages.
 
-PR 5 (staff screens)
-14. Write the staff routes and the admin pages: settings, per-organisation overrides with a reason, proxy, pause, unlink, the list
-    of linked numbers. Verify: admin typecheck, route tests for each staff role, an audit entry for every change, and the pages
-    checked in a browser.
-15. Run the full check of every app and record the result. Verify: typecheck, lint, format, duplicates and the full test suite for
-    api, worker, web and admin; gitleaks.
+PR 5 (staff screens) 14. Write the staff routes and the admin pages: settings, per-organisation overrides with a reason, proxy, pause, unlink, the list
+of linked numbers. Verify: admin typecheck, route tests for each staff role, an audit entry for every change, and the pages
+checked in a browser. 15. Run the full check of every app and record the result. Verify: typecheck, lint, format, duplicates and the full test suite for
+api, worker, web and admin; gitleaks.
 
 ### Pull requests
 
@@ -165,3 +156,8 @@ PR 5 (staff screens)
   When that lookup fails the list carries `channelsUnavailable` and the picker says so (#924). The risk notice now says
   "groups and channels" and its version is `2027-01-02`, so everyone who accepted the earlier text accepts again before
   linking another phone.
+- Socket health (#926): the engine reads the current WhatsApp Web version when it opens a socket (kept for an hour, with the
+  library's built-in version as the fallback and a log line), puts a 60 second limit on a send (a send that is never answered
+  ends the socket and fails as unconfirmed, with a note to check the group, because it may still have gone out), and probes a socket that has been silent for 15 minutes with a small query once in each idle period,
+  ending the socket when the probe is not answered in 20 seconds so the supervisor reopens it. These values are
+  constants in the engine, not staff settings.

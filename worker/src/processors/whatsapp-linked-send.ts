@@ -262,7 +262,14 @@ async function failed(
     }
     return hold(db, job, NOT_LINKED);
   }
-  await finish(db, job, 'failed', 'WhatsApp did not accept the message. It was not sent.');
+  await finish(
+    db,
+    job,
+    'failed',
+    kind === 'unconfirmed'
+      ? 'WhatsApp did not confirm the message. It may have been delivered, so check the group before sending it again.'
+      : 'WhatsApp did not accept the message. It was not sent.',
+  );
   if (await recordError(redis, s.keys, s.settings, nowOf(deps))) {
     await tellBreakerOpened(s.announcement.orgId, s.settings.breakerOpenMinutes);
   }
