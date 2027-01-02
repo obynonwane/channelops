@@ -13,6 +13,7 @@ export type LoadedDraft = {
   emailDesignId: string;
   emailSignature: string;
   attachmentUrls: string[];
+  attachments: NonNullable<Announcement['attachments']>;
   sendTo: SendTo;
   via: Record<string, string>;
   mergeFields: MergeFieldSources;
@@ -41,6 +42,7 @@ function loadedDraft(a: Announcement, r: Recipients): LoadedDraft {
     emailDomainId: a.emailDomainId ?? '',
     ...designOf(a),
     attachmentUrls: a.attachmentUrls ?? [],
+    attachments: a.attachments ?? [],
     sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
     via: a.viaConnections ?? {},
     mergeFields: a.mergeFields ?? {},

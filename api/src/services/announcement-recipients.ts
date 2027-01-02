@@ -134,6 +134,7 @@ export async function describeRecipients(db: Db, orgId: string, announcement: An
     audienceIds: selection.audienceIds,
     channelIds: selection.channelIds,
     count: channels.length,
+    fileProblem: attachmentProblem(announcement, channels),
     channels: channels.map((ch) => ({
       id: ch.id,
       name: ch.name,

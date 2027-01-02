@@ -36,14 +36,14 @@ const usage = {
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
-  api.availability.mockResolvedValue({ available: true, noticeVersion: '2027-01-02' });
+  api.availability.mockResolvedValue({ available: true, noticeVersion: '2027-01-03' });
   api.numbers.mockResolvedValue({ numbers: [] });
   api.status.mockResolvedValue(usage);
 });
 
 describe('linked phone card', () => {
   it('shows nothing when staff have not switched the method on', async () => {
-    api.availability.mockResolvedValue({ available: false, noticeVersion: '2027-01-02' });
+    api.availability.mockResolvedValue({ available: false, noticeVersion: '2027-01-03' });
     const { container } = render(<LinkedPhoneCard />);
     await waitFor(() => expect(api.availability).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();

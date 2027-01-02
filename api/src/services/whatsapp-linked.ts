@@ -17,7 +17,7 @@ import { disconnectConnection } from './connection-disconnect.js';
 import { clearAuthCache, utcDay, walKeys, type LinkedStore } from './whatsapp-linked-redis.js';
 import type { ChannelEnv } from '../types/index.js';
 
-export const NOTICE_VERSION = '2027-01-02';
+export const NOTICE_VERSION = '2027-01-03';
 
 export const SWITCHED_OFF = 'Linking a phone is not switched on for your organisation. Ask support to turn it on.';
 

@@ -302,6 +302,12 @@ sets `channelops_release.tag` in `main.yml`, waits for you to type `deploy`, and
 **Roll back the code:** set the previous tag and run the same command.
 The database does not roll back, see [REFERENCE.md](REFERENCE.md#migrations-and-rollback).
 
+**Files from a linked WhatsApp number:** the worker image carries `ffmpeg` (it makes the small preview picture of a photo or video), so
+a release needs nothing more. The largest file a person can attach is set by staff on the admin WhatsApp link settings page (Files: photo 16 MB,
+video 64, audio 16, document 100 by default). The web server must let such a file through: `nginx_sites` in
+`deploy/ansible/roles/nginx/defaults/main.yml` sets `max_body` to `100m` for the api host, so the default 100 MB document limit fits. An existing server keeps the old `25m` until you run `ansible-playbook site.yml --ask-vault-pass --tags nginx`; until then a file over 25 MB is refused by nginx before the app sees it.
+Release the api first, then the worker and web together.
+
 **Look at logs on the server:**
 ```bash
 ssh -i ~/.ssh/channelops ubuntu@<public_ip>

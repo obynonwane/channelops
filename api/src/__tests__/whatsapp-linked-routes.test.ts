@@ -36,7 +36,7 @@ async function switchOn(orgId: string, on: boolean): Promise<void> {
 
 async function pair(who: TestOrg, method: 'qr' | 'code' = 'qr', phoneNumber?: string) {
   const accepted = await json<{ acceptanceId: string }>(
-    who.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
+    who.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh()),
   );
   return who.call('POST', `${BASE}/pair`, { acceptanceId: accepted.acceptanceId, method, phoneNumber }, fresh());
 }
@@ -74,7 +74,7 @@ describe('switch', () => {
     expect((await json<{ available: boolean }>(org.call('GET', `${BASE}/availability`))).available).toBe(true);
     await switchOn(org.orgId, false);
     expect((await json<{ available: boolean }>(org.call('GET', `${BASE}/availability`))).available).toBe(false);
-    const res = await org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh());
+    const res = await org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh());
     expect(res.status).toBe(403);
     await switchOn(org.orgId, true);
   });
@@ -127,7 +127,7 @@ describe('pairing', () => {
 
   it('rejects an acceptance that belongs to someone else', async () => {
     const theirs = await json<{ acceptanceId: string }>(
-      other.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
+      other.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh()),
     );
     const res = await org.call('POST', `${BASE}/pair`, { acceptanceId: theirs.acceptanceId, method: 'qr' }, fresh());
     expect(res.status).toBe(400);
@@ -265,7 +265,7 @@ describe('review fixes', () => {
       {
         acceptanceId: (
           await json<{ acceptanceId: string }>(
-            org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
+            org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh()),
           )
         ).acceptanceId,
         method: 'qr',
@@ -312,7 +312,7 @@ describe('review fixes', () => {
 
   it('will not let an acceptance that belongs to one phone start another', async () => {
     const accepted = await json<{ acceptanceId: string }>(
-      org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
+      org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh()),
     );
     const first = await json<{ connectionId: string }>(
       org.call('POST', `${BASE}/pair`, { acceptanceId: accepted.acceptanceId, method: 'qr' }, fresh()),
@@ -332,7 +332,7 @@ describe('who may call', () => {
   it('lets a Viewer read the list but not link or unlink', async () => {
     expect((await viewer.call('GET', `${BASE}/numbers`)).status).toBe(200);
     expect(
-      (await viewer.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh())).status,
+      (await viewer.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-03' }, fresh())).status,
     ).toBe(403);
     expect((await viewer.call('DELETE', `${BASE}/${crypto.randomUUID()}`)).status).toBe(403);
   });

@@ -49,7 +49,8 @@ import { activeSpaceId, startingSpace } from '../../../../lib/recent-spaces';
 import CampaignChoice from '../../../../components/CampaignChoice';
 import { MessageEditor } from '../../../../components/MessageEditor';
 import { LivePreviewPanel } from '../../../../components/LivePreviewPanel';
-import { AttachmentsField, type Attachment } from '../../../../components/AttachmentsField';
+import { AttachmentsField, choiceOf, type Attachment } from '../../../../components/AttachmentsField';
+import { FileProblemNote, LinkWarnings } from '../../../../components/ComposerNotes';
 import { CHAR_LIMITS, PREVIEW_CHAR_LIMITS } from '../../../../lib/message-preview';
 
 type Stage = 'compose' | 'preview' | 'confirm';
@@ -203,12 +204,16 @@ export default function NewAnnouncementPage() {
     designWas.current = d.emailDesignId;
     setEmailSignature(d.emailSignature);
     setAttachments(
-      d.attachmentUrls.map((url) => ({
-        name: fileNameOf(url),
-        size: 0,
-        type: '',
-        url,
-      })),
+      d.attachmentUrls.map((url) => {
+        const saved = d.attachments.find((a) => a.url === url);
+        return {
+          name: saved?.name ?? fileNameOf(url),
+          size: saved?.size ?? 0,
+          type: saved?.mimeType ?? '',
+          url,
+          kind: saved?.kind ?? null,
+        };
+      }),
     );
     setSpaceId(d.spaceId);
     setSendTo(d.sendTo);
@@ -330,6 +335,7 @@ export default function NewAnnouncementPage() {
         emailSignature,
         emailDesignWas: designWas.current,
         attachmentUrls: attachments.map((a) => a.url),
+        attachmentChoices: attachments.map(choiceOf),
         sendTo,
         via,
         mergeFields,
@@ -1196,6 +1202,7 @@ export default function NewAnnouncementPage() {
                 )
               }
             />
+            <LinkWarnings text={source} />
 
             {connectedPlatforms.includes('email') && spaceId && (
               <EmailDesignChoice
@@ -1634,6 +1641,7 @@ export default function NewAnnouncementPage() {
                   count={recipients.count}
                   channels={recipients.channels}
                 />
+                <FileProblemNote problem={recipients.fileProblem} />
               </div>
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

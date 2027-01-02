@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -76,3 +76,6 @@ Four PRs, one per step, each branched from the latest `main` (`feat/dev-193-what
 - PR 3: the address guard is the worker's existing `safeFetch` (connect-time address check that also stops DNS rebinding, every redirect checked, time and size limits, already covered by `ssrf-guard.test.ts`), not a second one written for previews. It gained two options: keep only the first bytes of a long page (`truncate`) and allow only ports 80 and 443 on every hop (`standardPortsOnly`). It also now fails a body over its limit even when it arrives in one piece. The new guard test lists the blocked ranges through the preview path.
 - PR 3: the preview picture is reduced to a small JPEG with ffmpeg, not `sharp` (see the PR 2 deviation).
 - PR 3: only the first address in a text is looked at; if it is http or on another port, the text gets no card, and a later https address is not used.
+- PR 4: the shortener warning shows live in the composer from a web copy of the api check, not from the api `warnings` list, so it appears as the person types. The api check stays the one that decides.
+- PR 4: the note that a chosen channel cannot take a file comes from a new `fileProblem` field on the recipients answer at the preview step, using the same rule the api applies at submit.
+- PR 4: the risk notice version moved to `2027-01-03`, so everyone who accepted the notice sees the new point about files and link cards once. The file limit hints now read "The most a person can attach ... on every platform".
