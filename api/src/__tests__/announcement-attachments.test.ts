@@ -212,22 +212,28 @@ describe('the note about a chosen linked channel', () => {
       },
       { audienceIds: [await testAudienceId(org.orgId, 'Validators')] },
     );
-    const choose = { audienceMode: 'channels', channelIds: [channel.id] };
-    const withPdf = ((await (await create({ attachments: [{ url: urlOf('report.pdf') }] })).json()) as Created)
-      .announcement.id;
-    await org.call('PATCH', `/api/announcements/${withPdf}`, choose);
-    const asked = async (id: string) =>
-      ((await (await org.call('GET', `/api/announcements/${id}/recipients`)).json()) as { fileProblem: string | null })
-        .fileProblem;
-    expect(await asked(withPdf)).toBe(
-      'Channel Partner news takes photos and videos only. Remove report.pdf or choose groups instead.',
-    );
-    const withVideo = ((await (await create({ attachments: [{ url: urlOf('clip.mp4') }] })).json()) as Created)
-      .announcement.id;
-    await org.call('PATCH', `/api/announcements/${withVideo}`, choose);
-    expect(await asked(withVideo)).toBeNull();
-    await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
-    await db.delete(channels).where(eq(channels.orgId, org.orgId));
-    await db.delete(platformConnections).where(eq(platformConnections.orgId, org.orgId));
+    try {
+      const choose = { audienceMode: 'channels', channelIds: [channel.id] };
+      const withPdf = ((await (await create({ attachments: [{ url: urlOf('report.pdf') }] })).json()) as Created)
+        .announcement.id;
+      expect((await org.call('PATCH', `/api/announcements/${withPdf}`, choose)).status).toBe(200);
+      const asked = async (id: string) =>
+        (
+          (await (await org.call('GET', `/api/announcements/${id}/recipients`)).json()) as {
+            fileProblem: string | null;
+          }
+        ).fileProblem;
+      expect(await asked(withPdf)).toBe(
+        'Channel Partner news takes photos and videos only. Remove report.pdf or choose groups instead.',
+      );
+      const withVideo = ((await (await create({ attachments: [{ url: urlOf('clip.mp4') }] })).json()) as Created)
+        .announcement.id;
+      expect((await org.call('PATCH', `/api/announcements/${withVideo}`, choose)).status).toBe(200);
+      expect(await asked(withVideo)).toBeNull();
+    } finally {
+      await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
+      await db.delete(channels).where(eq(channels.orgId, org.orgId));
+      await db.delete(platformConnections).where(eq(platformConnections.orgId, org.orgId));
+    }
   });
 });

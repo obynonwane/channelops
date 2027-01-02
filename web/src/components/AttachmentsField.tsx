@@ -94,7 +94,7 @@ function AttachmentChip({
         background: 'var(--color-bg)',
       }}
     >
-      <span style={{ color: 'var(--color-text-muted)' }}>{kindLabel(a)}</span>
+      {kindLabel(a) && <span style={{ color: 'var(--color-text-muted)' }}>{kindLabel(a)}</span>}
       <span style={{ color: 'var(--color-text)' }}>{a.name}</span>
       {a.size > 0 && (
         <span style={{ color: 'var(--color-text-muted)' }}>

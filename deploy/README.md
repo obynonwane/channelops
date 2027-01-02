@@ -305,8 +305,7 @@ The database does not roll back, see [REFERENCE.md](REFERENCE.md#migrations-and-
 **Files from a linked WhatsApp number:** the worker image carries `ffmpeg` (it makes the small preview picture of a photo or video), so
 a release needs nothing more. The largest file a person can attach is set by staff on the admin WhatsApp link settings page (Files: photo 16 MB,
 video 64, audio 16, document 100 by default). The web server must let such a file through: `nginx_sites` in
-`deploy/ansible/roles/nginx/defaults/main.yml` sets `max_body` to `25m` for the api host, so a document over 25 MB is refused by nginx before the
-app sees it. To allow the default 100 MB document, raise the api host's `max_body` to at least `100m`, then run `ansible-playbook site.yml --ask-vault-pass --tags nginx`.
+`deploy/ansible/roles/nginx/defaults/main.yml` sets `max_body` to `100m` for the api host, so the default 100 MB document limit fits. An existing server keeps the old `25m` until you run `ansible-playbook site.yml --ask-vault-pass --tags nginx`; until then a file over 25 MB is refused by nginx before the app sees it.
 Release the api first, then the worker and web together.
 
 **Look at logs on the server:**
