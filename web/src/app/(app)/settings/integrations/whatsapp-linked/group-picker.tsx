@@ -25,7 +25,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
     if (!answer.loading) setGroups(answer.targets);
   }
   useEffect(() => {
-    load().catch(() => setError('Could not load your groups. Please try again.'));
+    load().catch(() => setError('Could not load your groups and channels. Please try again.'));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useRefreshWhile(groups === null, load, 2000);
 
@@ -45,7 +45,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
       });
       onDone(res.channelIds.length);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add the groups. Please try again.');
+      setError(err instanceof Error ? err.message : 'Could not add them. Please try again.');
       setPicked([]);
       setGroups(null);
       load().catch(() => undefined);
@@ -55,27 +55,29 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
 
   return (
     <>
-      <h2 className="text-lg font-bold mb-1">Choose your groups</h2>
+      <h2 className="text-lg font-bold mb-1">Choose your groups and channels</h2>
       <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-        Pick the WhatsApp groups ChannelOps may post in. You can add more later.
+        Pick the WhatsApp groups and channels ChannelOps may post in. Channels are listed only when you own or manage
+        them. You can add more later.
       </p>
       {groups === null ? (
         <div
           className="rounded-xl h-40 flex items-center justify-center text-sm mb-4"
           style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text-muted)' }}
         >
-          Loading your groups…
+          Loading your groups and channels…
         </div>
       ) : groups.length === 0 ? (
         <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-          This phone is not in any group yet. Add it to a group in WhatsApp, then come back and choose it here.
+          Nothing to choose yet. Add this phone to a group in WhatsApp, or make it an owner or admin of a channel, then
+          come back and choose it here.
         </p>
       ) : (
         <>
           <input
             type="search"
-            aria-label="Search your groups"
-            placeholder="Search groups"
+            aria-label="Search your groups and channels"
+            placeholder="Search groups and channels"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full px-3 py-2 mb-2 rounded-lg text-sm bg-white border border-slate-300 focus:outline-none focus:border-[var(--color-brand)]"
@@ -97,6 +99,11 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
                     className="h-4 w-4 accent-[var(--color-brand)]"
                   />
                   <span className="flex-1 truncate">{g.name}</span>
+                  {g.kind === 'newsletter' && (
+                    <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                      Channel
+                    </span>
+                  )}
                   {!g.canPost && (
                     <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                       Only admins can post
@@ -107,7 +114,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
             ))}
             {shown.length === 0 && (
               <li className="px-3 py-4 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                No group matches your search.
+                Nothing matches your search.
               </li>
             )}
           </ul>
@@ -141,9 +148,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
           onClick={add}
           className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
-          {busy
-            ? 'Adding…'
-            : `Add ${picked.length || ''} ${picked.length === 1 ? 'group' : 'groups'}`.replace('  ', ' ')}
+          {busy ? 'Adding…' : picked.length ? `Add ${picked.length} selected` : 'Add selected'}
         </button>
       </div>
     </>

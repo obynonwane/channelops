@@ -25,6 +25,8 @@ export interface SocketLike {
   ): Promise<{ key?: { id?: string | null | undefined } } | undefined>;
   sendPresenceUpdate(type: 'composing' | 'paused', jid: string): Promise<void>;
   groupFetchAllParticipating(): Promise<Record<string, GroupInfo>>;
+  newsletterAdminCapabilities(): Promise<Record<string, string[]>>;
+  newsletterMetadata(type: 'jid', key: string): Promise<{ name?: string } | null>;
   requestPairingCode(phoneNumber: string): Promise<string>;
   end(error: Error | undefined): void;
 }
@@ -52,6 +54,19 @@ export type EngineDeps = {
 };
 
 type Running = { socket: SocketLike; state: LinkState; store: AuthStore; stopping: boolean; codeAsked?: boolean };
+
+const CHANNEL_LOOKUP_MS = 10_000;
+
+/** A call to WhatsApp that never answers must not hold back the groups. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out')), ms);
+    work.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e: unknown) => (clearTimeout(timer), reject(e instanceof Error ? e : new Error(String(e)))),
+    );
+  });
+}
 
 const parse = (raw: string): unknown => JSON.parse(raw, BufferJSON.reviver);
 const serialise = (value: unknown): string => JSON.stringify(value, BufferJSON.replacer);
@@ -182,13 +197,30 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
       .filter((j): j is string => Boolean(j))
       .map((j) => jidNormalizedUser(j));
     const groups = await run.socket.groupFetchAllParticipating();
-    return Object.values(groups).map((g) => ({
+    const channels = await this.listChannels(run.socket);
+    const fromGroups: LinkedTarget[] = Object.values(groups).map((g) => ({
       jid: g.id,
       kind: (g.isCommunityAnnounce ? 'community_announcement' : 'group') satisfies TargetKind,
       name: g.subject ?? g.id,
       canPost:
         !g.announce || (g.participants ?? []).some((p) => Boolean(p.admin) && mine.includes(jidNormalizedUser(p.id))),
     }));
+    return [...fromGroups, ...channels];
+  }
+
+  /** The channels the number owns or administers. Any other channel cannot be posted to, so none is listed. */
+  private async listChannels(socket: SocketLike): Promise<LinkedTarget[]> {
+    try {
+      const managed = await withTimeout(socket.newsletterAdminCapabilities(), CHANNEL_LOOKUP_MS);
+      return await Promise.all(
+        Object.keys(managed).map(async (jid): Promise<LinkedTarget> => {
+          const meta = await withTimeout(socket.newsletterMetadata('jid', jid), CHANNEL_LOOKUP_MS).catch(() => null);
+          return { jid, kind: 'newsletter', name: meta?.name || 'WhatsApp channel', canPost: true };
+        }),
+      );
+    } catch {
+      return [];
+    }
   }
 
   async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {
