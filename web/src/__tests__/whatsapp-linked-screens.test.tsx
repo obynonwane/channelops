@@ -83,6 +83,7 @@ describe('linked phone card', () => {
       targets: [
         { jid: 'g1@g.us', kind: 'group', name: 'Partners', canPost: true },
         { jid: 'g2@g.us', kind: 'group', name: 'Admins only', canPost: false },
+        { jid: '120@newsletter', kind: 'newsletter', name: 'Partner news', canPost: true },
       ],
     });
     api.addGroups.mockResolvedValue({ channelIds: ['x'], refused: [] });
@@ -98,10 +99,16 @@ describe('linked phone card', () => {
 
     fireEvent.click(await screen.findByLabelText('Partners'));
     expect(screen.getByLabelText(/Admins only/)).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/Partner news/));
+    expect(screen.getByText('Channel')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Test only' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 group' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 2 selected' }));
     expect(await screen.findByText('Your phone is linked')).toBeInTheDocument();
-    expect(api.addGroups).toHaveBeenCalledWith('c9', { jids: ['g1@g.us'], env: 'test', audiences: [] });
+    expect(api.addGroups).toHaveBeenCalledWith('c9', {
+      jids: ['g1@g.us', '120@newsletter'],
+      env: 'test',
+      audiences: [],
+    });
   });
 
   it('needs a real phone number for the typed code', async () => {
