@@ -1,4 +1,10 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+} from '@aws-sdk/client-s3';
 
 const REQUIRED = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'] as const;
 
@@ -90,4 +96,42 @@ export async function getObjectBytes(key: string): Promise<Buffer> {
   const out = await getR2Client().send(new GetObjectCommand({ Bucket: process.env['R2_BUCKET_NAME']!, Key: key }));
   if (!out.Body) throw new Error('Empty object');
   return Buffer.from(await out.Body.transformToByteArray());
+}
+
+/** The stored type and size of an object, or null when it is not there. */
+export async function headObject(
+  key: string,
+): Promise<{ contentType: string; size: number; name: string | null } | null> {
+  try {
+    const out = await getR2Client().send(new HeadObjectCommand({ Bucket: process.env['R2_BUCKET_NAME']!, Key: key }), {
+      abortSignal: AbortSignal.timeout(3000),
+    });
+    return {
+      contentType: out.ContentType ?? '',
+      size: out.ContentLength ?? 0,
+      name: decodedName(out.Metadata?.['name']),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The object key inside the bucket for one of our own file addresses. */
+export function keyFromUrl(url: string): string | null {
+  const base = publicUrlFor('');
+  if (!url.startsWith(base)) return null;
+  try {
+    return decodeURIComponent(url.slice(base.length));
+  } catch {
+    return null;
+  }
+}
+
+function decodedName(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }

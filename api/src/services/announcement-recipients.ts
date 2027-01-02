@@ -1,6 +1,8 @@
 import type { Db } from '../db/index.js';
+import { detailsFromAddresses } from './announcement-attachments.js';
 import type { announcements } from '../db/index.js';
 import { RecipientError } from './can-send.js';
+import { targetProblems } from '../lib/attachment-kinds.js';
 import { countAudiencesInSpace } from '../repositories/audiences.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { getSelection, replaceSelection, type RecipientMode } from '../repositories/announcement-recipients.js';
@@ -57,6 +59,24 @@ export async function setRecipients(
   await replaceSelection(db, announcement.id, orgId, { mode: next.mode, audienceIds, channelIds });
 }
 
+const LINKED_TARGET = /@(g\.us|newsletter)$/;
+
+/** The first plain reason a chosen linked WhatsApp group or channel cannot take this announcement's files, or null. */
+export function attachmentProblem(
+  announcement: Pick<Announcement, 'attachments'> & { attachmentUrls?: string[] },
+  recipients: { platform: string; externalId: string; name: string }[],
+): string | null {
+  const saved = announcement.attachments ?? [];
+  const files = saved.length > 0 ? saved : detailsFromAddresses(announcement.attachmentUrls ?? []);
+  if (files.length === 0) return null;
+  for (const ch of recipients) {
+    if (ch.platform !== 'whatsapp' || !LINKED_TARGET.test(ch.externalId)) continue;
+    const [first] = targetProblems(files, { name: ch.name, isChannel: ch.externalId.endsWith('@newsletter') });
+    if (first) return first;
+  }
+  return null;
+}
+
 /** Refuses an empty choice, and a channel whose platform has no preview yet unless the previews are not being checked. */
 export async function assertRecipientsReady(
   db: Db,
@@ -66,6 +86,8 @@ export async function assertRecipientsReady(
 ) {
   const recipients = await resolveRecipients(db, orgId, announcement);
   if (recipients.length === 0 && modeOf(announcement) !== 'all') throw new RecipientError(CHOOSE_RECIPIENTS);
+  const fileProblem = attachmentProblem(announcement, recipients);
+  if (fileProblem) throw new RecipientError(fileProblem);
   if (previewPlatforms === null) return recipients;
   const missing = [...new Set(recipients.map((ch) => ch.platform))].filter((p) => !previewPlatforms.includes(p));
   if (missing.length > 0) {
