@@ -220,3 +220,23 @@
     display: none;
   }
 }
+
+.lp-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 9px;
+  flex: 0 0 auto;
+}
+.lp-chip-name,
+.lp-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.lp-name-more {
+  color: var(--color-status-sent);
+}

@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import StatusDot from '../StatusDot';
+import PlatformMark from './PlatformMark';
 
 const CHIPS = [
-  { name: 'WhatsApp', kind: 'read', label: 'Read' },
-  { name: 'Telegram', kind: 'delivered', label: 'Delivered' },
   { name: 'Slack', kind: 'waiting', label: 'Waiting' },
+  { name: 'Telegram', kind: 'read', label: 'Read' },
+  { name: 'Discord', kind: 'delivered', label: 'Delivered' },
+  { name: 'Mattermost', kind: 'sent', label: 'Sent' },
+  { name: 'LINE', kind: 'read', label: 'Read' },
+  { name: 'Microsoft Teams', kind: 'delivered', label: 'Delivered' },
+  { name: 'WhatsApp', kind: 'read', label: 'Read' },
   { name: 'Email', kind: 'sent', label: 'Sent' },
 ] as const;
 
@@ -68,7 +73,10 @@ export default function Hero() {
         <div style={{ flex: '1 1 300px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
           {CHIPS.map((c) => (
             <div key={c.name} className="lp-chip">
-              {c.name}
+              <span className="lp-chip-name">
+                <PlatformMark name={c.name} />
+                {c.name}
+              </span>
               <StatusDot kind={c.kind} label={c.label} onDark />
             </div>
           ))}
