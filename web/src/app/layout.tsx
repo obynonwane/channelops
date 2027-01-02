@@ -20,28 +20,29 @@ const inter = localFont({
   display: 'swap',
 });
 
-const fraunces = localFont({
-  src: [
-    {
-      path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2',
-      style: 'normal',
-    },
-    {
-      path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2',
-      style: 'italic',
-    },
-  ],
-  variable: '--font-fraunces',
+const sora = localFont({
+  src: '../../node_modules/@fontsource-variable/sora/files/sora-latin-wght-normal.woff2',
+  variable: '--font-sora',
   display: 'swap',
 });
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = await fetchAppName();
   return {
-    title: `${name} — Write once. Every channel. Every confirmation.`,
-    description: 'Multi-tenant B2B communication platform. Write once, deliver everywhere, track every response.',
+    metadataBase: new URL(process.env['WEB_APP_URL'] || 'http://localhost:3000'),
+    title: `${name} — One message out. Every response back.`,
+    description: 'Write once. Deliver everywhere. Track every response.',
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: '48x48' },
+        { url: '/favicon.svg', type: 'image/svg+xml' },
+      ],
+      apple: '/apple-touch-icon.png',
+    },
+    openGraph: { title: name, images: ['/brand/sako-og-image.jpg'] },
+    twitter: { card: 'summary_large_image', images: ['/brand/sako-og-image.jpg'] },
     other: {
-      'theme-color': '#C84000',
+      'theme-color': '#141A33',
       'apple-mobile-web-app-capable': 'yes',
       'apple-mobile-web-app-title': name,
     },
@@ -50,10 +51,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn('font-sans', geist.variable, inter.variable, fraunces.variable)}>
+    <html lang="en" className={cn('font-sans', geist.variable, inter.variable, sora.variable)}>
       <head>
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/icon-192.svg" />
       </head>
       <body>{children}</body>
     </html>

@@ -11,7 +11,7 @@ const SUCCESS_L = '#DCFCE7';
 const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
 
 const caps = [
   {

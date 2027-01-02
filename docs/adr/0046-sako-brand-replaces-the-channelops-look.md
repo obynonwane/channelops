@@ -1,6 +1,6 @@
 # 0046. The Sako brand replaces the ChannelOps look
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-02
 - Issue: #936
 

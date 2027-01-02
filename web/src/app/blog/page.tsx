@@ -7,7 +7,7 @@ const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
 const PAGE_SIZE = 12;
 
 interface BlogPost {

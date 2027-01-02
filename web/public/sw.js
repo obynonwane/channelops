@@ -1,13 +1,13 @@
-// ChannelOps service worker — handles web push notifications
+// Service worker — handles web push notifications
 self.addEventListener('push', event => {
   if (!event.data) return;
   let payload;
   try {
     payload = event.data.json();
   } catch {
-    payload = { title: 'ChannelOps', body: event.data.text() };
+    payload = { title: 'Sako', body: event.data.text() };
   }
-  const title = payload.title ?? 'ChannelOps';
+  const title = payload.title ?? 'Sako';
   const options = {
     body: payload.body ?? '',
     icon: '/favicon.ico',

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: claude
@@ -57,3 +57,7 @@ are green (ADR 0023). Release: after PR 4 unless you choose otherwise; no tag wi
 - Manual (you): open the app, admin, landing and a partner page and look at them; send yourself a test email; check the link preview in a chat app once deployed.
 
 ## Deviations log
+- PR 1: Fraunces is replaced by Sora in every file that named it (25 pages and components) and the package is removed now, not in PR 3, so no screen is left with a missing font between PRs. The `FRAUNCES` constants are renamed `DISPLAY_FONT`. Inter is now loaded through `--font-inter` (the old literal name never matched the self-hosted file).
+- PR 1: the shadcn tokens move from indigo to ink (primary) and coral (ring), and `.primary-btn` becomes ink, so the default buttons already follow the direction; the literal-colour replacement in PR 2 covers the rest. The error red is `#B42318`.
+- PR 1: deploy defaults change in the repo: `channelops_app_name: Sako` and `WEB_APP_URL` for the web container (link preview address). They reach the server only when the owner runs `ansible-playbook site.yml --ask-vault-pass --tags app`. Until then the server's `APP_NAME` stays ChannelOps.
+- PR 1: `web/public/sw.js` notification fallback text says Sako.

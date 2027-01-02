@@ -92,3 +92,4 @@ where the original did not name one.
 - [0043. WhatsApp linked-phone sessions run as their own small process, behind one engine interface and staff-set limits](0043-whatsapp-linked-phone-sessions-run-as-their-own-process-behind-staff-limits.md): Accepted
 - [0044. Linked WhatsApp media is uploaded once per number and kind and its pointers are cached, and link previews are fetched by our own guarded code](0044-linked-whatsapp-media-is-uploaded-once-per-number-and-kind-and-cached.md): Accepted
 - [0045. The WhatsApp Cloud route sends a short notice template first and the full text when the partner replies](0045-whatsapp-cloud-sends-a-notice-template-then-the-full-text-on-reply.md): Accepted
+- [0046. The Sako brand replaces the ChannelOps look](0046-sako-brand-replaces-the-channelops-look.md): Accepted

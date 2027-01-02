@@ -8,7 +8,7 @@ const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
 
 const useCases = [
   {

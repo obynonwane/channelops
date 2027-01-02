@@ -18,7 +18,7 @@ const SURF2 = '#F0EEE9';
 const ACCENT = '#C84000';
 const WARNING = '#B45309';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
 
 const CREDIT_ORDER = ['email', 'sms', 'whatsapp', 'line', 'viber', 'ai'];
 

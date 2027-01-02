@@ -13,7 +13,7 @@ interface Props {
 type Phase = 'idle' | 'welcome' | 'tour';
 
 const Z = 1000;
-const FONT_DISPLAY = 'var(--font-fraunces), Georgia, serif';
+const FONT_DISPLAY = 'var(--font-sora), system-ui, sans-serif';
 
 const CSS = `
 @keyframes tour-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }

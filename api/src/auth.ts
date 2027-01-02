@@ -247,7 +247,7 @@ function makeAuth() {
 
     plugins: [
       twoFactor({
-        issuer: process.env['APP_NAME'] ?? 'ChannelOps',
+        issuer: process.env['APP_NAME'] ?? 'Sako',
         twoFactorPage: '/security/mfa',
         backupCodes: {
           amount: 10,

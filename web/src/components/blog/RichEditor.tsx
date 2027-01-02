@@ -281,9 +281,9 @@ export default function RichEditor({
           float: left;
           height: 0;
         }
-        .ProseMirror h1 { font-family: 'Fraunces', Georgia, serif; font-size: 32px; font-weight: 700; line-height: 1.2; margin: 1.5em 0 0.5em; letter-spacing: -0.02em; color: ${INK}; }
-        .ProseMirror h2 { font-family: 'Fraunces', Georgia, serif; font-size: 24px; font-weight: 700; line-height: 1.25; margin: 1.5em 0 0.5em; color: ${INK}; }
-        .ProseMirror h3 { font-family: 'Fraunces', Georgia, serif; font-size: 20px; font-weight: 700; margin: 1.5em 0 0.5em; color: ${INK}; }
+        .ProseMirror h1 { font-family: var(--font-sora), system-ui, sans-serif; font-size: 32px; font-weight: 700; line-height: 1.2; margin: 1.5em 0 0.5em; letter-spacing: -0.02em; color: ${INK}; }
+        .ProseMirror h2 { font-family: var(--font-sora), system-ui, sans-serif; font-size: 24px; font-weight: 700; line-height: 1.25; margin: 1.5em 0 0.5em; color: ${INK}; }
+        .ProseMirror h3 { font-family: var(--font-sora), system-ui, sans-serif; font-size: 20px; font-weight: 700; margin: 1.5em 0 0.5em; color: ${INK}; }
         .ProseMirror p { margin: 0 0 1em; }
         .ProseMirror a { color: ${ACCENT}; text-decoration: underline; }
         .ProseMirror blockquote { border-left: 3px solid ${ACCENT}; margin: 0 0 1em; padding: 2px 0 2px 16px; color: ${SUB}; font-style: italic; }

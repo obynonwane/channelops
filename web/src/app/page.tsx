@@ -33,7 +33,7 @@ const DK_SUB = 'rgba(245,241,235,0.52)';
 const DK_DIS = 'rgba(245,241,235,0.27)';
 const COPPER = '#D4700A'; // outgoing motion dots
 
-const FRAUNCES = "'Fraunces', Georgia, serif";
+const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
 const INTER = "'Inter', system-ui, sans-serif";
 
 /* ─── Global CSS ────────────────────────────────────────────────────────── */
