@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2027-01-02
 branch: feat/dev-195-sako-landing-redesign
@@ -36,9 +36,9 @@ Visitors get a busy product tour where the direction promised a calm, confident 
 - No new dependency. Lint ceilings never rise; this should lower the web ceiling since the old page carries many warnings.
 
 ## Open questions
-- [ ] Which sections survive? Proposal: hero, how it works (three steps), one product view with the status language, platforms, pricing pointer, FAQ, closing call to action. Owner: owner.
-- [ ] Keep the interactive "Try the demo" box? Proposal: drop it from the landing and keep the sign-up path short. Owner: owner.
-- [ ] Other public pages (features, solutions) stay as they are for now? Proposal: yes, a later unit. Owner: owner.
+- [x] Which sections survive? Answer (recommended, accepted): hero, how it works (three steps), one product view with the status language, platforms, pricing pointer, FAQ, closing call to action. Owner: owner.
+- [x] Keep the interactive "Try the demo" box? Answer: dropped from the landing; the sign-up path stays short. Owner: owner.
+- [x] Other public pages (features, solutions) stay as they are for now? Answer: yes, a later unit. Owner: owner.
 
 ## Acceptance
 - The owner looks at the page next to the direction board and says it is the same family.
