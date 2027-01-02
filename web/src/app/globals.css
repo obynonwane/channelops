@@ -8,12 +8,14 @@
 /* ─── Design tokens (PRD §42.4) ──────────────────────────────────────────── */
 :root {
   /* Brand */
-  --color-brand: #ff5a3c;
+  --color-signal: #ff5a3c;
+  --color-brand: #c42e14;
   --color-brand-ink: #141a33;
   --color-brand-text: #c42e14;
   --color-on-brand: #141a33;
-  --focus-ring: 0 0 0 3px rgba(255, 90, 60, 0.25);
-  --color-brand-hover: #ff7459;
+  --focus-ring: 0 0 0 3px rgba(255, 90, 60, 0.3);
+  --color-brand-hover: #a32510;
+  --color-brand-ink-hover: #262d4d;
   --color-brand-light: #fff0ec;
   --color-brand-border: #ffc2b5;
   --color-accent: var(--color-brand);
@@ -77,18 +79,18 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
-  --ring: var(--color-brand);
+  --ring: var(--color-signal);
   --radius: 0.375rem;
 
   /* Sidebar dark tokens */
   --sidebar: var(--color-brand-ink);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: var(--color-brand);
+  --sidebar-primary: var(--color-signal);
   --sidebar-primary-foreground: var(--color-on-brand);
   --sidebar-accent: oklch(0.2 0.028 261);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: var(--color-brand);
+  --sidebar-ring: var(--color-signal);
 }
 
 /* ─── Base ────────────────────────────────────────────────────────────────── */
@@ -134,7 +136,7 @@ h3 {
     transform 150ms;
 }
 .primary-btn:hover {
-  background: #262d4d;
+  background: var(--color-brand-ink-hover);
   transform: translateY(-1px);
 }
 .primary-btn:active {

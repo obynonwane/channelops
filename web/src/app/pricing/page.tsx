@@ -18,7 +18,7 @@ const SURF2 = '#F0EEE9';
 const ACCENT = '#C84000';
 const WARNING = '#B45309';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 const CREDIT_ORDER = ['email', 'sms', 'whatsapp', 'line', 'viber', 'ai'];
 
@@ -64,12 +64,20 @@ function SeatCard({ pricing, annual }: { pricing: PublicPricing; annual: boolean
     >
       <p style={{ fontFamily: INTER, fontSize: 13, color: DIS, margin: '0 0 8px' }}>Per person who can sign in</p>
       {priced ? (
-        <p style={{ fontFamily: FRAUNCES, fontSize: 52, fontWeight: 700, margin: '0 0 4px', letterSpacing: '-0.02em' }}>
+        <p
+          style={{
+            fontFamily: DISPLAY_FONT,
+            fontSize: 52,
+            fontWeight: 700,
+            margin: '0 0 4px',
+            letterSpacing: '-0.02em',
+          }}
+        >
           {money(perMonth)}
           <span style={{ fontFamily: INTER, fontSize: 16, fontWeight: 400, color: DIS }}> / month</span>
         </p>
       ) : (
-        <p style={{ fontFamily: FRAUNCES, fontSize: 32, fontWeight: 700, margin: '0 0 4px' }}>Price coming soon</p>
+        <p style={{ fontFamily: DISPLAY_FONT, fontSize: 32, fontWeight: 700, margin: '0 0 4px' }}>Price coming soon</p>
       )}
       {priced && annual && (
         <p style={{ fontFamily: INTER, fontSize: 13, color: DIS, margin: '0 0 16px' }}>
@@ -106,7 +114,7 @@ function Allowances({ pricing }: { pricing: PublicPricing }) {
   if (rows.length === 0) return null;
   return (
     <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 0' }}>
-      <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Credits for every seat</h2>
+      <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, color: INK, margin: '0 0 8px' }}>Credits for every seat</h2>
       <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, margin: '0 0 16px' }}>
         Each seat gets these every month. They do not carry over.
       </p>
@@ -135,7 +143,7 @@ function Packs({ pricing }: { pricing: PublicPricing }) {
   if (pricing.packs.length === 0) return null;
   return (
     <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 0' }}>
-      <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Need more?</h2>
+      <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, color: INK, margin: '0 0 8px' }}>Need more?</h2>
       <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, margin: '0 0 16px' }}>
         Buy extra credits any time. They are kept until they are used.
       </p>
@@ -179,7 +187,7 @@ export default function PricingPage() {
       >
         <h1
           style={{
-            fontFamily: FRAUNCES,
+            fontFamily: DISPLAY_FONT,
             fontSize: 'clamp(32px, 5vw, 52px)',
             color: INK,
             margin: '0 0 16px',
@@ -241,7 +249,9 @@ export default function PricingPage() {
       )}
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 0' }}>
-        <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Everything is included</h2>
+        <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, color: INK, margin: '0 0 8px' }}>
+          Everything is included
+        </h2>
         <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: '0 0 12px' }}>
           Single sign-on, automatic user setup and your own domain are part of every account.{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: ACCENT }}>
@@ -252,7 +262,7 @@ export default function PricingPage() {
       </div>
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 80px' }}>
-        <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 16px' }}>Questions</h2>
+        <h2 style={{ fontFamily: DISPLAY_FONT, fontSize: 28, color: INK, margin: '0 0 16px' }}>Questions</h2>
         {FAQS.map((faq, i) => (
           <div key={faq.q} style={{ borderBottom: `1px solid ${BORDER}` }}>
             <button

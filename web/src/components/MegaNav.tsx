@@ -22,7 +22,7 @@ const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
 const COPPER = '#D4700A';
 
-const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const INTER = "'Inter', system-ui, sans-serif";
 
 /* ─── Nav CSS ───────────────────────────────────────────────────────────── */
@@ -54,7 +54,7 @@ const NAV_CSS = `
 .mn-label { font-family:${INTER}; font-size:13.5px; font-weight:600; color:${INK}; line-height:1.2; display:block; }
 .mn-desc  { font-family:${INTER}; font-size:12px; color:${TEXT_SUB}; line-height:1.4; margin-top:2px; display:block; }
 .mn-feat { background:${SURFACE}; border:1px solid ${BORDER}; border-radius:10px; padding:18px; display:flex; flex-direction:column; gap:10px; }
-.mn-feat-head { font-family:${FRAUNCES}; font-size:15px; font-weight:700; color:${INK}; line-height:1.25; margin:0; }
+.mn-feat-head { font-family:${DISPLAY_FONT}; font-size:15px; font-weight:700; color:${INK}; line-height:1.25; margin:0; }
 .mn-feat-sub  { font-family:${INTER}; font-size:12px; color:${TEXT_SUB}; line-height:1.5; margin:0; }
 .mn-feat-cta  { display:inline-flex; align-items:center; gap:4px; font-family:${INTER}; font-size:12.5px; font-weight:600; color:${ACCENT}; text-decoration:none; background:none; border:none; cursor:pointer; padding:0; transition:opacity 100ms; }
 .mn-feat-cta:hover { opacity:0.72; }

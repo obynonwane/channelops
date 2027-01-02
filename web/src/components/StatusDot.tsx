@@ -5,10 +5,10 @@ export type StatusKind = 'waiting' | 'sent' | 'delivered' | 'read' | 'failed';
 const SIZE = 10;
 
 const MARKERS: Record<StatusKind, CSSProperties> = {
-  waiting: { border: '2.5px solid var(--color-brand)', borderRadius: '50%' },
+  waiting: { border: '2.5px solid var(--color-signal)', borderRadius: '50%' },
   sent: { background: 'var(--color-status-sent)', borderRadius: '50%' },
   delivered: { background: 'var(--color-brand-ink)', borderRadius: '50%' },
-  read: { background: 'var(--color-brand)', borderRadius: '50%' },
+  read: { background: 'var(--color-signal)', borderRadius: '50%' },
   failed: { background: 'var(--color-error)', borderRadius: 2 },
 };
 

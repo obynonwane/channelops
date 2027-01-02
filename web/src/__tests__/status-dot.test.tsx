@@ -26,9 +26,9 @@ describe('StatusDot', () => {
     );
     const ring = container.querySelector<HTMLElement>('[data-status-marker="waiting"]')!;
     const dot = container.querySelector<HTMLElement>('[data-status-marker="read"]')!;
-    expect(ring.style.border).toContain('var(--color-brand)');
+    expect(ring.style.border).toContain('var(--color-signal)');
     expect(ring.style.background).toBe('');
-    expect(dot.style.background).toBe('var(--color-brand)');
+    expect(dot.style.background).toBe('var(--color-signal)');
   });
 
   it('keeps the marker out of the reading order, so the word carries the meaning', () => {

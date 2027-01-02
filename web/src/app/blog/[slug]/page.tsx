@@ -8,7 +8,7 @@ const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
 const ACCENT = '#C84000';
 const INTER = "'Inter', system-ui, sans-serif";
-const FRAUNCES = 'var(--font-sora), system-ui, sans-serif';
+const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
 interface BlogPost {
   id: string;
@@ -72,7 +72,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           )}
           <h1
             style={{
-              fontFamily: FRAUNCES,
+              fontFamily: DISPLAY_FONT,
               fontSize: 'clamp(28px, 4vw, 48px)',
               fontWeight: 700,
               lineHeight: 1.1,
@@ -151,7 +151,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         }
         .blog-content h1, .blog-content h2, .blog-content h3,
         .blog-content h4, .blog-content h5, .blog-content h6 {
-          font-family: ${FRAUNCES};
+          font-family: ${DISPLAY_FONT};
           color: ${INK};
           line-height: 1.25;
           margin: 2em 0 0.75em;

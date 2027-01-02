@@ -25,7 +25,7 @@ channelops_base_domain: example.com    # = PUBLIC_BASE_DOMAIN used at image buil
 channelops_tls_enabled: true           # false = HTTP only (first run before DNS exists). Needs DNS A records for certificates.
 channelops_letsencrypt_email: ops@example.com
 
-channelops_app_name: ChannelOps
+channelops_app_name: Sako
 channelops_dir: /opt/channelops
 
 # --- Non-secret, per-service settings ------------------------------------------------------------------------

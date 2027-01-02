@@ -26,10 +26,18 @@ const sora = localFont({
   display: 'swap',
 });
 
+function webOrigin(): URL {
+  try {
+    return new URL(process.env['WEB_APP_URL'] || 'http://localhost:3000');
+  } catch {
+    return new URL('http://localhost:3000');
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const name = await fetchAppName();
   return {
-    metadataBase: new URL(process.env['WEB_APP_URL'] || 'http://localhost:3000'),
+    metadataBase: webOrigin(),
     title: `${name} — One message out. Every response back.`,
     description: 'Write once. Deliver everywhere. Track every response.',
     icons: {
