@@ -24,11 +24,15 @@ function fakeSocket() {
   const socket: SocketLike & {
     fire: (e: string, u: unknown) => void;
     groups: Record<string, unknown>;
+    channels: Record<string, string[]> | Error;
+    channelNames: Record<string, string>;
     failWith: unknown;
   } = {
     ev: { on: (event, handler) => void handlers.set(event, handler) },
     user: { id: '2348000000000:12@s.whatsapp.net' },
     groups: {},
+    channels: {},
+    channelNames: {},
     failWith: null,
     async sendMessage(jid, content, options) {
       if (this.failWith) throw this.failWith;
@@ -40,6 +44,15 @@ function fakeSocket() {
     },
     async groupFetchAllParticipating() {
       return this.groups as never;
+    },
+    async newsletterAdminCapabilities() {
+      if (this.channels instanceof Error) throw this.channels;
+      return this.channels;
+    },
+    async newsletterMetadata(_type, key) {
+      const name = this.channelNames[key];
+      if (name === undefined) throw new Error('not found');
+      return { name };
     },
     async requestPairingCode(phone) {
       calls.codes.push(phone);
@@ -179,6 +192,29 @@ describe('the engine, with the library replaced by a fake socket', () => {
       ['b@g.us', 'group', false],
       ['c@g.us', 'community_announcement', false],
     ]);
+  });
+
+  it('lists the channels the number manages as targets it can post to, and none it only follows', async () => {
+    const { engine, socket } = await started();
+    socket.fire('connection.update', { connection: 'open' });
+    socket.groups = { open: { id: 'open@g.us', subject: 'Open group', announce: false } };
+    socket.channels = { '120363@newsletter': ['EDIT'], '120364@newsletter': [] };
+    socket.channelNames = { '120363@newsletter': 'Partner news' };
+    const targets = await engine.listTargets(CONN);
+    expect(targets.map((t) => [t.jid, t.kind, t.name, t.canPost])).toEqual([
+      ['open@g.us', 'group', 'Open group', true],
+      ['120363@newsletter', 'newsletter', 'Partner news', true],
+      ['120364@newsletter', 'newsletter', '120364@newsletter', true],
+    ]);
+  });
+
+  it('still lists the groups when the channel lookup fails', async () => {
+    const { engine, socket } = await started();
+    socket.fire('connection.update', { connection: 'open' });
+    socket.groups = { open: { id: 'open@g.us', subject: 'Open group', announce: false } };
+    socket.channels = new Error('timed out');
+    const targets = await engine.listTargets(CONN);
+    expect(targets.map((t) => t.jid)).toEqual(['open@g.us']);
   });
 
   it('sends text, quoting the original when replying, and returns the message id', async () => {

@@ -25,6 +25,8 @@ export interface SocketLike {
   ): Promise<{ key?: { id?: string | null | undefined } } | undefined>;
   sendPresenceUpdate(type: 'composing' | 'paused', jid: string): Promise<void>;
   groupFetchAllParticipating(): Promise<Record<string, GroupInfo>>;
+  newsletterAdminCapabilities(): Promise<Record<string, string[]>>;
+  newsletterMetadata(type: 'jid', key: string): Promise<{ name?: string } | null>;
   requestPairingCode(phoneNumber: string): Promise<string>;
   end(error: Error | undefined): void;
 }
@@ -182,13 +184,31 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
       .filter((j): j is string => Boolean(j))
       .map((j) => jidNormalizedUser(j));
     const groups = await run.socket.groupFetchAllParticipating();
-    return Object.values(groups).map((g) => ({
+    const channels = await this.listChannels(run.socket);
+    const fromGroups: LinkedTarget[] = Object.values(groups).map((g) => ({
       jid: g.id,
       kind: (g.isCommunityAnnounce ? 'community_announcement' : 'group') satisfies TargetKind,
       name: g.subject ?? g.id,
       canPost:
         !g.announce || (g.participants ?? []).some((p) => Boolean(p.admin) && mine.includes(jidNormalizedUser(p.id))),
     }));
+    return [...fromGroups, ...channels];
+  }
+
+  /** The channels the number owns or administers. Any other channel cannot be posted to, so none is listed. */
+  private async listChannels(socket: SocketLike): Promise<LinkedTarget[]> {
+    let managed: Record<string, string[]>;
+    try {
+      managed = await socket.newsletterAdminCapabilities();
+    } catch {
+      return [];
+    }
+    const out: LinkedTarget[] = [];
+    for (const jid of Object.keys(managed)) {
+      const meta = await socket.newsletterMetadata('jid', jid).catch(() => null);
+      out.push({ jid, kind: 'newsletter', name: meta?.name || jid, canPost: true });
+    }
+    return out;
   }
 
   async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {

@@ -120,8 +120,7 @@ export default function LinkFlow({
           <>
             <h2 className="text-lg font-bold mb-1">Your phone is linked</h2>
             <p className="text-sm mb-5" style={{ color: 'var(--color-text-secondary)' }}>
-              {added === 1 ? 'One group is' : `${added} groups are`} ready. Announcements to them go out slowly, on
-              purpose, to keep the number safe.
+              {added} added. Announcements to them go out slowly, on purpose, to keep the number safe.
             </p>
             <button
               type="button"
