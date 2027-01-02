@@ -38,15 +38,25 @@ export default function Hero() {
       </div>
       <div className="lp-band" style={{ width: '100%', marginTop: 24 }}>
         <div style={{ flex: '1 1 260px' }}>
-          <h3 style={{ fontSize: 24, lineHeight: 1.2 }}>Your message</h3>
+          <p
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-sora), system-ui, sans-serif',
+              fontWeight: 700,
+              fontSize: 24,
+              lineHeight: 1.2,
+            }}
+          >
+            Your message
+          </p>
           <p
             style={{
               margin: '14px 0 0',
-              background: 'rgba(255,255,255,0.08)',
+              background: 'var(--color-ink-tint)',
               borderRadius: 14,
               padding: '16px 18px',
               lineHeight: 1.5,
-              color: '#e4e6f0',
+              color: 'var(--color-on-ink-muted)',
             }}
           >
             Payout schedule for March is live. Please confirm you have seen it.

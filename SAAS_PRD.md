@@ -14783,13 +14783,8 @@ collapses to a sheet. "How it works" links to `/#how-it-works`.
 `prefers-reduced-motion`. There are no timers. `web/src/__tests__/landing-page.test.tsx` holds the section order, the
 single call to action, the five markers, the no-price rule and the reduced-motion rule.
 
-**Token constants**
+**Tokens.** Colours, the display font and the Ink tints come from the variables in `web/src/app/globals.css` (for example `--color-signal`, `--color-brand-ink`, `--color-on-ink`); `landing.css` holds only layout and the dot animation.
 
-All design tokens are declared as module-level `const` at the top of `page.tsx`
-(e.g. `BG`, `ACCENT`, `INK`, `DK_BG`). Global CSS is injected as a template
-string via `<style dangerouslySetInnerHTML={{ __html: GS }}/>`. No external
-CSS files or Tailwind classes are used in the landing page — it is fully
-self-contained with inline styles and the injected global sheet.
 ---
 
 ## 47. Implemented Features — Specification Reference

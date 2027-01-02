@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('next/link', () => ({
@@ -48,7 +48,15 @@ describe('landing page (DEV-195)', () => {
   it('stops the dot under reduced motion and runs no timers', () => {
     const css = readFileSync(join(__dirname, '..', 'components', 'landing', 'landing.css'), 'utf8');
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)\s*\{\s*\.lp-signal\s*\{\s*animation:\s*none/);
-    const page = readFileSync(join(__dirname, '..', 'app', 'page.tsx'), 'utf8');
-    expect(page).not.toMatch(/setInterval|setTimeout|use client/);
+    const dir = join(__dirname, '..', 'components', 'landing');
+    const files = [
+      join(__dirname, '..', 'app', 'page.tsx'),
+      join(__dirname, '..', 'components', 'StatusDot.tsx'),
+    ].concat(
+      readdirSync(dir)
+        .filter((f) => f.endsWith('.tsx'))
+        .map((f) => join(dir, f)),
+    );
+    files.forEach((f) => expect(readFileSync(f, 'utf8')).not.toMatch(/setInterval|setTimeout|use client/));
   });
 });

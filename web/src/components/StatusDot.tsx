@@ -26,12 +26,19 @@ export default function StatusDot({
   return (
     <span
       className="inline-flex items-center gap-2 text-xs font-semibold"
-      style={{ color: onDark ? '#fff' : kind === 'failed' ? 'var(--color-error)' : 'var(--color-text)' }}
+      style={{ color: onDark ? 'var(--color-on-ink)' : kind === 'failed' ? 'var(--color-error)' : 'var(--color-text)' }}
     >
       <span
         aria-hidden="true"
         data-status-marker={kind}
-        style={{ width: SIZE, height: SIZE, boxSizing: 'border-box', display: 'inline-block', ...MARKERS[kind] }}
+        style={{
+          width: SIZE,
+          height: SIZE,
+          boxSizing: 'border-box',
+          display: 'inline-block',
+          ...MARKERS[kind],
+          ...(onDark && kind === 'delivered' ? { background: 'var(--color-on-ink)' } : {}),
+        }}
       />
       {label}
     </span>

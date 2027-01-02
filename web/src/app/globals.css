@@ -15,6 +15,11 @@
   --color-brand-ink: #141a33;
   --color-brand-text: #c42e14;
   --color-on-brand: #141a33;
+  --color-on-ink: #ffffff;
+  --color-on-ink-muted: #c9cde0;
+  --color-ink-tint: rgba(255, 255, 255, 0.08);
+  --color-text-soft: #3a4160;
+  --color-line-soft: #e2dfd8;
   --focus-ring: 0 0 0 3px rgba(255, 90, 60, 0.3);
   --color-brand-hover: #a32510;
   --color-brand-ink-hover: #262d4d;
