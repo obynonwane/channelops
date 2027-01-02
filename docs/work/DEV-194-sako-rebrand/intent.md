@@ -1,8 +1,9 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
 created: 2027-01-02
+amended: 2027-01-02 (owner accepted the direction board; open questions taken at the recommended answers)
 branch: feat/dev-194-sako-rebrand
 adr: none
 implements: []
@@ -55,14 +56,17 @@ link feels the mismatch.
 
 ## Open questions
 
-- [ ] Which sender and support addresses go live on getsako.app (for example `support@`, `no-reply@`, the reply domain for
-      email replies), and are they ready? Owner: owner.
-- [ ] Do customers' existing custom links (partner portal, invite and acknowledgement links on `channelops.io`) keep
-      working for a period, or is nothing live yet? Owner: owner.
-- [ ] Sora (headings and wordmark): load it with `next/font` for headings only and keep Inter for body text? Owner: claude
-      proposes this; owner confirms.
-- [ ] Is the "Powered by ChannelOps" footer on partner pages to read "Powered by Sako" linking to getsako.app? Owner: owner.
-- [ ] The browser tab, PWA name and the Twitter bio use "Sako"; is there a tagline to put beside the name? Owner: owner.
+Resolved by the owner's acceptance of the direction board on 2027-01-02, at the recommended answers:
+
+- [x] Sender and support addresses: the code reads them from settings and the default changes only when the owner says
+      the getsako.app mailboxes and DNS are ready. Until then nothing sends from a new domain. Owner step, not code.
+- [x] Old links: no code change to links; every link is built from `WEB_APP_URL`, `APP_URL` and the custom-domain
+      settings, so a link on the old domain keeps working as long as the old domain points at the server.
+- [x] Sora: self-hosted from npm like the other fonts (ADR 0009), for headings and the wordmark only; Inter for body text.
+- [x] Partner pages read "Powered by Sako" and link to getsako.app.
+- [x] No tagline beside the name for now.
+
+Direction board (owner-approved look): the Sako direction board artifact, kept as notes in `notes/direction.md`.
 
 ## Acceptance
 
