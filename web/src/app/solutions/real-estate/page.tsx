@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -14,12 +14,12 @@ const caps = [
   {
     icon: '📱',
     title: 'WhatsApp, SMS, and email covered',
-    desc: 'Real estate networks run on WhatsApp and SMS. ChannelOps reaches them there — with proper WhatsApp template management and branded SMS — alongside email and Slack for internal teams.',
+    desc: 'Real estate networks run on WhatsApp and SMS. Sako reaches them there — with proper WhatsApp template management and branded SMS — alongside email and Slack for internal teams.',
   },
   {
     icon: '⏰',
     title: 'Time-sensitive delivery with local timezone',
-    desc: 'Listing updates, open house reminders, deadline notices. ChannelOps schedules delivery at the right local time for each partner — never 3am notifications.',
+    desc: 'Listing updates, open house reminders, deadline notices. Sako schedules delivery at the right local time for each partner — never 3am notifications.',
   },
   {
     icon: '📋',
@@ -32,7 +32,7 @@ const steps = [
   {
     n: 1,
     title: 'Connect your agent and broker channels',
-    desc: 'WhatsApp, SMS, email — wherever your network communicates. ChannelOps aggregates them without replacing existing workflows.',
+    desc: 'WhatsApp, SMS, email — wherever your network communicates. Sako aggregates them without replacing existing workflows.',
   },
   {
     n: 2,
@@ -53,7 +53,7 @@ export default function RealEstatePage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -78,9 +78,9 @@ export default function RealEstatePage() {
             <em style={{ fontStyle: 'italic', color: ACCENT }}>before the deadline.</em>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
-            Real estate networks span hundreds of agents and brokers on WhatsApp, SMS, and email. ChannelOps sends
-            listing updates, compliance notices, and deadline reminders to all of them at once — and tracks who
-            confirmed, per partner.
+            Real estate networks span hundreds of agents and brokers on WhatsApp, SMS, and email. Sako sends listing
+            updates, compliance notices, and deadline reminders to all of them at once — and tracks who confirmed, per
+            partner.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

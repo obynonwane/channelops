@@ -6,7 +6,7 @@ export default function Loading() {
           width: 24,
           height: 24,
           border: '2px solid var(--color-border)',
-          borderTopColor: '#C84000',
+          borderTopColor: 'var(--color-brand)',
           borderRadius: '50%',
           animation: 'spin 0.7s linear infinite',
         }}

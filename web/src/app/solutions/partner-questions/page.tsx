@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -24,7 +24,7 @@ const caps = [
   {
     icon: '↩️',
     title: 'Reply in-channel',
-    desc: 'Write your answer once in ChannelOps. It goes back to the partner in their original platform, in the right format. They never need to leave their tool.',
+    desc: 'Write your answer once in Sako. It goes back to the partner in their original platform, in the right format. They never need to leave their tool.',
   },
 ];
 
@@ -32,7 +32,7 @@ const steps = [
   {
     n: 1,
     title: 'Connect your channels',
-    desc: 'Inbound messages from Slack, Telegram, Discord, WhatsApp, Teams arrive in ChannelOps automatically.',
+    desc: 'Inbound messages from Slack, Telegram, Discord, WhatsApp, Teams arrive in Sako automatically.',
   },
   {
     n: 2,
@@ -42,7 +42,7 @@ const steps = [
   {
     n: 3,
     title: 'Reply from one place',
-    desc: "Your team responds from ChannelOps. The reply arrives in the partner's original platform — formatted correctly for that channel.",
+    desc: "Your team responds from Sako. The reply arrives in the partner's original platform — formatted correctly for that channel.",
   },
 ];
 
@@ -53,7 +53,7 @@ export default function PartnerQuestionsPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,8 +79,8 @@ export default function PartnerQuestionsPage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Partners ask questions in Slack, Telegram, Discord, WhatsApp. Without a system, those questions scatter.
-            ChannelOps collects every inbound message, classifies it by urgency, and routes it to the right person — who
-            can reply back through the same channel.
+            Sako collects every inbound message, classifies it by urgency, and routes it to the right person — who can
+            reply back through the same channel.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

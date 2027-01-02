@@ -134,7 +134,7 @@ export default function ApiKeysPage() {
         <div>
           <h1 style={{ margin: 0, marginBottom: 4 }}>API Keys</h1>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
-            Programmatic access to ChannelOps. Keys are shown only once on creation.
+            Programmatic access to Sako. Keys are shown only once on creation.
           </p>
         </div>
         <button
@@ -303,7 +303,7 @@ export default function ApiKeysPage() {
               textAlign: 'center',
             }}
           >
-            No API keys yet. Create your first key to access ChannelOps programmatically.
+            No API keys yet. Create your first key to access Sako programmatically.
           </p>
         ) : (
           keys.map((k, i) => (

@@ -82,9 +82,7 @@ export default function ExportPage() {
     <div style={{ maxWidth: 640 }}>
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Export data</h1>
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-          Download all your ChannelOps data as CSV files.
-        </p>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Download all your Sako data as CSV files.</p>
       </div>
 
       {error && (

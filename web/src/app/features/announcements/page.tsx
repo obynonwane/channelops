@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -54,7 +54,7 @@ export default function AnnouncementsPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features
@@ -75,8 +75,8 @@ export default function AnnouncementsPage() {
             <em style={{ fontStyle: 'italic', color: ACCENT }}>Once.</em>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
-            Write your message once in plain text. ChannelOps formats it natively for every connected channel and
-            delivers it simultaneously — Slack markdown, Telegram HTML, WhatsApp template, Teams card, and more.
+            Write your message once in plain text. Sako formats it natively for every connected channel and delivers it
+            simultaneously — Slack markdown, Telegram HTML, WhatsApp template, Teams card, and more.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

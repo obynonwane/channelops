@@ -84,8 +84,8 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
     <>
       <h2 className="text-lg font-bold mb-1">Choose your groups and channels</h2>
       <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-        Pick the WhatsApp groups and channels ChannelOps may post in. Channels are listed only when you own or manage
-        them. You can add more later.
+        Pick the WhatsApp groups and channels Sako may post in. Channels are listed only when you own or manage them.
+        You can add more later.
       </p>
       <ChannelsNote loaded={groups !== null} missing={channelsMissing} />
       {groups === null ? (

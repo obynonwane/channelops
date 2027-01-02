@@ -10,7 +10,7 @@ const BORDER = '#E0DDD7';
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
 const SUB = '#6B6560';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const BG = '#F7F6F3';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -58,7 +58,7 @@ export default function PostForm({ initialData }: PostFormProps) {
   const [slug, setSlug] = useState(initialData?.slug ?? '');
   const [excerpt, setExcerpt] = useState(initialData?.excerpt ?? '');
   const [contentHtml, setContentHtml] = useState(initialData?.contentHtml ?? '');
-  const [authorName, setAuthorName] = useState(initialData?.authorName ?? 'ChannelOps Team');
+  const [authorName, setAuthorName] = useState(initialData?.authorName ?? 'Sako Team');
   const [featuredImageUrl, setFeaturedImageUrl] = useState(initialData?.featuredImageUrl ?? '');
   const [tagsRaw, setTagsRaw] = useState(initialData?.tags.join(', ') ?? '');
   const [featured, setFeatured] = useState(initialData?.featured ?? false);
@@ -355,7 +355,7 @@ export default function PostForm({ initialData }: PostFormProps) {
                       fontSize: 11,
                       fontWeight: 600,
                       color: ACCENT,
-                      background: '#FEF0E7',
+                      background: 'var(--color-brand-light)',
                       padding: '2px 8px',
                       borderRadius: 4,
                     }}

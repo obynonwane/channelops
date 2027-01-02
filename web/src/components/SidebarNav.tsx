@@ -14,7 +14,7 @@ function isAdminRole(role: string | null | undefined): boolean {
   return role === 'org_admin' || role === 'org_owner';
 }
 
-const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako';
 
 type NavItem = {
   href: string;
@@ -332,8 +332,8 @@ function UserBlock() {
             width: 28,
             height: 28,
             borderRadius: 7,
-            background: 'rgba(200,64,0,0.3)',
-            border: '1px solid rgba(200,64,0,0.4)',
+            background: 'rgba(var(--color-brand-rgb), 0.3)',
+            border: '1px solid rgba(var(--color-brand-rgb), 0.4)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -541,7 +541,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       style={{
         width: 'var(--sidebar-width)',
         minHeight: '100vh',
-        background: '#0C0D10',
+        background: 'var(--color-brand-ink)',
         borderRight: '1px solid rgba(255,255,255,0.07)',
       }}
     >
@@ -550,34 +550,13 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
         className="flex items-center justify-between px-4 h-14 shrink-0"
         style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <div
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 5,
-              background: '#C84000',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="white"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M1 3h10M1 6h7M1 9h4" />
-            </svg>
-          </div>
+        {APP_NAME === 'Sako' ? (
+          <img src="/brand/sako-logo-white.svg" alt="Sako" style={{ height: 24, width: 'auto', display: 'block' }} />
+        ) : (
           <span style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.9)', letterSpacing: '-0.01em' }}>
             {APP_NAME}
           </span>
-        </div>
+        )}
         {onClose && (
           <button
             onClick={onClose}
@@ -620,18 +599,18 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
             padding: '8px 12px',
             borderRadius: 6,
             width: '100%',
-            background: '#C84000',
-            color: '#fff',
+            background: 'var(--color-signal)',
+            color: 'var(--color-on-brand)',
             fontSize: 13,
             fontWeight: 600,
             textDecoration: 'none',
             transition: 'background 150ms',
           }}
           onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.background = '#A33500';
+            (e.currentTarget as HTMLElement).style.background = 'var(--color-signal-hover)';
           }}
           onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.background = '#C84000';
+            (e.currentTarget as HTMLElement).style.background = 'var(--color-signal)';
           }}
         >
           <svg

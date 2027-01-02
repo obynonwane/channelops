@@ -91,7 +91,10 @@ export default function GoogleChatPickPage() {
   return (
     <div style={{ maxWidth: 520, margin: '60px auto', padding: '0 1rem' }}>
       <div style={{ marginBottom: '1.5rem' }}>
-        <Link href="/settings/integrations" style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}>
+        <Link
+          href="/settings/integrations"
+          style={{ color: 'var(--color-brand)', fontSize: 13, textDecoration: 'none' }}
+        >
           ← Back to integrations
         </Link>
       </div>
@@ -188,8 +191,9 @@ export default function GoogleChatPickPage() {
                         textAlign: 'left',
                         padding: '0.75rem 1rem',
                         borderRadius: 8,
-                        border: `2px solid ${selected?.name === space.name ? '#C84000' : 'var(--color-border)'}`,
-                        background: selected?.name === space.name ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
+                        border: `2px solid ${selected?.name === space.name ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                        background:
+                          selected?.name === space.name ? 'rgba(var(--color-brand-rgb), 0.06)' : 'var(--color-surface)',
                         cursor: 'pointer',
                         fontSize: 14,
                         color: 'var(--color-text)',
@@ -219,7 +223,7 @@ export default function GoogleChatPickPage() {
                 padding: '0.75rem',
                 borderRadius: 8,
                 border: 'none',
-                background: !selected ? '#E5E3DF' : '#C84000',
+                background: !selected ? '#E5E3DF' : 'var(--color-brand)',
                 color: !selected ? '#9CA3AF' : '#fff',
                 fontWeight: 600,
                 fontSize: 15,

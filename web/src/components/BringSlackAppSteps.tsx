@@ -65,9 +65,9 @@ export function StepApp({ onSaved }: { onSaved: (setup: SlackAppSetup) => void }
         style={{ background: 'var(--color-warning-light)', border: '1px solid var(--color-warning)' }}
       >
         <p>
-          In the next step you point your app&apos;s Events and Interactivity addresses at ChannelOps. From then on,
-          replies, removal events and button taps from this app go to ChannelOps only. A system that uses the same app
-          today stops receiving them.
+          In the next step you point your app&apos;s Events and Interactivity addresses at Sako. From then on, replies,
+          removal events and button taps from this app go to Sako only. A system that uses the same app today stops
+          receiving them.
         </p>
         <label className="flex items-start gap-2">
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />

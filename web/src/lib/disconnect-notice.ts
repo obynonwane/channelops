@@ -4,16 +4,16 @@ const SELF_HOSTED_NAMES = { mattermost: 'Mattermost', rocketchat: 'Rocket.Chat' 
 
 export function viberDisconnectNotice(result: ViberDisconnect): string {
   if (result.keptForOthers) {
-    return 'Disconnected. Viber keeps sending to ChannelOps for now, because another connection uses the same bot.';
+    return 'Disconnected. Viber keeps sending to Sako for now, because another connection uses the same bot.';
   }
   if (result.webhookRemoved === false) {
-    return 'Disconnected. Viber did not confirm that it stopped sending messages to ChannelOps. Remove the webhook for this bot in Viber as well.';
+    return 'Disconnected. Viber did not confirm that it stopped sending messages to Sako. Remove the webhook for this bot in Viber as well.';
   }
   return 'Disconnected.';
 }
 
 export function selfHostedDisconnectNotice(platform: keyof typeof SELF_HOSTED_NAMES): string {
-  return `Disconnected. If you set up an outgoing webhook in ${SELF_HOSTED_NAMES[platform]}, delete it so it stops calling ChannelOps.`;
+  return `Disconnected. If you set up an outgoing webhook in ${SELF_HOSTED_NAMES[platform]}, delete it so it stops calling Sako.`;
 }
 
 export const DISCORD_DISCONNECTED =

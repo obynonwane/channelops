@@ -205,7 +205,7 @@ export function GlobalSearch() {
                 width: 14,
                 height: 14,
                 border: '2px solid #E5E3DF',
-                borderTopColor: '#C84000',
+                borderTopColor: 'var(--color-brand)',
                 borderRadius: '50%',
                 animation: 'spin 0.6s linear infinite',
                 flexShrink: 0,
@@ -250,7 +250,7 @@ export function GlobalSearch() {
                 padding: '10px 16px',
                 cursor: 'pointer',
                 background: i === activeIdx ? '#FFF5F0' : 'transparent',
-                borderLeft: i === activeIdx ? '2px solid #C84000' : '2px solid transparent',
+                borderLeft: i === activeIdx ? '2px solid var(--color-brand)' : '2px solid transparent',
                 transition: 'background 100ms',
               }}
               onMouseEnter={() => setActiveIdx(i)}

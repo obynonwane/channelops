@@ -145,7 +145,7 @@ describe('SlackSetupCheck', () => {
     expect(screen.getByRole('link', { name: 'Install again' }).getAttribute('href')).toBe('/install/c1');
   });
 
-  it('shows nothing for a shared ChannelOps app', async () => {
+  it('shows nothing for a shared Sako app', async () => {
     api.slackAppSetup.mockRejectedValue(new Error('We could not find that Slack app.'));
     const { container } = render(<SlackSetupCheck connectionId="c2" />);
     await waitFor(() => expect(api.slackAppSetup).toHaveBeenCalled());

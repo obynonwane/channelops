@@ -9,7 +9,7 @@ const INK = '#0F0E0C';
 const MED = '#3D3B38';
 const SUB = '#6B6560';
 const DIS = '#A09A93';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 
 const NAV_COLS = [
   {
@@ -80,7 +80,7 @@ export function PublicNav() {
     >
       <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
         <img src="/logo_orange.png" alt="" aria-hidden style={{ height: 22, width: 'auto', display: 'block' }} />
-        <span style={{ color: INK, fontWeight: 700, fontSize: 15, letterSpacing: '-0.02em' }}>ChannelOps</span>
+        <span style={{ color: INK, fontWeight: 700, fontSize: 15, letterSpacing: '-0.02em' }}>Sako</span>
       </Link>
 
       {/* Centre nav links */}
@@ -149,7 +149,7 @@ export function PublicFooter() {
         <div style={{ flex: '0 0 240px', display: 'flex', flexDirection: 'column', gap: 20 }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
             <img src="/logo_orange.png" alt="" aria-hidden style={{ height: 26, width: 'auto' }} />
-            <span style={{ color: INK, fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>ChannelOps</span>
+            <span style={{ color: INK, fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>Sako</span>
           </Link>
           <p style={{ fontSize: 14, color: SUB, lineHeight: 1.65, margin: 0, maxWidth: 200 }}>
             Write once. Every channel. Every confirmation.
@@ -292,7 +292,7 @@ export function PublicFooter() {
               <span style={{ fontSize: 13, color: MED }}>All systems operational</span>
             </a>
             <p style={{ fontSize: 13, color: DIS, margin: 0 }}>
-              © {new Date().getFullYear()} ChannelOps. All rights reserved.
+              © {new Date().getFullYear()} Sako. All rights reserved.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>

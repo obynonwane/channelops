@@ -28,7 +28,7 @@ function OwnTwoFactor({ enabled, required }: { enabled: boolean; required: boole
   if (!enabled || off) {
     return (
       <p style={muted}>
-        <Link href="/two-factor-setup" style={{ color: 'var(--color-brand, #C84000)' }}>
+        <Link href="/two-factor-setup" style={{ color: 'var(--color-brand)' }}>
           Set up two-factor sign-in
         </Link>{' '}
         for your own account.
@@ -95,7 +95,7 @@ export function TwoFactorSection() {
   return (
     <Section
       title="Two-factor sign-in"
-      description="Members who sign in with email and password must set up two-factor before they can use ChannelOps. Sign-ins through Google or your company's identity provider follow that provider's own rules."
+      description="Members who sign in with email and password must set up two-factor before they can use Sako. Sign-ins through Google or your company's identity provider follow that provider's own rules."
     >
       {loading ? (
         <p style={muted}>Loading…</p>

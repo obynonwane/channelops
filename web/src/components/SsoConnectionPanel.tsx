@@ -51,7 +51,7 @@ function ExpiryNotice({ config }: { config: SsoConfig }) {
           ? 'People cannot sign in with SSO until you save your provider’s new metadata.'
           : 'Ask your provider for its new metadata and save it here before then, or people cannot sign in with SSO.'}
         {config.idpMetadataUrl
-          ? ' ChannelOps also reads your metadata address by itself when a sign-in fails, so a certificate your provider has already published is picked up.'
+          ? ' Sako also reads your metadata address by itself when a sign-in fails, so a certificate your provider has already published is picked up.'
           : ''}
       </p>
     </div>
@@ -62,7 +62,7 @@ function TestResult({ result }: { result: 'tested' | 'failed' | null }) {
   if (result === 'tested') {
     return (
       <p role="status" style={{ fontSize: 13, color: 'var(--color-success)', margin: '8px 0 0' }}>
-        The test passed. Your provider and ChannelOps are connected.
+        The test passed. Your provider and Sako are connected.
       </p>
     );
   }
@@ -146,14 +146,13 @@ function ProviderAddresses({ serviceProvider }: { serviceProvider: { replyUrl: s
         />
         <CopyLine
           label="Identifier"
-          meaning="The name your provider knows ChannelOps by. Some providers call it the Entity ID or the audience."
+          meaning="The name your provider knows Sako by. Some providers call it the Entity ID or the audience."
           value={serviceProvider.identifier}
         />
       </div>
       <p style={hint}>
-        People start signing in from ChannelOps, with &quot;Sign in with SSO&quot;. Starting from your provider&apos;s
-        own app tile does not work. Signing out of ChannelOps ends your ChannelOps session only, not your session at
-        your provider.
+        People start signing in from Sako, with &quot;Sign in with SSO&quot;. Starting from your provider&apos;s own app
+        tile does not work. Signing out of Sako ends your Sako session only, not your session at your provider.
       </p>
     </div>
   );

@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CHAR_LIMITS, getPlatformWarnings } from '../lib/message-preview';
 
 const DEFAULT_PLACEHOLDER =
-  'Write your message in Markdown.\n\nChannelOps formats it for each platform for you: Slack, Telegram, WhatsApp and more.';
+  'Write your message in Markdown.\n\nSako formats it for each platform for you: Slack, Telegram, WhatsApp and more.';
 
 function isInsideMarker(text: string, pos: number, marker: string): boolean {
   const esc = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -31,10 +31,10 @@ function ToolBtn({
       style={{
         padding: '4px 8px',
         borderRadius: 5,
-        border: `1px solid ${active ? 'rgba(200,64,0,0.25)' : 'transparent'}`,
-        background: active ? 'rgba(200,64,0,0.08)' : 'none',
+        border: `1px solid ${active ? 'rgba(var(--color-brand-rgb), 0.25)' : 'transparent'}`,
+        background: active ? 'rgba(var(--color-brand-rgb), 0.08)' : 'none',
         cursor: 'pointer',
-        color: active ? '#C84000' : 'var(--color-text-secondary)',
+        color: active ? 'var(--color-brand)' : 'var(--color-text-secondary)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -393,7 +393,8 @@ export function MessageEditor({
           transition: 'border-color 150ms',
         }}
         onFocusCapture={(e) => {
-          if (e.target !== e.currentTarget) (e.currentTarget as HTMLDivElement).style.borderColor = '#C84000';
+          if (e.target !== e.currentTarget)
+            (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--color-brand)';
         }}
         onBlurCapture={(e) => {
           (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--color-border)';

@@ -19,7 +19,7 @@ function useConnections(platform: string, ownOnly: boolean): BotConnection[] {
 /** The organisation's Telegram bots; an empty list while loading or when they cannot be read. */
 export const useTelegramBots = (): BotConnection[] => useConnections('telegram', false);
 
-/** The organisation's own Slack apps that are installed (not the shared ChannelOps app). */
+/** The organisation's own Slack apps that are installed (not the shared Sako app). */
 export function useSlackApps(): BotConnection[] {
   return useConnections('slack', true).filter((a) => a.status === 'active');
 }

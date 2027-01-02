@@ -27,13 +27,13 @@ beforeEach(() => {
 describe('removing a Telegram group', () => {
   it('says the bot left', async () => {
     telegramRemove.mockResolvedValue({ removed: true, botLeft: true, groupShared: false });
-    expect(await removeChannelOf(group)).toBe('Removed. ChannelOps left the group.');
+    expect(await removeChannelOf(group)).toBe('Removed. Sako left the group.');
     expect(telegramRemove).toHaveBeenCalledWith('g1');
   });
 
   it('tells the owner to remove the bot in Telegram when it could not leave', async () => {
     telegramRemove.mockResolvedValue({ removed: true, botLeft: false, groupShared: false });
-    expect(await removeChannelOf(group)).toMatch(/Telegram would not let ChannelOps leave/);
+    expect(await removeChannelOf(group)).toMatch(/Telegram would not let Sako leave/);
   });
 
   it('says the bot stays when another organisation also uses the group', async () => {
@@ -47,7 +47,7 @@ describe('removing a Slack channel', () => {
     slackRemove.mockResolvedValue({ botLeft: true });
     const message = await removeChannelOf({ id: 'c9', platform: 'slack', platformConnectionId: 'conn-1' });
     expect(slackRemove).toHaveBeenCalledWith('conn-1', 'c9');
-    expect(message).toBe('Removed. ChannelOps left the channel.');
+    expect(message).toBe('Removed. Sako left the channel.');
   });
 
   it('can be removed only for Slack and Telegram', () => {

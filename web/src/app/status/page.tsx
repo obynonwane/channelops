@@ -127,7 +127,7 @@ export default function StatusPage() {
             System status
           </h1>
           <p style={{ fontSize: 16, color: SUB, margin: 0, lineHeight: 1.6 }}>
-            Live status for every ChannelOps service. Updated continuously.
+            Live status for every Sako service. Updated continuously.
           </p>
         </div>
       </div>
@@ -254,7 +254,7 @@ export default function StatusPage() {
         {/* ── Subscribe ── */}
         <p style={{ fontSize: 13, color: DIS, textAlign: 'center', marginTop: 32 }}>
           Get incident alerts by email —{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: '#C84000', textDecoration: 'none' }}>
+          <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--color-brand)', textDecoration: 'none' }}>
             {SUPPORT_EMAIL}
           </a>
         </p>

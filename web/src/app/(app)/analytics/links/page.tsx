@@ -69,7 +69,7 @@ export default function LinksPage() {
               }
             }}
             style={{
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -198,7 +198,7 @@ export default function LinksPage() {
                             href={row.originalUrl}
                             target="_blank"
                             rel="noreferrer"
-                            style={{ color: '#C84000', textDecoration: 'none' }}
+                            style={{ color: 'var(--color-brand)', textDecoration: 'none' }}
                           >
                             {row.originalUrl}
                           </a>

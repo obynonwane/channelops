@@ -81,7 +81,7 @@ export default function PlatformsPage() {
               }
             }}
             style={{
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,

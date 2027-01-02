@@ -104,7 +104,10 @@ export default function TeamsPickPage() {
   return (
     <div style={{ maxWidth: 520, margin: '60px auto', padding: '0 1rem' }}>
       <div style={{ marginBottom: '1.5rem' }}>
-        <Link href="/settings/integrations" style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}>
+        <Link
+          href="/settings/integrations"
+          style={{ color: 'var(--color-brand)', fontSize: 13, textDecoration: 'none' }}
+        >
           ← Back to integrations
         </Link>
       </div>
@@ -190,8 +193,9 @@ export default function TeamsPickPage() {
                         textAlign: 'left',
                         padding: '0.75rem 1rem',
                         borderRadius: 8,
-                        border: `2px solid ${selectedTeam?.id === team.id ? '#C84000' : 'var(--color-border)'}`,
-                        background: selectedTeam?.id === team.id ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
+                        border: `2px solid ${selectedTeam?.id === team.id ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                        background:
+                          selectedTeam?.id === team.id ? 'rgba(var(--color-brand-rgb), 0.06)' : 'var(--color-surface)',
                         cursor: 'pointer',
                         fontSize: 14,
                         color: 'var(--color-text)',
@@ -233,8 +237,11 @@ export default function TeamsPickPage() {
                           textAlign: 'left',
                           padding: '0.75rem 1rem',
                           borderRadius: 8,
-                          border: `2px solid ${selectedChannel?.id === ch.id ? '#C84000' : 'var(--color-border)'}`,
-                          background: selectedChannel?.id === ch.id ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
+                          border: `2px solid ${selectedChannel?.id === ch.id ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                          background:
+                            selectedChannel?.id === ch.id
+                              ? 'rgba(var(--color-brand-rgb), 0.06)'
+                              : 'var(--color-surface)',
                           cursor: 'pointer',
                           fontSize: 14,
                           color: 'var(--color-text)',
@@ -265,7 +272,7 @@ export default function TeamsPickPage() {
                 padding: '0.75rem',
                 borderRadius: 8,
                 border: 'none',
-                background: !selectedTeam || !selectedChannel ? '#E5E3DF' : '#C84000',
+                background: !selectedTeam || !selectedChannel ? '#E5E3DF' : 'var(--color-brand)',
                 color: !selectedTeam || !selectedChannel ? '#9CA3AF' : '#fff',
                 fontWeight: 600,
                 fontSize: 15,

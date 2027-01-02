@@ -9,7 +9,9 @@
 :root {
   /* Brand */
   --color-signal: #ff5a3c;
+  --color-signal-hover: #ff7459;
   --color-brand: #c42e14;
+  --color-brand-rgb: 196, 46, 20;
   --color-brand-ink: #141a33;
   --color-brand-text: #c42e14;
   --color-on-brand: #141a33;
@@ -336,7 +338,7 @@ h3 {
 }
 .input:focus {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(200, 64, 0, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--color-brand-rgb), 0.1);
 }
 
 /* One height for every field, select and menu button on settings screens. */
@@ -417,7 +419,7 @@ select.field {
   color: rgba(255, 255, 255, 0.9);
 }
 .nav-item.active {
-  background: rgba(200, 64, 0, 0.18);
+  background: rgba(var(--color-brand-rgb), 0.18);
   color: #f4956a;
 }
 
@@ -475,10 +477,10 @@ select.field {
 @keyframes ai-btn-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(200, 64, 0, 0.35);
+    box-shadow: 0 0 0 0 rgba(var(--color-brand-rgb), 0.35);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(200, 64, 0, 0);
+    box-shadow: 0 0 0 5px rgba(var(--color-brand-rgb), 0);
   }
 }
 .ai-btn-pulse {

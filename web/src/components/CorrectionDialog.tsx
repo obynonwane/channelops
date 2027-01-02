@@ -280,7 +280,7 @@ export default function CorrectionDialog({
               padding: '8px 20px',
               borderRadius: 6,
               border: 'none',
-              background: 'var(--color-brand)',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               cursor: 'pointer',
               fontSize: 13,

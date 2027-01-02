@@ -97,7 +97,7 @@ export default function LegalHoldPage() {
           onClick={() => setShowForm(!showForm)}
           style={{
             padding: '8px 16px',
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             border: 'none',
             borderRadius: 6,
@@ -166,7 +166,7 @@ export default function LegalHoldPage() {
                 disabled={submitting}
                 style={{
                   padding: '8px 20px',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 6,

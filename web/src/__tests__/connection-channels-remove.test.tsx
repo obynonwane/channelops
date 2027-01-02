@@ -9,7 +9,7 @@ describe('RemoveControl', () => {
     const onRemove = vi.fn();
     render(<RemoveControl channel={channel} onRemove={onRemove} />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(screen.getByText(/ChannelOps will stop sending to general and leave it/)).toBeTruthy();
+    expect(screen.getByText(/Sako will stop sending to general and leave it/)).toBeTruthy();
     expect(screen.getByText(/Past messages stay in your history/)).toBeTruthy();
     expect(onRemove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -17,12 +17,12 @@ describe('RemoveControl', () => {
   });
 
   it('removes the channel when confirmed and shows what happened', async () => {
-    const onRemove = vi.fn().mockResolvedValue('Removed. ChannelOps left the channel.');
+    const onRemove = vi.fn().mockResolvedValue('Removed. Sako left the channel.');
     render(<RemoveControl channel={channel} onRemove={onRemove} />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     expect(onRemove).toHaveBeenCalledWith('c1');
-    await waitFor(() => expect(screen.getByText('Removed. ChannelOps left the channel.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Removed. Sako left the channel.')).toBeTruthy());
   });
 
   it('says so in plain words when it could not remove', async () => {

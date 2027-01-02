@@ -173,7 +173,7 @@ function Choices({
 }: Pick<SubscribeProps, 'pricing' | 'busy' | 'onStart'> & { seats: number }) {
   if (pricing === null) return <p style={{ margin: 0 }}>Loading prices…</p>;
   if (pricing.seatPriceCents <= 0)
-    return <p style={{ margin: 0 }}>Prices have not been set yet. Please ask ChannelOps support.</p>;
+    return <p style={{ margin: 0 }}>Prices have not been set yet. Please ask Sako support.</p>;
   return (
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
       <button style={button} disabled={busy} onClick={() => onStart('month')}>
@@ -188,7 +188,7 @@ function Choices({
 
 function Subscribe({ summary, pricing, busy, onStart }: SubscribeProps) {
   if (!canStartSubscription(summary)) return null;
-  if (!summary.canPay) return <div style={card}>Payments are not open yet. Please ask ChannelOps support.</div>;
+  if (!summary.canPay) return <div style={card}>Payments are not open yet. Please ask Sako support.</div>;
   const seats = Math.max(1, summary.seats);
   return (
     <div style={card}>

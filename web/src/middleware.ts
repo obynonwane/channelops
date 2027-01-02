@@ -7,7 +7,7 @@ const BASE_DOMAIN = process.env['NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN'] || 'channe
 const INTERNAL_API_URL =
   process.env['INTERNAL_API_URL'] ?? process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
-// Subdomains that belong to ChannelOps itself, not a tenant org
+// Subdomains that belong to Sako itself, not a tenant org
 const RESERVED = new Set(['www', 'app', 'api', 'mail', 'status', 'docs']);
 
 // One cooldown per hostname, so a slow answer for one tenant's domain does not switch the lookup off for the others.

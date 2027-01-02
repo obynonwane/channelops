@@ -82,7 +82,7 @@ export default function ChannelRows({
               <input
                 className="field !mt-0"
                 aria-label={`Name ${i + 1}`}
-                placeholder={looking.includes(id) ? 'Looking up the name…' : 'Shown in ChannelOps'}
+                placeholder={looking.includes(id) ? 'Looking up the name…' : 'Shown in Sako'}
                 value={row.name}
                 onChange={(e) => edit(row.key, { name: e.target.value, auto: false })}
               />

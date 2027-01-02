@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -14,7 +14,7 @@ const caps = [
   {
     icon: '🔗',
     title: 'Multi-platform integration network',
-    desc: 'Integration partners live on Slack, Discord, Teams, GitHub, and email. ChannelOps reaches all of them at once — formatted natively for each platform, no copy-paste.',
+    desc: 'Integration partners live on Slack, Discord, Teams, GitHub, and email. Sako reaches all of them at once — formatted natively for each platform, no copy-paste.',
   },
   {
     icon: '📋',
@@ -24,7 +24,7 @@ const caps = [
   {
     icon: '📊',
     title: 'Developer portal + partner portal',
-    desc: 'Partners self-serve status and docs through a public portal. Your team sees per-partner confirmation rates and can trigger targeted follow-ups without leaving ChannelOps.',
+    desc: 'Partners self-serve status and docs through a public portal. Your team sees per-partner confirmation rates and can trigger targeted follow-ups without leaving Sako.',
   },
 ];
 
@@ -53,7 +53,7 @@ export default function SaasPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,8 +79,8 @@ export default function SaasPage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             SaaS platforms live and die by their integrations. When your API changes, your partners need to know —
-            immediately, on their platform, with confirmation you can track. ChannelOps is the communication layer for
-            your integration ecosystem.
+            immediately, on their platform, with confirmation you can track. Sako is the communication layer for your
+            integration ecosystem.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

@@ -4,8 +4,8 @@ import { PublicPage } from '../../../components/PublicLayout';
 const INK = '#0F0E0C';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -41,7 +41,7 @@ const steps = [
   {
     n: 3,
     title: 'All sends use your brand',
-    desc: 'Every announcement and reminder sent through ChannelOps now carries your brand identity — automatically, across all connected channels.',
+    desc: 'Every announcement and reminder sent through Sako now carries your brand identity — automatically, across all connected channels.',
   },
 ];
 
@@ -72,7 +72,7 @@ export default function BrandedReachPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features

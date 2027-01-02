@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -36,7 +36,7 @@ const steps = [
   },
   {
     n: 2,
-    title: 'ChannelOps does the follow-up',
+    title: 'Sako does the follow-up',
     desc: 'The initial message goes out immediately. Unconfirmed partners receive follow-ups on your schedule — confirmed partners stop hearing about it.',
   },
   {
@@ -54,7 +54,7 @@ export default function RemindersPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features
@@ -76,7 +76,7 @@ export default function RemindersPage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Reminders re-send your message on a schedule until every partner confirms — or the deadline passes. Set it
-            once. ChannelOps does the follow-up.
+            once. Sako does the follow-up.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

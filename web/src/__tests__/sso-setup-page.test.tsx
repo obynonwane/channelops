@@ -73,7 +73,7 @@ describe('the SSO setup page', () => {
     expect(await screen.findByText('https://api.example.com/reply')).toBeTruthy();
     expect(screen.getByText('https://api.example.com/id')).toBeTruthy();
     expect(screen.getByText(/Where your provider sends people back/)).toBeTruthy();
-    expect(screen.getByText(/ends your ChannelOps session only/)).toBeTruthy();
+    expect(screen.getByText(/ends your Sako session only/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Test connection' })).toBeNull();
   });
 

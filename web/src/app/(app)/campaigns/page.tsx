@@ -147,7 +147,7 @@ export default function CampaignsPage() {
         <button
           onClick={openCreateModal}
           style={{
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             border: 'none',
             borderRadius: 6,
@@ -241,7 +241,7 @@ export default function CampaignsPage() {
                 onClick={create}
                 disabled={saving}
                 style={{
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 6,
@@ -281,7 +281,7 @@ export default function CampaignsPage() {
           <button
             onClick={() => void paged.retry()}
             style={{
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -324,7 +324,7 @@ export default function CampaignsPage() {
           <button
             onClick={openCreateModal}
             style={{
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -362,8 +362,8 @@ export default function CampaignsPage() {
                   transition: 'border-color 150ms, box-shadow 150ms',
                 }}
                 onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLElement).style.borderColor = '#C84000';
-                  (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 2px rgba(200,64,0,0.1)';
+                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand)';
+                  (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 2px rgba(var(--color-brand-rgb), 0.1)';
                 }}
                 onMouseLeave={(e) => {
                   (e.currentTarget as HTMLElement).style.borderColor = '#E5E3DF';

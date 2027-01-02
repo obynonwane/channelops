@@ -89,7 +89,7 @@ export default function WebhookDeliveriesPage() {
       }}
     >
       <div style={{ marginBottom: 24 }}>
-        <Link href="/settings/webhooks" style={{ color: '#C84000', textDecoration: 'none', fontSize: 14 }}>
+        <Link href="/settings/webhooks" style={{ color: 'var(--color-brand)', textDecoration: 'none', fontSize: 14 }}>
           ← Back to Webhooks
         </Link>
         <h1 style={{ margin: '8px 0 4px', fontSize: 22, fontWeight: 700 }}>Delivery log</h1>

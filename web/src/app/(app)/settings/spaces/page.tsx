@@ -121,7 +121,7 @@ export default function SpacesSettingsPage() {
           <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>
-                Space name <span style={{ color: 'var(--color-brand, #C84000)' }}>*</span>
+                Space name <span style={{ color: 'var(--color-brand)' }}>*</span>
               </label>
               <input
                 type="text"
@@ -231,8 +231,8 @@ export default function SpacesSettingsPage() {
                         fontWeight: 600,
                         padding: '2px 7px',
                         borderRadius: 4,
-                        background: 'var(--color-brand-light, #FEF0E7)',
-                        color: 'var(--color-brand, #C84000)',
+                        background: 'var(--color-brand-light)',
+                        color: 'var(--color-brand)',
                       }}
                     >
                       Approval on
@@ -362,11 +362,11 @@ export default function SpacesSettingsPage() {
                   href={`/settings/spaces/${space.id}`}
                   style={{
                     fontSize: 13,
-                    color: 'var(--color-brand, #C84000)',
+                    color: 'var(--color-brand)',
                     textDecoration: 'none',
                     padding: '6px 14px',
                     borderRadius: 7,
-                    border: '1px solid var(--color-brand, #C84000)',
+                    border: '1px solid var(--color-brand)',
                     whiteSpace: 'nowrap',
                   }}
                 >

@@ -54,9 +54,7 @@ function SignInForm() {
 
   return (
     <AuthPage>
-      <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', margin: '0 0 4px' }}>
-        Sign in to ChannelOps
-      </h1>
+      <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', margin: '0 0 4px' }}>Sign in to Sako</h1>
       <p style={{ fontSize: 14, color: '#475569', margin: '0 0 28px' }}>Welcome back. Please sign in to continue.</p>
 
       <InfoBanner message={info} />

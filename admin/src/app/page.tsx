@@ -5,7 +5,7 @@ import { adminFetch, getAdminRole } from '@/lib/admin-fetch';
 import { Card, EmptyState, Note, PageHead, Pill } from '@/components/ui';
 import { PlanBars, Stats, type AnalyticsData } from '@/components/platform-stats';
 
-const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako';
 
 const ROLE_LABELS: Record<string, string> = { superadmin: 'Super Admin', growth: 'Growth' };
 

@@ -180,7 +180,7 @@ function CustomFieldsTab({ partnerId, spaceId, canRun }: { partnerId: string; sp
                   disabled={saving[def.id]}
                   style={{
                     padding: '7px 14px',
-                    background: '#C84000',
+                    background: 'var(--color-brand-ink)',
                     color: 'white',
                     border: 'none',
                     borderRadius: 6,
@@ -391,7 +391,7 @@ function AddContactModal({
               disabled={saving}
               style={{
                 padding: '8px 16px',
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: 'white',
                 border: 'none',
                 borderRadius: 6,
@@ -509,7 +509,7 @@ function ContactsTab({ partnerId, canRun }: { partnerId: string; canRun: boolean
             onClick={() => setShowModal(true)}
             style={{
               padding: '7px 16px',
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: 'white',
               border: 'none',
               borderRadius: 6,
@@ -556,7 +556,7 @@ function ContactsTab({ partnerId, canRun }: { partnerId: string; canRun: boolean
                         fontSize: 10,
                         fontWeight: 700,
                         letterSpacing: '0.05em',
-                        background: '#C84000',
+                        background: 'var(--color-brand-ink)',
                         color: 'white',
                         padding: '2px 8px',
                         borderRadius: 20,
@@ -638,9 +638,9 @@ export default function PartnerDetailPage() {
   const tabBtn = (key: Tab): React.CSSProperties => ({
     padding: '8px 16px',
     border: 'none',
-    borderBottom: `2px solid ${tab === key ? '#C84000' : 'transparent'}`,
+    borderBottom: `2px solid ${tab === key ? 'var(--color-brand)' : 'transparent'}`,
     background: 'none',
-    color: tab === key ? '#C84000' : 'var(--color-text-secondary)',
+    color: tab === key ? 'var(--color-brand)' : 'var(--color-text-secondary)',
     fontWeight: tab === key ? 600 : 400,
     fontSize: 14,
     cursor: 'pointer',
@@ -673,7 +673,7 @@ export default function PartnerDetailPage() {
               width: 28,
               height: 28,
               border: '3px solid var(--color-border)',
-              borderTopColor: '#C84000',
+              borderTopColor: 'var(--color-brand)',
               borderRadius: '50%',
               animation: 'spin 0.8s linear infinite',
             }}
@@ -691,7 +691,7 @@ export default function PartnerDetailPage() {
           Partner not found.{' '}
           <button
             onClick={() => router.push('/partners')}
-            style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}
+            style={{ color: 'var(--color-brand)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}
           >
             Go back
           </button>
@@ -782,8 +782,8 @@ export default function PartnerDetailPage() {
             style={{
               padding: '7px 16px',
               background: 'none',
-              border: '1px solid #C84000',
-              color: '#C84000',
+              border: '1px solid var(--color-brand)',
+              color: 'var(--color-brand)',
               borderRadius: 7,
               fontSize: 13,
               fontWeight: 600,

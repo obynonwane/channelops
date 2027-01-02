@@ -9,8 +9,8 @@ const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const SURF2 = '#F7F6F3';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 
 const QUICK_LINKS = [
   {
@@ -45,7 +45,7 @@ const PLATFORMS = [
     name: 'Slack',
     color: '#4A154B',
     dot: '#ECB22E',
-    desc: 'Connect your Slack workspace via OAuth. ChannelOps posts formatted mrkdwn messages to any channel you select. Partners confirm with a slash command or button click.',
+    desc: 'Connect your Slack workspace via OAuth. Sako posts formatted mrkdwn messages to any channel you select. Partners confirm with a slash command or button click.',
     features: ['OAuth workspace install', 'Channel selection', 'mrkdwn formatting', 'Button-based confirmations'],
   },
   {
@@ -53,7 +53,7 @@ const PLATFORMS = [
     name: 'Telegram',
     color: '#0088CC',
     dot: '#0088CC',
-    desc: 'Add the ChannelOps bot to any group or channel. Messages are delivered in Telegram HTML with inline keyboard buttons for one-tap confirmations.',
+    desc: 'Add the Sako bot to any group or channel. Messages are delivered in Telegram HTML with inline keyboard buttons for one-tap confirmations.',
     features: ['Bot setup', 'Group & channel targeting', 'HTML formatting', 'Inline keyboard confirmations'],
   },
   {
@@ -61,7 +61,7 @@ const PLATFORMS = [
     name: 'Discord',
     color: '#5865F2',
     dot: '#5865F2',
-    desc: 'Invite the ChannelOps bot to your server and select target channels. Messages arrive as rich embeds. Partners acknowledge with interactive buttons.',
+    desc: 'Invite the Sako bot to your server and select target channels. Messages arrive as rich embeds. Partners acknowledge with interactive buttons.',
     features: ['Bot invite & permissions', 'Server targeting', 'Embed formatting', 'Button acknowledgements'],
   },
   {
@@ -316,7 +316,7 @@ export default function DocsPage() {
             {
               step: '03',
               title: 'Write your message',
-              desc: 'Open Announcements → New. Write once in plain Markdown. ChannelOps formats it natively for every connected platform.',
+              desc: 'Open Announcements → New. Write once in plain Markdown. Sako formats it natively for every connected platform.',
             },
             {
               step: '04',
@@ -368,7 +368,7 @@ export default function DocsPage() {
       <div id="announcements" style={{ maxWidth: 1200, margin: '0 auto', padding: '64px 60px 0', scrollMarginTop: 80 }}>
         <SectionLabel>Core concepts</SectionLabel>
         <h2 style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-0.025em', color: INK, margin: '0 0 8px' }}>
-          How ChannelOps works
+          How Sako works
         </h2>
         <p style={{ fontSize: 15, color: SUB, margin: '0 0 36px', lineHeight: 1.6 }}>
           A few key concepts that cover everything the platform does.
@@ -381,7 +381,7 @@ export default function DocsPage() {
             },
             {
               title: 'Reminders',
-              desc: 'Recurring check-ins that re-send on a schedule until every partner acknowledges. Set it once, ChannelOps chases until done.',
+              desc: 'Recurring check-ins that re-send on a schedule until every partner acknowledges. Set it once, Sako chases until done.',
             },
             {
               title: 'Channels',
@@ -418,7 +418,7 @@ export default function DocsPage() {
           Every channel, natively
         </h2>
         <p style={{ fontSize: 15, color: SUB, margin: '0 0 36px', lineHeight: 1.6 }}>
-          ChannelOps formats messages in each platform's native syntax. No generic formatting, no compromises.
+          Sako formats messages in each platform's native syntax. No generic formatting, no compromises.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {PLATFORMS.map((p) => (

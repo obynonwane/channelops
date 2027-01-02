@@ -1,7 +1,7 @@
 'use client';
 
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const appName = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+  const appName = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'Sako';
 
   return (
     <html lang="en">
@@ -33,7 +33,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
             <button
               onClick={reset}
               style={{
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 padding: '0.625rem 1.5rem',
                 borderRadius: 7,

@@ -243,7 +243,7 @@ export default function AnnouncementsPage() {
             id="discovery-reminders"
             icon="⏰"
             title="Need partners to confirm they've read this?"
-            description="Create a Reminder and ChannelOps re-sends until everyone confirms — no manual follow-up."
+            description="Create a Reminder and Sako re-sends until everyone confirms — no manual follow-up."
             ctaLabel="Create a reminder"
             ctaHref="/reminders/new"
           />

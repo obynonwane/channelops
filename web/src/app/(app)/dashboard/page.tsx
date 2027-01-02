@@ -53,7 +53,7 @@ function StatCard({
       onMouseEnter={(e) => {
         if (href) {
           (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
-          (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+          (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(var(--color-brand-rgb), 0.06)';
         }
       }}
       onMouseLeave={(e) => {
@@ -189,7 +189,7 @@ function OnboardingChecklist({
       >
         <div style={{ flex: 1 }}>
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>
-            {allDone ? "You're all set!" : 'Get started with ChannelOps'}
+            {allDone ? "You're all set!" : 'Get started with Sako'}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
@@ -250,7 +250,11 @@ function OnboardingChecklist({
                 gap: 12,
                 padding: '10px 14px',
                 borderRadius: 8,
-                background: step.done ? 'rgba(5,150,105,0.04)' : isLocked ? 'transparent' : 'rgba(200,64,0,0.03)',
+                background: step.done
+                  ? 'rgba(5,150,105,0.04)'
+                  : isLocked
+                    ? 'transparent'
+                    : 'rgba(var(--color-brand-rgb), 0.03)',
                 border: step.done ? '1px solid rgba(5,150,105,0.12)' : '1px solid transparent',
                 opacity: isLocked ? 0.5 : 1,
               }}
@@ -382,7 +386,7 @@ function QuickActionCard({
       }}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
-        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(var(--color-brand-rgb), 0.06)';
       }}
       onMouseLeave={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';
@@ -965,7 +969,7 @@ export default function DashboardPage() {
                 }}
                 onMouseEnter={(e) => {
                   (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
-                  (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+                  (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(var(--color-brand-rgb), 0.06)';
                 }}
                 onMouseLeave={(e) => {
                   (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';

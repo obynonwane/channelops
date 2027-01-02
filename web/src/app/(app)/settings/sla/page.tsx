@@ -124,7 +124,7 @@ export default function SlaPage() {
           onClick={() => setShowForm(!showForm)}
           style={{
             padding: '7px 14px',
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             border: 'none',
             borderRadius: 6,
@@ -205,7 +205,7 @@ export default function SlaPage() {
                 disabled={submitting}
                 style={{
                   padding: '8px 20px',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 6,

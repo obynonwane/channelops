@@ -227,7 +227,7 @@ export default function SuppressionPage() {
             setError('');
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0 transition-colors"
-          style={{ background: 'var(--color-brand)', color: '#fff' }}
+          style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
         >
           {showForm ? 'Cancel' : '+ Add to suppression list'}
         </button>
@@ -302,7 +302,7 @@ export default function SuppressionPage() {
               onClick={handleAdd}
               disabled={saving || !identifier.trim()}
               className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
-              style={{ background: 'var(--color-brand)', color: '#fff' }}
+              style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
             >
               {saving ? 'Adding…' : 'Add to suppression list'}
             </button>

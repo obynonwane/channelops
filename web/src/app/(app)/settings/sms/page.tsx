@@ -41,7 +41,7 @@ const S: Record<string, React.CSSProperties> = {
     gap: 6,
   },
   btnPrimary: {
-    background: '#C84000',
+    background: 'var(--color-brand-ink)',
     color: '#fff',
   },
   btnSecondary: {
@@ -113,7 +113,7 @@ function DurationPicker({
               cursor: 'pointer',
               textAlign: 'left',
               background: active ? '#fff7f4' : 'var(--color-surface)',
-              border: `1.5px solid ${active ? '#C84000' : 'var(--color-border)'}`,
+              border: `1.5px solid ${active ? 'var(--color-brand)' : 'var(--color-border)'}`,
               transition: 'border-color 120ms, background 120ms',
             }}
           >
@@ -123,8 +123,8 @@ function DurationPicker({
                 height: 16,
                 borderRadius: '50%',
                 flexShrink: 0,
-                border: `2px solid ${active ? '#C84000' : 'var(--color-border)'}`,
-                background: active ? '#C84000' : 'transparent',
+                border: `2px solid ${active ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                background: active ? 'var(--color-brand)' : 'transparent',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -278,7 +278,7 @@ function NumberSection({
             {!canManage
               ? 'Only an Org Owner or Org Admin can rent a number.'
               : activateCost === null
-                ? 'No price is set for this length yet. Ask ChannelOps support.'
+                ? 'No price is set for this length yet. Ask Sako support.'
                 : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
           </div>
         )}
@@ -394,7 +394,7 @@ function NumberSection({
                 {!canManage
                   ? 'Only an Org Owner or Org Admin can renew a number.'
                   : renewCost === null
-                    ? 'No price is set for this length yet. Ask ChannelOps support.'
+                    ? 'No price is set for this length yet. Ask Sako support.'
                     : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
               </div>
             )}
@@ -496,7 +496,7 @@ export default function SmsNumbersPage() {
               width: 24,
               height: 24,
               border: '2px solid var(--color-border)',
-              borderTopColor: '#C84000',
+              borderTopColor: 'var(--color-brand)',
               borderRadius: '50%',
               animation: 'spin 0.7s linear infinite',
             }}

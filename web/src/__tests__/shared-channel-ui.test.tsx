@@ -44,7 +44,7 @@ describe('Telegram group another customer uses', () => {
   it('says so in plain words and never names the other customer', () => {
     render(<SharedGroupNotice />);
     expect(
-      screen.getByText('Another ChannelOps customer also uses this group. Messages you send show your company name.'),
+      screen.getByText('Another Sako customer also uses this group. Messages you send show your company name.'),
     ).toBeTruthy();
   });
 });

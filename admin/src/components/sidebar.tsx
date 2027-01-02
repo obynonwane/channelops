@@ -108,7 +108,15 @@ export function Sidebar(p: { appName: string; pathname: string; isSuper: boolean
   return (
     <aside className="ui-side">
       <a href="/" className="ui-side-brand">
-        <span className="ui-side-logo">C</span>
+        <svg className="ui-side-logo" viewBox="0 0 100 100" aria-hidden="true">
+          <g transform="translate(-147.287 -17.066) scale(0.9877)">
+            <path
+              d="M225.74 59.57 A29.73 29.73 0 1 1 204.19 43.33 L201.63 57.85 A14.98 14.98 0 1 0 212.48 66.04 Z"
+              fill="#FFFFFF"
+            />
+            <circle cx="223.35" cy="40.31" r="6.84" fill="#FF5A3C" />
+          </g>
+        </svg>
         <span>
           <strong>{p.appName}</strong>
           <small>Admin</small>

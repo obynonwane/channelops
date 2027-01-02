@@ -5,7 +5,7 @@ const INK = '#0F0E0C';
 const MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const PAGE_SIZE = 12;
@@ -84,7 +84,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           font-size: 11px;
           font-weight: 600;
           color: ${ACCENT};
-          background: #FEF0E7;
+          background: var(--color-brand-light);
           padding: 3px 8px;
           border-radius: 4px;
           letter-spacing: 0.03em;
@@ -186,7 +186,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                         fontSize: 11,
                         fontWeight: 600,
                         color: ACCENT,
-                        background: '#FEF0E7',
+                        background: 'var(--color-brand-light)',
                         padding: '3px 8px',
                         borderRadius: 4,
                         letterSpacing: '0.03em',
@@ -282,7 +282,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                             fontSize: 11,
                             fontWeight: 600,
                             color: ACCENT,
-                            background: '#FEF0E7',
+                            background: 'var(--color-brand-light)',
                             padding: '3px 8px',
                             borderRadius: 4,
                             letterSpacing: '0.03em',

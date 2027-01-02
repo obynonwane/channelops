@@ -7,16 +7,16 @@ const SUB = '#6B6560';
 const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 
 const TOPICS = [
   {
-    title: 'Questions about ChannelOps',
+    title: 'Questions about Sako',
     body: 'Pricing, how a feature works, or help getting your first message out. Write to us and a person will reply.',
   },
   {
     title: 'A message you do not want',
-    body: 'Every announcement email sent through ChannelOps has an Unsubscribe link at the bottom. Use it and that sender will not email you again. If a message looks like spam or abuse, write to us and attach it.',
+    body: 'Every announcement email sent through Sako has an Unsubscribe link at the bottom. Use it and that sender will not email you again. If a message looks like spam or abuse, write to us and attach it.',
   },
   {
     title: 'Your account or data',

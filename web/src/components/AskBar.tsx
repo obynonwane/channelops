@@ -93,7 +93,7 @@ export function AskBar() {
             gap: 10,
           }}
         >
-          <span style={{ fontSize: 16, color: '#C84000', flexShrink: 0 }}>✦</span>
+          <span style={{ fontSize: 16, color: 'var(--color-brand)', flexShrink: 0 }}>✦</span>
           <input
             ref={inputRef}
             value={question}
@@ -153,7 +153,7 @@ export function AskBar() {
               <a
                 href="/ask"
                 onClick={() => setOpen(false)}
-                style={{ fontSize: 12, color: '#C84000', textDecoration: 'none', fontWeight: 500 }}
+                style={{ fontSize: 12, color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 500 }}
               >
                 Open full Ask history →
               </a>

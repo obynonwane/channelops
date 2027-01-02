@@ -66,3 +66,9 @@ are green (ADR 0023). Release: after PR 4 unless you choose otherwise; no tag wi
 - PR 1 (review): migration 0151's DOWN restores `ChannelOps` for any `Sako` value, so UP then DOWN is exact only for a value the migration changed itself; accepted, as the setting is the owner's and a rollback is a rename back.
 - PR 1 (review): `.env.example` files and `main.yml.example` say Sako; an invalid `WEB_APP_URL` falls back instead of failing the page.
 - The old ChannelOps logos stay until PR 2 and PR 3 swap their references; no release before PR 4.
+- PR 2: the name `ChannelOps` becomes `Sako` in every visible string of web and admin (landing text included, tests included) in one mechanical pass, so PR 3 is design only. Kept: `X-ChannelOps-Signature`, `managedByChannelOps` identifiers and a test bot handle.
+- PR 2: the unlinked `web/src/app/brand-preview` page (old palette) is deleted; the web lint ceiling drops from 204 to 203.
+- PR 2: 82 inline `var(--color-brand)` backgrounds that carried white text became ink by script (44 files), then were checked in the browser; the sidebar compose button is Signal with ink text.
+- PR 2: admin tokens move to Coral deep, Paper and Ink, with the Sako favicons.
+- PR 2: `PublicLayout` and `MegaNav` keep the old logo files until PR 3. The setup page's letter tile became the Sako logo.
+- PR 2 (review): the confirmation and channel-health badges keep their pills for now and move to PR 3 with the public pages; only the delivery list uses `StatusDot` in this PR. A `skipped` marker (open grey ring) was added so a skipped send is not read as arrived. The admin sidebar tile shows the Sako mark. The legal pages keep the mechanical rename ("Sako, Inc."); the owner must confirm the legal entity name before release.

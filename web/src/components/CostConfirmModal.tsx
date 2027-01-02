@@ -79,8 +79,8 @@ export function CostConfirmModal({ whatsappCount, smsCount, onConfirm, onCancel 
         </div>
 
         <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', marginBottom: 24, lineHeight: 1.5 }}>
-          These charges are billed by your provider (Twilio / Meta), not ChannelOps. Actual costs depend on your
-          agreement with your provider.
+          These charges are billed by your provider (Twilio / Meta), not Sako. Actual costs depend on your agreement
+          with your provider.
         </p>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
@@ -106,7 +106,7 @@ export function CostConfirmModal({ whatsappCount, smsCount, onConfirm, onCancel 
               borderRadius: 7,
               fontSize: 13,
               fontWeight: 600,
-              background: 'var(--color-brand)',
+              background: 'var(--color-brand-ink)',
               border: 'none',
               color: '#fff',
               cursor: 'pointer',

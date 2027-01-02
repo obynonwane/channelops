@@ -10,12 +10,12 @@ const BASE_PATH = '/api/connectors/slack';
 
 export function shareMessage(url: string): string {
   return [
-    'Hi, please install the ChannelOps app in our Slack workspace, [workspace name]. You need to be a Slack workspace admin.',
+    'Hi, please install the Sako app in our Slack workspace, [workspace name]. You need to be a Slack workspace admin.',
     '',
     `1. Open this link: ${url}`,
     '2. Approve the app in Slack.',
     '',
-    'You do not need a ChannelOps account. The link works once and for 7 days, so please do not forward it.',
+    'You do not need a Sako account. The link works once and for 7 days, so please do not forward it.',
   ].join('\n');
 }
 
@@ -156,7 +156,7 @@ export function SlackInstallHelp({ spaceId }: { spaceId?: string | null }) {
         <div className="pt-3 space-y-4">
           <div className="space-y-2">
             <p className="text-sm text-slate-700">
-              Make a link and send it to your Slack admin. They approve the app in Slack, with no ChannelOps login.
+              Make a link and send it to your Slack admin. They approve the app in Slack, with no Sako login.
             </p>
             <button
               className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"

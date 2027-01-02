@@ -99,7 +99,7 @@ export default function AnnouncementLanguagesPage() {
           onClick={translate}
           disabled={translating}
           style={{
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             border: 'none',
             borderRadius: '6px',
@@ -151,7 +151,13 @@ export default function AnnouncementLanguagesPage() {
                   setEditingLang(v.language);
                   setEditSource(v.source);
                 }}
-                style={{ fontSize: '12px', color: '#C84000', background: 'none', border: 'none', cursor: 'pointer' }}
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--color-brand)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
               >
                 Edit
               </button>
@@ -183,7 +189,7 @@ export default function AnnouncementLanguagesPage() {
                 <button
                   onClick={() => saveEdit(v.language)}
                   style={{
-                    background: '#C84000',
+                    background: 'var(--color-brand-ink)',
                     color: '#fff',
                     border: 'none',
                     borderRadius: '6px',
@@ -240,7 +246,7 @@ export default function AnnouncementLanguagesPage() {
               onClick={() => saveEdit(editingLang)}
               disabled={!editSource}
               style={{
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '6px',

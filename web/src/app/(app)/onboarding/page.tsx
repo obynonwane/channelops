@@ -629,7 +629,7 @@ export default function OnboardingPage() {
                   padding: '12px 0',
                   borderRadius: 8,
                   border: 'none',
-                  background: 'var(--color-brand)',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   cursor: 'pointer',
                   fontSize: 14,

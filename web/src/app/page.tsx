@@ -15,8 +15,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
 const WARNING = '#B45309';
@@ -185,9 +185,7 @@ function Wordmark({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <ChorusMark s={ms} color={markColor} />
-      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>
-        ChannelOps
-      </span>
+      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>Sako</span>
     </div>
   );
 }
@@ -500,7 +498,7 @@ function HeroText() {
       <h1 className="hero-h1">One message out.</h1>
       <p className="hero-h1-accent">Every response back.</p>
       <p className="hero-sub">
-        Your partners are spread across Slack, WhatsApp, Telegram, Teams, and more. Write once — ChannelOps delivers it
+        Your partners are spread across Slack, WhatsApp, Telegram, Teams, and more. Write once — Sako delivers it
         natively to every platform and brings every reply back to one inbox.
       </p>
       <div className="hero-ctas">
@@ -756,7 +754,7 @@ function DarkNetworkScene() {
                 }}
               >
                 <ChorusMark s={16} color={COPPER} />
-                <span style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: INK }}>ChannelOps</span>
+                <span style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: INK }}>Sako</span>
                 <span
                   style={{
                     marginLeft: 'auto',
@@ -1105,7 +1103,7 @@ function DarkNetworkScene() {
                     fontSize: 10,
                     color: ACCENT,
                     fontWeight: 500,
-                    background: 'rgba(200,64,0,0.15)',
+                    background: 'rgba(var(--color-brand-rgb), 0.15)',
                     padding: '2px 7px',
                     borderRadius: 3,
                   }}
@@ -1297,7 +1295,7 @@ function DarkNetworkScene() {
               }}
             >
               <ChorusMark s={16} color={COPPER} />
-              <span style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: INK }}>ChannelOps</span>
+              <span style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: INK }}>Sako</span>
               <span
                 style={{
                   marginLeft: 'auto',
@@ -1393,7 +1391,7 @@ function DarkNetworkScene() {
                   fontSize: 10,
                   color: ACCENT,
                   fontWeight: 500,
-                  background: 'rgba(200,64,0,0.15)',
+                  background: 'rgba(var(--color-brand-rgb), 0.15)',
                   padding: '2px 7px',
                   borderRadius: 3,
                 }}
@@ -2159,7 +2157,7 @@ function PartnerRepliesScene() {
                   }}
                 >
                   <p style={{ fontFamily: INTER, fontSize: 9, fontWeight: 600, color: '#fff', marginBottom: 1 }}>
-                    ChannelOps
+                    Sako
                   </p>
                   <p style={{ fontFamily: INTER, fontSize: 9, color: 'rgba(255,255,255,0.9)' }}>
                     Yes. Your EU team is included.
@@ -2310,8 +2308,8 @@ function ConfirmationTrackingScene() {
               <span style={{ color: ACCENT, fontStyle: 'italic' }}>Follow up with who isn&apos;t.</span>
             </h2>
             <p className="sec-sub">
-              Track confirmations per partner, per announcement. Set a deadline and a reminder interval — ChannelOps
-              re-sends automatically until everyone has confirmed or the deadline passes.
+              Track confirmations per partner, per announcement. Set a deadline and a reminder interval — Sako re-sends
+              automatically until everyone has confirmed or the deadline passes.
             </p>
             <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
               {[
@@ -2586,8 +2584,8 @@ function ApiHealthScene() {
             <span style={{ color: ACCENT, fontStyle: 'italic' }}>Reach the right team.</span>
           </h2>
           <p className="sec-sub" style={{ margin: '0 auto', textAlign: 'center' }}>
-            Monitor partner API endpoints on a schedule. When a response condition fails, ChannelOps routes an alert
-            directly to the configured team channel.
+            Monitor partner API endpoints on a schedule. When a response condition fails, Sako routes an alert directly
+            to the configured team channel.
           </p>
         </div>
 
@@ -2767,7 +2765,7 @@ function ApiHealthScene() {
                   alignItems: 'center',
                   gap: 7,
                   background: checkFailed && !recovered ? ACCENT_L : step === 1 ? WARNING_L : SUCCESS_L,
-                  border: `1px solid ${checkFailed && !recovered ? 'rgba(200,64,0,0.2)' : step === 1 ? 'rgba(180,83,9,0.2)' : 'rgba(21,128,61,0.2)'}`,
+                  border: `1px solid ${checkFailed && !recovered ? 'rgba(var(--color-brand-rgb), 0.2)' : step === 1 ? 'rgba(180,83,9,0.2)' : 'rgba(21,128,61,0.2)'}`,
                   transition: 'all 0.4s ease',
                 }}
               >
@@ -2851,7 +2849,7 @@ function ApiHealthScene() {
                     </div>
                     <div>
                       <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, color: INK, margin: '0 0 1px' }}>
-                        ChannelOps
+                        Sako
                       </p>
                       <p style={{ fontFamily: INTER, fontSize: 10, color: TEXT_DIS, margin: 0 }}>Today at 14:22</p>
                     </div>
@@ -3037,8 +3035,8 @@ function PlatformEcosystem() {
           <p className="sec-label">Platform support</p>
           <h2 className="sec-h2">Meet your partners where they already are</h2>
           <p className="sec-sub" style={{ margin: '0 auto', textAlign: 'center' }}>
-            Connect the platforms your partners use. ChannelOps formats your message natively for each one — no
-            copy-pasting, no reformatting.
+            Connect the platforms your partners use. Sako formats your message natively for each one — no copy-pasting,
+            no reformatting.
           </p>
         </div>
 
@@ -3120,12 +3118,12 @@ const STEPS = [
   {
     n: '1',
     h: 'Connect your channels',
-    body: 'Connect Slack, Telegram, WhatsApp, and more. ChannelOps walks you through each integration.',
+    body: 'Connect Slack, Telegram, WhatsApp, and more. Sako walks you through each integration.',
   },
   {
     n: '2',
     h: 'Write your message',
-    body: 'Use plain language. ChannelOps formats it natively for each platform — no templates required.',
+    body: 'Use plain language. Sako formats it natively for each platform — no templates required.',
   },
   {
     n: '3',
@@ -3191,7 +3189,7 @@ function GettingStarted() {
 const FAQS = [
   {
     q: 'Do my partners need to install anything?',
-    a: "No. Partners receive messages in the platforms they already use — Slack, WhatsApp, Telegram, email, and so on. They don't sign up for ChannelOps or install any app.",
+    a: "No. Partners receive messages in the platforms they already use — Slack, WhatsApp, Telegram, email, and so on. They don't sign up for Sako or install any app.",
   },
   {
     q: 'Which platforms are supported?',
@@ -3199,15 +3197,15 @@ const FAQS = [
   },
   {
     q: 'How does the native formatting work?',
-    a: 'You write once in plain language. ChannelOps converts your message into the correct format for each platform automatically. You see a native preview before sending.',
+    a: 'You write once in plain language. Sako converts your message into the correct format for each platform automatically. You see a native preview before sending.',
   },
   {
     q: 'Can recipients reply, and will I see those replies?',
-    a: 'Yes. Replies from all platforms appear in a single view inside ChannelOps. Where the platform supports it, your response threads back into the original conversation.',
+    a: 'Yes. Replies from all platforms appear in a single view inside Sako. Where the platform supports it, your response threads back into the original conversation.',
   },
   {
     q: 'How are confirmations tracked?',
-    a: "For announcements that require confirmation, ChannelOps tracks who has responded and who has not. You set a deadline; automated follow-ups re-send to whoever hasn't confirmed until everyone is done or the deadline passes.",
+    a: "For announcements that require confirmation, Sako tracks who has responded and who has not. You set a deadline; automated follow-ups re-send to whoever hasn't confirmed until everyone is done or the deadline passes.",
   },
   {
     q: 'Is there a free trial?',

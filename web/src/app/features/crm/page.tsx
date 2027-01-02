@@ -4,8 +4,8 @@ import { PublicPage } from '../../../components/PublicLayout';
 const INK = '#0F0E0C';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -13,7 +13,7 @@ const caps = [
   {
     icon: '🔄',
     title: 'Two-way CRM sync',
-    desc: 'Partners in HubSpot, Salesforce, Pipedrive, or Attio appear automatically in ChannelOps. When partner details change in the CRM, ChannelOps stays current — no exports, no imports.',
+    desc: 'Partners in HubSpot, Salesforce, Pipedrive, or Attio appear automatically in Sako. When partner details change in the CRM, Sako stays current — no exports, no imports.',
   },
   {
     icon: '🎯',
@@ -36,12 +36,12 @@ const steps = [
   {
     n: 2,
     title: 'Choose your sync scope',
-    desc: 'Pick which companies, lists, or collections sync as partners. Set how often ChannelOps refreshes from the CRM.',
+    desc: 'Pick which companies, lists, or collections sync as partners. Set how often Sako refreshes from the CRM.',
   },
   {
     n: 3,
     title: 'Send to CRM segments directly',
-    desc: 'When drafting an announcement, select a CRM segment as the target audience. ChannelOps resolves their channels and delivers. Results flow back.',
+    desc: 'When drafting an announcement, select a CRM segment as the target audience. Sako resolves their channels and delivers. Results flow back.',
   },
 ];
 
@@ -81,7 +81,7 @@ export default function CrmPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features

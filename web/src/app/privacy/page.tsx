@@ -8,8 +8,8 @@ const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
 const SURF = '#FFFFFF';
 const SURF2 = '#F7F6F3';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 
 const SECTIONS = [
   {
@@ -20,12 +20,12 @@ const SECTIONS = [
   {
     id: 'how-we-use-information',
     title: 'How we use your information',
-    body: `We use your information to provide, maintain, and improve ChannelOps — to authenticate you, deliver announcements and reminders to your configured channels, send transactional emails (invites, password resets, delivery reports), and respond to support requests. We do not sell your data to third parties. We do not use your message content to train AI models.`,
+    body: `We use your information to provide, maintain, and improve Sako — to authenticate you, deliver announcements and reminders to your configured channels, send transactional emails (invites, password resets, delivery reports), and respond to support requests. We do not sell your data to third parties. We do not use your message content to train AI models.`,
   },
   {
     id: 'message-content',
     title: 'Message content',
-    body: `The messages you compose and send through ChannelOps are yours. We process them only to format and deliver them to your connected channels. Formatted variants are stored so you can review delivery history. You can delete an announcement at any time, which removes the source text and all variants from our database. Message content is never shared with third parties except the messaging platforms you have explicitly connected.`,
+    body: `The messages you compose and send through Sako are yours. We process them only to format and deliver them to your connected channels. Formatted variants are stored so you can review delivery history. You can delete an announcement at any time, which removes the source text and all variants from our database. Message content is never shared with third parties except the messaging platforms you have explicitly connected.`,
   },
   {
     id: 'data-storage',
@@ -35,7 +35,7 @@ const SECTIONS = [
   {
     id: 'third-party-services',
     title: 'Third-party services',
-    body: `ChannelOps integrates with third-party messaging platforms at your direction. Each integration is governed by that platform's own privacy policy. We also use Stripe for billing (payment data is handled entirely by Stripe and never stored on our servers), Resend for transactional email, and Cloudflare for infrastructure. We do not share your personal data with these providers beyond what is necessary to provide the service.`,
+    body: `Sako integrates with third-party messaging platforms at your direction. Each integration is governed by that platform's own privacy policy. We also use Stripe for billing (payment data is handled entirely by Stripe and never stored on our servers), Resend for transactional email, and Cloudflare for infrastructure. We do not share your personal data with these providers beyond what is necessary to provide the service.`,
   },
   {
     id: 'cookies',
@@ -55,7 +55,7 @@ const SECTIONS = [
   {
     id: 'contact',
     title: 'Contact us',
-    body: `Questions about this privacy policy? Contact us at ${SUPPORT_EMAIL} and we will respond within 30 days. ChannelOps is operated by ChannelOps, Inc.`,
+    body: `Questions about this privacy policy? Contact us at ${SUPPORT_EMAIL} and we will respond within 30 days. Sako is operated by Sako, Inc.`,
   },
 ];
 
@@ -105,7 +105,7 @@ export default function PrivacyPage() {
           <div
             style={{
               background: ACCENT_L,
-              border: `1px solid rgba(200,64,0,0.2)`,
+              border: `1px solid rgba(var(--color-brand-rgb), 0.2)`,
               borderRadius: 8,
               padding: '12px 20px',
               fontSize: 13,

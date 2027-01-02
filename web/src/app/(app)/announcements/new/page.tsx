@@ -482,7 +482,7 @@ export default function NewAnnouncementPage() {
   const previewPlatforms = connectedPlatforms.length > 0 ? connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
 
   function spawnConfetti() {
-    const colors = ['#C84000', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
+    const colors = ['var(--color-brand)', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
     const particles = Array.from({ length: 55 }, (_, i) => ({
       id: i,
       x: 10 + Math.random() * 80,
@@ -593,8 +593,8 @@ export default function NewAnnouncementPage() {
                       justifyContent: 'center',
                       fontSize: 10,
                       fontWeight: 700,
-                      background: done ? '#059669' : active ? '#C84000' : 'transparent',
-                      border: `2px solid ${done ? '#059669' : active ? '#C84000' : 'var(--color-border)'}`,
+                      background: done ? '#059669' : active ? 'var(--color-brand)' : 'transparent',
+                      border: `2px solid ${done ? '#059669' : active ? 'var(--color-brand)' : 'var(--color-border)'}`,
                       color: done || active ? '#fff' : 'var(--color-text-disabled)',
                       transition: 'all 200ms',
                       flexShrink: 0,
@@ -775,7 +775,7 @@ export default function NewAnnouncementPage() {
                   transition: 'border-color 150ms',
                   fontFamily: 'inherit',
                 }}
-                onFocus={(e) => (e.currentTarget.style.borderColor = '#C84000')}
+                onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--color-brand)')}
                 onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
               />
             </div>
@@ -828,7 +828,7 @@ export default function NewAnnouncementPage() {
                     transition: 'border-color 150ms',
                     fontFamily: 'inherit',
                   }}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = '#C84000')}
+                  onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--color-brand)')}
                   onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
                 />
                 <p style={{ margin: '5px 0 0', fontSize: 11, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
@@ -877,7 +877,7 @@ export default function NewAnnouncementPage() {
                           onClick={() => setEmailDomainOverride((v) => !v)}
                           style={{
                             fontSize: 11,
-                            color: '#C84000',
+                            color: 'var(--color-brand)',
                             background: 'none',
                             border: 'none',
                             cursor: 'pointer',
@@ -965,9 +965,9 @@ export default function NewAnnouncementPage() {
                     fontSize: 12,
                     padding: '4px 10px',
                     borderRadius: 6,
-                    background: aiPanelOpen ? '#C84000' : 'rgba(200,64,0,0.08)',
-                    border: '1px solid rgba(200,64,0,0.2)',
-                    color: aiPanelOpen ? '#fff' : '#C84000',
+                    background: aiPanelOpen ? 'var(--color-brand)' : 'rgba(var(--color-brand-rgb), 0.08)',
+                    border: '1px solid rgba(var(--color-brand-rgb), 0.2)',
+                    color: aiPanelOpen ? '#fff' : 'var(--color-brand)',
                     cursor: 'pointer',
                     fontWeight: 600,
                     whiteSpace: 'nowrap',
@@ -983,7 +983,7 @@ export default function NewAnnouncementPage() {
                     style={{
                       padding: '14px 16px',
                       borderBottom: '1px solid var(--color-border)',
-                      background: 'rgba(200,64,0,0.03)',
+                      background: 'rgba(var(--color-brand-rgb), 0.03)',
                     }}
                   >
                     {/* Mode tabs */}
@@ -1001,8 +1001,8 @@ export default function NewAnnouncementPage() {
                             fontSize: 12,
                             padding: '3px 12px',
                             borderRadius: 5,
-                            background: aiMode === m ? '#C84000' : 'transparent',
-                            border: `1px solid ${aiMode === m ? '#C84000' : 'var(--color-border)'}`,
+                            background: aiMode === m ? 'var(--color-brand)' : 'transparent',
+                            border: `1px solid ${aiMode === m ? 'var(--color-brand)' : 'var(--color-border)'}`,
                             color: aiMode === m ? '#fff' : 'var(--color-text-secondary)',
                             cursor: 'pointer',
                             fontWeight: 600,
@@ -1035,7 +1035,7 @@ export default function NewAnnouncementPage() {
                             outline: 'none',
                           }}
                           onFocus={(e) => {
-                            e.currentTarget.style.borderColor = '#C84000';
+                            e.currentTarget.style.borderColor = 'var(--color-brand)';
                           }}
                           onBlur={(e) => {
                             e.currentTarget.style.borderColor = 'var(--color-border)';
@@ -1061,7 +1061,7 @@ export default function NewAnnouncementPage() {
                             style={{
                               padding: '7px 18px',
                               borderRadius: 6,
-                              background: aiLoading || !aiBrief.trim() ? '#E5E3DF' : '#C84000',
+                              background: aiLoading || !aiBrief.trim() ? '#E5E3DF' : 'var(--color-brand)',
                               color: aiLoading || !aiBrief.trim() ? '#9CA3AF' : '#fff',
                               border: 'none',
                               cursor: aiLoading || !aiBrief.trim() ? 'not-allowed' : 'pointer',
@@ -1098,7 +1098,7 @@ export default function NewAnnouncementPage() {
                             padding: '8px 16px',
                             borderRadius: 6,
                             flexShrink: 0,
-                            background: aiLoading || !source.trim() ? '#E5E3DF' : '#C84000',
+                            background: aiLoading || !source.trim() ? '#E5E3DF' : 'var(--color-brand)',
                             color: aiLoading || !source.trim() ? '#9CA3AF' : '#fff',
                             border: 'none',
                             cursor: aiLoading || !source.trim() ? 'not-allowed' : 'pointer',
@@ -1118,7 +1118,7 @@ export default function NewAnnouncementPage() {
                       <div
                         style={{
                           marginTop: 12,
-                          border: '1px solid rgba(200,64,0,0.2)',
+                          border: '1px solid rgba(var(--color-brand-rgb), 0.2)',
                           borderRadius: 8,
                           background: 'var(--color-surface)',
                           overflow: 'hidden',
@@ -1137,7 +1137,7 @@ export default function NewAnnouncementPage() {
                             style={{
                               fontSize: 11,
                               fontWeight: 600,
-                              color: '#C84000',
+                              color: 'var(--color-brand)',
                               textTransform: 'uppercase',
                               letterSpacing: '0.06em',
                             }}
@@ -1156,7 +1156,7 @@ export default function NewAnnouncementPage() {
                                 fontSize: 12,
                                 padding: '3px 12px',
                                 borderRadius: 5,
-                                background: '#C84000',
+                                background: 'var(--color-brand-ink)',
                                 color: '#fff',
                                 border: 'none',
                                 cursor: 'pointer',
@@ -1270,7 +1270,7 @@ export default function NewAnnouncementPage() {
                   alignItems: 'center',
                   gap: 10,
                   padding: '13px 28px',
-                  background: canFormat ? '#C84000' : 'var(--color-border)',
+                  background: canFormat ? 'var(--color-brand)' : 'var(--color-border)',
                   color: canFormat ? '#fff' : 'var(--color-text-disabled)',
                   border: 'none',
                   borderRadius: 10,
@@ -1279,7 +1279,7 @@ export default function NewAnnouncementPage() {
                   fontWeight: 700,
                   letterSpacing: '-0.01em',
                   transition: 'all 150ms',
-                  boxShadow: canFormat ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
+                  boxShadow: canFormat ? '0 2px 10px rgba(var(--color-brand-rgb), 0.3)' : 'none',
                 }}
               >
                 {loading ? (
@@ -1453,8 +1453,8 @@ export default function NewAnnouncementPage() {
                   fontWeight: 500,
                   cursor: 'pointer',
                   transition: 'all 100ms',
-                  background: activeVariant === v.platform ? '#C84000' : 'var(--color-surface)',
-                  border: `1.5px solid ${activeVariant === v.platform ? '#C84000' : 'var(--color-border)'}`,
+                  background: activeVariant === v.platform ? 'var(--color-brand)' : 'var(--color-surface)',
+                  border: `1.5px solid ${activeVariant === v.platform ? 'var(--color-brand)' : 'var(--color-border)'}`,
                   color: activeVariant === v.platform ? '#fff' : 'var(--color-text-secondary)',
                 }}
               >
@@ -1691,7 +1691,7 @@ export default function NewAnnouncementPage() {
                   type="checkbox"
                   checked={sendAt !== ''}
                   onChange={(e) => setSendAt(e.target.checked ? nextHour() : '')}
-                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#C84000' }}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--color-brand)' }}
                 />
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text)' }}>Schedule for later</div>
@@ -1780,7 +1780,7 @@ export default function NewAnnouncementPage() {
                 type="checkbox"
                 checked={requestAck}
                 onChange={(e) => setRequestAck(e.target.checked)}
-                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }}
+                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: 'var(--color-brand)' }}
               />
               <div>
                 <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>
@@ -1812,7 +1812,7 @@ export default function NewAnnouncementPage() {
                   clearable
                 />
                 <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
-                  ChannelOps follows up every 24 h until all targets confirm or the deadline passes.
+                  Sako follows up every 24 h until all targets confirm or the deadline passes.
                 </p>
                 <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
                   Slack, Telegram and email confirm with a button or link. Other platforms get a link in the message. A
@@ -1838,7 +1838,7 @@ export default function NewAnnouncementPage() {
                 type="checkbox"
                 checked={trackLinks}
                 onChange={(e) => setTrackLinks(e.target.checked)}
-                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }}
+                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: 'var(--color-brand)' }}
               />
               <div>
                 <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>
@@ -1857,8 +1857,10 @@ export default function NewAnnouncementPage() {
               style={{
                 padding: '14px 18px',
                 borderRadius: 10,
-                border: distributeToAllSpaces ? '1.5px solid rgba(200,64,0,0.4)' : '1px solid var(--color-border)',
-                background: distributeToAllSpaces ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)',
+                border: distributeToAllSpaces
+                  ? '1.5px solid rgba(var(--color-brand-rgb), 0.4)'
+                  : '1px solid var(--color-border)',
+                background: distributeToAllSpaces ? 'rgba(var(--color-brand-rgb), 0.04)' : 'var(--color-surface)',
                 marginBottom: 20,
                 transition: 'all 150ms',
               }}
@@ -1868,7 +1870,7 @@ export default function NewAnnouncementPage() {
                   type="checkbox"
                   checked={distributeToAllSpaces}
                   onChange={(e) => setDistributeToAllSpaces(e.target.checked)}
-                  style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }}
+                  style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: 'var(--color-brand)' }}
                 />
                 <div>
                   <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>
@@ -1923,7 +1925,7 @@ export default function NewAnnouncementPage() {
               style={{
                 width: '100%',
                 padding: '13px',
-                background: loading ? 'var(--color-border)' : '#C84000',
+                background: loading ? 'var(--color-border)' : 'var(--color-brand)',
                 color: loading ? 'var(--color-text-disabled)' : '#fff',
                 border: 'none',
                 borderRadius: 10,
@@ -1931,7 +1933,7 @@ export default function NewAnnouncementPage() {
                 fontSize: 14,
                 fontWeight: 700,
                 transition: 'all 150ms',
-                boxShadow: !loading ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
+                boxShadow: !loading ? '0 2px 10px rgba(var(--color-brand-rgb), 0.3)' : 'none',
               }}
             >
               {loading ? 'Distributing…' : `Distribute to all ${spaceList.length} Spaces`}
@@ -1947,7 +1949,7 @@ export default function NewAnnouncementPage() {
               style={{
                 width: '100%',
                 padding: '13px',
-                background: loading ? 'var(--color-border)' : '#C84000',
+                background: loading ? 'var(--color-border)' : 'var(--color-brand)',
                 color: loading ? 'var(--color-text-disabled)' : '#fff',
                 border: 'none',
                 borderRadius: 10,
@@ -1956,7 +1958,7 @@ export default function NewAnnouncementPage() {
                 fontWeight: 700,
                 letterSpacing: '-0.01em',
                 transition: 'all 150ms',
-                boxShadow: !loading ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
+                boxShadow: !loading ? '0 2px 10px rgba(var(--color-brand-rgb), 0.3)' : 'none',
               }}
             >
               {sendStepFor(chosenSpace) === 'approval'
@@ -2065,7 +2067,7 @@ export default function NewAnnouncementPage() {
                   padding: '8px 20px',
                   borderRadius: 8,
                   border: 'none',
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   color: '#fff',
                   cursor: 'pointer',
                   fontSize: 13,

@@ -29,8 +29,8 @@ function Badge({ children, accent }: { children: string; accent?: boolean }) {
         borderRadius: 4,
         fontSize: 11,
         fontWeight: 600,
-        background: accent ? 'var(--color-brand-light, #FEF0E7)' : 'var(--surface-sub, #F0EEE9)',
-        color: accent ? 'var(--color-brand, #C84000)' : 'var(--color-text-secondary)',
+        background: accent ? 'var(--color-brand-light)' : 'var(--surface-sub, #F0EEE9)',
+        color: accent ? 'var(--color-brand)' : 'var(--color-text-secondary)',
       }}
     >
       {children}
@@ -235,7 +235,7 @@ export default function TeamPage() {
                   onClick={addSpaceRow}
                   style={{
                     fontSize: 12,
-                    color: 'var(--color-brand, #C84000)',
+                    color: 'var(--color-brand)',
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',

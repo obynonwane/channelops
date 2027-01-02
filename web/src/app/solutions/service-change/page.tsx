@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -14,7 +14,7 @@ const caps = [
   {
     icon: '📡',
     title: 'Reach every integration partner',
-    desc: 'APIs down, schema changes, deprecation timelines. Your partners are on 12 different platforms. ChannelOps covers all of them — one send, every channel.',
+    desc: 'APIs down, schema changes, deprecation timelines. Your partners are on 12 different platforms. Sako covers all of them — one send, every channel.',
   },
   {
     icon: '🔍',
@@ -32,7 +32,7 @@ const steps = [
   {
     n: 1,
     title: 'Write the notice',
-    desc: 'Include links, timelines, and action steps. ChannelOps formats it natively for each platform.',
+    desc: 'Include links, timelines, and action steps. Sako formats it natively for each platform.',
   },
   {
     n: 2,
@@ -53,7 +53,7 @@ export default function ServiceChangePage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -79,7 +79,7 @@ export default function ServiceChangePage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Downtime, deprecations, breaking changes. Partners need to know — and they need to know on the platform they
-            already use. ChannelOps reaches them where they are, formatted correctly for each channel.
+            already use. Sako reaches them where they are, formatted correctly for each channel.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

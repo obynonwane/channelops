@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sendSummary } from '../lib/send-summary';
-import { deliveryStatusLabel, isFailedDelivery } from '../lib/delivery-status';
+import { deliveryMarker, deliveryStatusLabel, isFailedDelivery } from '../lib/delivery-status';
 
 describe('delivery status', () => {
   it('reads a send the system gave up on as Failed, not by its internal name', () => {
@@ -34,5 +34,17 @@ describe('delivery status', () => {
       text: 'Sent to 0 of 3 channels, 3 waiting for a reply',
     });
     expect(sendSummary({ sent: 1, failed: 1, total: 3, waiting: 1 }).tone).toBe('warning');
+  });
+
+  it('picks the marker from the furthest state a delivery has reached', () => {
+    expect(deliveryMarker('skipped')).toBe('skipped');
+    expect(deliveryMarker('pending')).toBe('waiting');
+    expect(deliveryMarker('waiting')).toBe('waiting');
+    expect(deliveryMarker('sent')).toBe('sent');
+    expect(deliveryMarker('sent', { deliveredAt: '2027-01-02T10:00:00Z' })).toBe('delivered');
+    expect(deliveryMarker('sent', { deliveredAt: '2027-01-02T10:00:00Z', readAt: '2027-01-02T10:05:00Z' })).toBe(
+      'read',
+    );
+    expect(deliveryMarker('permanently_failed')).toBe('failed');
   });
 });

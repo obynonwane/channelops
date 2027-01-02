@@ -225,7 +225,7 @@ export default function WebhooksPage() {
             setRevealSecret(null);
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
-          style={{ background: 'var(--color-brand)', color: '#fff' }}
+          style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
         >
           + Add webhook
         </button>
@@ -327,7 +327,7 @@ export default function WebhooksPage() {
                 onClick={handleCreate}
                 disabled={creating || !newName.trim() || !newUrl.trim() || newEvents.size === 0}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
-                style={{ background: 'var(--color-brand)', color: '#fff' }}
+                style={{ background: 'var(--color-brand-ink)', color: '#fff' }}
               >
                 {creating ? 'Creating…' : 'Create webhook'}
               </button>

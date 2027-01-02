@@ -97,9 +97,9 @@ export default function DsarPage() {
                 style={{
                   padding: '6px 16px',
                   borderRadius: 6,
-                  border: mode === m ? '2px solid #C84000' : '1px solid #e5e7eb',
+                  border: mode === m ? '2px solid var(--color-brand)' : '1px solid #e5e7eb',
                   background: mode === m ? '#fff5f0' : '#fff',
-                  color: mode === m ? '#C84000' : '#374151',
+                  color: mode === m ? 'var(--color-brand)' : '#374151',
                   fontWeight: mode === m ? 600 : 400,
                   cursor: 'pointer',
                 }}
@@ -148,7 +148,7 @@ export default function DsarPage() {
             style={{
               alignSelf: 'flex-start',
               padding: '8px 20px',
-              background: mode === 'delete' ? '#dc2626' : '#C84000',
+              background: mode === 'delete' ? '#dc2626' : 'var(--color-brand)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,
@@ -203,7 +203,7 @@ export default function DsarPage() {
                     {r.status === 'completed' && r.requestType === 'export' && r.downloadUrl && (
                       <a
                         href={`${api}/api/dsar/${r.id}/download`}
-                        style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}
+                        style={{ color: 'var(--color-brand)', fontSize: 13, textDecoration: 'none' }}
                       >
                         Download
                       </a>

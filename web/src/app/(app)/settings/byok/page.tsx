@@ -166,9 +166,9 @@ export default function BYOKPage() {
                   }}
                   style={{
                     fontSize: '13px',
-                    color: '#C84000',
+                    color: 'var(--color-brand)',
                     background: 'none',
-                    border: '1px solid #C84000',
+                    border: '1px solid var(--color-brand)',
                     borderRadius: '6px',
                     padding: '4px 10px',
                     cursor: 'pointer',
@@ -201,7 +201,7 @@ export default function BYOKPage() {
                     onClick={() => save(p.id)}
                     disabled={!keyValue || saving}
                     style={{
-                      background: '#C84000',
+                      background: 'var(--color-brand-ink)',
                       color: '#fff',
                       border: 'none',
                       borderRadius: '6px',

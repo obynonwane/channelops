@@ -122,7 +122,7 @@ describe('channels list', () => {
     actionsOf(0);
     expect(screen.getByRole('menuitem', { name: 'Remove…' })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));
-    expect(screen.getByText(/ChannelOps will stop sending to Channel 1 and leave it/)).toBeTruthy();
+    expect(screen.getByText(/Sako will stop sending to Channel 1 and leave it/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText(/will stop sending/)).toBeNull();
     actionsOf(1);

@@ -5,7 +5,7 @@ import ActionRow from './ActionRow';
 import { StepApp, StepSetup } from './BringSlackAppSteps';
 import type { SlackAppSetup } from '../lib/bring-slack-app-api';
 
-/** Moves a Slack app that already works elsewhere into ChannelOps: its keys, then its Slack settings, then the install. */
+/** Moves a Slack app that already works elsewhere into Sako: its keys, then its Slack settings, then the install. */
 export default function BringSlackAppFlow({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<SlackAppSetup | null>(null);

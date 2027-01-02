@@ -81,23 +81,7 @@ export default function OrgSetupPage() {
       <div style={{ width: '100%', maxWidth: 480 }}>
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 32 }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: '#C84000',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 18,
-              fontWeight: 800,
-              color: '#fff',
-            }}
-          >
-            C
-          </div>
-          <span style={{ fontSize: 18, fontWeight: 800, color: '#0F0E0C', letterSpacing: '-0.02em' }}>ChannelOps</span>
+          <img src="/brand/sako-logo.svg" alt="Sako" style={{ height: 32 }} />
         </div>
 
         {/* Card */}
@@ -142,7 +126,7 @@ export default function OrgSetupPage() {
                   transition: 'border-color 0.15s',
                 }}
                 onFocus={(e) => {
-                  e.currentTarget.style.borderColor = '#C84000';
+                  e.currentTarget.style.borderColor = 'var(--color-brand)';
                 }}
                 onBlur={(e) => {
                   e.currentTarget.style.borderColor = '#D1CEC9';
@@ -170,7 +154,7 @@ export default function OrgSetupPage() {
                 >
                   <span style={{ flexShrink: 0 }}>⚠️</span>
                   <span>
-                    We found an existing ChannelOps account with <strong>@{conflict.domain}</strong> addresses. Did a
+                    We found an existing Sako account with <strong>@{conflict.domain}</strong> addresses. Did a
                     colleague already set up your team's account?{' '}
                     <a href="/sign-in" style={{ color: '#92400e', fontWeight: 600 }}>
                       Sign in instead →
@@ -206,7 +190,7 @@ export default function OrgSetupPage() {
                   transition: 'border-color 0.15s',
                 }}
                 onFocus={(e) => {
-                  e.currentTarget.style.borderColor = '#C84000';
+                  e.currentTarget.style.borderColor = 'var(--color-brand)';
                 }}
                 onBlur={(e) => {
                   e.currentTarget.style.borderColor = '#D1CEC9';
@@ -217,7 +201,9 @@ export default function OrgSetupPage() {
               </p>
             </div>
 
-            {error && <p style={{ margin: '0 0 16px', fontSize: 13, color: '#C84000', lineHeight: 1.4 }}>{error}</p>}
+            {error && (
+              <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-brand)', lineHeight: 1.4 }}>{error}</p>
+            )}
 
             <button
               type="submit"
@@ -225,7 +211,7 @@ export default function OrgSetupPage() {
               style={{
                 width: '100%',
                 padding: '11px',
-                background: saving || !orgName.trim() || !displayName.trim() ? '#E5E3DF' : '#C84000',
+                background: saving || !orgName.trim() || !displayName.trim() ? '#E5E3DF' : 'var(--color-brand)',
                 color: saving || !orgName.trim() || !displayName.trim() ? '#9CA3AF' : '#fff',
                 border: 'none',
                 borderRadius: 8,

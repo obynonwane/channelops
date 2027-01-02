@@ -47,7 +47,7 @@ export default async function NotFound() {
           style={{
             fontSize: 64,
             fontWeight: 800,
-            color: '#C84000',
+            color: 'var(--color-brand)',
             lineHeight: 1,
             marginBottom: '1rem',
           }}
@@ -62,7 +62,7 @@ export default async function NotFound() {
           href="/"
           style={{
             display: 'inline-block',
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             padding: '0.625rem 1.5rem',
             borderRadius: 7,

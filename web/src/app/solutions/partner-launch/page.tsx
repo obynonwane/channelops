@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -37,7 +37,7 @@ const steps = [
   {
     n: 2,
     title: 'Send or schedule',
-    desc: "All channels receive it simultaneously. Or pick a time — ChannelOps handles the delivery in every partner's local timezone.",
+    desc: "All channels receive it simultaneously. Or pick a time — Sako handles the delivery in every partner's local timezone.",
   },
   {
     n: 3,
@@ -53,7 +53,7 @@ export default function PartnerLaunchPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             <Link href="/solutions" style={{ color: ACCENT, textDecoration: 'none' }}>
@@ -78,9 +78,8 @@ export default function PartnerLaunchPage() {
             <em style={{ fontStyle: 'italic', color: ACCENT }}>At once.</em>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
-            A partner launch is only as good as its reach. ChannelOps sends your launch announcement simultaneously
-            across every connected channel — Slack, Teams, Telegram, WhatsApp, Discord and more — and tracks who
-            confirmed.
+            A partner launch is only as good as its reach. Sako sends your launch announcement simultaneously across
+            every connected channel — Slack, Teams, Telegram, WhatsApp, Discord and more — and tracks who confirmed.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

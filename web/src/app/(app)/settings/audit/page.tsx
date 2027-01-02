@@ -206,7 +206,7 @@ export default function AuditLogPage() {
                   </td>
                   <td style={{ padding: '11px 14px' }}>
                     <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>
-                      {e.actorName ?? (e.actorId ? '—' : 'ChannelOps team')}
+                      {e.actorName ?? (e.actorId ? '—' : 'Sako team')}
                     </p>
                     <p style={{ margin: '1px 0 0', fontSize: 11, color: 'var(--color-text-secondary)' }}>
                       {e.actorEmail ?? ''}

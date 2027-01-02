@@ -10,7 +10,7 @@ const BORDER = '#E0DDD7';
 const INK = '#0F0E0C';
 const MED = '#3D3B38';
 const SUB = '#6B6560';
-const ACCENT = '#C84000';
+const ACCENT = 'var(--color-brand)';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -127,7 +127,7 @@ export default function AdminBlogLayout({ children }: { children: ReactNode }) {
         <div style={{ width: '100%', maxWidth: 380, padding: 24 }}>
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <Link href="/" style={{ textDecoration: 'none', color: INK, fontWeight: 700, fontSize: 18 }}>
-              ChannelOps
+              Sako
             </Link>
             <p style={{ color: SUB, fontSize: 14, margin: '8px 0 0' }}>Blog admin</p>
           </div>
@@ -313,7 +313,7 @@ export default function AdminBlogLayout({ children }: { children: ReactNode }) {
             href="/"
             style={{ fontWeight: 700, fontSize: 15, color: INK, textDecoration: 'none', letterSpacing: '-0.02em' }}
           >
-            ChannelOps
+            Sako
           </Link>
           <span style={{ color: BORDER }}>›</span>
           <Link

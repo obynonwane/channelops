@@ -38,8 +38,8 @@ export default function SsoPage() {
             width: 48,
             height: 48,
             borderRadius: '50%',
-            background: '#FEF0E6',
-            border: '1px solid #F9C4A0',
+            background: 'var(--color-brand-light)',
+            border: '1px solid var(--color-brand-border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -47,9 +47,9 @@ export default function SsoPage() {
           }}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <rect x="3" y="11" width="18" height="11" rx="2" stroke="#C84000" strokeWidth="1.6" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="#C84000" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="12" cy="16" r="1.5" fill="#C84000" />
+            <rect x="3" y="11" width="18" height="11" rx="2" stroke="var(--color-brand)" strokeWidth="1.6" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="var(--color-brand)" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="12" cy="16" r="1.5" fill="var(--color-brand)" />
           </svg>
         </div>
         <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', margin: '0 0 4px' }}>Sign in with SSO</h1>

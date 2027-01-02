@@ -7,12 +7,10 @@ export function WhatPartnersSee({ hasLogo, slackNeedsReconnect }: Props) {
   const rows: [string, string][] = [
     [
       'Slack',
-      hasLogo
-        ? 'Your name and your logo.'
-        : 'Your name with the ChannelOps picture. Upload a logo above to show yours.',
+      hasLogo ? 'Your name and your logo.' : 'Your name with the Sako picture. Upload a logo above to show yours.',
     ],
     ['Teams', hasLogo ? 'Your name and your logo in the card.' : 'Your name in the card.'],
-    ['Discord', 'Your name in the message, sent by the ChannelOps bot.'],
+    ['Discord', 'Your name in the message, sent by the Sako bot.'],
     ['WhatsApp', 'A shared number, with your name at the start of the message.'],
     ['Email', 'Sent in your name. Your own domain once you have added and checked it.'],
   ];

@@ -20,7 +20,7 @@ export function Toggle({
         borderRadius: 11,
         border: 'none',
         cursor: disabled ? 'not-allowed' : 'pointer',
-        background: checked ? 'var(--color-brand, #C84000)' : 'var(--color-border, #E0DDD7)',
+        background: checked ? 'var(--color-brand)' : 'var(--color-border, #E0DDD7)',
         position: 'relative',
         transition: 'background 150ms',
         flexShrink: 0,

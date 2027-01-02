@@ -110,7 +110,7 @@ function ImportCsvModal({
             alignItems: 'center',
             gap: 6,
             fontSize: 12,
-            color: '#C84000',
+            color: 'var(--color-brand)',
             textDecoration: 'none',
             marginBottom: 16,
           }}
@@ -178,7 +178,7 @@ function ImportCsvModal({
                   borderRadius: 7,
                   fontSize: 13,
                   fontWeight: 600,
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   border: 'none',
                   color: '#fff',
                   cursor: 'pointer',
@@ -225,7 +225,7 @@ function ImportCsvModal({
                   borderRadius: 7,
                   fontSize: 13,
                   fontWeight: 600,
-                  background: '#C84000',
+                  background: 'var(--color-brand-ink)',
                   border: 'none',
                   color: '#fff',
                   cursor: 'pointer',
@@ -302,7 +302,7 @@ function RemovePartnerModal({
             type="checkbox"
             checked={sendFarewell}
             onChange={(e) => setSendFarewell(e.target.checked)}
-            style={{ marginTop: 2, width: 14, height: 14, accentColor: '#C84000', cursor: 'pointer' }}
+            style={{ marginTop: 2, width: 14, height: 14, accentColor: 'var(--color-brand)', cursor: 'pointer' }}
           />
           <span style={{ fontSize: 13, lineHeight: 1.5 }}>
             <strong style={{ color: 'var(--color-text)', display: 'block' }}>
@@ -606,7 +606,7 @@ function AddPartnerModal({
                 borderRadius: 7,
                 fontSize: 13,
                 fontWeight: 600,
-                background: '#C84000',
+                background: 'var(--color-brand-ink)',
                 border: 'none',
                 color: '#fff',
                 cursor: 'pointer',
@@ -645,7 +645,7 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove?: ((p: 
       }}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
-        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(var(--color-brand-rgb), 0.06)';
       }}
       onMouseLeave={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';
@@ -658,13 +658,13 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove?: ((p: 
             width: 38,
             height: 38,
             borderRadius: 9,
-            background: 'rgba(200,64,0,0.15)',
+            background: 'rgba(var(--color-brand-rgb), 0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: 14,
             fontWeight: 700,
-            color: '#C84000',
+            color: 'var(--color-brand)',
             flexShrink: 0,
           }}
         >
@@ -900,9 +900,9 @@ export default function PartnersPage() {
                   fontSize: 12,
                   fontWeight: 600,
                   border: '1px solid',
-                  borderColor: selectedSpaceId === s.id ? '#C84000' : 'var(--color-border)',
-                  background: selectedSpaceId === s.id ? 'rgba(200,64,0,0.08)' : 'var(--color-surface)',
-                  color: selectedSpaceId === s.id ? '#C84000' : 'var(--color-text-secondary)',
+                  borderColor: selectedSpaceId === s.id ? 'var(--color-brand)' : 'var(--color-border)',
+                  background: selectedSpaceId === s.id ? 'rgba(var(--color-brand-rgb), 0.08)' : 'var(--color-surface)',
+                  color: selectedSpaceId === s.id ? 'var(--color-brand)' : 'var(--color-text-secondary)',
                   cursor: 'pointer',
                 }}
               >
@@ -1001,7 +1001,7 @@ export default function PartnersPage() {
                     borderRadius: 8,
                     fontSize: 13,
                     fontWeight: 600,
-                    background: '#C84000',
+                    background: 'var(--color-brand-ink)',
                     border: 'none',
                     color: '#fff',
                     cursor: 'pointer',

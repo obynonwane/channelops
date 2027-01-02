@@ -7,7 +7,7 @@ type Props = { busy: boolean; error: string; onCancel: () => void; onAccept: () 
 const POINTS = [
   'This uses a normal WhatsApp account on a phone, not the official WhatsApp Business service. WhatsApp’s rules do not allow it, so WhatsApp can limit or ban the number at any time, without warning.',
   'Use a number you can afford to lose. Do not use your own personal number.',
-  'Messages go to groups and channels only, never to a single person. ChannelOps sends slowly and inside daily limits to lower the risk. It cannot remove it.',
+  'Messages go to groups and channels only, never to a single person. Sako sends slowly and inside daily limits to lower the risk. It cannot remove it.',
   'Photos, videos, audio, documents and link cards go out from the same number. Sending many files, or the same file again and again, raises the risk, so send them sparingly.',
   'You can unlink the phone at any time from this page.',
 ];

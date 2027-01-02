@@ -5,8 +5,8 @@ const INK = '#0F0E0C';
 const INK_MED = '#3D3B38';
 const SUB = '#6B6560';
 const BORDER = '#E0DDD7';
-const ACCENT = '#C84000';
-const ACCENT_L = '#FEF0E7';
+const ACCENT = 'var(--color-brand)';
+const ACCENT_L = 'var(--color-brand-light)';
 const INTER = "'Inter', system-ui, sans-serif";
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 
@@ -32,7 +32,7 @@ const steps = [
   {
     n: 1,
     title: 'Connect your channels',
-    desc: 'Inbound messages from every connected platform flow into ChannelOps automatically — Slack, Teams, Telegram, WhatsApp, Discord, and more.',
+    desc: 'Inbound messages from every connected platform flow into Sako automatically — Slack, Teams, Telegram, WhatsApp, Discord, and more.',
   },
   {
     n: 2,
@@ -42,7 +42,7 @@ const steps = [
   {
     n: 3,
     title: 'Reply from one place',
-    desc: "Write your response in ChannelOps. It's delivered in the partner's original channel — properly formatted for that platform.",
+    desc: "Write your response in Sako. It's delivered in the partner's original channel — properly formatted for that platform.",
   },
 ];
 
@@ -54,7 +54,7 @@ export default function ConversationsPage() {
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
             <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
-              ChannelOps
+              Sako
             </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features
@@ -76,8 +76,8 @@ export default function ConversationsPage() {
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Partners reply across Slack, Telegram, WhatsApp, Discord, Teams. Without a system, those replies scatter.
-            ChannelOps collects every inbound message, classifies it by urgency, and routes it to the right person — who
-            can reply back in the partner&rsquo;s own channel.
+            Sako collects every inbound message, classifies it by urgency, and routes it to the right person — who can
+            reply back in the partner&rsquo;s own channel.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link

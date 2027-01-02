@@ -11,7 +11,7 @@ import { usePagedList } from '../../../lib/use-paged-list';
 // ── Colour palette ────────────────────────────────────────────────────────────
 
 const AVATAR_PALETTE: [string, string][] = [
-  ['#C84000', '#fff'],
+  ['var(--color-brand)', '#fff'],
   ['#1d4ed8', '#fff'],
   ['#047857', '#fff'],
   ['#7c3aed', '#fff'],
@@ -66,7 +66,7 @@ const ACTIONS: Record<string, ActionMeta> = {
     label: 'Announcement',
     verb: 'sent',
     category: 'Announcement',
-    dot: '#C84000',
+    dot: 'var(--color-brand)',
     dotBg: '#ffedd5',
     link: (id) => (id ? `/announcements/${id}` : '/announcements'),
   },
@@ -441,8 +441,8 @@ export default function ActivityPage() {
                     borderRadius: 12,
                     cursor: 'pointer',
                     background: active ? '#fff8f5' : 'var(--color-surface)',
-                    border: `1.5px solid ${active ? '#C84000' : 'var(--color-border)'}`,
-                    boxShadow: active ? '0 0 0 3px rgba(200,64,0,0.08)' : '0 1px 3px rgba(0,0,0,0.04)',
+                    border: `1.5px solid ${active ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                    boxShadow: active ? '0 0 0 3px rgba(var(--color-brand-rgb), 0.08)' : '0 1px 3px rgba(0,0,0,0.04)',
                     transition: 'all 0.15s',
                     textAlign: 'left',
                   }}
@@ -528,7 +528,7 @@ export default function ActivityPage() {
                 style={{
                   fontSize: 12,
                   fontWeight: 500,
-                  color: '#C84000',
+                  color: 'var(--color-brand)',
                   marginLeft: 8,
                   textTransform: 'none',
                   letterSpacing: 0,
@@ -552,8 +552,8 @@ export default function ActivityPage() {
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: 'pointer',
-                    border: `1px solid ${filterCategory === cat ? '#C84000' : 'var(--color-border)'}`,
-                    background: filterCategory === cat ? '#C84000' : 'var(--color-surface)',
+                    border: `1px solid ${filterCategory === cat ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                    background: filterCategory === cat ? 'var(--color-brand)' : 'var(--color-surface)',
                     color: filterCategory === cat ? '#fff' : 'var(--color-text-secondary)',
                     transition: 'all 0.12s',
                   }}
@@ -741,8 +741,8 @@ export default function ActivityPage() {
                                   transition: 'border-color 0.1s, color 0.1s',
                                 }}
                                 onMouseEnter={(e) => {
-                                  (e.currentTarget as HTMLElement).style.color = '#C84000';
-                                  (e.currentTarget as HTMLElement).style.borderBottomColor = '#C84000';
+                                  (e.currentTarget as HTMLElement).style.color = 'var(--color-brand)';
+                                  (e.currentTarget as HTMLElement).style.borderBottomColor = 'var(--color-brand)';
                                 }}
                                 onMouseLeave={(e) => {
                                   (e.currentTarget as HTMLElement).style.color = 'var(--color-text)';
@@ -917,7 +917,7 @@ function EmptyFeed({ filtered, more, onClear }: { filtered: boolean; more: boole
           style={{
             marginTop: 16,
             padding: '8px 20px',
-            background: '#C84000',
+            background: 'var(--color-brand-ink)',
             color: '#fff',
             border: 'none',
             borderRadius: 8,

@@ -91,7 +91,7 @@ export function TelegramBrandingSection({ logoUrl, canEdit }: Props) {
             disabled={saving}
             style={{
               padding: '8px 18px',
-              background: '#C84000',
+              background: 'var(--color-brand-ink)',
               color: '#fff',
               border: 'none',
               borderRadius: 6,

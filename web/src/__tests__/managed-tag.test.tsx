@@ -21,13 +21,13 @@ const bot = (over: Partial<BotConnection> = {}): BotConnection => ({
 afterEach(cleanup);
 
 describe('the tag on a bot or app', () => {
-  it('says "Set up by ChannelOps" when the team made it', () => {
+  it('says "Set up by Sako" when the team made it', () => {
     render(<BotIdentity bot={bot({ managedByChannelOps: true })} count="" />);
-    expect(screen.getByText('Set up by ChannelOps')).toBeTruthy();
+    expect(screen.getByText('Set up by Sako')).toBeTruthy();
   });
 
   it('has no tag on one the customer connected themselves', () => {
     render(<BotIdentity bot={bot()} count="" />);
-    expect(screen.queryByText('Set up by ChannelOps')).toBeNull();
+    expect(screen.queryByText('Set up by Sako')).toBeNull();
   });
 });

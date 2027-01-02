@@ -38,7 +38,7 @@ const button: React.CSSProperties = {
   fontWeight: 600,
   borderRadius: 6,
   border: 'none',
-  background: '#C84000',
+  background: 'var(--color-brand-ink)',
   color: '#fff',
   cursor: 'pointer',
 };
