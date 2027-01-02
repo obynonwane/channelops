@@ -194,7 +194,7 @@ describe('the engine, with the library replaced by a fake socket', () => {
     ]);
   });
 
-  it('lists the channels the number manages as targets it can post to, and none it only follows', async () => {
+  it('lists every channel the number manages beside the groups, with a readable name when the lookup fails', async () => {
     const { engine, socket } = await started();
     socket.fire('connection.update', { connection: 'open' });
     socket.groups = { open: { id: 'open@g.us', subject: 'Open group', announce: false } };
@@ -204,7 +204,7 @@ describe('the engine, with the library replaced by a fake socket', () => {
     expect(targets.map((t) => [t.jid, t.kind, t.name, t.canPost])).toEqual([
       ['open@g.us', 'group', 'Open group', true],
       ['120363@newsletter', 'newsletter', 'Partner news', true],
-      ['120364@newsletter', 'newsletter', '120364@newsletter', true],
+      ['120364@newsletter', 'newsletter', 'WhatsApp channel', true],
     ]);
   });
 

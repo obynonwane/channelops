@@ -69,8 +69,8 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
         </div>
       ) : groups.length === 0 ? (
         <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-          This phone is not in any group and does not manage any channel yet. Add it to a group in WhatsApp, then come
-          back and choose it here.
+          Nothing to choose yet. Add this phone to a group in WhatsApp, or make it an owner or admin of a channel, then
+          come back and choose it here.
         </p>
       ) : (
         <>

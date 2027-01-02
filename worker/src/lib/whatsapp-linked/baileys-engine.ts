@@ -55,6 +55,19 @@ export type EngineDeps = {
 
 type Running = { socket: SocketLike; state: LinkState; store: AuthStore; stopping: boolean; codeAsked?: boolean };
 
+const CHANNEL_LOOKUP_MS = 10_000;
+
+/** A call to WhatsApp that never answers must not hold back the groups. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out')), ms);
+    work.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e: unknown) => (clearTimeout(timer), reject(e instanceof Error ? e : new Error(String(e)))),
+    );
+  });
+}
+
 const parse = (raw: string): unknown => JSON.parse(raw, BufferJSON.reviver);
 const serialise = (value: unknown): string => JSON.stringify(value, BufferJSON.replacer);
 
@@ -197,18 +210,17 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
 
   /** The channels the number owns or administers. Any other channel cannot be posted to, so none is listed. */
   private async listChannels(socket: SocketLike): Promise<LinkedTarget[]> {
-    let managed: Record<string, string[]>;
     try {
-      managed = await socket.newsletterAdminCapabilities();
+      const managed = await withTimeout(socket.newsletterAdminCapabilities(), CHANNEL_LOOKUP_MS);
+      return await Promise.all(
+        Object.keys(managed).map(async (jid): Promise<LinkedTarget> => {
+          const meta = await withTimeout(socket.newsletterMetadata('jid', jid), CHANNEL_LOOKUP_MS).catch(() => null);
+          return { jid, kind: 'newsletter', name: meta?.name || 'WhatsApp channel', canPost: true };
+        }),
+      );
     } catch {
       return [];
     }
-    const out: LinkedTarget[] = [];
-    for (const jid of Object.keys(managed)) {
-      const meta = await socket.newsletterMetadata('jid', jid).catch(() => null);
-      out.push({ jid, kind: 'newsletter', name: meta?.name || jid, canPost: true });
-    }
-    return out;
   }
 
   async send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }> {

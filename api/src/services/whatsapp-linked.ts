@@ -169,7 +169,11 @@ export async function addTargets(
   if (conn.session !== 'active') return { ok: false, status: 409, error: 'This phone is not linked right now.' };
   const raw = await store.get(walKeys(orgId, connectionId).targets);
   if (!raw)
-    return { ok: false, status: 409, error: 'The list of groups has expired. Open it again and choose once more.' };
+    return {
+      ok: false,
+      status: 409,
+      error: 'The list of groups and channels has expired. Open it again and choose once more.',
+    };
   const known = new Map((JSON.parse(raw) as LinkedTarget[]).map((t) => [t.jid, t]));
   const channelIds: string[] = [];
   const refused: string[] = [];
