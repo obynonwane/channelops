@@ -5,6 +5,9 @@ export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
   'The connections of one platform in one org: one per workspace or bot, a handful by nature': [
     'listConnectionSummariesByOrg',
   ],
+  'Only the connections a single webhook body names, by number id or account id: one or two in practice': [
+    'listWhatsAppConnectionsNamedAcrossOrgs',
+  ],
   'Acts on every active Space of the organisation (cross-Space send)': ['listNonArchivedSpaces'],
   'Rows that belong to one parent (an announcement, reminder, partner, connection or hold) and can still be large: reviewed in the follow-up issue':
     [

@@ -1,3 +1,4 @@
+import { graphApiBase } from '../lib/whatsapp-graph.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import { chain } from './helpers/db-chain.js';
@@ -150,7 +151,7 @@ describe('verifying a contact', () => {
     vi.stubEnv('WHATSAPP_VERIFICATION_PHONE_NUMBER_ID', 'num');
     q.designatedContacts.findFirst.mockResolvedValueOnce({ platform: 'whatsapp', phone: '+1415' });
     expect(await (await verify()).json()).toEqual({ ok: true, method: 'whatsapp_sms', to: '+1415' });
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://graph.facebook.com/v19.0/num/messages');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${graphApiBase()}/num/messages`);
 
     vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC1');
     vi.stubEnv('TWILIO_AUTH_TOKEN', 't');
