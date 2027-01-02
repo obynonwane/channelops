@@ -1,54 +1,66 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import PlatformMark, { PlatformName } from './PlatformMark';
 
-const OUTER: PlatformName[] = ['Slack', 'Telegram', 'Discord', 'WhatsApp', 'Email'];
-const INNER: PlatformName[] = ['Mattermost', 'LINE', 'Microsoft Teams'];
+const RINGS: { angle: number; names: PlatformName[] }[] = [
+  { angle: 0, names: ['Slack', 'Telegram', 'Discord', 'Mattermost'] },
+  { angle: 60, names: ['WhatsApp', 'LINE', 'Microsoft Teams', 'Google Chat'] },
+  { angle: 120, names: ['Email', 'Viber', 'Rocket.Chat', 'SMS'] },
+];
 
-function Orbit({ names, ring }: { names: PlatformName[]; ring: 'outer' | 'inner' }) {
+function Orbit({ names, angle, index }: { names: PlatformName[]; angle: number; index: number }) {
   return (
-    <div className={`lp-ring lp-ring-${ring}`}>
-      {names.map((name, i) => {
-        const a = (i / names.length) * 2 * Math.PI - Math.PI / 2;
-        return (
-          <span
-            key={name}
-            className="lp-orb"
-            style={{ left: `${(50 + 50 * Math.cos(a)).toFixed(2)}%`, top: `${(50 + 50 * Math.sin(a)).toFixed(2)}%` }}
-          >
-            <span className="lp-orb-face">
-              <PlatformMark name={name} size={44} />
+    <div className="lp-plane" style={{ '--phi': `${angle}deg` } as CSSProperties}>
+      <div className="lp-ring" style={{ animationDuration: `${52 + index * 8}s` }}>
+        {names.map((name, i) => {
+          const a = (i / names.length) * 2 * Math.PI + index * 0.5;
+          return (
+            <span
+              key={name}
+              className="lp-orb"
+              style={{
+                left: `${(50 + 50 * Math.cos(a)).toFixed(2)}%`,
+                top: `${(50 + 50 * Math.sin(a)).toFixed(2)}%`,
+              }}
+            >
+              <span className="lp-orb-face" style={{ animationDuration: `${52 + index * 8}s` }}>
+                <PlatformMark name={name} size={42} />
+              </span>
             </span>
-          </span>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function Globe() {
+  const label = RINGS.flatMap((r) => r.names).join(', ');
   return (
-    <div className="lp-globe" role="img" aria-label={`Sako reaches ${[...OUTER, ...INNER].join(', ')} and more`}>
+    <div className="lp-globe" role="img" aria-label={`Sako reaches ${label}`}>
+      <span className="lp-pulse" />
+      <span className="lp-pulse lp-pulse-late" />
       <svg className="lp-globe-art" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
-          <radialGradient id="lp-glow" cx="50%" cy="45%" r="60%">
-            <stop offset="0" stopColor="#FF5A3C" stopOpacity="0.28" />
+          <radialGradient id="lp-glow" cx="50%" cy="42%" r="62%">
+            <stop offset="0" stopColor="#FF5A3C" stopOpacity="0.32" />
             <stop offset="1" stopColor="#FF5A3C" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <circle cx="100" cy="100" r="98" fill="url(#lp-glow)" />
-        <g fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1">
-          <circle cx="100" cy="100" r="80" />
-          <ellipse cx="100" cy="100" rx="80" ry="28" />
-          <ellipse cx="100" cy="100" rx="80" ry="56" />
-          <ellipse cx="100" cy="100" rx="28" ry="80" />
-          <ellipse cx="100" cy="100" rx="56" ry="80" />
-          <line x1="100" y1="20" x2="100" y2="180" />
-          <line x1="20" y1="100" x2="180" y2="100" />
+        <circle cx="100" cy="100" r="92" fill="url(#lp-glow)" />
+        <g fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1">
+          <circle cx="100" cy="100" r="62" />
+          <ellipse cx="100" cy="100" rx="62" ry="20" />
+          <ellipse cx="100" cy="100" rx="62" ry="42" />
+          <ellipse className="lp-meridian" cx="100" cy="100" rx="62" ry="62" />
+          <ellipse className="lp-meridian lp-meridian-b" cx="100" cy="100" rx="62" ry="62" />
+          <ellipse className="lp-meridian lp-meridian-c" cx="100" cy="100" rx="62" ry="62" />
         </g>
         <circle cx="100" cy="100" r="6" fill="#FF5A3C" />
       </svg>
-      <Orbit names={OUTER} ring="outer" />
-      <Orbit names={INNER} ring="inner" />
+      {RINGS.map((r, i) => (
+        <Orbit key={r.angle} names={r.names} angle={r.angle} index={i} />
+      ))}
     </div>
   );
 }

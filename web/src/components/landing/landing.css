@@ -90,10 +90,11 @@
 }
 .lp-globe {
   position: relative;
-  flex: 0 1 400px;
-  width: min(100%, 400px);
+  flex: 0 1 460px;
+  width: min(100%, 460px);
   aspect-ratio: 1;
   margin: 0 auto;
+  perspective: 1100px;
 }
 .lp-globe-art {
   position: absolute;
@@ -101,46 +102,106 @@
   width: 100%;
   height: 100%;
 }
+.lp-meridian {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lp-turn 9s linear infinite;
+}
+.lp-meridian-b {
+  animation-delay: -3s;
+}
+.lp-meridian-c {
+  animation-delay: -6s;
+}
+@keyframes lp-turn {
+  from {
+    transform: scaleX(1);
+  }
+  25% {
+    transform: scaleX(0);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+  75% {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.lp-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40%;
+  aspect-ratio: 1;
+  margin: -20% 0 0 -20%;
+  border-radius: 50%;
+  border: 1px solid var(--color-signal);
+  opacity: 0;
+  animation: lp-pulse 5s ease-out infinite;
+}
+.lp-pulse-late {
+  animation-delay: 2.5s;
+}
+@keyframes lp-pulse {
+  from {
+    transform: scale(0.5);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+.lp-plane {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--phi));
+  transform-style: preserve-3d;
+}
 .lp-ring {
   position: absolute;
+  inset: 4%;
   border-radius: 50%;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  animation: lp-spin 60s linear infinite;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  transform: rotateX(68deg) rotateZ(0deg);
+  transform-style: preserve-3d;
+  animation: lp-ring-turn 60s linear infinite;
 }
-.lp-ring-outer {
-  inset: 22px;
-}
-.lp-ring-inner {
-  inset: 19%;
-  animation-duration: 42s;
-  animation-direction: reverse;
+@keyframes lp-ring-turn {
+  to {
+    transform: rotateX(68deg) rotateZ(360deg);
+  }
 }
 .lp-orb {
   position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  transform-style: preserve-3d;
 }
 .lp-orb-face {
   display: block;
-  width: 44px;
-  height: 44px;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
-  animation: lp-spin 60s linear infinite reverse;
+  width: 42px;
+  height: 42px;
+  transform: rotateZ(0deg) rotateX(-68deg) rotateZ(calc(var(--phi, 0deg) * -1));
+  animation: lp-face-turn 60s linear infinite;
 }
-.lp-ring-inner .lp-orb-face {
-  animation-duration: 42s;
-  animation-direction: normal;
-}
-@keyframes lp-spin {
+@keyframes lp-face-turn {
   to {
-    transform: rotate(360deg);
+    transform: rotateZ(-360deg) rotateX(-68deg) rotateZ(calc(var(--phi, 0deg) * -1));
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-ring,
-  .lp-orb-face {
+  .lp-orb-face,
+  .lp-meridian {
     animation: none;
+  }
+  .lp-pulse {
+    display: none;
   }
 }
 .lp-steps {

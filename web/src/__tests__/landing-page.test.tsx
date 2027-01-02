@@ -48,7 +48,7 @@ describe('landing page (DEV-195)', () => {
   it('stops the orbit under reduced motion and runs no timers', () => {
     const css = readFileSync(join(__dirname, '..', 'components', 'landing', 'landing.css'), 'utf8');
     expect(css).toMatch(
-      /prefers-reduced-motion:\s*reduce\)\s*\{\s*\.lp-ring,\s*\.lp-orb-face\s*\{\s*animation:\s*none/,
+      /prefers-reduced-motion:\s*reduce\)\s*\{\s*\.lp-ring,\s*\.lp-orb-face,\s*\.lp-meridian\s*\{\s*animation:\s*none/,
     );
     const dir = join(__dirname, '..', 'components', 'landing');
     const files = [
