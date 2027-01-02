@@ -219,7 +219,8 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
           return { jid, kind: 'newsletter', name: meta?.name || 'WhatsApp channel', canPost: true };
         }),
       );
-    } catch {
+    } catch (err) {
+      console.error('[whatsapp-linked] could not list channels:', err instanceof Error ? err.message : err);
       return null;
     }
   }

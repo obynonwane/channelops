@@ -351,6 +351,7 @@ describe.skipIf(!local || !redisUrl)('the linked-phone supervisor, against a rea
     await redis.set(n.keys.targetsRequest, '1');
     await s.sup.reconcile();
     expect(JSON.parse((await redis.get(n.keys.targets))!)).toMatchObject({ channelsUnavailable: true });
+    expect(await redis.ttl(n.keys.targets)).toBeLessThanOrEqual(30);
   });
 
   it('reminds the admins once a day about a phone not seen for the staff-set days', async () => {

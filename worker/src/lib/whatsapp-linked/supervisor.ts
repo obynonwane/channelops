@@ -115,13 +115,13 @@ export class LinkedSupervisor {
     });
   }
 
-  /** The screen cannot ask the socket, so it leaves a request key; this process lists the groups and keeps the answer for ten minutes. */
+  /** The screen cannot ask the socket, so it leaves a request key; this process lists the groups and keeps the answer for ten minutes, or thirty seconds when the channels could not be read, so a retry asks again soon. */
   private async publishTargets(orgId: string, connectionId: string): Promise<void> {
     const keys = walKeys(orgId, connectionId);
     if (this.deps.engine.state(connectionId) !== 'active') return;
     if ((await this.deps.redis.getdel(keys.targetsRequest)) === null) return;
     const list = await this.deps.engine.listTargets(connectionId);
-    await this.deps.redis.set(keys.targets, JSON.stringify(list), 'EX', 600);
+    await this.deps.redis.set(keys.targets, JSON.stringify(list), 'EX', list.channelsUnavailable ? 30 : 600);
   }
 
   private async stopOne(connectionId: string, entry: Known): Promise<void> {
