@@ -21,6 +21,18 @@ export type CloseReason = 'restart' | 'lost' | 'logged_out' | 'replaced' | 'refu
 
 export type StartOptions = { connectionId: string; method: 'qr' | 'code'; phoneNumber?: string };
 
+export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document';
+
+export type MediaFile = { data: Buffer; name: string; mimeType: string; kind: MediaKind };
+
+/** Groups take encrypted media and channels take plain media, so a file is prepared once for each. */
+export type MediaAudience = 'group' | 'channel';
+
+/** What WhatsApp holds for an uploaded file. It carries the file's key, so it is kept like a secret. */
+export type PreparedMedia = string;
+
+export type OutgoingMedia = { jid: string; media: PreparedMedia; caption?: string };
+
 export type OutgoingMessage = { jid: string; text: string; replyToMessageId?: string };
 
 /** The only way the rest of the product talks to WhatsApp. One implementation uses the library; tests use a fake. */
@@ -30,6 +42,9 @@ export interface LinkedWhatsAppEngine {
   state(connectionId: string): LinkState;
   listTargets(connectionId: string): Promise<TargetList>;
   send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }>;
+  /** Uploads a file to WhatsApp once for a kind of target; send the result to any number of targets of that kind. */
+  prepareMedia(connectionId: string, file: MediaFile, audience: MediaAudience): Promise<PreparedMedia>;
+  sendPrepared(connectionId: string, msg: OutgoingMedia): Promise<{ messageId: string }>;
   /** Shows "typing…" in a chat for a moment before a message, as a person would. */
   showTyping(connectionId: string, jid: string, ms: number): Promise<void>;
   onEvent(handler: (event: LinkedEvent) => void): void;

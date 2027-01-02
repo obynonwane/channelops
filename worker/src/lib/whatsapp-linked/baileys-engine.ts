@@ -2,6 +2,7 @@ import type { Agent } from 'node:https';
 import { BufferJSON, DisconnectReason, initAuthCreds, jidNormalizedUser, proto } from '@whiskeysockets/baileys';
 import type { AuthenticationCreds, AuthenticationState, SignalDataTypeMap } from '@whiskeysockets/baileys';
 import type { AuthStore } from './auth-state.js';
+import { prepareOnSocket, relayPrepared, type MediaSocket } from './baileys-media.js';
 import { TimedOut, versionSource, withTimeout, type WaVersion } from './timing.js';
 import {
   LinkedSendError,
@@ -11,13 +12,17 @@ import {
   type TargetList,
   type LinkedWhatsAppEngine,
   type LinkState,
+  type MediaAudience,
+  type MediaFile,
+  type OutgoingMedia,
   type OutgoingMessage,
+  type PreparedMedia,
   type StartOptions,
   type TargetKind,
 } from './engine.js';
 
 /** The part of the library's socket this engine uses, so tests can stand in for it. */
-export interface SocketLike {
+export interface SocketLike extends MediaSocket {
   ev: { on(event: string, handler: (update: never) => void): void };
   user?: { id: string; lid?: string } | undefined;
   sendMessage(
@@ -72,6 +77,7 @@ type Running = {
 
 const CHANNEL_LOOKUP_MS = 10_000;
 const SEND_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 const HEALTH_DEFAULTS = { everyMs: 60_000, idleMs: 15 * 60_000, probeMs: 20_000 };
 
 const currentVersion = versionSource(async () => {
@@ -336,6 +342,27 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     if (!(err instanceof TimedOut)) return sendError(err);
     run.socket.end(undefined);
     return new LinkedSendError('WhatsApp did not answer in time', 'unconfirmed');
+  }
+
+  async prepareMedia(connectionId: string, file: MediaFile, audience: MediaAudience): Promise<PreparedMedia> {
+    const run = this.active(connectionId);
+    try {
+      return await withTimeout(prepareOnSocket(run.socket, file, audience), UPLOAD_TIMEOUT_MS);
+    } catch (err) {
+      throw this.failedSend(run, err);
+    }
+  }
+
+  async sendPrepared(connectionId: string, msg: OutgoingMedia): Promise<{ messageId: string }> {
+    const run = this.active(connectionId);
+    try {
+      const messageId = await withTimeout(relayPrepared(run.socket, msg), this.deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
+      if (!messageId) throw new LinkedSendError('WhatsApp did not confirm the message', 'other');
+      run.lastActivity = this.clock();
+      return { messageId };
+    } catch (err) {
+      throw this.failedSend(run, err);
+    }
   }
 
   async showTyping(connectionId: string, jid: string, ms: number): Promise<void> {

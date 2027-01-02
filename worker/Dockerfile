@@ -27,6 +27,8 @@ RUN set -e; \
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
+# ffmpeg makes the small preview picture of a photo or video sent from a linked WhatsApp number.
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 COPY --from=runtime-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

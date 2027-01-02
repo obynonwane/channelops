@@ -23,6 +23,9 @@ export function walKeys(orgId: string, connectionId: string) {
     linkRequest: `${prefix}:link-request`,
     targets: `${prefix}:targets`,
     targetsRequest: `${prefix}:targets-request`,
+    media: (announcementId: string, fileHash: string, audience: string) =>
+      `${prefix}:media:${announcementId}:${fileHash}:${audience}`,
+    parts: (announcementId: string, channelId: string) => `${prefix}:parts:${announcementId}:${channelId}`,
     authCreds: `${prefix}:auth:creds`,
     authKey: (type: string, id: string) => `${prefix}:auth:keys:${type}:${id}`,
     authPattern: `${prefix}:auth:*`,

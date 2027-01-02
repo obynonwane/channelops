@@ -25,6 +25,10 @@ export type LinkedSettings = {
   breakerOpenMinutes: number;
   inactivityDays: number;
   heldMaxDays: number;
+  mediaImageMb: number;
+  mediaVideoMb: number;
+  mediaAudioMb: number;
+  mediaDocumentMb: number;
 };
 
 const NUMBER_SETTINGS = {
@@ -42,6 +46,10 @@ const NUMBER_SETTINGS = {
   breakerOpenMinutes: ['breaker_open_minutes', 45],
   inactivityDays: ['inactivity_days', 10],
   heldMaxDays: ['held_max_days', 7],
+  mediaImageMb: ['media_image_mb', 16],
+  mediaVideoMb: ['media_video_mb', 64],
+  mediaAudioMb: ['media_audio_mb', 16],
+  mediaDocumentMb: ['media_document_mb', 100],
 } as const;
 
 const NAMES = [
@@ -127,6 +135,10 @@ export function resolveSettings(rows: SettingRow[], orgId: string, deploySwitchO
     breakerOpenMinutes: Math.max(1, n('breakerOpenMinutes')),
     inactivityDays: Math.max(1, n('inactivityDays')),
     heldMaxDays: Math.max(1, n('heldMaxDays')),
+    mediaImageMb: Math.max(1, n('mediaImageMb')),
+    mediaVideoMb: Math.max(1, n('mediaVideoMb')),
+    mediaAudioMb: Math.max(1, n('mediaAudioMb')),
+    mediaDocumentMb: Math.max(1, n('mediaDocumentMb')),
   };
 }
 
