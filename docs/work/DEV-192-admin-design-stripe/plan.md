@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -50,3 +50,6 @@ Four PRs, one per step 1 to 4, each branched from the latest `main` (`feat/dev-1
 
 ## Deviations log
 - 2027-01-02 (PR 1): the sidebar styles live in `ui.tsx`, so `sidebar.tsx` is unchanged. The content column is 1120px plus 36px gutters each side, set as a 1192px `main` in `layout.tsx`. Long selects are not spanned two columns: in the two-column (auto-fit, 260px minimum) form grid each column is wide enough for the longest option, so requirement 6 is met by column width; the test checks the grid rule, not pixel widths. Colour tokens are CSS variables (`--ui-bg`, `--ui-line`, `--ui-ink`, `--ui-body`, `--ui-muted`, `--ui-accent`) for the core palette; the rarer tints stay literal.
+- 2027-01-02 (PR 2): on your feedback the reason for a change is a single-line field everywhere ("Why are you making this change?"), not a textarea. Textareas stay only for alert recipients and the customer-facing notes and rejection reasons on bot requests. On Price and credits, One workspace puts the reason above the two buttons it unlocks.
+- 2027-01-02 (PR 3): the list and queue pages needed only two alignment fixes (Feature flags column headers, Organisations panel tabs). No restructure.
+- 2027-01-02 (PR 4): added a styled "Page not found" page (the default one was unreadable), plain-language labels for every rejected-reply reason, and the sign-in pages now use the same page colour as the rest.

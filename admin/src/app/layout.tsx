@@ -87,7 +87,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <AdminStyles />
         </head>
-        <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: '#F7F6F3' }}>
+        <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: 'var(--ui-bg)' }}>
           {children}
         </body>
       </html>
