@@ -308,6 +308,17 @@ video 64, audio 16, document 100 by default). The web server must let such a fil
 `deploy/ansible/roles/nginx/defaults/main.yml` sets `max_body` to `100m` for the api host, so the default 100 MB document limit fits. An existing server keeps the old `25m` until you run `ansible-playbook site.yml --ask-vault-pass --tags nginx`; until then a file over 25 MB is refused by nginx before the app sees it.
 Release the api first, then the worker and web together.
 
+**WhatsApp on the official Meta route (customer setup, ADR 0045):**
+1. In Meta for Developers create an app with the WhatsApp product and add a phone number (Meta's free test number works for a trial).
+2. Copy three values: the phone number ID, a permanent access token (a System User token, not the 24 hour one) and the WhatsApp Business Account ID.
+3. In the app's WhatsApp configuration set the webhook callback to `<api address>/api/connectors/whatsapp/webhook` with the verify token from the api's `WHATSAPP_VERIFY_TOKEN`, and subscribe to `messages` and `message_template_status_update`.
+4. In ChannelOps open Settings, Integrations, WhatsApp and connect with the three values (the app secret is optional and is then checked for that connection alone).
+5. Open Settings, WhatsApp templates and press **Create the notice message**. Its approval shows on the screen without pressing sync.
+6. Send to a number that has not written: the delivery shows Waiting for reply; when that person replies the full message arrives, then Delivered and Read show.
+
+Organisations that Meta approval had paused before this release are restored by migration 0149. To see how many were affected before you release, run on the production database (read only): `SELECT count(*) FROM orgs WHERE trial_paused_reason = 'whatsapp_approval_pending';`.
+Release order: api first, then worker and web together.
+
 **Look at logs on the server:**
 ```bash
 ssh -i ~/.ssh/channelops ubuntu@<public_ip>

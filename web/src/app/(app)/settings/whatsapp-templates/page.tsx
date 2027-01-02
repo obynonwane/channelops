@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { SUPPORT_EMAIL } from '@/lib/support-email';
+import NoticePanel from './notice-panel';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -49,7 +50,7 @@ type Template = {
   createdAt: string;
 };
 
-type Connection = { id: string; name: string };
+type Connection = { id: string; name: string; hasAccountId: boolean };
 
 const STATUS_COLOR: Record<string, string> = {
   APPROVED: '#10b981',
@@ -92,16 +93,32 @@ export default function WhatsAppTemplatesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadConnections = () =>
     fetch(`${BASE}/api/connectors/whatsapp/connections`, { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { connections?: Connection[] }) => {
-        const conns = (d.connections ?? []).map((c) => ({ id: c.id, name: c.name }));
+      .then((d: { connections?: Array<{ id: string; name: string; meta?: { wabaId?: string } }> }) => {
+        const conns = (d.connections ?? []).map((c) => ({ id: c.id, name: c.name, hasAccountId: !!c.meta?.wabaId }));
         setConnections(conns);
-        if (conns[0]) setSelectedConn(conns[0].id);
+        setSelectedConn((current) => current || conns[0]?.id || '');
       })
       .catch(() => {});
+
+  const loadTemplates = () =>
+    fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)
+      .then((r) => r.json())
+      .then((d: { templates?: Template[] }) => setTemplates(d.templates ?? []))
+      .catch(() => {});
+
+  useEffect(() => {
+    void loadConnections();
   }, []);
+
+  const waitingForApproval = templates.some((t) => t.status === 'PENDING');
+  useEffect(() => {
+    if (!selectedConn || !waitingForApproval) return;
+    const timer = setInterval(() => void loadTemplates(), 15_000);
+    return () => clearInterval(timer);
+  }, [selectedConn, waitingForApproval]);
 
   useEffect(() => {
     if (!selectedConn) return;
@@ -308,6 +325,20 @@ export default function WhatsAppTemplatesPage() {
 
       {profileTab === 'templates' && (
         <>
+          {selectedConn && (
+            <NoticePanel
+              base={BASE}
+              connectionId={selectedConn}
+              hasAccountId={connections.find((c) => c.id === selectedConn)?.hasAccountId ?? false}
+              hasNotice={templates.some(
+                (t) => t.templateName === 'channelops_announcement_notice' && t.status !== 'REJECTED',
+              )}
+              onChanged={() => {
+                void loadConnections();
+                void loadTemplates();
+              }}
+            />
+          )}
           {rejectedCount > 0 && (
             <div
               style={{

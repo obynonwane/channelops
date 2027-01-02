@@ -71,6 +71,7 @@ function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS;
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
+  waiting: { bg: 'rgba(217,119,6,0.12)', text: '#B45309' },
   sent: { bg: 'rgba(74,222,128,0.12)', text: 'var(--color-success)' },
   failed: { bg: 'rgba(248,113,113,0.12)', text: 'var(--color-error)' },
   skipped: { bg: 'rgba(100,116,139,0.12)', text: '#475569' },
@@ -854,7 +855,7 @@ export default function AnnouncementDetailPage() {
                     className="text-xs px-2 py-0.5 rounded-full font-medium"
                     style={{ background: badge.bg, color: badge.text }}
                   >
-                    {deliveryStatusLabel(row.status)}
+                    {deliveryStatusLabel(row.status, row)}
                   </span>
                   {row.canRetry && (
                     <DeliveryRetryButton announcementId={ann.id} channelId={row.channelId} onDone={refreshDelivery} />

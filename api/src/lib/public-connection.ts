@@ -20,6 +20,7 @@ const PUBLIC_META = [
   'dnsVerified',
   'phoneNumber',
   'phoneNumberId',
+  'wabaId',
   'displayName',
   'fromNumber',
   'authType',

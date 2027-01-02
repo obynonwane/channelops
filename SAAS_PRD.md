@@ -1127,6 +1127,26 @@ WhatsApp — Pending Meta approval
 
 Dead wait time becomes productive onboarding time.
 
+#### 5.5.2a The official route, end to end (ADR 0045)
+
+This is how the Meta Cloud API route behaves today. Where it differs from the design notes below, this section wins.
+
+- **Connect:** phone number ID, access token, WhatsApp number and the WhatsApp Business Account ID (the token is checked
+  against that account). An App Secret is optional; with it the webhook signature is checked per connection, otherwise the
+  platform `WHATSAPP_APP_SECRET` is used. The trial is no longer paused while Meta approves anything.
+- **Inside the 24 hour window** (the partner wrote in the last 24 hours) the full message goes out as text.
+- **Outside the window** the worker sends one approved notice template, `channelops_announcement_notice` ("New announcement
+  from {{1}}: {{2}}. Reply to read it."), created with **Create the notice message** on the templates screen. The delivery
+  shows **Waiting for reply**. Without an approved notice the delivery fails with a plain reason and nothing is charged.
+- **When the partner replies** (any message) the window opens and the full text follows, newest waiting announcement first,
+  one a second, sent once. The notice is the charged send. A delivery still waiting after 7 days fails with "No reply within 7
+  days, so the full message was not sent."
+- **Delivery marks:** Meta's status webhook sets Delivered and Read on the delivery, never moving backward. Template approval
+  changes arrive by the `message_template_status_update` webhook, so the screen updates without pressing sync.
+- **Errors** from Meta are shown in plain English (token rejected, notice not approved, number cannot receive, slowing down).
+- **Health:** the worker asks Meta about the sending number; only a rejected token marks the channel disconnected.
+- `WHATSAPP_GRAPH_VERSION` sets the Graph version (default `v27.0`).
+
 #### 5.5.3 Message Templates — Critical Missing Piece
 
 WhatsApp Business API enforces a **24-hour session window**. If a recipient has NOT

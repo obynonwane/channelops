@@ -14,4 +14,16 @@ describe('delivery status', () => {
     expect(deliveryStatusLabel('skipped')).toBe('Skipped');
     expect(isFailedDelivery('sent')).toBe(false);
   });
+
+  it('says a WhatsApp send is waiting for the partner to reply', () => {
+    expect(deliveryStatusLabel('waiting')).toBe('Waiting for reply');
+  });
+
+  it('shows the furthest mark a sent message has reached', () => {
+    expect(deliveryStatusLabel('sent', { deliveredAt: '2027-01-02T10:00:00Z' })).toBe('Delivered');
+    expect(deliveryStatusLabel('sent', { deliveredAt: '2027-01-02T10:00:00Z', readAt: '2027-01-02T10:05:00Z' })).toBe(
+      'Read',
+    );
+    expect(deliveryStatusLabel('failed', { readAt: '2027-01-02T10:05:00Z' })).toBe('Failed');
+  });
 });

@@ -45,11 +45,18 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
   const [phoneNumberId, setPhoneNumberId] = useState('');
   const [accessToken, setAccessToken] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [wabaId, setWabaId] = useState('');
+  const [appSecret, setAppSecret] = useState('');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [env, setEnv] = useState<ChannelEnv>('live');
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
-  const ready = phoneNumberId.trim() && accessToken.trim() && phoneNumber.trim() && audienceReady(env, audienceNames);
+  const ready =
+    phoneNumberId.trim() &&
+    accessToken.trim() &&
+    phoneNumber.trim() &&
+    wabaId.trim() &&
+    audienceReady(env, audienceNames);
 
   async function connect() {
     setConnecting(true);
@@ -59,6 +66,8 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
         phoneNumberId: phoneNumberId.trim(),
         accessToken: accessToken.trim(),
         phoneNumber: phoneNumber.trim(),
+        wabaId: wabaId.trim(),
+        ...(appSecret.trim() ? { appSecret: appSecret.trim() } : {}),
         ...envAndAudiences(env, audienceNames),
       });
       onConnected();
@@ -84,6 +93,13 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
           onChange={setPhoneNumberId}
         />
         <Field
+          id="wa-waba"
+          label="WhatsApp Business Account ID"
+          value={wabaId}
+          placeholder="1234567890"
+          onChange={setWabaId}
+        />
+        <Field
           id="wa-token"
           label="Access token"
           type="password"
@@ -97,6 +113,14 @@ export default function WhatsAppConnectForm({ onBack, onConnected }: Props) {
           value={phoneNumber}
           placeholder="+15550001111"
           onChange={setPhoneNumber}
+        />
+        <Field
+          id="wa-secret"
+          label="App secret (optional)"
+          type="password"
+          value={appSecret}
+          placeholder="Lets us confirm replies really come from Meta"
+          onChange={setAppSecret}
         />
         <ChannelEnvAndAudience
           env={env}
