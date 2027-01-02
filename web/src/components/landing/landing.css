@@ -1,0 +1,221 @@
+.lp {
+  overflow-x: clip;
+  background: var(--color-bg, #f7f6f3);
+  color: var(--color-text);
+  font-family: var(--font-inter), 'Inter', system-ui, sans-serif;
+}
+.lp-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.lp h1,
+.lp h2,
+.lp h3 {
+  font-family: var(--font-sora), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.lp-h1 {
+  font-size: clamp(40px, 7vw, 80px);
+  line-height: 1.04;
+  max-width: 900px;
+}
+.lp-h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.1;
+}
+.lp-sub {
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.55;
+  color: #3a4160;
+  max-width: 620px;
+  margin: 0;
+}
+.lp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #e2dfd8;
+  padding: 7px 14px;
+  border-radius: 999px;
+}
+.lp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-signal);
+  display: inline-block;
+}
+.lp-cta {
+  display: inline-block;
+  background: var(--color-signal);
+  color: var(--color-on-brand);
+  font-weight: 600;
+  font-size: 16px;
+  padding: 15px 28px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.lp-cta:hover {
+  background: var(--color-signal-hover);
+}
+.lp-link {
+  display: inline-block;
+  border: 1px solid #b9b6ae;
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 16px;
+  padding: 14px 27px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.lp-section {
+  padding-top: 88px;
+}
+.lp-band {
+  background: var(--color-brand-ink);
+  color: #fff;
+  border-radius: 24px;
+  padding: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: center;
+  justify-content: space-between;
+}
+.lp-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp-track {
+  position: relative;
+  width: 140px;
+  height: 10px;
+  flex: 0 0 auto;
+}
+.lp-track::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 4px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.lp-signal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-signal);
+  animation: lp-out-back 3.6s ease-in-out infinite;
+}
+@keyframes lp-out-back {
+  0% {
+    transform: translateX(0);
+  }
+  45%,
+  55% {
+    transform: translateX(130px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-signal {
+    animation: none;
+    left: 65px;
+  }
+}
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+}
+.lp-step {
+  border-top: 2px solid var(--color-text);
+  padding-top: 16px;
+}
+.lp-step p {
+  margin: 8px 0 0;
+  color: #3a4160;
+  line-height: 1.55;
+}
+.lp-card {
+  background: #fff;
+  border: 1px solid #e2dfd8;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.lp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid #ece9e3;
+  font-size: 15px;
+}
+.lp-row:first-child {
+  border-top: 0;
+}
+.lp-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-top: 24px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #3a4160;
+}
+.lp-faq details {
+  border-top: 1px solid #d9d5cd;
+  padding: 18px 0;
+}
+.lp-faq summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 17px;
+}
+.lp-faq p {
+  margin: 10px 0 0;
+  line-height: 1.6;
+  color: #3a4160;
+  max-width: 720px;
+}
+.lp-close {
+  margin: 88px 0 0;
+  background: var(--color-brand-ink);
+  color: #fff;
+  padding: 72px 0;
+  text-align: center;
+}
+.lp-close .lp-h2 {
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .lp-wrap {
+    padding: 0 20px;
+  }
+  .lp-band {
+    padding: 24px;
+  }
+  .lp-track {
+    display: none;
+  }
+}

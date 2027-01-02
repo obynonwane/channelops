@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -47,3 +47,4 @@ One PR: `feat/dev-195-sako-landing-redesign`. Gate: web checks green, `/code-rev
 - Manual: browser walk as in step 6.
 
 ## Deviations log
+- 2027-01-02: `StatusDot` gained an `onDark` prop so markers read on the Ink strip. Landing CSS sets `overflow-x: clip` on the page root: the mobile menu drawer in `MegaNav` made the page 684 px wide on a 371 px screen (found in the browser walk). The duplicates threshold drops from 7.4 to 5.5 and the lint ceiling from 203 to 193 (measured 193 and 5.45%). MegaNav's look needed no change: it already matched (Paper, hairline, ink button); only its demo links were retargeted to `/#how-it-works`.
