@@ -1,6 +1,6 @@
 # 0045. The WhatsApp Cloud route sends a short notice template first and the full text when the partner replies
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-02
 - Issue: #903
 
