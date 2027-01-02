@@ -90,6 +90,21 @@ services:
     mem_limit: 256m
     logging: *logging
 
+  # The worker image with its own entry point: keeps each linked WhatsApp phone connected and sends its queued messages (ADR 0043).
+  # Idle unless WHATSAPP_LINKED_ENABLED=true. Exactly one copy: a number must have one connection.
+  whatsapp-linked:
+    image: ${WORKER_IMAGE:?set WORKER_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    command: ["node", "dist/whatsapp-linked.js"]
+    env_file: !override [env/whatsapp-linked.env]
+    depends_on: !override
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 30s
+    mem_limit: 512m
+    logging: *logging
+
   web:
     image: ${WEB_IMAGE:?set WEB_IMAGE (see .env.example)}
     pull_policy: missing

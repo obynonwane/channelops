@@ -87,4 +87,15 @@ describe('saving a draft again keeps its own copy of the design', () => {
     await saveDraft('d1', { ...fields, emailDesignId: 'y', emailDesignWas: 'x', emailSignature: '' });
     expect(update.mock.calls[0]![1]).toMatchObject({ emailDesignId: 'y' });
   });
+
+  it('sends the voice choices instead of the plain list when there are any, including an empty list', async () => {
+    const choices = [{ url: 'https://f.test/n.ogg', voice: true }];
+    await saveDraft('d1', { ...fields, attachmentUrls: ['https://f.test/n.ogg'], attachmentChoices: choices });
+    expect(update.mock.calls[0]![0] === 'd1' && update.mock.calls[0]![1]).toMatchObject({ attachments: choices });
+    expect(update.mock.calls[0]![1]).not.toHaveProperty('attachmentUrls');
+    await saveDraft('d1', { ...fields, attachmentUrls: [], attachmentChoices: [] });
+    expect(update.mock.calls[1]![1]).toMatchObject({ attachments: [] });
+    await saveDraft(null, { ...fields, attachmentUrls: ['https://f.test/n.ogg'], attachmentChoices: choices });
+    expect(create.mock.calls[0]![0]).toMatchObject({ attachments: choices });
+  });
 });

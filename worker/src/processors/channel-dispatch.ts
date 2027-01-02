@@ -31,6 +31,7 @@ import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { sentUpdate } from '../lib/send-result.js';
+import { handOffLinkedSend } from '../lib/whatsapp-linked/handoff.js';
 import { ackTokenFor } from '../lib/ack-token.js';
 import { clipKeepingConfirm, withConfirmLine } from '../lib/confirm-line.js';
 import { sendDiscordMessage } from '../senders/discord.js';
@@ -130,7 +131,7 @@ async function countDeliveries(db: Db, announcementId: string, statuses: string[
   return row?.cnt ?? 0;
 }
 
-async function completeIfDone(
+export async function completeIfDone(
   db: Db,
   data: ChannelDispatchJob,
   announcement: typeof announcements.$inferSelect,
@@ -301,7 +302,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   // SMS credits-path connections also have no token (they use platform-level Twilio env creds).
   // An email connection made by the app stores a sender address and no token.
   const sendsWithoutToken =
-    channel.platform === 'sms' || (channel.platform === 'email' && Boolean(meta?.['fromEmail']));
+    channel.platform === 'sms' ||
+    (channel.platform === 'email' && Boolean(meta?.['fromEmail'])) ||
+    (channel.platform === 'whatsapp' && meta?.['method'] === 'linked');
   if (!encryptedToken && !isOAuth && !isSharedBot && !sendsWithoutToken)
     return failUnsendable(db, announcementId, channelId, 'no-credentials');
 
@@ -378,6 +381,22 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       })) ?? null;
   } catch {
     // Non-critical — proceed without branded reach features
+  }
+
+  if (channel.platform === 'whatsapp' && meta?.['method'] === 'linked') {
+    await handOffLinkedSend(db, {
+      orgId: announcement.orgId,
+      connectionId,
+      job: {
+        announcementId,
+        channelId,
+        env,
+        text: payload.text,
+        urgent: announcement.urgent,
+        ...(data.manual ? { manual: true } : {}),
+      },
+    });
+    return;
   }
 
   let charge: Charge | null = null;

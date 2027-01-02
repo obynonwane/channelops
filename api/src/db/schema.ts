@@ -398,6 +398,18 @@ export const announcements = pgTable(
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
+    attachments: jsonb('attachments')
+      .$type<
+        Array<{
+          url: string;
+          name: string;
+          mimeType: string;
+          size: number;
+          kind: 'image' | 'video' | 'audio' | 'voice' | 'document';
+        }>
+      >()
+      .notNull()
+      .default([]),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
@@ -940,6 +952,83 @@ export const emailDailySends = pgTable(
     sent: integer('sent').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.domain, t.day] })],
+);
+
+export const whatsappLinkedSessions = pgTable(
+  'whatsapp_linked_sessions',
+  {
+    connectionId: uuid('connection_id')
+      .primaryKey()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    credsEnc: text('creds_enc'),
+    status: text('status').notNull().default('linking'),
+    // 'linking' | 'active' | 'needs_relink' | 'logged_out' | 'paused'
+    linkedNumber: text('linked_number'),
+    proxyEnc: text('proxy_enc'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    linkedAt: timestamp('linked_at', { withTimezone: true }),
+    warmupUntil: timestamp('warmup_until', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('whatsapp_linked_sessions_org_idx').on(t.orgId)],
+);
+
+export const whatsappLinkedKeys = pgTable(
+  'whatsapp_linked_keys',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => whatsappLinkedSessions.connectionId, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    keyId: text('key_id').notNull(),
+    valueEnc: text('value_enc').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.connectionId, t.type, t.keyId] })],
+);
+
+export const whatsappLinkedRiskAcceptances = pgTable(
+  'whatsapp_linked_risk_acceptances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').references(() => platformConnections.id, { onDelete: 'set null' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    noticeVersion: text('notice_version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('whatsapp_linked_risk_acceptances_org_idx').on(t.orgId)],
+);
+
+export const whatsappLinkedTargets = pgTable(
+  'whatsapp_linked_targets',
+  {
+    channelId: uuid('channel_id')
+      .primaryKey()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    jid: text('jid').notNull(),
+    kind: text('kind').notNull(),
+    // 'group' | 'community_announcement' | 'newsletter'
+    canPost: boolean('can_post').notNull().default(false),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('whatsapp_linked_targets_connection_idx').on(t.connectionId)],
 );
 
 export const emailDeliverabilityAlerts = pgTable(

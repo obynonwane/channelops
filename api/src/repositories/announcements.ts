@@ -21,6 +21,7 @@ export type NewAnnouncement = {
   emailDesign?: EmailDesignSnapshot;
   emailDesignId?: string;
   attachmentUrls?: string[];
+  attachments?: (typeof announcements.$inferInsert)['attachments'];
   viaConnections?: Record<string, string> | undefined;
   mergeFields?: MergeFieldSources;
 };
@@ -135,6 +136,7 @@ export async function updateAnnouncement(
     emailDesign?: EmailDesignSnapshot | null;
     emailDesignId?: string | null;
     attachmentUrls?: string[];
+    attachments?: (typeof announcements.$inferInsert)['attachments'];
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;
     viaConnections?: Record<string, string>;

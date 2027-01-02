@@ -209,7 +209,7 @@ channels              — one row per connected channel/group (linked to platfor
 audiences, channel_audiences — named labels on channels, one set per Space (at least one per live channel; a test channel needs none, ADR 0032)
 announcement_templates, outbound_webhooks, endpoint_monitors — each has a Space (a template may be shared with every Space, space_id null); webhooks and monitors are managed by Space Admins of that Space
 partners              — external stakeholder entities (company or individual)
-announcements         — one row per announcement (source markdown, status, send_at)
+announcements         — one row per announcement (source markdown, status, send_at; `attachment_urls` and `attachments`, the name, type, size and kind of each file)
 announcement_audiences, announcement_channels — who an announcement goes to (fixed at approval, ADR 0027)
 space_join_requests   — a person asking to join a by-invitation Space (pending|approved|declined|withdrawn)
 variants              — one row per platform per announcement (rendered payload)
@@ -221,6 +221,7 @@ email_images, email_signatures — a Space's uploaded design pictures (one row p
 reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement
 target_acknowledgments — per-target ack tracking for reminders
 announcement_confirmations — one row per person who pressed a Discord Confirm button (ack, Discord user id and name, time)
+whatsapp_linked_sessions, whatsapp_linked_keys, whatsapp_linked_targets, whatsapp_linked_risk_acceptances — the unofficial linked-phone WhatsApp method (ADR 0043): an encrypted session and its keys for each linked number (held by the `whatsapp-linked` process, off unless `WHATSAPP_LINKED_ENABLED`), the groups and channels it may post in, and who accepted the risk notice. Files and link cards go out from the same number (ADR 0044): a file is uploaded once per number and kind of target and cached in Redis for a day
 ```
 
 Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.2.

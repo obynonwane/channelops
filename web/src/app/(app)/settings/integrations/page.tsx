@@ -39,6 +39,7 @@ import DiscordOwnBotModal from '../../../../components/DiscordOwnBotModal';
 import OwnBotNote from '../../../../components/OwnBotNote';
 import GatewayNote, { type GatewayShown } from '../../../../components/GatewayNote';
 import WhatsAppConnectForm from './whatsapp-connect-form';
+import LinkedPhoneCard from './whatsapp-linked/linked-card';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -1234,6 +1235,8 @@ export default function IntegrationsPage() {
             </button>
           </div>
         </div>
+
+        <LinkedPhoneCard />
       </div>
 
       <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">More platforms</h2>

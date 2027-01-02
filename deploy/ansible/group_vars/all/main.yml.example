@@ -86,3 +86,8 @@ channelops_alert_smtp_port: 2525
 # polls Discord only as a safety net, and the Discord card shows when the live feed is down. Needs Message Content Intent on
 # the bot (deploy/RUNBOOK.md, Discord).
 channelops_discord_gateway: false
+
+# Linking a phone to WhatsApp as a companion device (ADR 0043). Unofficial: WhatsApp can ban a linked number. When true the
+# whatsapp-linked container runs, and staff still switch the method on per organisation in the admin app. Read
+# deploy/RUNBOOK.md (WhatsApp, linked phone) before turning this on.
+channelops_whatsapp_linked: false

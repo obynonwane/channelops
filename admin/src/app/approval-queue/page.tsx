@@ -4,6 +4,20 @@ import { useState, useEffect } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 import { usePagedFetch } from '@/lib/use-paged-fetch';
 import { ShowMore } from '@/components/ShowMore';
+import {
+  Btn,
+  Card,
+  EmptyState,
+  FormField,
+  Modal,
+  Note,
+  PageHead,
+  Pill,
+  Segmented,
+  Table,
+  TextBox,
+  type Tone,
+} from '@/components/ui';
 
 type ApprovalItem = {
   id: string;
@@ -25,29 +39,110 @@ const ACTION_LABELS: Record<string, string> = {
   plan_downgrade: 'Plan downgrade',
 };
 
-const STATUS_STYLES: Record<string, { bg: string; color: string; label: string }> = {
-  pending: { bg: '#FEF3C7', color: '#92400E', label: 'Pending' },
-  approved: { bg: '#D1FAE5', color: '#065F46', label: 'Approved' },
-  declined: { bg: '#FEE2E2', color: '#991B1B', label: 'Declined' },
-  expired: { bg: '#F3F4F6', color: '#6B7280', label: 'Expired' },
+const STATUS: Record<string, { tone: Tone; label: string }> = {
+  pending: { tone: 'warn', label: 'Pending' },
+  approved: { tone: 'good', label: 'Approved' },
+  declined: { tone: 'bad', label: 'Declined' },
+  expired: { tone: 'idle', label: 'Expired' },
 };
 
 function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_STYLES[status] ?? { bg: '#F3F4F6', color: '#6B7280', label: status };
+  const s = STATUS[status] ?? { tone: 'idle' as Tone, label: status };
+  return <Pill tone={s.tone}>{s.label}</Pill>;
+}
+
+function ReasonCell({ item }: { item: ApprovalItem }) {
   return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 700,
-        padding: '2px 8px',
-        borderRadius: 20,
-        background: s.bg,
-        color: s.color,
-        display: 'inline-block',
-      }}
+    <td style={{ maxWidth: 240 }}>
+      <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {item.reason}
+      </span>
+      {item.reviewReason && <div className="ui-sub">Review: {item.reviewReason}</div>}
+    </td>
+  );
+}
+
+function ApprovalRow(p: {
+  item: ApprovalItem;
+  superAdmin: boolean;
+  onApprove: (i: ApprovalItem) => void;
+  onDecline: (i: ApprovalItem) => void;
+}) {
+  const { item } = p;
+  return (
+    <tr className="ui-tr">
+      <td style={{ fontWeight: 600 }}>{ACTION_LABELS[item.actionType] ?? item.actionType}</td>
+      <td>{item.orgName ?? '—'}</td>
+      <td>{item.requestedBy}</td>
+      <ReasonCell item={item} />
+      <td className="ui-num">{new Date(item.createdAt).toLocaleDateString()}</td>
+      <td className="ui-num">{item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : '—'}</td>
+      <td>
+        <StatusBadge status={item.status} />
+        {item.reviewedBy && <div className="ui-sub">by {item.reviewedBy}</div>}
+      </td>
+      {p.superAdmin && (
+        <td>
+          {item.status === 'pending' && (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Btn small onClick={() => p.onApprove(item)}>
+                Approve
+              </Btn>
+              <Btn small variant="danger" onClick={() => p.onDecline(item)}>
+                Decline
+              </Btn>
+            </div>
+          )}
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function ReviewModal(p: {
+  modal: NonNullable<ModalState>;
+  note: string;
+  setNote: (v: string) => void;
+  error: string;
+  submitting: boolean;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  const approve = p.modal.type === 'approve';
+  const { item } = p.modal;
+  return (
+    <Modal
+      onClose={p.onCancel}
+      title={approve ? 'Approve request' : 'Decline request'}
+      subtitle={
+        <>
+          {ACTION_LABELS[item.actionType] ?? item.actionType}
+          {item.orgName && (
+            <>
+              {' '}
+              for <strong>{item.orgName}</strong>
+            </>
+          )}
+        </>
+      }
     >
-      {s.label}
-    </span>
+      <FormField label={approve ? 'Approval note (required)' : 'Reason for declining (required)'}>
+        <TextBox
+          value={p.note}
+          onChange={(e) => p.setNote(e.target.value)}
+          placeholder={approve ? 'Reason for approving…' : 'Why is this being declined?'}
+        />
+      </FormField>
+      <Note message={p.error ? { ok: false, text: p.error } : null} />
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <Btn variant="secondary" disabled={p.submitting} onClick={p.onCancel}>
+          Cancel
+        </Btn>
+        <Btn variant={approve ? 'primary' : 'danger-solid'} disabled={p.submitting} onClick={p.onSubmit}>
+          {p.submitting ? '…' : approve ? 'Approve' : 'Decline'}
+        </Btn>
+      </div>
+    </Modal>
   );
 }
 
@@ -82,7 +177,6 @@ export default function ApprovalQueuePage() {
     setSuperAdmin(isSuperAdmin());
   }, []);
 
-  const visible = items;
   const pendingCount = usePendingCount(activeTab, list);
 
   const openApprove = (item: ApprovalItem) => {
@@ -126,276 +220,64 @@ export default function ApprovalQueuePage() {
     }
   };
 
+  const headers = [
+    'Action',
+    'Org',
+    'Requested by',
+    'Reason',
+    'Requested',
+    'Expires',
+    'Status',
+    ...(superAdmin ? ['Actions'] : []),
+  ];
   return (
-    <div>
-      {/* Modal */}
+    <div className="ui-page">
       {modal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 999,
-          }}
-        >
-          <div
-            style={{
-              background: '#fff',
-              borderRadius: 10,
-              padding: '1.75rem 2rem',
-              width: 420,
-              maxWidth: '90vw',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-            }}
-          >
-            <h3 style={{ margin: '0 0 0.25rem', fontSize: 15, fontWeight: 700 }}>
-              {modal.type === 'approve' ? 'Approve request' : 'Decline request'}
-            </h3>
-            <p style={{ margin: '0 0 1rem', fontSize: 13, color: '#666' }}>
-              {ACTION_LABELS[modal.item.actionType] ?? modal.item.actionType}
-              {modal.item.orgName && (
-                <>
-                  {' '}
-                  for <strong>{modal.item.orgName}</strong>
-                </>
-              )}
-            </p>
-
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 5 }}>
-                {modal.type === 'approve' ? 'Approval note (required)' : 'Reason for declining (required)'}
-              </label>
-              <textarea
-                value={modalNote}
-                onChange={(e) => setModalNote(e.target.value)}
-                placeholder={modal.type === 'approve' ? 'Reason for approving…' : 'Why is this being declined?'}
-                rows={3}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.6rem',
-                  border: '1px solid #D1CEC9',
-                  borderRadius: 6,
-                  fontSize: 13,
-                  boxSizing: 'border-box',
-                  resize: 'vertical',
-                }}
-              />
-            </div>
-
-            {submitError && <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 0.75rem' }}>{submitError}</p>}
-
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                onClick={() => void handleSubmit()}
-                disabled={submitting}
-                style={{
-                  flex: 1,
-                  padding: '0.6rem',
-                  background: modal.type === 'approve' ? '#059669' : '#DC2626',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 6,
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: submitting ? 'not-allowed' : 'pointer',
-                  opacity: submitting ? 0.7 : 1,
-                }}
-              >
-                {submitting ? '…' : modal.type === 'approve' ? 'Approve' : 'Decline'}
-              </button>
-              <button
-                onClick={() => setModal(null)}
-                disabled={submitting}
-                style={{
-                  flex: 1,
-                  padding: '0.6rem',
-                  background: '#fff',
-                  color: '#555',
-                  border: '1px solid #D1CEC9',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        <ReviewModal
+          modal={modal}
+          note={modalNote}
+          setNote={setModalNote}
+          error={submitError}
+          submitting={submitting}
+          onSubmit={() => void handleSubmit()}
+          onCancel={() => setModal(null)}
+        />
       )}
-
-      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Approval queue</h1>
-        {pendingCount > 0 && (
-          <span
-            style={{
-              background: '#C84000',
-              color: '#fff',
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: 20,
-            }}
-          >
-            {pendingCount}
-          </span>
+      <PageHead title={pendingCount > 0 ? `Approval queue (${pendingCount} waiting)` : 'Approval queue'}>
+        High-impact actions that need a second Super Admin to approve. Refresh to see the latest.
+      </PageHead>
+      <div style={{ marginBottom: 16 }}>
+        <Segmented
+          options={[
+            { id: 'pending', label: `Pending${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
+            { id: 'all', label: 'All' },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
+      </div>
+      <Note message={error ? { ok: false, text: error } : null} />
+      <Card>
+        {loading && <EmptyState title="Loading queue…" />}
+        {!loading && items.length === 0 && (
+          <EmptyState title={activeTab === 'pending' ? 'No pending approvals' : 'No approvals yet'}>
+            {activeTab === 'pending' ? 'Requests that need a second Super Admin show up here.' : undefined}
+          </EmptyState>
         )}
-      </div>
-      <p style={{ margin: '0 0 1.25rem', fontSize: 13, color: '#666' }}>
-        High-impact actions that require a second Super Admin to approve. Refresh to see latest.
-      </p>
-
-      {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #E5E3DF', marginBottom: '1.25rem' }}>
-        {(['pending', 'all'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: '0.45rem 1rem',
-              fontSize: 13,
-              fontWeight: activeTab === tab ? 700 : 400,
-              color: activeTab === tab ? '#C84000' : '#666',
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === tab ? '2px solid #C84000' : '2px solid transparent',
-              cursor: 'pointer',
-              textTransform: 'capitalize',
-            }}
-          >
-            {tab === 'pending' ? `Pending${pendingCount > 0 ? ` (${pendingCount})` : ''}` : 'All'}
-          </button>
-        ))}
-      </div>
-
-      {error && <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>{error}</p>}
-
-      {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div
-            style={{
-              width: 18,
-              height: 18,
-              border: '3px solid #E5E3DF',
-              borderTopColor: '#C84000',
-              borderRadius: '50%',
-              animation: '_spin 0.8s linear infinite',
-              flexShrink: 0,
-            }}
-          />
-          Loading queue…
-        </div>
-      ) : (
-        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ background: '#F9F8F6', borderBottom: '1px solid #E5E3DF', textAlign: 'left' }}>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Action</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Org</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Requested by</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Reason</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Requested</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Expires</th>
-                <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Status</th>
-                {superAdmin && <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((item) => (
-                <tr key={item.id} style={{ borderBottom: '1px solid #E5E3DF' }}>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
-                    {ACTION_LABELS[item.actionType] ?? item.actionType}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#555' }}>{item.orgName ?? '—'}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>{item.requestedBy}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#666', fontSize: 12, maxWidth: 200 }}>
-                    <span
-                      style={{
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {item.reason}
-                    </span>
-                    {item.reviewReason && (
-                      <div style={{ marginTop: 4, fontSize: 11, color: '#aaa', fontStyle: 'italic' }}>
-                        Review: {item.reviewReason}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#888', fontSize: 12, whiteSpace: 'nowrap' }}>
-                    {new Date(item.createdAt).toLocaleDateString()}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#888', fontSize: 12, whiteSpace: 'nowrap' }}>
-                    {item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : '—'}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <StatusBadge status={item.status} />
-                    {item.reviewedBy && (
-                      <div style={{ fontSize: 10, color: '#aaa', marginTop: 3 }}>by {item.reviewedBy}</div>
-                    )}
-                  </td>
-                  {superAdmin && (
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      {item.status === 'pending' && (
-                        <div style={{ display: 'flex', gap: '0.4rem' }}>
-                          <button
-                            onClick={() => openApprove(item)}
-                            style={{
-                              padding: '0.3rem 0.65rem',
-                              background: '#059669',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: 5,
-                              fontSize: 12,
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => openDecline(item)}
-                            style={{
-                              padding: '0.3rem 0.65rem',
-                              background: '#fff',
-                              color: '#DC2626',
-                              border: '1px solid #FECACA',
-                              borderRadius: 5,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-              {visible.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={superAdmin ? 8 : 7}
-                    style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}
-                  >
-                    {activeTab === 'pending' ? 'No pending approvals' : 'No approvals yet'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {!loading && items.length > 0 && (
+          <Table headers={headers}>
+            {items.map((item) => (
+              <ApprovalRow
+                key={item.id}
+                item={item}
+                superAdmin={superAdmin}
+                onApprove={openApprove}
+                onDecline={openDecline}
+              />
+            ))}
+          </Table>
+        )}
+      </Card>
       <ShowMore
         shown={items.length}
         total={list.total}

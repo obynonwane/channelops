@@ -1035,6 +1035,20 @@ audiences, stopping the old system.
 The biggest reach gap but also the most operational constraints. Understanding all of
 them upfront prevents silent failures in production.
 
+#### 5.5.0 Linked-phone method (unofficial, optional)
+
+Besides the official Meta Cloud API route, an organisation can link a phone as a WhatsApp companion device (QR code or pairing
+code). It is unofficial: WhatsApp's terms forbid unofficial clients and bulk automation, and it can ban the number, so the
+method is off by default, is switched on per organisation by staff, and shows a plain risk notice the owner accepts. It sends
+only to groups and channels the number may post in, never to individual people, and never adds or removes members. A separate
+`whatsapp-linked` process holds the connections; every send goes through limits staff set in the admin app (one at a time per
+number, a rest after a burst, a daily cap with a warm-up, quiet hours, a circuit breaker). Messages that cannot go out wait and
+are sent when the phone is linked again, or given up after 7 days. In the admin app staff switch the method on for an
+organisation or for everyone, change every limit, give one organisation its own value, and see every linked number, each with a
+reason and an audit entry: any staff member can pause or resume a number, and a super admin can set its proxy or unlink it.
+Details and the decision are in ADR 0043 and
+`docs/work/DEV-190-whatsapp-companion-device/`.
+
 #### 5.5.1 Connection Flow
 
 ```
@@ -4035,11 +4049,14 @@ Composer toolbar:  [B]  [I]  [Link]  [📎 Attach]  [Improve ✦]  [Preview]
 [📎 Attach] opens:
 
   Drag and drop a file, or [Browse →]
-  Supported: PNG, JPG, GIF, PDF, DOCX, XLSX  ·  Max 25MB per file  ·  Max 5 files
+  Supported: photos (JPG, PNG, WebP), video (MP4), audio (MP3, OGG), PDF, Word, Excel and calendar (ICS) files,
+             and GIF or TXT for the platforms that take them  ·  Max 5 files
+  Size limits are set by staff for each kind: photo 16 MB, video 64, audio 16, document 100 by default
 
   ┌── Attached files ──────────────────────────────────────────────────┐
-  │  📄 upgrade-guide-v4.pdf          2.3 MB    [Remove]              │
-  │  🖼 architecture-diagram.png      480 KB    [Remove]              │
+  │  Document  upgrade-guide-v4.pdf          2.3 MB    [Remove]       │
+  │  Photo     architecture-diagram.png      480 KB    [Remove]       │
+  │  Audio     welcome.ogg                   90 KB     [ ] Send as a voice note │
   └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -4063,6 +4080,26 @@ WhatsApp allows one media item per message (image OR document). If an announceme
 has multiple attachments, the first is sent as the media item and the rest are
 sent as a follow-up document messages immediately after. The operator sees this
 previewed in the WhatsApp variant pane before sending.
+
+**Files and link cards from a linked WhatsApp number (ADR 0044):**
+The unofficial linked-phone method (§8.6, ADR 0043) sends files and link cards to groups and channels.
+
+- A group or community announcement group takes photos, video, audio, voice notes and documents. A channel takes
+  photos and video only. A file a linked number cannot send (GIF, TXT) and a file a chosen channel cannot take are
+  refused, with a plain reason naming the file and the channel, when the message is submitted or approved. The composer
+  shows the same note at the preview step. The worker repeats the check.
+- The message text is the caption of the first photo, video or document (up to 1024 characters; a longer text goes first
+  as its own message). When the first file is audio or a voice note the text goes first as its own message. Each further
+  file is its own message. Every message is paced and counted against the burst window and the daily cap, and a message
+  is `sent` only when every part went out. A retry carries on at the part that failed and never sends a part twice.
+- A voice note is an OGG file the person chooses to send as a voice note.
+- A file is uploaded to WhatsApp once per linked number and kind of target (groups and channels take it differently) and
+  reused for every target of that kind for a day, so eight groups cost one upload.
+- A text with no file and an `https://` address gets a card (title, description and a small picture) from the page's
+  Open Graph tags. The page is fetched by the worker through its guarded fetch, which refuses private and internal addresses, within
+  3 seconds, and the card is cached for 6 hours. No card never stops a message.
+- A shortened link (bit.ly, tinyurl.com, t.co, is.gd) shows a warning under the message. It does not block sending.
+- The risk notice says files and links come from the same number and that many files raise the risk.
 
 **Platform preview with attachments:**
 

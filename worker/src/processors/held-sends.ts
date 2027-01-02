@@ -2,6 +2,7 @@ import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
 import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
 import { EMAIL_LIMIT_NOTE, EMAIL_PAUSED_NOTE } from '../lib/email-limit.js';
+import { LINKED_HOLD_NOTE } from '../lib/whatsapp-linked/job.js';
 import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
@@ -57,6 +58,7 @@ export async function processHeldSends(): Promise<void> {
 
 const heldForPayment = (error: string | null) => error === READ_ONLY_REASON;
 const heldForLimit = (error: string | null) => error === EMAIL_LIMIT_NOTE;
+const heldForLink = (error: string | null) => error?.startsWith(LINKED_HOLD_NOTE) === true;
 const heldForPause = (error: string | null) => error === EMAIL_PAUSED_NOTE;
 
 const cause = (error: string | null) =>
@@ -68,17 +70,23 @@ const cause = (error: string | null) =>
           subject: 'email sending paused',
           because: 'email sending stayed paused for the organisation',
         }
-      : heldForLimit(error)
+      : heldForLink(error)
         ? {
-            short: 'the sending domain stayed at its daily email limit',
-            subject: 'daily email limit',
-            because: 'the sending domain stayed at its daily email limit',
+            short: 'the linked WhatsApp number could not send it',
+            subject: 'linked WhatsApp number',
+            because: 'the linked WhatsApp number could not send it',
           }
-        : {
-            short: 'the payer stayed short of credits',
-            subject: 'not enough credits',
-            because: 'there were not enough credits',
-          };
+        : heldForLimit(error)
+          ? {
+              short: 'the sending domain stayed at its daily email limit',
+              subject: 'daily email limit',
+              because: 'the sending domain stayed at its daily email limit',
+            }
+          : {
+              short: 'the payer stayed short of credits',
+              subject: 'not enough credits',
+              because: 'there were not enough credits',
+            };
 
 const giveUpReason = (error: string | null) => `Not sent: ${cause(error).short} for ${HELD_FOR_DAYS} days.`;
 

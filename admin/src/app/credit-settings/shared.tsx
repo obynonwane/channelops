@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 import { useToast } from '@/components/Toast';
+import { Btn, Card, FormField, Note, ReasonFooter, Select, SettingsSection } from '@/components/ui';
 
 export type Settings = {
   billing: {
@@ -27,31 +28,6 @@ export const CREDIT_TYPE_LABELS: Record<string, string> = {
   ai: 'AI',
 };
 
-export const card: CSSProperties = {
-  background: '#fff',
-  border: '1px solid #E5E3DF',
-  borderRadius: 8,
-  padding: '1.25rem',
-  marginBottom: '1.5rem',
-};
-export const input: CSSProperties = {
-  padding: '6px 8px',
-  border: '1px solid #D1D5DB',
-  borderRadius: 6,
-  fontSize: 13,
-  width: 120,
-};
-export const button: CSSProperties = {
-  padding: '6px 14px',
-  border: 'none',
-  borderRadius: 6,
-  background: '#C84000',
-  color: '#fff',
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
 export function errorText(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   try {
@@ -65,27 +41,20 @@ export function errorText(e: unknown): string {
 
 export const dollars = (cents: number) => (cents / 100).toFixed(2);
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section(p: { title: string; hint?: string; footer?: ReactNode; children: ReactNode }) {
   return (
-    <div style={card}>
-      <h2 style={{ margin: '0 0 0.25rem', fontSize: 16, fontWeight: 700, color: '#0F0E0C' }}>{title}</h2>
-      {hint && <p style={{ margin: '0 0 1rem', fontSize: 13, color: '#6B7280' }}>{hint}</p>}
-      {children}
-    </div>
+    <SettingsSection title={p.title} description={p.hint}>
+      <Card footer={p.footer}>
+        <div className="ui-card-pad">{p.children}</div>
+      </Card>
+    </SettingsSection>
   );
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#555' }}>
-      {label}
-      {children}
-    </label>
-  );
-}
+export const Field = FormField;
 
 /** Sends one staff change and reports the result. Every change needs a reason, which goes to the audit log. */
-export function useChange(onDone: () => Promise<void>) {
+export function useChange(onDone: () => Promise<void>, onSaved?: () => void) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -100,6 +69,7 @@ export function useChange(onDone: () => Promise<void>) {
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
       toast({ ok: true, text: success });
+      onSaved?.();
       await onDone().catch(() => toast({ ok: false, text: 'Saved, but the page could not refresh. Reload it.' }));
       return true;
     } catch (e) {
@@ -112,12 +82,7 @@ export function useChange(onDone: () => Promise<void>) {
   return { send, busy, message };
 }
 
-export function Result({ message }: { message: { ok: boolean; text: string } | null }) {
-  if (!message) return null;
-  return (
-    <p style={{ margin: '0.75rem 0 0', fontSize: 13, color: message.ok ? '#15803D' : '#B91C1C' }}>{message.text}</p>
-  );
-}
+export const Result = Note;
 
 export const NEEDS_REASON = 'Fill in every box, including the reason, to save.';
 
@@ -128,29 +93,34 @@ export function whyOff(opts: { busy?: boolean; allowed?: boolean; ready: boolean
   return opts.ready ? undefined : NEEDS_REASON;
 }
 
-export function ActionButton({ enabled, label, onClick }: { enabled: boolean; label: string; onClick: () => void }) {
+export function SaveFooter(p: {
+  reason: string;
+  setReason: (v: string) => void;
+  busy: boolean;
+  ready?: boolean;
+  label?: string;
+  onSave: () => void;
+}) {
+  const ready = !!p.reason.trim() && (p.ready ?? true);
   return (
-    <button
-      style={{ ...button, opacity: enabled ? 1 : 0.5 }}
-      disabled={!enabled}
-      title={whyOff({ ready: enabled })}
-      onClick={onClick}
-    >
-      {label}
-    </button>
+    <ReasonFooter value={p.reason} onChange={p.setReason}>
+      <Btn disabled={p.busy || !ready} title={whyOff({ busy: p.busy, ready })} onClick={p.onSave}>
+        {p.label ?? 'Save'}
+      </Btn>
+    </ReasonFooter>
   );
 }
 
 export function CreditTypeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <Field label="Credit type">
-      <select style={input} value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {Object.entries(CREDIT_TYPE_LABELS).map(([type, label]) => (
           <option key={type} value={type}>
             {label}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

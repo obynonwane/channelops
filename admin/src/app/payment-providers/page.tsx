@@ -2,24 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
-import { Result, Section, button, errorText, input, useChange } from '../credit-settings/shared';
+import { Btn, Card, EmptyState, Note, PageHead, Pill, ReasonField, SettingsSection, Table } from '@/components/ui';
+import { Result, errorText, useChange } from '../credit-settings/shared';
 
 type Provider = { name: string; active: boolean; enabled: boolean; subscriptions: number };
 
 type Send = ReturnType<typeof useChange>['send'];
 type ActionProps = { provider: Provider; reason: string; disabled: boolean; send: Send };
 
-const dim = (off: boolean) => ({ opacity: off ? 0.5 : 1 });
-
 function SwitchOnButton({ provider, reason, disabled, send }: ActionProps) {
   return (
-    <button
-      style={{ ...button, ...dim(disabled) }}
+    <Btn
+      small
       disabled={disabled}
       onClick={() => void send('PUT', `/admin/payment-providers/${provider.name}/enabled`, { enabled: true, reason })}
     >
       Switch on
-    </button>
+    </Btn>
   );
 }
 
@@ -29,21 +28,22 @@ function SwitchOffControls({ provider, reason, disabled, send }: ActionProps) {
   const offBlocked = disabled || (needsConfirm && !understood);
   return (
     <>
-      <button
-        style={{ ...button, ...dim(disabled) }}
+      <Btn
+        small
         disabled={disabled}
         onClick={() => void send('PUT', '/admin/payment-providers/active', { provider: provider.name, reason })}
       >
         Use for new payments
-      </button>
+      </Btn>
       {needsConfirm && (
         <label style={{ fontSize: 12 }}>
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} /> I know{' '}
           {provider.subscriptions} subscription{provider.subscriptions === 1 ? '' : 's'} will fail to renew
         </label>
       )}
-      <button
-        style={{ ...button, background: '#6B7280', ...dim(offBlocked) }}
+      <Btn
+        variant="secondary"
+        small
         disabled={offBlocked}
         onClick={() =>
           void send('PUT', `/admin/payment-providers/${provider.name}/enabled`, {
@@ -54,7 +54,7 @@ function SwitchOffControls({ provider, reason, disabled, send }: ActionProps) {
         }
       >
         Switch off
-      </button>
+      </Btn>
     </>
   );
 }
@@ -79,13 +79,13 @@ function ProviderRow({
   const disabled = busy || !reason.trim() || !canChange;
 
   return (
-    <tr style={{ borderTop: '1px solid #E5E3DF' }}>
-      <td style={{ padding: '8px 4px', fontWeight: 600 }}>{provider.name}</td>
-      <td style={{ padding: '8px 4px' }}>{provider.active ? 'Used for new payments' : ''}</td>
-      <td style={{ padding: '8px 4px' }}>{provider.enabled ? 'On' : 'Switched off'}</td>
-      <td style={{ padding: '8px 4px' }}>{provider.subscriptions}</td>
-      <td style={{ padding: '8px 4px' }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <tr className="ui-tr">
+      <td style={{ fontWeight: 600 }}>{provider.name}</td>
+      <td>{provider.active && <Pill tone="good">Used for new payments</Pill>}</td>
+      <td>{provider.enabled ? <Pill tone="good">On</Pill> : <Pill tone="idle">Switched off</Pill>}</td>
+      <td className="ui-num">{provider.subscriptions}</td>
+      <td>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <ProviderActions provider={provider} reason={reason} disabled={disabled} send={send} />
         </div>
         <Result message={message} />
@@ -115,44 +115,34 @@ export default function PaymentProvidersPage() {
   }, [load]);
 
   return (
-    <div>
-      <h1 style={{ margin: '0 0 0.25rem', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Payment providers</h1>
-      <p style={{ margin: '0 0 1.5rem', fontSize: 13, color: '#6B7280' }}>
+    <div className="ui-page">
+      <PageHead title="Payment providers">
         The payment company that takes new payments, and how many subscriptions each one has. A renewal always goes to
         the provider its subscription started with, so two can be live at once. Every change is recorded in the audit
         log.
         {!superAdmin && ' Only a super admin can change these.'}
-      </p>
-      {error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{error}</p>}
+      </PageHead>
+      {error && <Note message={{ ok: false, text: error }} />}
       {providers && providers.length === 0 && (
-        <p style={{ fontSize: 13, color: '#6B7280' }}>No payment provider is set up on this server yet.</p>
+        <Card>
+          <EmptyState title="No payment provider is set up">
+            Add a provider key to this server to choose one here.
+          </EmptyState>
+        </Card>
       )}
       {providers && providers.length > 0 && (
-        <Section
+        <SettingsSection
           title="Providers"
-          hint="Switching off is allowed only for a provider that is not used for new payments."
+          description="Switching off is allowed only for a provider that is not used for new payments."
         >
-          <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 12 }}>
-            Reason (kept in the audit log)
-            <input style={{ ...input, width: 320 }} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ textAlign: 'left', color: '#6B7280' }}>
-                <th style={{ padding: '4px' }}>Provider</th>
-                <th style={{ padding: '4px' }}>New payments</th>
-                <th style={{ padding: '4px' }}>Status</th>
-                <th style={{ padding: '4px' }}>Subscriptions</th>
-                <th style={{ padding: '4px' }}></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Card footer={<ReasonField value={reason} onChange={setReason} />}>
+            <Table headers={['Provider', 'New payments', 'Status', 'Subscriptions', '']}>
               {providers.map((p) => (
                 <ProviderRow key={p.name} provider={p} reason={reason} canChange={superAdmin} onDone={load} />
               ))}
-            </tbody>
-          </table>
-        </Section>
+            </Table>
+          </Card>
+        </SettingsSection>
       )}
     </div>
   );

@@ -14,6 +14,8 @@ export type DraftFields = {
   /** The design the draft was last saved with: the design is only sent again when the choice changed, so the draft keeps its own copy. */
   emailDesignWas?: string;
   attachmentUrls: string[];
+  /** With a voice choice for a file; sent instead of the plain list when given. */
+  attachmentChoices?: { url: string; voice?: boolean }[];
   sendTo: SendTo;
   via?: Record<string, string>;
   mergeFields?: MergeFieldSources;
@@ -31,6 +33,9 @@ function designFields(f: DraftFields) {
   return { emailDesignId: f.emailDesignId, ...signature };
 }
 
+const filesOf = (f: DraftFields) =>
+  f.attachmentChoices ? { attachments: f.attachmentChoices } : { attachmentUrls: f.attachmentUrls };
+
 /** Saves what compose holds as a draft: creates it the first time, and updates the same draft after that. */
 export async function saveDraft(existingId: string | null, f: DraftFields): Promise<string> {
   const recipients = {
@@ -45,7 +50,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
       emailSubject: f.emailSubject.trim() || null,
       emailDomainId: f.emailDomainId || null,
       ...designFields(f),
-      attachmentUrls: f.attachmentUrls,
+      ...filesOf(f),
       ...(f.campaignId !== undefined && f.campaignId !== (f.campaignWas ?? '') && { campaignId: f.campaignId || null }),
       ...(f.via !== undefined && { viaConnections: f.via }),
       ...(f.mergeFields !== undefined && { mergeFields: f.mergeFields }),
@@ -61,7 +66,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
     ...(f.emailDomainId && { emailDomainId: f.emailDomainId }),
     ...(f.emailDesignId &&
       f.emailDesignId !== KEPT_DESIGN && { emailDesignId: f.emailDesignId, emailSignature: f.emailSignature ?? '' }),
-    ...(f.attachmentUrls.length > 0 && { attachmentUrls: f.attachmentUrls }),
+    ...(f.attachmentUrls.length > 0 && filesOf(f)),
     ...(f.campaignId && { campaignId: f.campaignId }),
     ...(f.via && Object.keys(f.via).length > 0 && { viaConnections: f.via }),
     ...(f.mergeFields && Object.keys(f.mergeFields).length > 0 && { mergeFields: f.mergeFields }),

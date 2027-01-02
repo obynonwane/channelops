@@ -3,24 +3,35 @@ import { z } from 'zod';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getR2Client, publicUrlFor } from '../lib/object-storage.js';
+import {
+  ACCEPTED_LIST,
+  bytesMatch,
+  effectiveType,
+  isAccepted,
+  kindOf,
+  maxBytes,
+  type MediaLimits,
+  OTHER_PLATFORMS_MAX_BYTES,
+  voiceProblem,
+} from '../lib/attachment-kinds.js';
+import { getDb } from '../database.js';
+import { mediaLimits } from '../services/whatsapp-linked-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+
+async function fileRefusal(file: File, type: string, voice: boolean, limits: MediaLimits): Promise<string | null> {
+  if (!isAccepted(type)) return `File type not supported. Allowed: ${ACCEPTED_LIST}`;
+  const limit = maxBytes(type, limits);
+  if (file.size > limit) return `File too large. The limit for this kind of file is ${Math.floor(limit / 1048576)} MB.`;
+  if (!bytesMatch(type, new Uint8Array(await file.slice(0, 32).arrayBuffer()))) {
+    return 'This file is not what its name says it is. Check the file and try again.';
+  }
+  return voiceProblem(type, voice);
+}
 
 export const attachmentsRoute = new Hono<HonoEnv>();
 
 attachmentsRoute.use(orgContext);
-
-const ALLOWED_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // docx
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // xlsx
-  'text/plain',
-]);
-const MAX_SIZE = 25 * 1024 * 1024; // 25MB per PRD §8.7
 
 // POST /api/attachments/upload
 attachmentsRoute.post('/upload', async (c) => {
@@ -32,6 +43,12 @@ attachmentsRoute.post('/upload', async (c) => {
   }
 
   const orgId = c.get('orgId');
+
+  const limits = await mediaLimits(getDb());
+  const biggest = Math.max(...Object.values(limits), OTHER_PLATFORMS_MAX_BYTES / 1048576) * 1048576;
+  if (Number(c.req.header('content-length') ?? 0) > biggest + 1048576) {
+    return c.json({ error: `File too large. The limit is ${Math.floor(biggest / 1048576)} MB.` }, 400);
+  }
 
   let formData: FormData;
   try {
@@ -47,13 +64,10 @@ attachmentsRoute.post('/upload', async (c) => {
     return c.json({ error: 'No file provided' }, 400);
   }
 
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return c.json({ error: `File type not supported. Allowed: PNG, JPG, GIF, WebP, PDF, DOCX, XLSX, TXT` }, 400);
-  }
-
-  if (file.size > MAX_SIZE) {
-    return c.json({ error: `File too large — maximum 25 MB` }, 400);
-  }
+  const voice = formData.get('voice') === 'true';
+  const type = effectiveType(file.name, file.type);
+  const refusal = await fileRefusal(file, type, voice, limits);
+  if (refusal) return c.json({ error: refusal }, 400);
 
   const announcementSegment =
     typeof announcementId === 'string' && /^[0-9a-f-]{36}$/.test(announcementId) ? announcementId : 'drafts';
@@ -82,7 +96,8 @@ attachmentsRoute.post('/upload', async (c) => {
         Bucket: bucket,
         Key: key,
         Body: buffer,
-        ContentType: file.type,
+        ContentType: type,
+        Metadata: { name: encodeURIComponent(file.name).slice(0, 400) },
         ContentDisposition: `attachment; filename="${safeName}"`,
       }),
     );
@@ -99,7 +114,9 @@ attachmentsRoute.post('/upload', async (c) => {
       key,
       name: file.name,
       size: file.size,
-      type: file.type,
+      type,
+      mimeType: type,
+      kind: kindOf(type, voice),
     },
     201,
   );

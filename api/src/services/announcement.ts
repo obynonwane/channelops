@@ -11,6 +11,7 @@ import type { MergeFieldSources } from '../db/schema.js';
 import type { Platform } from '../types/index.js';
 import {
   createAnnouncement,
+  type NewAnnouncement,
   updateAnnouncementStatus,
   upsertVariant,
   getVariants,
@@ -106,6 +107,7 @@ export async function createDraft(
     emailDesign?: EmailDesignSnapshot;
     emailDesignId?: string;
     attachmentUrls?: string[];
+    attachments?: NewAnnouncement['attachments'];
     viaConnections?: Record<string, string> | undefined;
     mergeFields?: MergeFieldSources;
   },
