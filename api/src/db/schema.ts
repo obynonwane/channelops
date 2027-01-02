@@ -398,6 +398,18 @@ export const announcements = pgTable(
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
+    attachments: jsonb('attachments')
+      .$type<
+        Array<{
+          url: string;
+          name: string;
+          mimeType: string;
+          size: number;
+          kind: 'image' | 'video' | 'audio' | 'voice' | 'document';
+        }>
+      >()
+      .notNull()
+      .default([]),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),

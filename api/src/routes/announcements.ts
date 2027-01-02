@@ -59,6 +59,8 @@ import {
   resolveSpaceScope,
 } from '../lib/space-access.js';
 import { FOREIGN_ATTACHMENT_MESSAGE, hasForeignAttachment } from '../lib/object-storage.js';
+import { linkWarnings } from '../lib/link-warnings.js';
+import { addressesOf, attachmentChange, attachmentInputs } from '../services/announcement-attachments.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
@@ -114,6 +116,7 @@ announcementsRoute.use(orgContext);
 const viaSchema = z.record(z.string(), z.string().uuid());
 
 const attachmentUrl = z.string().url();
+const attachmentChoice = z.object({ url: attachmentUrl, voice: z.boolean().optional() });
 
 const createSchema = z.object({
   spaceId: z.string().uuid(),
@@ -125,6 +128,7 @@ const createSchema = z.object({
   emailDesignId: z.string().uuid().optional(),
   emailSignature: z.string().max(1000).optional(),
   attachmentUrls: z.array(attachmentUrl).max(5).optional(),
+  attachments: z.array(attachmentChoice).max(5).optional(),
   campaignId: z.string().uuid().optional(),
   viaConnections: viaSchema.optional(),
   mergeFields: mergeFieldsSchema.optional(),
@@ -191,20 +195,24 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
     emailDesignId,
     emailSignature,
     attachmentUrls,
+    attachments,
     campaignId,
     viaConnections,
     mergeFields,
   } = c.req.valid('json');
   const db = getDb();
+  const inputs = attachmentInputs({ attachmentUrls, attachments });
 
   const refused = await draftRefusal(db, orgId, {
     spaceId,
     campaignId,
     viaConnections,
-    attachmentUrls,
+    attachmentUrls: addressesOf(inputs),
     drafter: callerOf(c),
   });
   if (refused) return c.json({ error: refused.error }, refused.status);
+  const change = await attachmentChange(inputs);
+  if (change.error) return c.json({ error: change.error }, 400);
   const design = await chooseDesign(db, callerOf(c), { spaceId, emailDesign: null }, { emailDesignId, emailSignature });
   if (!design.ok) return c.json({ error: design.error }, 400);
 
@@ -217,7 +225,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       createdBy: userId,
       ...(sendAt && { sendAt: new Date(sendAt) }),
       ...emailChoices({ emailSubject, emailDomainId }, design.value),
-      ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
+      ...change.values,
       viaConnections,
       ...(mergeFields && { mergeFields }),
     });
@@ -231,7 +239,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       targetId: announcement.id,
       metadata: { title },
     });
-    return c.json({ announcement }, 201);
+    return c.json({ announcement, warnings: linkWarnings(source) }, 201);
   } catch {
     return c.json({ error: 'Failed to create announcement' }, 500);
   }
@@ -298,6 +306,7 @@ const updateSchema = z.object({
   emailDesignId: z.string().uuid().nullable().optional(),
   emailSignature: z.string().max(1000).nullable().optional(),
   attachmentUrls: z.array(attachmentUrl).max(5).optional(),
+  attachments: z.array(attachmentChoice).max(5).optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
   audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),
@@ -309,6 +318,15 @@ const updateSchema = z.object({
 });
 
 type DraftUpdate = z.infer<typeof updateSchema>;
+
+async function setCampaignWhenGiven(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  id: string,
+  campaignId: string | null | undefined,
+): Promise<void> {
+  if (campaignId !== undefined) await setAnnouncementCampaign(db, orgId, id, campaignId);
+}
 
 function draftChanges(body: DraftUpdate) {
   return {
@@ -348,13 +366,17 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (body.emailDomainId && !(await findEmailDomainById(db, orgId, body.emailDomainId))) {
     return c.json({ error: 'Email sender not found' }, 400);
   }
+  const inputs = attachmentInputs(body);
   const wrong = await draftRefusal(db, orgId, {
     spaceId: announcement.spaceId,
     ...body,
+    attachmentUrls: addressesOf(inputs),
     keepAttachments: announcement.attachmentUrls,
     drafter: callerOf(c),
   });
   if (wrong) return c.json({ error: wrong.error }, wrong.status);
+  const change = await attachmentChange(inputs);
+  if (change.error) return c.json({ error: change.error }, 400);
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);
 
@@ -363,9 +385,13 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
-  const updated = await updateAnnouncement(db, id, orgId, { ...draftChanges(body), ...design.value });
+  const updated = await updateAnnouncement(db, id, orgId, {
+    ...draftChanges(body),
+    ...change.values,
+    ...design.value,
+  });
   await refreshDesignPreviews(db, announcement, updated, design.value !== null);
-  if (body.campaignId !== undefined) await setAnnouncementCampaign(db, orgId, id, body.campaignId);
+  await setCampaignWhenGiven(db, orgId, id, body.campaignId);
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -375,7 +401,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     targetId: id,
     metadata: { title: announcement.title },
   });
-  return c.json({ announcement: updated });
+  return c.json({ announcement: updated, warnings: linkWarnings(updated.source) });
 });
 
 // Delete a draft. A sent or scheduled announcement is kept for its history.

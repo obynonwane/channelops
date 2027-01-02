@@ -5,7 +5,7 @@ type Kind = 'int' | 'bool' | 'time' | 'zone';
 export type SettingDef = {
   kind: Kind;
   fallback: string;
-  group: 'Volume' | 'Pace' | 'Quiet hours' | 'When it goes wrong' | 'Housekeeping';
+  group: 'Volume' | 'Pace' | 'Quiet hours' | 'When it goes wrong' | 'Housekeeping' | 'Files';
   label: string;
   hint: string;
   min?: number;
@@ -168,6 +168,42 @@ export const SETTING_DEFS = {
     min: 1,
     max: 60,
   },
+  media_image_mb: {
+    kind: 'int',
+    fallback: '16',
+    group: 'Files',
+    label: 'Largest photo (MB)',
+    hint: 'JPG, PNG and WebP photos sent to WhatsApp.',
+    min: 1,
+    max: 64,
+  },
+  media_video_mb: {
+    kind: 'int',
+    fallback: '64',
+    group: 'Files',
+    label: 'Largest video (MB)',
+    hint: 'MP4 videos sent to WhatsApp.',
+    min: 1,
+    max: 200,
+  },
+  media_audio_mb: {
+    kind: 'int',
+    fallback: '16',
+    group: 'Files',
+    label: 'Largest audio file or voice note (MB)',
+    hint: 'MP3 and OGG files sent to WhatsApp.',
+    min: 1,
+    max: 64,
+  },
+  media_document_mb: {
+    kind: 'int',
+    fallback: '100',
+    group: 'Files',
+    label: 'Largest document (MB)',
+    hint: 'PDF, Word, Excel and calendar files. The web server must also allow a file this large.',
+    min: 1,
+    max: 250,
+  },
 } as const satisfies Record<string, SettingDef>;
 
 export type SettingName = keyof typeof SETTING_DEFS;
@@ -293,4 +329,26 @@ export async function getLinkedSettings(db: Db) {
   for (const org of orgs) org.orgName = names.get(org.orgId) ?? null;
   orgs.sort((a, b) => (a.orgName ?? a.orgId).localeCompare(b.orgName ?? b.orgId));
   return { enabledGlobal: byKey.get(GLOBAL_SWITCH_KEY) === 'true', settings, orgs };
+}
+
+/** The largest sizes (MB) for uploaded files: the staff value when set, else the default. */
+export async function mediaLimits(db: Db): Promise<{ image: number; video: number; audio: number; document: number }> {
+  const rows = await readSharedWalSettings(db, [
+    settingKey('media_image_mb'),
+    settingKey('media_video_mb'),
+    settingKey('media_audio_mb'),
+    settingKey('media_document_mb'),
+  ]);
+  const value = (name: SettingName): number => {
+    const fallback = SETTING_DEFS[name].fallback;
+    const stored = rows.find((r) => r.key === settingKey(name))?.value ?? fallback;
+    const checked = checkValue(name, stored);
+    return Number(checked.ok ? checked.value : fallback);
+  };
+  return {
+    image: value('media_image_mb'),
+    video: value('media_video_mb'),
+    audio: value('media_audio_mb'),
+    document: value('media_document_mb'),
+  };
 }

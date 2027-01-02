@@ -65,3 +65,7 @@ Four PRs, one per step, each branched from the latest `main` (`feat/dev-193-what
 - Manual (you, on a spare linked number): a photo with a caption, a PDF and a video to a test group and a test channel, the same file to two groups, and a message with a link; expect one upload in the worker log for the group kind, a preview card on the link, and a plain refusal for a Word file on the channel.
 
 ## Deviations log
+
+- PR 1: the composer sends only `{url, voice?}` for each file. The api reads the name, type and size from the stored file, so a client cannot claim different details than the file has. The spec had the client send the details.
+- PR 1: the api still holds an uploaded file in memory while it stores it (memory roughly equal to the file size, up to 100 MB for a document). True streaming needs a new multipart parser or uploads straight from the browser, and stays out of this unit.
+- PR 1: the four file limits sit in a new "Files" group on the admin WhatsApp link settings page, so the admin page change moved from PR 4 into PR 1.

@@ -37,7 +37,7 @@ type Answer = { enabledGlobal: boolean; settings: Setting[]; orgs: OrgRow[] };
 type Send = ReturnType<typeof useChange>['send'];
 
 const BASE = '/admin/whatsapp-linked';
-const GROUPS = ['Volume', 'Pace', 'Quiet hours', 'When it goes wrong', 'Housekeeping'];
+const GROUPS = ['Volume', 'Pace', 'Quiet hours', 'When it goes wrong', 'Housekeeping', 'Files'];
 function SaveButton(p: { label: string; busy: boolean; ready: boolean; onClick: () => void }) {
   return (
     <Btn disabled={p.busy || !p.ready} title={whyOff({ busy: p.busy, ready: p.ready })} onClick={p.onClick}>
