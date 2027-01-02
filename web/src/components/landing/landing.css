@@ -397,16 +397,29 @@
   offset-rotate: 0deg;
   animation: lp-fly 12s ease-in-out infinite;
 }
-.lp-bit-up {
-  offset-path: path('M0 60 C 40 60, 70 16, 120 14');
+.lp-bit-a {
+  offset-path: path('M0 60 C 40 60, 72 14, 120 6');
+  animation-delay: 0s;
 }
-.lp-bit-mid {
-  offset-path: path('M0 60 C 40 60, 80 60, 120 60');
-  animation-delay: 0.15s;
+.lp-bit-b {
+  offset-path: path('M0 60 C 40 60, 72 34, 120 30');
+  animation-delay: 0.1s;
 }
-.lp-bit-down {
-  offset-path: path('M0 60 C 40 60, 70 104, 120 106');
+.lp-bit-c {
+  offset-path: path('M0 60 C 40 60, 72 52, 120 50');
+  animation-delay: 0.2s;
+}
+.lp-bit-d {
+  offset-path: path('M0 60 C 40 60, 72 68, 120 70');
   animation-delay: 0.3s;
+}
+.lp-bit-e {
+  offset-path: path('M0 60 C 40 60, 72 86, 120 90');
+  animation-delay: 0.4s;
+}
+.lp-bit-f {
+  offset-path: path('M0 60 C 40 60, 72 106, 120 114');
+  animation-delay: 0.5s;
 }
 @keyframes lp-fly {
   0%,

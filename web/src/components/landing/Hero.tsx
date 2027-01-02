@@ -142,14 +142,20 @@ export default function Hero() {
               </linearGradient>
             </defs>
             <g fill="none" stroke="url(#lp-beam-line)" strokeWidth="1.2" strokeDasharray="2 4">
-              <path d="M0 60 C 40 60, 70 16, 120 14" />
-              <path d="M0 60 C 40 60, 80 60, 120 60" />
-              <path d="M0 60 C 40 60, 70 104, 120 106" />
+              <path d="M0 60 C 40 60, 72 14, 120 6" />
+              <path d="M0 60 C 40 60, 72 34, 120 30" />
+              <path d="M0 60 C 40 60, 72 52, 120 50" />
+              <path d="M0 60 C 40 60, 72 68, 120 70" />
+              <path d="M0 60 C 40 60, 72 86, 120 90" />
+              <path d="M0 60 C 40 60, 72 106, 120 114" />
             </g>
           </svg>
-          <span className="lp-bit lp-bit-up" />
-          <span className="lp-bit lp-bit-mid" />
-          <span className="lp-bit lp-bit-down" />
+          <span className="lp-bit lp-bit-a" />
+          <span className="lp-bit lp-bit-b" />
+          <span className="lp-bit lp-bit-c" />
+          <span className="lp-bit lp-bit-d" />
+          <span className="lp-bit lp-bit-e" />
+          <span className="lp-bit lp-bit-f" />
         </div>
         <Globe />
       </div>
