@@ -138,6 +138,8 @@ describe.skipIf(!hasFfmpeg)('thumbnails', () => {
     const thumb = await thumbnailOf(png, 'image');
     expect(thumb?.subarray(0, 2).toString('hex')).toBe('ffd8');
     expect(await thumbnailOf(Buffer.from('not a picture'), 'video')).toBeNull();
+    expect(await thumbnailOf(Buffer.from('ffconcat version 1.0\nfile /etc/hosts\n'), 'image')).toBeNull();
+    expect(await thumbnailOf(Buffer.from('#EXTM3U\n#EXTINF:1,\nfile:///etc/hosts\n'), 'image')).toBeNull();
   });
 });
 

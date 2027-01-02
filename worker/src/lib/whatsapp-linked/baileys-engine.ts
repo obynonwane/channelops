@@ -1,4 +1,5 @@
 import type { Agent } from 'node:https';
+import type { WAUrlInfo } from '@whiskeysockets/baileys';
 import { BufferJSON, DisconnectReason, initAuthCreds, jidNormalizedUser, proto } from '@whiskeysockets/baileys';
 import type { AuthenticationCreds, AuthenticationState, SignalDataTypeMap } from '@whiskeysockets/baileys';
 import type { AuthStore } from './auth-state.js';
@@ -27,7 +28,7 @@ export interface SocketLike extends MediaSocket {
   user?: { id: string; lid?: string } | undefined;
   sendMessage(
     jid: string,
-    content: { text: string },
+    content: { text: string; linkPreview?: WAUrlInfo },
     options?: { quoted?: unknown },
   ): Promise<{ key?: { id?: string | null | undefined } } | undefined>;
   sendPresenceUpdate(type: 'composing' | 'paused', jid: string): Promise<void>;
@@ -84,6 +85,19 @@ const currentVersion = versionSource(async () => {
   const { fetchLatestWaWebVersion } = await import('@whiskeysockets/baileys');
   return fetchLatestWaWebVersion({});
 });
+
+function contentOf(msg: OutgoingMessage): { text: string; linkPreview?: WAUrlInfo } {
+  const p = msg.preview;
+  if (!p) return { text: msg.text };
+  const card: WAUrlInfo = {
+    'canonical-url': p.url,
+    'matched-text': p.matchedText,
+    title: p.title,
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.image ? { jpegThumbnail: Buffer.from(p.image, 'base64') } : {}),
+  };
+  return { text: msg.text, linkPreview: card };
+}
 
 const parse = (raw: string): unknown => JSON.parse(raw, BufferJSON.reviver);
 const serialise = (value: unknown): string => JSON.stringify(value, BufferJSON.replacer);
@@ -324,7 +338,7 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     if (!run || run.state !== 'active') throw new LinkedSendError('Not connected', 'not_connected');
     try {
       const sent = await withTimeout(
-        run.socket.sendMessage(msg.jid, { text: msg.text }, quotedReply(msg)),
+        run.socket.sendMessage(msg.jid, contentOf(msg), quotedReply(msg)),
         this.deps.sendTimeoutMs ?? SEND_TIMEOUT_MS,
       );
       const messageId = sent?.key?.id;
