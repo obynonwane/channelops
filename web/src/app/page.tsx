@@ -11,7 +11,7 @@ const SURFACE = '#FFFFFF';
 const SURFACE_SUB = '#F0EEE9';
 const BORDER = '#E0DDD7';
 const BORDER_STR = '#C8C4BE';
-const INK = '#0F0E0C';
+const INK = '#141A33';
 const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
@@ -180,26 +180,6 @@ function ChorusMark({ s = 28, color = ACCENT }: { s?: number; color?: string }) 
     />
   );
 }
-function Wordmark({
-  size = 'md',
-  color = INK,
-  markColor = ACCENT,
-}: {
-  size?: 'sm' | 'md' | 'lg';
-  color?: string;
-  markColor?: string;
-}) {
-  const ms = size === 'sm' ? 24 : size === 'lg' ? 34 : 30;
-  const onInk = markColor.includes('255,255,255') || markColor === '#fff' || markColor === 'white';
-  return (
-    <img
-      src={onInk ? '/brand/sako-logo-white.svg' : '/brand/sako-logo.svg'}
-      alt="Sako"
-      style={{ height: ms, width: 'auto', display: 'block' }}
-    />
-  );
-}
-
 function SlackLogo({ s = 20 }: { s?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden>
@@ -777,7 +757,7 @@ function DarkNetworkScene() {
                     borderRadius: 3,
                     letterSpacing: '0.06em',
                     background: sent ? SUCCESS_L : ACCENT_L,
-                    color: sent ? SUCCESS : COPPER,
+                    color: sent ? SUCCESS : ACCENT,
                     transition: 'all 0.4s',
                   }}
                 >
@@ -1317,7 +1297,7 @@ function DarkNetworkScene() {
                   padding: '2px 7px',
                   borderRadius: 3,
                   background: ACCENT_L,
-                  color: COPPER,
+                  color: ACCENT,
                 }}
               >
                 DRAFT
