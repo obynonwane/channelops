@@ -5,6 +5,7 @@ import {
   checkSlackChannel,
   checkTelegramBot,
   checkTelegramChat,
+  checkWhatsAppNumber,
   type ChannelVerdict,
 } from '../lib/channel-health-checks.js';
 import { markChannelDisconnected, recordDeadChannel } from '../lib/channel-disconnect.js';
@@ -95,6 +96,13 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       } else {
         isHealthy = !!token;
       }
+    } else if (channel.platform === 'whatsapp' && meta?.['method'] !== 'linked' && token && meta?.['phoneNumberId']) {
+      const answer = await checkWhatsAppNumber(decryptSecret(token), meta['phoneNumberId']);
+      if (answer === 'unknown') return;
+      if (answer === 'gone') {
+        await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));
+      }
+      isHealthy = answer === 'healthy';
     } else if (channel.platform === 'google_chat') {
       const { decryptSecret } = await import('../db/index.js');
       const typedMeta = meta as Record<string, unknown> | null;

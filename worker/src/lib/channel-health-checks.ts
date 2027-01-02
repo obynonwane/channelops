@@ -1,6 +1,7 @@
 import { deadTelegramChat } from './send-errors.js';
 import { makePacer } from './pace.js';
 import { safeFetch } from './safe-fetch.js';
+import { graphApiBase, readMetaError } from './whatsapp-graph.js';
 
 /**
  * `unknown`: the platform did not give a clear answer, so the state must not change.
@@ -102,3 +103,22 @@ export async function checkDiscordToken(secret: string, mode: 'bot' | 'webhook' 
 }
 
 export type DiscordVerdict = 'healthy' | 'gone' | 'unknown';
+
+/**
+ * Asks Meta whether the saved token still reaches the sending number. `gone` only when Meta rejects the token (HTTP 401 or
+ * error code 190); a rate limit, a server error or a timeout is `unknown`, so a working number is not shown as disconnected.
+ */
+export async function checkWhatsAppNumber(token: string, phoneNumberId: string): Promise<DiscordVerdict> {
+  try {
+    await pace();
+    const res = await fetch(`${graphApiBase()}/${phoneNumberId}?fields=id`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    if (res.ok) return 'healthy';
+    if (res.status === 401) return 'gone';
+    return (await readMetaError(res)).code === 190 ? 'gone' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}

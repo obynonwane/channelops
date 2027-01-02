@@ -70,3 +70,9 @@ Three PRs, one per step, each branched from the latest `main` after the one befo
 - PR 1 (review): the customer sees Meta's own user message for a refused template when it gives one, otherwise the mapped plain reason; the raw text and status go to the log.
 - PR 1 (review): the account check follows Meta's paging (five pages, Meta's own address only).
 - PR 2 must claim a `waiting` delivery atomically (`waiting` to `pending`) before sending the full text, so two quick replies cannot send it twice. The api's job id is per reply message.
+- PR 2: `processAnnouncement` now hands every WhatsApp channel (official and linked) to `channel-dispatch` instead of sending inline. The inline loop read `meta.token`, which a linked connection does not have, so linked sends failed with `no-credentials`; the handoff also puts the notice flow in one place. The old `handleExpiredWhatsAppSession` and `fallbackTemplateId` path is removed.
+- PR 2: `expireWaitingWhatsApp` runs inside the existing held-sends worker callback instead of a new queue.
+- PR 2: a resume job completes the announcement only when it is not already `sent`.
+- PR 2: the WhatsApp health check answers `unknown` for a rate limit, a server error or a timeout and then changes nothing, instead of marking the channel unhealthy (spec 12), so a Meta outage does not show every channel as disconnected. Only a 401 or error code 190 marks it disconnected and revokes the connection.
+- PR 2: tests changed on purpose: `whatsapp-dispatch-helpers.test.ts` now covers only the media sender (the helper moved to `senders/whatsapp.ts`); `whatsapp-sender.test.ts` expects Meta's plain reason instead of the raw text.
+- Migration 0149 is merged, so it takes no `RAISE NOTICE`; the production count query goes in the deploy notes in PR 3.

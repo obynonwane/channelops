@@ -4,6 +4,7 @@
  * Mattermost, Rocket.Chat) receive an edit. All others receive a "CORRECTION: …" follow-up.
  */
 
+import { graphApiBase } from '../lib/whatsapp-graph.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 import { eq, and } from 'drizzle-orm';
 import {
@@ -385,7 +386,7 @@ async function sendFollowUp(target: {
     });
   } else if (platform === 'whatsapp') {
     const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
-    await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
+    await fetch(`${graphApiBase()}/${phoneNumberId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ messaging_product: 'whatsapp', to: channelId, type: 'text', text: { body: message } }),

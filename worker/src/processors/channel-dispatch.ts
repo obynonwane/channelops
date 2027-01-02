@@ -14,8 +14,6 @@ import {
   platformConnections,
   orgs,
   partners,
-  whatsappSessions,
-  whatsappTemplates,
   frequencyLog,
   blockList,
   announcementLangVariants,
@@ -30,12 +28,12 @@ import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '.
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
-import { sentUpdate } from '../lib/send-result.js';
+import { sentUpdate, waitingUpdate } from '../lib/send-result.js';
 import { handOffLinkedSend } from '../lib/whatsapp-linked/handoff.js';
 import { ackTokenFor } from '../lib/ack-token.js';
 import { clipKeepingConfirm, withConfirmLine } from '../lib/confirm-line.js';
 import { sendDiscordMessage } from '../senders/discord.js';
-import { sendWhatsAppMessage } from '../senders/whatsapp.js';
+import { sendWhatsAppCloud } from './whatsapp-cloud-send.js';
 import { sendTeamsMessage } from '../senders/teams.js';
 import { sendSmsMessage } from '../senders/sms.js';
 import { sendEmailMessage } from '../senders/email.js';
@@ -65,31 +63,8 @@ export type ChannelDispatchJob = {
   channelId: string;
   env: string;
   manual?: boolean;
+  resume?: 'waiting';
 };
-
-export async function sendWhatsAppMediaMessage(opts: {
-  phoneNumberId: string;
-  token: string;
-  to: string;
-  url: string;
-}): Promise<void> {
-  const { phoneNumberId, token, to, url } = opts;
-  const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-  try {
-    await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to,
-        type: isImage ? 'image' : 'document',
-        [isImage ? 'image' : 'document']: { link: url },
-      }),
-    });
-  } catch {
-    /* Non-fatal */
-  }
-}
 
 type Db = ReturnType<typeof createDb>;
 
@@ -138,7 +113,7 @@ export async function completeIfDone(
 ): Promise<void> {
   const { announcementId } = data;
   if (!completesAnnouncement(data)) return;
-  if ((await countDeliveries(db, announcementId, ['pending', 'held'])) > 0) return;
+  if ((await countDeliveries(db, announcementId, ['pending', 'held', 'waiting'])) > 0) return;
 
   await db
     .update(announcements)
@@ -414,6 +389,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     let messageId = '';
     let note: string | undefined;
     let messageIds: string[] | undefined;
+    let waiting = false;
 
     // WhatsApp, SMS and email pay later: some of their branches end the send without calling the provider.
     if (channel.platform !== 'whatsapp' && channel.platform !== 'sms' && channel.platform !== 'email')
@@ -446,64 +422,25 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     } else if (channel.platform === 'whatsapp') {
       const phoneNumberId = String(meta?.['phoneNumberId'] ?? '');
       if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing');
-
-      const session = await db.query.whatsappSessions.findFirst({
-        where: eq(whatsappSessions.channelId, channel.id),
+      const outcome = await sendWhatsAppCloud({
+        db,
+        orgId: announcement.orgId,
+        announcementId,
+        channel,
+        connectionId,
+        phoneNumberId,
+        encryptedToken: encryptedToken ?? '',
+        payload,
+        orgName,
+        senderName: senderBranding.displayName || orgName,
+        resume: data.resume === 'waiting',
+        pay: async () => {
+          charge = await pay();
+        },
       });
-      const windowOpen = session?.sessionExpiresAt && session.sessionExpiresAt > new Date();
-
-      if (!windowOpen) {
-        // Session window closed — must use an approved template
-        const approvedTemplate = await db.query.whatsappTemplates.findFirst({
-          where: and(eq(whatsappTemplates.orgId, announcement.orgId), eq(whatsappTemplates.status, 'APPROVED')),
-        });
-        if (!approvedTemplate) {
-          await db
-            .update(deliveryLog)
-            .set({
-              status: 'failed',
-              error:
-                'WhatsApp 24h session window closed and no approved template available. Submit a template in Settings → WhatsApp Templates.',
-            })
-            .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
-          return;
-        }
-        charge = await pay();
-        const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            to: channel.externalId,
-            type: 'template',
-            template: {
-              name: approvedTemplate.templateName,
-              language: { code: approvedTemplate.language },
-              components: [{ type: 'body', parameters: [{ type: 'text', text: payload.text }] }],
-            },
-          }),
-        });
-        const json = (await res.json()) as { messages?: Array<{ id: string }> };
-        messageId = json.messages?.[0]?.id ?? '';
-      } else {
-        charge = await pay();
-        ({ messageId } = await sendWhatsAppMessage(
-          encryptedToken ?? '',
-          phoneNumberId,
-          channel.externalId,
-          payload,
-          orgName,
-        ));
-        // PRD §8.7: send first attachment as media message (image or document)
-        if (attachmentUrls[0]) {
-          await sendWhatsAppMediaMessage({
-            phoneNumberId,
-            token: encryptedToken ?? '',
-            to: channel.externalId,
-            url: attachmentUrls[0],
-          });
-        }
-      }
+      if (outcome.kind === 'done') return;
+      messageId = outcome.messageId;
+      waiting = outcome.kind === 'waiting';
     } else if (channel.platform === 'sms') {
       const accountSid = String(meta?.['accountSid'] ?? '');
       const fromNumber = String(meta?.['fromNumber'] ?? '');
@@ -642,10 +579,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
     await db
       .update(deliveryLog)
-      .set(sentUpdate(messageId, note, messageIds))
+      .set(waiting ? waitingUpdate(messageId) : sentUpdate(messageId, note, messageIds))
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
 
-    if (channel.partnerId) {
+    if (channel.partnerId && !waiting) {
       await db.insert(frequencyLog).values({
         orgId: announcement.orgId,
         partnerId: channel.partnerId,
@@ -661,5 +598,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     }
   }
 
-  await completeIfDone(db, data, announcement);
+  await completeIfDone(
+    db,
+    data.resume && announcement.status !== 'sent' ? { ...data, manual: false } : data,
+    announcement,
+  );
 }

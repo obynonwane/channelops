@@ -1,80 +1,51 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../db/index.js', () => ({ deliveryLog: {} }));
-vi.mock('drizzle-orm', () => ({ and: vi.fn(), eq: vi.fn() }));
+vi.mock('../db/index.js', () => ({ decryptSecret: (s: string) => s.replace(/^enc:/, '') }));
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-import { handleExpiredWhatsAppSession } from '../processors/announcement.js';
-import { sendWhatsAppMediaMessage } from '../processors/channel-dispatch.js';
-
-function fakeDb() {
-  const where = vi.fn().mockResolvedValue(undefined);
-  const set = vi.fn(() => ({ where }));
-  return { db: { update: vi.fn(() => ({ set })) }, set };
-}
-
-function ctx(fallbackTemplateId: string | null) {
-  return {
-    session: { fallbackTemplateId },
-    conn: { meta: { phoneNumberId: 'pn-1' } },
-    channel: { id: 'ch-1', externalId: '15551234' },
-    payload: { title: 'Holiday hours' },
-    encryptedToken: 'tok',
-    announcementId: 'ann-1',
-  } as unknown as Parameters<typeof handleExpiredWhatsAppSession>[1];
-}
-
-describe('handleExpiredWhatsAppSession', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('marks the delivery failed when there is no fallback template', async () => {
-    const { db, set } = fakeDb();
-    await handleExpiredWhatsAppSession(db as never, ctx(null));
-    expect(mockFetch).not.toHaveBeenCalled();
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
-  });
-
-  it('sends the fallback template and marks the delivery sent', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: 'wamid.1' }] }) });
-    const { db, set } = fakeDb();
-    await handleExpiredWhatsAppSession(db as never, ctx('tmpl_1'));
-    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/pn-1/messages');
-    const body = JSON.parse(String(init.body)) as { template: { name: string }; to: string };
-    expect(body.template.name).toBe('tmpl_1');
-    expect(body.to).toBe('15551234');
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent', messageId: 'wamid.1' }));
-  });
-
-  it('throws when WhatsApp refuses the template, leaving the delivery untouched', async () => {
-    mockFetch.mockResolvedValue({ ok: false, text: async () => 'bad template' });
-    const { db, set } = fakeDb();
-    await expect(handleExpiredWhatsAppSession(db as never, ctx('tmpl_1'))).rejects.toThrow('bad template');
-    expect(set).not.toHaveBeenCalled();
-  });
-});
+import { sendWhatsAppMediaMessage } from '../senders/whatsapp.js';
 
 describe('sendWhatsAppMediaMessage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFetch.mockResolvedValue({ ok: true });
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: 'm' }] }) });
   });
 
   it('sends a picture as an image and anything else as a document', async () => {
-    await sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 't', to: '1', url: 'https://x.test/a.PNG' });
-    await sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 't', to: '1', url: 'https://x.test/a.pdf' });
+    await sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 'enc:t', to: '1', url: 'https://x.test/a.PNG' });
+    await sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 'enc:t', to: '1', url: 'https://x.test/a.pdf' });
     const types = mockFetch.mock.calls.map(
       (c) => (JSON.parse(String((c[1] as RequestInit).body)) as { type: string }).type,
     );
     expect(types).toEqual(['image', 'document']);
   });
 
+  it('sends the decrypted token, not the stored one', async () => {
+    await sendWhatsAppMediaMessage({
+      phoneNumberId: 'pn-1',
+      token: 'enc:secret',
+      to: '1',
+      url: 'https://x.test/a.pdf',
+    });
+    const headers = (mockFetch.mock.calls[0]![1] as RequestInit).headers as Record<string, string>;
+    expect(headers['Authorization']).toBe('Bearer secret');
+  });
+
   it('does not throw when the request fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     mockFetch.mockRejectedValue(new Error('network'));
     await expect(
-      sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 't', to: '1', url: 'https://x.test/a.pdf' }),
+      sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 'enc:t', to: '1', url: 'https://x.test/a.pdf' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('does not throw when Meta refuses it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFetch.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: { code: 100, message: 'x' } }) });
+    await expect(
+      sendWhatsAppMediaMessage({ phoneNumberId: 'pn-1', token: 'enc:t', to: '1', url: 'https://x.test/a.pdf' }),
     ).resolves.toBeUndefined();
   });
 });
