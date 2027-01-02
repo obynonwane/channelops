@@ -283,27 +283,25 @@ Full pricing: SAAS_PRD.md §14.1.
 
 ## Landing page — implemented
 
-The landing page is live at `web/src/app/page.tsx`. It is fully self-contained
-(inline styles + injected CSS, no Tailwind). Full spec: SAAS_PRD.md §46.5.
+The landing page is live at `web/src/app/page.tsx`, built from small components in
+`web/src/components/landing/` and `landing.css` (no Tailwind, no client JavaScript). Full spec: SAAS_PRD.md §46.5.
 
 **Headline:** "One message out. / Every response back."
-**Badge:** "Announcement platform for partner networks"
+**Badge:** "Partner communication platform"
 
 **Colour palette (locked, ADR 0046):**
 - Background (Paper): `#F7F6F3`
 - Ink: `#141A33` (text, default button, sidebar)
 - Signal coral: `#FF5A3C` (status markers, focus ring, the one call to action, with ink text on it)
 - Coral deep: `#C42E14` (links and small text; never white text on plain Signal)
-- Dark scenes: `#0D1126`, inside animated scenes only
+- Dark bands: `#141A33` (the hero strip and the closing band)
 
 **Typography:** Inter (UI) + Sora Bold (headings and the wordmark). No synthetic italics.
 
-**Sections in order:** MegaNav → Hero → DarkNetworkScene → PlatformStrip →
-PublicDemo → PartnerRepliesScene → ConfirmationTrackingScene → ApiHealthScene →
-PlatformEcosystem → GettingStarted → FAQ → CTAFooter
-
-All animated scenes auto-advance on a timer with manual step dots. Animations
-disabled when `prefers-reduced-motion` is set.
+**Sections in order (DEV-195):** MegaNav → Hero (headline, one Signal call to action, an editor that types a message and the globe with the twelve platform marks orbiting it) →
+HowItWorks → ProductView (static list with the five status markers) → Platforms (names only) → PricingPointer (no prices) →
+Faq → ClosingBand → footer. One motion only: the hero demo loop (a message types itself in an editor, is sent, and lights up each orbiting platform mark), written in CSS and switched off under `prefers-reduced-motion`. No timers,
+no demo scenes. `landing-page.test.tsx` holds the order.
 
 ---
 

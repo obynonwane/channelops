@@ -154,10 +154,10 @@ export function PublicFooter() {
           </p>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             <a
-              href="https://twitter.com/channelops"
+              href="https://x.com/getsakoapp"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="X / Twitter"
+              aria-label="Sako on X"
               className="footer-social"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -165,7 +165,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://linkedin.com/company/channelops"
+              href="https://www.linkedin.com/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="LinkedIn"
@@ -176,7 +176,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://reddit.com/r/channelops"
+              href="https://www.reddit.com/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Reddit"
@@ -187,7 +187,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://slack.com/channelops"
+              href="https://slack.com/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Slack community"
@@ -198,7 +198,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://bsky.app/profile/channelops.io"
+              href="https://bsky.app/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Bluesky"
@@ -209,7 +209,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://facebook.com/channelops"
+              href="https://www.facebook.com/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
@@ -220,7 +220,7 @@ export function PublicFooter() {
               </svg>
             </a>
             <a
-              href="https://youtube.com/@channelops"
+              href="https://www.youtube.com/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="YouTube"

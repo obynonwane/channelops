@@ -181,7 +181,7 @@ export default function ApiPage() {
               Get started free
             </Link>
             <Link
-              href="/#api-health"
+              href="/#how-it-works"
               style={{
                 background: '#fff',
                 color: INK,
@@ -194,7 +194,7 @@ export default function ApiPage() {
                 border: `1px solid ${BORDER}`,
               }}
             >
-              See live demo
+              See how it works
             </Link>
           </div>
         </section>

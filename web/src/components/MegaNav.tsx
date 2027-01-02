@@ -640,7 +640,7 @@ export function MegaNav() {
       ['SMS', '/docs#sms'],
     ],
     Resources: [
-      ['Interactive demo', '/#demo'],
+      ['How it works', '/#how-it-works'],
       ['Get started', '/sign-up'],
       ['Documentation', '/docs'],
       ['REST API & MCP', '/docs'],
@@ -932,8 +932,8 @@ export function MegaNav() {
               <p className="mn-feat-sub">
                 A fictional example: partner update, returned question, and confirmation progress — in one place.
               </p>
-              <Link href="/#demo" className="mn-feat-cta" onClick={closeAll}>
-                See the demo →
+              <Link href="/#how-it-works" className="mn-feat-cta" onClick={closeAll}>
+                See how it works →
               </Link>
             </div>
           </div>
@@ -1131,10 +1131,10 @@ export function MegaNav() {
             <div>
               <p className="mn-col-head">Learn</p>
               <MnItem
-                href="/#demo"
+                href="/#how-it-works"
                 icon={<IcoPlay />}
-                label="Interactive demo"
-                desc="Try the announcement and confirmation flow."
+                label="How it works"
+                desc="See how a message goes out and who confirmed."
                 onClick={closeAll}
               />
               <MnItem

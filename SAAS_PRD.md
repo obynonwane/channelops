@@ -14747,77 +14747,44 @@ product reason to revisit.
 
 ---
 
-### 46.5 Landing Page — Implemented
+### 46.5 Landing Page — Implemented (redesigned in DEV-195)
 
-The marketing landing page at `web/src/app/page.tsx` is implemented as a
-single-file React component. This section documents its structure so it can
-be maintained and extended without re-reading the source.
+The landing page at `web/src/app/page.tsx` lists small components from `web/src/components/landing/`, styled by
+`landing.css` from the variables in `globals.css`. It is a server page with no client JavaScript; the FAQ uses native
+`details` rows. The direction is restraint: one headline, one call to action, one quiet animation (ADR 0046; Linear,
+Mercury and Resend as references).
 
 **Headline and positioning**
 
 ```
-Badge:    "Announcement platform for partner networks"
-H1:       "One message out."
-Accent:   "Every response back."
-Sub:      "Write once in plain language. Sako formats it natively for
-           each platform — Slack, Telegram, WhatsApp, and more — and brings
-           every reply back to one place."
-CTAs:     [Get started →]  [Try the demo]
+Badge:    "Partner communication platform"
+H1:       "One message out. Every response back."
+Sub:      "Write once. Sako sends it to every partner on WhatsApp, Telegram,
+           Slack, Discord, email and more, then shows who confirmed."
+CTAs:     [Get started free] (Signal, ink text)  [See pricing]
 ```
 
-**Navigation — MegaNav**
-
-Full-width mega-nav with four dropdown panels. Click to open, Escape to close,
-outside-click to close, scroll lock when open. Mobile collapses to a sheet.
-
-| Menu | Columns |
-|------|---------|
-| Product | "What it does" (Send announcements, Partner conversations, Confirmations, API health checks) · "Stay in control" (Approvals, Send history) · Featured callout · Platform logos |
-| Solutions | By role and industry |
-| Pricing | Links to pricing section |
-| Platforms | Grid of supported platforms |
+**Navigation — MegaNav.** Four dropdown panels (Product, Solutions, Platforms, Resources) and a Pricing link; mobile
+collapses to a sheet. "How it works" links to `/#how-it-works`.
 
 **Page sections (in order)**
 
 | Section | id | Description |
 |---------|----|-------------|
-| `HeroText` | — | Badge + headline + 2 CTAs |
-| `DarkNetworkScene` | — | 6-step dark animated canvas: message composed → fans out to 5 platforms → 5 delivery dots → 3 replies in → confirmation ticks cascade. Auto-advances every 2.6 s. |
-| `PlatformStrip` | — | Auto-scrolling ticker of platform logos (12 platforms, CSS animation) |
-| `PublicDemo` | `#demo` | Live composer: user types any message → tabs show it reformatted as Slack mrkdwn, Telegram HTML, WhatsApp, Email. No account required. |
-| `PartnerRepliesScene` | `#replies` | Animated 3-panel scene: reply inbox → thread detail → routing UI. Shows inbound messages centralised from multiple platforms. |
-| `ConfirmationTrackingScene` | `#confirmations` | Animated 3-panel scene: partner list with ack status → reminder config → deadline progress bar. |
-| `ApiHealthScene` | `#api-health` | 5-step animation: monitor config → HTTP check result → Slack alert routing. Fictional api.example.com demo. 2.2 s per step. |
-| `PlatformEcosystem` | `#platforms` | Static grid of 12 supported platform cards with status badges. |
-| `GettingStarted` | `#pricing` | 3-step onboarding: Connect channels → Write message → Review and send. |
-| `FAQ` | — | 5-question accordion. |
-| `CTAFooter` | — | "Ready to send your first announcement?" + footer nav. |
+| `Hero` | `hero` | Badge, headline, support line, the call to action, and an Ink strip: a message editor that types itself, and a globe with the twelve platform marks orbiting it on three tilted rings. |
+| `HowItWorks` | `how-it-works` | Three steps: write once, Sako sends it everywhere, see who confirmed. |
+| `ProductView` | `product` | A static delivery list with the five status markers (`StatusDot`) and their words. |
+| `Platforms` | `platforms` | One row of platform names, no logos. |
+| `PricingPointer` | `pricing` | "One price per seat. Every feature." and a link to `/pricing`. It shows no prices. |
+| `Faq` | `faq` | Five native expandable questions. |
+| `ClosingBand` | `closing` | Ink band with the same call to action. |
 
-**Animated scene pattern**
+**Motion.** The hero demo loop is the only animation: a 12-second CSS loop in which the editor types the message, Send is pressed, a pulse leaves the globe and each orbiting platform mark lights up with a delivered dot. It stops under
+`prefers-reduced-motion`. There are no timers. `web/src/__tests__/landing-page.test.tsx` holds the section order, the
+single call to action, the five markers, the no-price rule and the reduced-motion rule.
 
-All animated scenes (DarkNetworkScene, PartnerRepliesScene, ConfirmationTrackingScene,
-ApiHealthScene) follow the same pattern:
+**Tokens.** Colours, the display font and the Ink tints come from the variables in `web/src/app/globals.css` (for example `--color-signal`, `--color-brand-ink`, `--color-on-ink`); `landing.css` holds only layout and the dot animation.
 
-```tsx
-const [step, setStep] = useState(0);
-const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-
-useEffect(() => {
-  timer.current = setInterval(() => setStep(s => (s + 1) % (MAX + 1)), DURATION_MS);
-  return () => clearInterval(timer.current);
-}, []);
-```
-
-Step dots below each scene allow manual navigation. `prefers-reduced-motion`
-disables all animations via CSS.
-
-**Token constants**
-
-All design tokens are declared as module-level `const` at the top of `page.tsx`
-(e.g. `BG`, `ACCENT`, `INK`, `DK_BG`). Global CSS is injected as a template
-string via `<style dangerouslySetInnerHTML={{ __html: GS }}/>`. No external
-CSS files or Tailwind classes are used in the landing page — it is fully
-self-contained with inline styles and the injected global sheet.
 ---
 
 ## 47. Implemented Features — Specification Reference

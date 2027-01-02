@@ -14,16 +14,31 @@ const MARKERS: Record<StatusKind, CSSProperties> = {
 };
 
 /** The Sako status marker (ADR 0046): an open ring waits, a filled dot has arrived, a square failed. The word always sits beside it. */
-export default function StatusDot({ kind, label }: { kind: StatusKind; label: string }) {
+export default function StatusDot({
+  kind,
+  label,
+  onDark = false,
+}: {
+  kind: StatusKind;
+  label: string;
+  onDark?: boolean;
+}) {
   return (
     <span
       className="inline-flex items-center gap-2 text-xs font-semibold"
-      style={{ color: kind === 'failed' ? 'var(--color-error)' : 'var(--color-text)' }}
+      style={{ color: onDark ? 'var(--color-on-ink)' : kind === 'failed' ? 'var(--color-error)' : 'var(--color-text)' }}
     >
       <span
         aria-hidden="true"
         data-status-marker={kind}
-        style={{ width: SIZE, height: SIZE, boxSizing: 'border-box', display: 'inline-block', ...MARKERS[kind] }}
+        style={{
+          width: SIZE,
+          height: SIZE,
+          boxSizing: 'border-box',
+          display: 'inline-block',
+          ...MARKERS[kind],
+          ...(onDark && kind === 'delivered' ? { background: 'var(--color-on-ink)' } : {}),
+        }}
       />
       {label}
     </span>
