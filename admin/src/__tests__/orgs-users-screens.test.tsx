@@ -13,7 +13,7 @@ const ORG = {
   slug: 'acme',
   name: 'Acme Logistics',
   plan: 'trial',
-  trialEndsAt: '2027-01-15T00:00:00Z',
+  trialEndsAt: '2099-01-15T00:00:00Z',
   trialPausedAt: null,
   trialPausedReason: null,
   emergencyStopActive: false,
