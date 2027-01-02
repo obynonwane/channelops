@@ -133,7 +133,7 @@ export default function Hero() {
       <div className="lp-band" style={{ width: '100%', marginTop: 24 }}>
         <Editor />
         <div className="lp-beam" aria-hidden="true">
-          <svg viewBox="0 0 120 120" width="120" height="120">
+          <svg viewBox="0 0 140 460" width="140" height="460">
             <defs>
               <linearGradient id="lp-beam-line" x1="0" x2="1" y1="0" y2="0">
                 <stop offset="0" stopColor="#FF5A3C" stopOpacity="0.05" />
@@ -142,12 +142,12 @@ export default function Hero() {
               </linearGradient>
             </defs>
             <g fill="none" stroke="url(#lp-beam-line)" strokeWidth="1.2" strokeDasharray="2 4">
-              <path d="M0 60 C 40 60, 72 14, 120 6" />
-              <path d="M0 60 C 40 60, 72 34, 120 30" />
-              <path d="M0 60 C 40 60, 72 52, 120 50" />
-              <path d="M0 60 C 40 60, 72 68, 120 70" />
-              <path d="M0 60 C 40 60, 72 86, 120 90" />
-              <path d="M0 60 C 40 60, 72 106, 120 114" />
+              <path d="M0 230 C 60 230, 90 30, 140 30" />
+              <path d="M0 230 C 60 230, 90 110, 140 110" />
+              <path d="M0 230 C 60 230, 90 190, 140 190" />
+              <path d="M0 230 C 60 230, 90 270, 140 270" />
+              <path d="M0 230 C 60 230, 90 350, 140 350" />
+              <path d="M0 230 C 60 230, 90 430, 140 430" />
             </g>
           </svg>
           <span className="lp-bit lp-bit-a" />

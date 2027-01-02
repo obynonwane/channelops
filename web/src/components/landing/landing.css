@@ -376,8 +376,8 @@
 }
 .lp-beam {
   position: relative;
-  flex: 0 0 120px;
-  height: 120px;
+  flex: 0 0 140px;
+  height: 460px;
 }
 .lp-beam svg {
   position: absolute;
@@ -398,27 +398,27 @@
   animation: lp-fly 12s ease-in-out infinite;
 }
 .lp-bit-a {
-  offset-path: path('M0 60 C 40 60, 72 14, 120 6');
+  offset-path: path('M0 230 C 60 230, 90 30, 140 30');
   animation-delay: 0s;
 }
 .lp-bit-b {
-  offset-path: path('M0 60 C 40 60, 72 34, 120 30');
+  offset-path: path('M0 230 C 60 230, 90 110, 140 110');
   animation-delay: 0.1s;
 }
 .lp-bit-c {
-  offset-path: path('M0 60 C 40 60, 72 52, 120 50');
+  offset-path: path('M0 230 C 60 230, 90 190, 140 190');
   animation-delay: 0.2s;
 }
 .lp-bit-d {
-  offset-path: path('M0 60 C 40 60, 72 68, 120 70');
+  offset-path: path('M0 230 C 60 230, 90 270, 140 270');
   animation-delay: 0.3s;
 }
 .lp-bit-e {
-  offset-path: path('M0 60 C 40 60, 72 86, 120 90');
+  offset-path: path('M0 230 C 60 230, 90 350, 140 350');
   animation-delay: 0.4s;
 }
 .lp-bit-f {
-  offset-path: path('M0 60 C 40 60, 72 106, 120 114');
+  offset-path: path('M0 230 C 60 230, 90 430, 140 430');
   animation-delay: 0.5s;
 }
 @keyframes lp-fly {
@@ -651,7 +651,7 @@
 .lp-name-more {
   color: var(--color-status-sent);
 }
-@media (max-width: 1000px) {
+@media (max-width: 1150px) {
   .lp-beam {
     display: none;
   }
