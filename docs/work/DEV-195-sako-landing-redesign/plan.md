@@ -1,0 +1,49 @@
+---
+stage: plan
+status: draft
+spec: ./spec.md
+intent: ./intent.md
+author: Claude (for the owner)
+created: 2027-01-02
+branch: feat/dev-195-sako-landing-redesign
+---
+
+# Plan: Redesign the Sako landing page
+
+Replace the long landing page with six small, calm sections in the accepted Sako direction, delete the timed demo
+scenes and their unused code, and update the docs that describe the page. One PR, because the page, its test and the
+docs only make sense together.
+
+## Execution detail
+
+### Files that change
+- `web/src/components/landing/Hero.tsx`, `HowItWorks.tsx`, `ProductView.tsx`, `Platforms.tsx`, `PricingPointer.tsx`, `Faq.tsx`, `ClosingBand.tsx` (new): one section each, under 100 lines.
+- `web/src/components/landing/landing.css` (new): the page's few styles, built from the variables in `globals.css`, with the dot animation and its reduced-motion rule.
+- `web/src/app/page.tsx` (modified): a short page that lists the sections; the old scenes are deleted.
+- `web/src/components/MegaNav.tsx` (modified): calmer look; "Interactive demo" entries and their `/#demo` links removed.
+- `web/src/__tests__/landing-page.test.tsx` (new): spec requirement 15.
+- `web/package.json` (modified): lint ceiling lowered to the measured count.
+- `CLAUDE.md`, `SAAS_PRD.md`, `SAAS_PRD.html` (modified): landing section and 46.5.
+
+### Order of work
+1. Build the seven section components and `landing.css`. Verify: `npm run typecheck`.
+2. Rewrite `page.tsx` to use them; delete the old scenes and their helpers. Verify: `npm run typecheck`, `npm run lint` (warnings drop).
+3. Update `MegaNav` (look, remove demo links). Verify: `rg "#demo" web/src` finds nothing.
+4. Write `landing-page.test.tsx` (section order, one call to action, five markers, no currency figure, dot rule under reduced motion). Verify: `npm test`.
+5. Lower the lint ceiling to the measured count; run `format:check` and `duplicates` (lower its threshold if copies dropped). Verify: both exit 0.
+6. Browser walk at 1440 px and 375 px with reduced motion on and off, and compare with the direction board. Verify: screenshots; no horizontal scroll.
+7. Update `CLAUDE.md` and the PRD (`python3 build_prd_html.py`). Verify: the files name the new sections.
+
+### Pull requests
+One PR: `feat/dev-195-sako-landing-redesign`. Gate: web checks green, `/code-review` recorded, the owner's eye on the browser walk.
+
+### Risks and mitigations
+- The old page is 3,300 lines; deleting it may drop a link other pages use -> `rg` for `/#demo`, `#replies`, `#confirmations`, `#api-health`, `#platforms` before deleting; `docs/page.tsx` has its own `#platforms` anchor, which stays.
+- The redesign may still not feel like the direction -> build from the board's hero mock, and show the browser walk to the owner before merge.
+- Lint ceiling must not rise -> it can only fall; measured after step 2.
+
+### Proof
+- Tests: `landing-page.test.tsx` proves requirements 1, 2, 4, 6 and 9; the existing `brand-colours.test.ts` proves no old colours.
+- Manual: browser walk as in step 6.
+
+## Deviations log
