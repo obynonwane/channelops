@@ -14771,7 +14771,7 @@ collapses to a sheet. "How it works" links to `/#how-it-works`.
 
 | Section | id | Description |
 |---------|----|-------------|
-| `Hero` | `hero` | Badge, headline, support line, the call to action, and an Ink strip: a message and a globe with the twelve platform marks orbiting it on three tilted rings. |
+| `Hero` | `hero` | Badge, headline, support line, the call to action, and an Ink strip: a message editor that types itself, and a globe with the twelve platform marks orbiting it on three tilted rings. |
 | `HowItWorks` | `how-it-works` | Three steps: write once, Sako sends it everywhere, see who confirmed. |
 | `ProductView` | `product` | A static delivery list with the five status markers (`StatusDot`) and their words. |
 | `Platforms` | `platforms` | One row of platform names, no logos. |
@@ -14779,7 +14779,7 @@ collapses to a sheet. "How it works" links to `/#how-it-works`.
 | `Faq` | `faq` | Five native expandable questions. |
 | `ClosingBand` | `closing` | Ink band with the same call to action. |
 
-**Motion.** The orbiting platform marks around the hero globe are the only animation. They turn on a slow CSS loop and stop under
+**Motion.** The hero demo loop is the only animation: a 12-second CSS loop in which the editor types the message, Send is pressed, a pulse leaves the globe and each orbiting platform mark lights up with a delivered dot. It stops under
 `prefers-reduced-motion`. There are no timers. `web/src/__tests__/landing-page.test.tsx` holds the section order, the
 single call to action, the five markers, the no-price rule and the reduced-motion rule.
 
