@@ -75,7 +75,7 @@ export default function OpenSourcePage() {
           >
             Reach your whole community
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>from one place.</em>
+            <span style={{ color: ACCENT }}>from one place.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Open-source projects span Discord servers, Slack workspaces, GitHub Discussions, and mailing lists. Managing

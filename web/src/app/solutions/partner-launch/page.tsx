@@ -75,7 +75,7 @@ export default function PartnerLaunchPage() {
           >
             Launch to every partner.
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>At once.</em>
+            <span style={{ color: ACCENT }}>At once.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             A partner launch is only as good as its reach. Sako sends your launch announcement simultaneously across

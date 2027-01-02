@@ -11,7 +11,7 @@ const SURFACE = '#FFFFFF';
 const SURFACE_SUB = '#F0EEE9';
 const BORDER = '#E0DDD7';
 const BORDER_STR = '#C8C4BE';
-const INK = '#0F0E0C';
+const INK = '#141A33';
 const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
@@ -23,15 +23,15 @@ const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
 
 /* ─── Dark showcase tokens ──────────────────────────────────────────────── */
-const DK_BG = '#0D0B09';
-const DK_SURF = '#1C1914';
-const DK_SURF2 = '#252118';
+const DK_BG = '#0D1126';
+const DK_SURF = '#161C38';
+const DK_SURF2 = '#1E2546';
 const DK_BORD = 'rgba(255,255,255,0.09)';
 const DK_BORD2 = 'rgba(255,255,255,0.14)';
 const DK_TEXT = '#F5F1EB';
 const DK_SUB = 'rgba(245,241,235,0.52)';
 const DK_DIS = 'rgba(245,241,235,0.27)';
-const COPPER = '#D4700A'; // outgoing motion dots
+const COPPER = '#FF5A3C';
 
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const INTER = "'Inter', system-ui, sans-serif";
@@ -40,11 +40,12 @@ const INTER = "'Inter', system-ui, sans-serif";
 const GS = `
 @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
 @keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+@keyframes signal { 0%{transform:translateX(0);opacity:1} 45%{transform:translateX(88px);opacity:1} 55%{transform:translateX(88px);opacity:0.5} 100%{transform:translateX(0);opacity:1} }
 @keyframes blink  { 0%,100%{opacity:1} 50%{opacity:0} }
 @keyframes pulse  { 0%,100%{opacity:1} 50%{opacity:0.45} }
 
 @media (prefers-reduced-motion:reduce){
-  .hero-anim,.ticker-track { animation:none!important }
+  .hero-anim,.ticker-track,.hero-signal-dot { animation:none!important }
   * { transition-duration:0.01ms!important; animation-duration:0.01ms!important }
 }
 
@@ -101,8 +102,11 @@ const GS = `
 
 .hero-section { padding:64px 24px 0; text-align:center; max-width:620px; margin:0 auto; animation:fadeUp 0.6s ease both; }
 .hero-h1      { font-family:${DISPLAY_FONT}; font-size:clamp(38px,5.5vw,58px); font-weight:700; line-height:1.1; letter-spacing:-0.028em; color:${INK}; margin:0 0 4px; }
-.hero-h1-accent { font-family:${DISPLAY_FONT}; font-size:clamp(38px,5.5vw,58px); font-weight:700; font-style:italic; line-height:1.1; letter-spacing:-0.028em; color:${ACCENT}; margin:0 0 20px; }
+.hero-h1-accent { font-family:${DISPLAY_FONT}; font-size:clamp(38px,5.5vw,58px); font-weight:700; line-height:1.1; letter-spacing:-0.028em; color:${ACCENT}; margin:0 0 20px; }
 .hero-sub  { font-family:${INTER}; font-size:16px; color:${TEXT_SUB}; line-height:1.65; margin:0 0 28px; }
+.hero-signal { position:relative; width:100px; height:10px; margin:0 auto 22px; }
+.hero-signal::before { content:''; position:absolute; left:5px; right:5px; top:4px; height:2px; background:${BORDER}; }
+.hero-signal-dot { position:absolute; left:0; top:0; width:10px; height:10px; border-radius:50%; background:var(--color-signal); animation:signal 3.6s ease-in-out infinite; }
 .hero-ctas { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
 
 /* Dark network scene */
@@ -160,36 +164,22 @@ const GS = `
 
 /* ─── Logo components ───────────────────────────────────────────────────── */
 function ChorusMark({ s = 28, color = ACCENT }: { s?: number; color?: string }) {
-  const isLight = color && (color.includes('255,255,255') || color === '#fff' || color === 'white');
-  const src = isLight ? '/logo_white.png' : '/logo_orange.png';
+  const onInk = color.includes('255,255,255') || color === '#fff' || color === 'white';
   return (
     <img
-      src={src}
+      src="/brand/sako-icon.svg"
       alt=""
       aria-hidden
-      style={{ height: s, width: 'auto', display: 'inline-block', verticalAlign: 'middle' }}
+      style={{
+        height: s,
+        width: 'auto',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        filter: onInk ? 'brightness(0) invert(1)' : undefined,
+      }}
     />
   );
 }
-function Wordmark({
-  size = 'md',
-  color = INK,
-  markColor = ACCENT,
-}: {
-  size?: 'sm' | 'md' | 'lg';
-  color?: string;
-  markColor?: string;
-}) {
-  const fs = size === 'sm' ? 14 : size === 'lg' ? 19 : 16;
-  const ms = size === 'sm' ? 22 : size === 'lg' ? 30 : 26;
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <ChorusMark s={ms} color={markColor} />
-      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>Sako</span>
-    </div>
-  );
-}
-
 function SlackLogo({ s = 20 }: { s?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden>
@@ -501,6 +491,9 @@ function HeroText() {
         Your partners are spread across Slack, WhatsApp, Telegram, Teams, and more. Write once — Sako delivers it
         natively to every platform and brings every reply back to one inbox.
       </p>
+      <div className="hero-signal" aria-hidden="true">
+        <span className="hero-signal-dot" />
+      </div>
       <div className="hero-ctas">
         <Link
           href="/sign-up"
@@ -508,8 +501,8 @@ function HeroText() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: 6,
-            background: INK,
-            color: '#fff',
+            background: 'var(--color-signal)',
+            color: 'var(--color-on-brand)',
             borderRadius: 4,
             padding: '11px 22px',
             fontSize: 14,
@@ -642,7 +635,7 @@ function DarkNetworkScene() {
         <h2 className="sec-h2" style={{ margin: '0 auto 14px' }}>
           Your partners are on 12 platforms.
           <br />
-          <span style={{ color: ACCENT, fontStyle: 'italic' }}>Reach all of them at once.</span>
+          <span style={{ color: ACCENT }}>Reach all of them at once.</span>
         </h2>
         <p className="sec-sub" style={{ margin: '0 auto', textAlign: 'center' }}>
           One send reaches every connected channel. Every reply and confirmation flows back to you — wherever your
@@ -764,7 +757,7 @@ function DarkNetworkScene() {
                     borderRadius: 3,
                     letterSpacing: '0.06em',
                     background: sent ? SUCCESS_L : ACCENT_L,
-                    color: sent ? SUCCESS : COPPER,
+                    color: sent ? SUCCESS : ACCENT,
                     transition: 'all 0.4s',
                   }}
                 >
@@ -1304,7 +1297,7 @@ function DarkNetworkScene() {
                   padding: '2px 7px',
                   borderRadius: 3,
                   background: ACCENT_L,
-                  color: COPPER,
+                  color: ACCENT,
                 }}
               >
                 DRAFT
@@ -1828,7 +1821,7 @@ function PartnerRepliesScene() {
           <h2 className="sec-h2">
             The question comes back.
             <br />
-            <span style={{ color: ACCENT, fontStyle: 'italic' }}>Your answer reaches them.</span>
+            <span style={{ color: ACCENT }}>Your answer reaches them.</span>
           </h2>
           <p className="sec-sub" style={{ margin: '0 auto', textAlign: 'center' }}>
             Replies from all platforms appear in one view. Reply from here and, where the platform supports it, your
@@ -2305,7 +2298,7 @@ function ConfirmationTrackingScene() {
             <h2 className="sec-h2">
               Know who&apos;s ready.
               <br />
-              <span style={{ color: ACCENT, fontStyle: 'italic' }}>Follow up with who isn&apos;t.</span>
+              <span style={{ color: ACCENT }}>Follow up with who isn&apos;t.</span>
             </h2>
             <p className="sec-sub">
               Track confirmations per partner, per announcement. Set a deadline and a reminder interval — Sako re-sends
@@ -2581,7 +2574,7 @@ function ApiHealthScene() {
           <h2 className="sec-h2">
             Catch the failure.
             <br />
-            <span style={{ color: ACCENT, fontStyle: 'italic' }}>Reach the right team.</span>
+            <span style={{ color: ACCENT }}>Reach the right team.</span>
           </h2>
           <p className="sec-sub" style={{ margin: '0 auto', textAlign: 'center' }}>
             Monitor partner API endpoints on a schedule. When a response condition fails, Sako routes an alert directly
@@ -3275,7 +3268,7 @@ function FAQ() {
 /* ─── CTA + Footer ──────────────────────────────────────────────────────── */
 function CTABanner() {
   return (
-    <div style={{ background: INK, padding: '96px 24px', textAlign: 'center' }}>
+    <div style={{ background: DK_BG, padding: '96px 24px', textAlign: 'center' }}>
       <p
         style={{
           fontFamily: INTER,
@@ -3312,8 +3305,8 @@ function CTABanner() {
         <Link
           href="/sign-up"
           style={{
-            background: ACCENT,
-            color: '#fff',
+            background: 'var(--color-signal)',
+            color: 'var(--color-on-brand)',
             borderRadius: 4,
             padding: '13px 30px',
             fontSize: 14,

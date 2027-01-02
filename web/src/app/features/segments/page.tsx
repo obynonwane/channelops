@@ -72,7 +72,7 @@ export default function SegmentsPage() {
           >
             Send to exactly
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>the right partners.</em>
+            <span style={{ color: ACCENT }}>the right partners.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Segments let you filter your partner list by any combination of custom fields — tier, region, product,

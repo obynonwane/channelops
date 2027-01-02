@@ -184,7 +184,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           color: ${INK};
         }
         .blog-content pre {
-          background: #0D0B09;
+          background: #0D1126;
           border-radius: 8px;
           padding: 20px 24px;
           overflow-x: auto;

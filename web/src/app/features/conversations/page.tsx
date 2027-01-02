@@ -72,7 +72,7 @@ export default function ConversationsPage() {
           >
             Every partner message.
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>One place.</em>
+            <span style={{ color: ACCENT }}>One place.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Partners reply across Slack, Telegram, WhatsApp, Discord, Teams. Without a system, those replies scatter.

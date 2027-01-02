@@ -75,7 +75,7 @@ export default function PartnerQuestionsPage() {
           >
             Partner questions answered
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>in-channel.</em>
+            <span style={{ color: ACCENT }}>in-channel.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Partners ask questions in Slack, Telegram, Discord, WhatsApp. Without a system, those questions scatter.

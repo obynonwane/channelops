@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
           >
             Know exactly
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>what happened.</em>
+            <span style={{ color: ACCENT }}>what happened.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Delivery rates, confirmation rates, link clicks, platform performance — every metric you need to understand

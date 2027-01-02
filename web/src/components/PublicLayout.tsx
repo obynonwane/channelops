@@ -79,8 +79,7 @@ export function PublicNav() {
       }}
     >
       <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
-        <img src="/logo_orange.png" alt="" aria-hidden style={{ height: 22, width: 'auto', display: 'block' }} />
-        <span style={{ color: INK, fontWeight: 700, fontSize: 15, letterSpacing: '-0.02em' }}>Sako</span>
+        <img src="/brand/sako-logo.svg" alt="Sako" style={{ height: 26, width: 'auto', display: 'block' }} />
       </Link>
 
       {/* Centre nav links */}
@@ -148,8 +147,7 @@ export function PublicFooter() {
       >
         <div style={{ flex: '0 0 240px', display: 'flex', flexDirection: 'column', gap: 20 }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-            <img src="/logo_orange.png" alt="" aria-hidden style={{ height: 26, width: 'auto' }} />
-            <span style={{ color: INK, fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>Sako</span>
+            <img src="/brand/sako-logo.svg" alt="Sako" style={{ height: 30, width: 'auto' }} />
           </Link>
           <p style={{ fontSize: 14, color: SUB, lineHeight: 1.65, margin: 0, maxWidth: 200 }}>
             Write once. Every channel. Every confirmation.

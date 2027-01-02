@@ -75,7 +75,7 @@ export default function CommunityPage() {
           >
             Announce to every corner
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>of your community.</em>
+            <span style={{ color: ACCENT }}>of your community.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Communities don&apos;t live in one place. Your members are on Discord, Telegram, WhatsApp, and Slack all at

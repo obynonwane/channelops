@@ -75,7 +75,7 @@ export default function FintechPage() {
           >
             Regulated communications
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>with a full audit trail.</em>
+            <span style={{ color: ACCENT }}>with a full audit trail.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Policy changes, regulatory notices, compliance deadlines — fintech comms require an approval workflow,

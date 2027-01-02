@@ -10,7 +10,7 @@ const SURFACE = '#FFFFFF';
 const SURFACE_SUB = '#F0EEE9';
 const BORDER = '#E0DDD7';
 const BORDER_STR = '#C8C4BE';
-const INK = '#0F0E0C';
+const INK = '#141A33';
 const INK_MED = '#3D3B38';
 const TEXT_SUB = '#6B6560';
 const TEXT_DIS = '#A09A93';
@@ -20,7 +20,7 @@ const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
 const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
-const COPPER = '#D4700A';
+const COPPER = '#FF5A3C';
 
 const DISPLAY_FONT = 'var(--font-sora), system-ui, sans-serif';
 const INTER = "'Inter', system-ui, sans-serif";
@@ -92,14 +92,19 @@ const NAV_CSS = `
 
 /* ─── Logo components ───────────────────────────────────────────────────── */
 function ChorusMark({ s = 28, color = ACCENT }: { s?: number; color?: string }) {
-  const isLight = color && (color.includes('255,255,255') || color === '#fff' || color === 'white');
-  const src = isLight ? '/logo_white.png' : '/logo_orange.png';
+  const onInk = color.includes('255,255,255') || color === '#fff' || color === 'white';
   return (
     <img
-      src={src}
+      src="/brand/sako-icon.svg"
       alt=""
       aria-hidden
-      style={{ height: s, width: 'auto', display: 'inline-block', verticalAlign: 'middle' }}
+      style={{
+        height: s,
+        width: 'auto',
+        display: 'inline-block',
+        verticalAlign: 'middle',
+        filter: onInk ? 'brightness(0) invert(1)' : undefined,
+      }}
     />
   );
 }
@@ -113,13 +118,14 @@ function Wordmark({
   color?: string;
   markColor?: string;
 }) {
-  const fs = size === 'sm' ? 14 : size === 'lg' ? 19 : 16;
-  const ms = size === 'sm' ? 22 : size === 'lg' ? 30 : 26;
+  const ms = size === 'sm' ? 24 : size === 'lg' ? 34 : 30;
+  const onInk = markColor.includes('255,255,255') || markColor === '#fff' || markColor === 'white';
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <ChorusMark s={ms} color={markColor} />
-      <span style={{ fontFamily: INTER, fontSize: fs, fontWeight: 700, letterSpacing: '-0.015em', color }}>Sako</span>
-    </div>
+    <img
+      src={onInk ? '/brand/sako-logo-white.svg' : '/brand/sako-logo.svg'}
+      alt="Sako"
+      style={{ height: ms, width: 'auto', display: 'block' }}
+    />
   );
 }
 

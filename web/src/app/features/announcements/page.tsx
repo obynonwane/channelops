@@ -72,7 +72,7 @@ export default function AnnouncementsPage() {
           >
             Send to everyone.
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>Once.</em>
+            <span style={{ color: ACCENT }}>Once.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Write your message once in plain text. Sako formats it natively for every connected channel and delivers it

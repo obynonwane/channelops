@@ -71,7 +71,7 @@ export default function ApprovalsPage() {
           >
             Nothing ships without
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>the right eyes on it.</em>
+            <span style={{ color: ACCENT }}>the right eyes on it.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Draft, review, approve. Set up multi-approver workflows with quorum voting, escalation timers, and OOO

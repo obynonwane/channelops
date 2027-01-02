@@ -72,7 +72,7 @@ export default function RemindersPage() {
           >
             Nobody misses
             <br />
-            <em style={{ fontStyle: 'italic', color: ACCENT }}>a deadline.</em>
+            <span style={{ color: ACCENT }}>a deadline.</span>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
             Reminders re-send your message on a schedule until every partner confirms — or the deadline passes. Set it
