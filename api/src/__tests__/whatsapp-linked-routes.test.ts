@@ -36,7 +36,7 @@ async function switchOn(orgId: string, on: boolean): Promise<void> {
 
 async function pair(who: TestOrg, method: 'qr' | 'code' = 'qr', phoneNumber?: string) {
   const accepted = await json<{ acceptanceId: string }>(
-    who.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+    who.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
   );
   return who.call('POST', `${BASE}/pair`, { acceptanceId: accepted.acceptanceId, method, phoneNumber }, fresh());
 }
@@ -74,7 +74,7 @@ describe('switch', () => {
     expect((await json<{ available: boolean }>(org.call('GET', `${BASE}/availability`))).available).toBe(true);
     await switchOn(org.orgId, false);
     expect((await json<{ available: boolean }>(org.call('GET', `${BASE}/availability`))).available).toBe(false);
-    const res = await org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh());
+    const res = await org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh());
     expect(res.status).toBe(403);
     await switchOn(org.orgId, true);
   });
@@ -127,7 +127,7 @@ describe('pairing', () => {
 
   it('rejects an acceptance that belongs to someone else', async () => {
     const theirs = await json<{ acceptanceId: string }>(
-      other.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+      other.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
     );
     const res = await org.call('POST', `${BASE}/pair`, { acceptanceId: theirs.acceptanceId, method: 'qr' }, fresh());
     expect(res.status).toBe(400);
@@ -162,6 +162,23 @@ describe('groups, status and unlinking', () => {
     );
     expect(second.loading).toBe(false);
     expect(second.targets[0]?.jid).toBe(GROUP);
+  });
+
+  it('says so when the process could not list the channels', async () => {
+    await linkedStore().set(
+      walKeys(org.orgId, connectionId).targets,
+      JSON.stringify({
+        targets: [{ jid: GROUP, kind: 'group', name: 'Partners', canPost: true }],
+        channelsUnavailable: true,
+      }),
+      'EX',
+      60,
+    );
+    const answer = await json<{ loading: boolean; channelsUnavailable: boolean; targets: { jid: string }[] }>(
+      org.call('GET', `${BASE}/${connectionId}/targets`),
+    );
+    expect(answer).toMatchObject({ loading: false, channelsUnavailable: true });
+    expect(answer.targets[0]?.jid).toBe(GROUP);
   });
 
   it('adds only groups from the list', async () => {
@@ -248,7 +265,7 @@ describe('review fixes', () => {
       {
         acceptanceId: (
           await json<{ acceptanceId: string }>(
-            org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+            org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
           )
         ).acceptanceId,
         method: 'qr',
@@ -295,7 +312,7 @@ describe('review fixes', () => {
 
   it('will not let an acceptance that belongs to one phone start another', async () => {
     const accepted = await json<{ acceptanceId: string }>(
-      org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh()),
+      org.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh()),
     );
     const first = await json<{ connectionId: string }>(
       org.call('POST', `${BASE}/pair`, { acceptanceId: accepted.acceptanceId, method: 'qr' }, fresh()),
@@ -314,9 +331,9 @@ describe('review fixes', () => {
 describe('who may call', () => {
   it('lets a Viewer read the list but not link or unlink', async () => {
     expect((await viewer.call('GET', `${BASE}/numbers`)).status).toBe(200);
-    expect((await viewer.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01' }, fresh())).status).toBe(
-      403,
-    );
+    expect(
+      (await viewer.call('POST', `${BASE}/risk-acceptance`, { noticeVersion: '2027-01-02' }, fresh())).status,
+    ).toBe(403);
     expect((await viewer.call('DELETE', `${BASE}/${crypto.randomUUID()}`)).status).toBe(403);
   });
 });

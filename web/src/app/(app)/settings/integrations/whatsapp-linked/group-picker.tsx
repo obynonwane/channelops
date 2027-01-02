@@ -11,8 +11,32 @@ import ChannelEnvAndAudience, {
 
 type Props = { connectionId: string; onDone: (added: number) => void; onSkip: () => void };
 
+function ChannelsNote({ loaded, missing }: { loaded: boolean; missing: boolean }) {
+  if (!loaded || !missing) return null;
+  return (
+    <p
+      role="status"
+      className="text-sm mb-4 rounded-lg px-3 py-2"
+      style={{ background: 'var(--color-warning-light)', color: 'var(--color-text)' }}
+    >
+      Your channels could not be loaded just now, so only groups are shown. Close this and open it again to try once
+      more.
+    </p>
+  );
+}
+
+function ChannelTag({ kind }: { kind: string }) {
+  if (kind !== 'newsletter') return null;
+  return (
+    <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+      Channel
+    </span>
+  );
+}
+
 export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
   const [groups, setGroups] = useState<LinkedGroup[] | null>(null);
+  const [channelsMissing, setChannelsMissing] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [audienceNames, setAudienceNames] = useState<string[]>([]);
@@ -22,7 +46,10 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
 
   async function load(): Promise<void> {
     const answer = await whatsappLinked.groups(connectionId);
-    if (!answer.loading) setGroups(answer.targets);
+    if (!answer.loading) {
+      setGroups(answer.targets);
+      setChannelsMissing(Boolean(answer.channelsUnavailable));
+    }
   }
   useEffect(() => {
     load().catch(() => setError('Could not load your groups and channels. Please try again.'));
@@ -60,6 +87,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
         Pick the WhatsApp groups and channels ChannelOps may post in. Channels are listed only when you own or manage
         them. You can add more later.
       </p>
+      <ChannelsNote loaded={groups !== null} missing={channelsMissing} />
       {groups === null ? (
         <div
           className="rounded-xl h-40 flex items-center justify-center text-sm mb-4"
@@ -99,11 +127,7 @@ export function GroupPicker({ connectionId, onDone, onSkip }: Props) {
                     className="h-4 w-4 accent-[var(--color-brand)]"
                   />
                   <span className="flex-1 truncate">{g.name}</span>
-                  {g.kind === 'newsletter' && (
-                    <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                      Channel
-                    </span>
-                  )}
+                  <ChannelTag kind={g.kind} />
                   {!g.canPost && (
                     <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                       Only admins can post

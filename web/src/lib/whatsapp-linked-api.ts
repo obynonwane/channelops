@@ -6,7 +6,8 @@ const BASE = '/api/connectors/whatsapp-linked';
 export type LinkedNumber = { id: string; name: string; status: string; statusText: string; lastSeenAt: string | null };
 export type LinkedPairing = { status: string; statusText: string; qr?: string; code?: string };
 export type LinkedGroup = { jid: string; kind: string; name: string; canPost: boolean };
-export type LinkedGroups = { loading: true } | { loading: false; targets: LinkedGroup[] };
+export type LinkedGroups =
+  { loading: true } | { loading: false; targets: LinkedGroup[]; channelsUnavailable?: boolean };
 export type LinkedStatus = {
   status: string;
   statusText: string;

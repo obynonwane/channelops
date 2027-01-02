@@ -160,3 +160,8 @@ PR 5 (staff screens)
   cannot read, so it never falls back to a direct connection. The proxy address is encrypted, is never returned and is never
   written to the audit log (it records "set", "replaced" or "none"). The numbers list shows each number's sends today and
   breaker state from Redis, and shows them as unknown when Redis cannot be reached.
+- After PR 6, channels are listed (#922, #923): the engine asks WhatsApp for the channels the number owns or administers
+  (`newsletterAdminCapabilities`) and reads each name, so the PR 3 note above that channels cannot be listed no longer holds.
+  When that lookup fails the list carries `channelsUnavailable` and the picker says so (#924). The risk notice now says
+  "groups and channels" and its version is `2027-01-02`, so everyone who accepted the earlier text accepts again before
+  linking another phone.

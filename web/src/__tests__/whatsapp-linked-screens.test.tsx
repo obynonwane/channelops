@@ -36,14 +36,14 @@ const usage = {
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
-  api.availability.mockResolvedValue({ available: true, noticeVersion: '2027-01' });
+  api.availability.mockResolvedValue({ available: true, noticeVersion: '2027-01-02' });
   api.numbers.mockResolvedValue({ numbers: [] });
   api.status.mockResolvedValue(usage);
 });
 
 describe('linked phone card', () => {
   it('shows nothing when staff have not switched the method on', async () => {
-    api.availability.mockResolvedValue({ available: false, noticeVersion: '2027-01' });
+    api.availability.mockResolvedValue({ available: false, noticeVersion: '2027-01-02' });
     const { container } = render(<LinkedPhoneCard />);
     await waitFor(() => expect(api.availability).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
@@ -109,6 +109,21 @@ describe('linked phone card', () => {
       env: 'test',
       audiences: [],
     });
+  });
+
+  it('says when the channels could not be loaded', async () => {
+    api.numbers.mockResolvedValue({
+      numbers: [{ id: 'c1', name: 'Support phone', status: 'active', statusText: 'Connected', lastSeenAt: null }],
+    });
+    api.groups.mockResolvedValue({
+      loading: false,
+      channelsUnavailable: true,
+      targets: [{ jid: 'g1@g.us', kind: 'group', name: 'Partners', canPost: true }],
+    });
+    render(<LinkedPhoneCard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add groups' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Your channels could not be loaded');
+    expect(screen.getByLabelText('Partners')).toBeInTheDocument();
   });
 
   it('needs a real phone number for the typed code', async () => {

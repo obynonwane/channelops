@@ -7,6 +7,7 @@ import {
   type CloseReason,
   type LinkedEvent,
   type LinkedTarget,
+  type TargetList,
   type LinkedWhatsAppEngine,
   type LinkState,
   type OutgoingMessage,
@@ -191,7 +192,7 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
     run.socket.end(undefined);
   }
 
-  async listTargets(connectionId: string): Promise<LinkedTarget[]> {
+  async listTargets(connectionId: string): Promise<TargetList> {
     const run = this.active(connectionId);
     const mine = [run.socket.user?.id, run.socket.user?.lid]
       .filter((j): j is string => Boolean(j))
@@ -205,11 +206,11 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
       canPost:
         !g.announce || (g.participants ?? []).some((p) => Boolean(p.admin) && mine.includes(jidNormalizedUser(p.id))),
     }));
-    return [...fromGroups, ...channels];
+    return { targets: [...fromGroups, ...(channels ?? [])], channelsUnavailable: channels === null };
   }
 
   /** The channels the number owns or administers. Any other channel cannot be posted to, so none is listed. */
-  private async listChannels(socket: SocketLike): Promise<LinkedTarget[]> {
+  private async listChannels(socket: SocketLike): Promise<LinkedTarget[] | null> {
     try {
       const managed = await withTimeout(socket.newsletterAdminCapabilities(), CHANNEL_LOOKUP_MS);
       return await Promise.all(
@@ -218,8 +219,9 @@ export class BaileysEngine implements LinkedWhatsAppEngine {
           return { jid, kind: 'newsletter', name: meta?.name || 'WhatsApp channel', canPost: true };
         }),
       );
-    } catch {
-      return [];
+    } catch (err) {
+      console.error('[whatsapp-linked] could not list channels:', err instanceof Error ? err.message : err);
+      return null;
     }
   }
 

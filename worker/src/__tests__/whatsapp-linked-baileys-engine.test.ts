@@ -185,7 +185,7 @@ describe('the engine, with the library replaced by a fake socket', () => {
       },
       news: { id: 'c@g.us', subject: 'Announcements', announce: true, isCommunityAnnounce: true, participants: [] },
     };
-    const targets = await engine.listTargets(CONN);
+    const { targets, channelsUnavailable } = await engine.listTargets(CONN);
     expect(targets.map((t) => [t.jid, t.kind, t.canPost])).toEqual([
       ['open@g.us', 'group', true],
       ['a@g.us', 'group', true],
@@ -200,12 +200,13 @@ describe('the engine, with the library replaced by a fake socket', () => {
     socket.groups = { open: { id: 'open@g.us', subject: 'Open group', announce: false } };
     socket.channels = { '120363@newsletter': ['EDIT'], '120364@newsletter': [] };
     socket.channelNames = { '120363@newsletter': 'Partner news' };
-    const targets = await engine.listTargets(CONN);
+    const { targets, channelsUnavailable } = await engine.listTargets(CONN);
     expect(targets.map((t) => [t.jid, t.kind, t.name, t.canPost])).toEqual([
       ['open@g.us', 'group', 'Open group', true],
       ['120363@newsletter', 'newsletter', 'Partner news', true],
       ['120364@newsletter', 'newsletter', 'WhatsApp channel', true],
     ]);
+    expect(channelsUnavailable).toBe(false);
   });
 
   it('still lists the groups when the channel lookup fails', async () => {
@@ -213,8 +214,9 @@ describe('the engine, with the library replaced by a fake socket', () => {
     socket.fire('connection.update', { connection: 'open' });
     socket.groups = { open: { id: 'open@g.us', subject: 'Open group', announce: false } };
     socket.channels = new Error('timed out');
-    const targets = await engine.listTargets(CONN);
+    const { targets, channelsUnavailable } = await engine.listTargets(CONN);
     expect(targets.map((t) => t.jid)).toEqual(['open@g.us']);
+    expect(channelsUnavailable).toBe(true);
   });
 
   it('sends text, quoting the original when replying, and returns the message id', async () => {

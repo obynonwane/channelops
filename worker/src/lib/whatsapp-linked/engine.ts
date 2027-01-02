@@ -4,6 +4,9 @@ export type TargetKind = 'group' | 'community_announcement' | 'newsletter';
 
 export type LinkedTarget = { jid: string; kind: TargetKind; name: string; canPost: boolean };
 
+/** `channelsUnavailable` is true when WhatsApp did not answer for channels, so only groups are listed. */
+export type TargetList = { targets: LinkedTarget[]; channelsUnavailable: boolean };
+
 export type LinkedEvent =
   | { type: 'state'; connectionId: string; state: LinkState }
   | { type: 'message'; connectionId: string; jid: string; messageId: string; at: string }
@@ -25,7 +28,7 @@ export interface LinkedWhatsAppEngine {
   start(opts: StartOptions): Promise<void>;
   stop(connectionId: string): Promise<void>;
   state(connectionId: string): LinkState;
-  listTargets(connectionId: string): Promise<LinkedTarget[]>;
+  listTargets(connectionId: string): Promise<TargetList>;
   send(connectionId: string, msg: OutgoingMessage): Promise<{ messageId: string }>;
   /** Shows "typing…" in a chat for a moment before a message, as a person would. */
   showTyping(connectionId: string, jid: string, ms: number): Promise<void>;
