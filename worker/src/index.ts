@@ -227,8 +227,11 @@ ackPollWorker.on('failed', (job, err) => {
 const heldSendsWorker = new Worker(
   heldSendsQueue.name,
   async () => {
-    await processHeldSends();
-    await expireWaitingWhatsApp().catch((err) => console.error('[whatsapp-waiting] expiry failed:', err));
+    try {
+      await processHeldSends();
+    } finally {
+      await expireWaitingWhatsApp().catch((err) => console.error('[whatsapp-waiting] expiry failed:', err));
+    }
   },
   { connection, concurrency: 1 },
 );

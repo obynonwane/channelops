@@ -37,9 +37,7 @@ async function claimWaiting(s: CloudSend): Promise<boolean> {
     .set({ status: 'pending' })
     .where(and(ofDelivery(s), eq(deliveryLog.status, 'waiting')))
     .returning({ id: deliveryLog.id });
-  if (claimed.length > 0) return true;
-  const row = await s.db.query.deliveryLog.findFirst({ where: ofDelivery(s), columns: { status: true } });
-  return row?.status === 'pending';
+  return claimed.length > 0;
 }
 
 async function windowIsOpen(s: CloudSend): Promise<boolean> {

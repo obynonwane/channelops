@@ -131,9 +131,10 @@ describe('a reply job', () => {
     expect(h.text).not.toHaveBeenCalled();
   });
 
-  it('carries on with a delivery its own earlier attempt had already taken', async () => {
+  it('leaves a delivery another reply job already took, so the text is not sent twice', async () => {
     const { send } = scenario({ claimed: 0, delivery: { status: 'pending' } });
     send.resume = true;
-    expect((await sendWhatsAppCloud(send)).kind).toBe('sent');
+    expect(await sendWhatsAppCloud(send)).toEqual({ kind: 'done' });
+    expect(h.text).not.toHaveBeenCalled();
   });
 });

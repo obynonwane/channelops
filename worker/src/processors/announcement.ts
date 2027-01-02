@@ -311,7 +311,6 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       let note: string | undefined;
       let messageIds: string[] | undefined;
 
-      // WhatsApp pays after its session check, because an expired session ends the send without calling the provider.
       if (channel.platform !== 'email') charge = await pay();
 
       if (channel.platform === 'slack') {

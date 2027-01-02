@@ -116,7 +116,7 @@ describe('official WhatsApp route in channel-dispatch', () => {
   it('writes nothing more when the send was already settled', async () => {
     h.cloud.mockResolvedValue({ kind: 'done' });
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'live' });
-    expect(h.set).not.toHaveBeenCalled();
+    expect(h.frequencyValues).not.toHaveBeenCalled();
   });
 
   it('hands the sender name, the decrypted-later token, the window job flag and a paying step to the send', async () => {

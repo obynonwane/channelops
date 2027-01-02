@@ -97,7 +97,14 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
         isHealthy = !!token;
       }
     } else if (channel.platform === 'whatsapp' && meta?.['method'] !== 'linked' && token && meta?.['phoneNumberId']) {
-      const answer = await checkWhatsAppNumber(decryptSecret(token), meta['phoneNumberId']);
+      let plain: string;
+      try {
+        plain = decryptSecret(token);
+      } catch (err) {
+        console.error('[channel-health] cannot decrypt the WhatsApp token:', err);
+        return;
+      }
+      const answer = await checkWhatsAppNumber(plain, meta['phoneNumberId']);
       if (answer === 'unknown') return;
       if (answer === 'gone') {
         await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));

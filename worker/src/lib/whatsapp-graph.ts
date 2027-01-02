@@ -15,7 +15,7 @@ export function metaReason(code: number | undefined, status?: number): string {
   if (code === 131026) return 'This number cannot receive WhatsApp messages.';
   if (code === 131047)
     return 'This person has not written in the last 24 hours, so only the notification message can be sent.';
-  if (code === 130429 || code === 131056) return 'WhatsApp is slowing sends down. It will be tried again.';
+  if (code === 130429 || code === 131056) return 'WhatsApp is slowing sends down. Try sending again in a few minutes.';
   return 'WhatsApp refused the message. Try again, or check the number’s status in Meta.';
 }
 

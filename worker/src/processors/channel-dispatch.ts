@@ -438,7 +438,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           charge = await pay();
         },
       });
-      if (outcome.kind === 'done') return;
+      if (outcome.kind === 'done') {
+        await completeIfDone(db, data, announcement);
+        return;
+      }
       messageId = outcome.messageId;
       waiting = outcome.kind === 'waiting';
     } else if (channel.platform === 'sms') {
