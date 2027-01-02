@@ -1,7 +1,8 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: claude
+accepted_by: Obinna Johnson
 created: 2027-01-02
 branch: feat/dev-193-whatsapp-rich-media
 adr: none
@@ -61,18 +62,20 @@ PDF, a video or a voice note, and a link to an article or a signup page looks pl
 
 ## Open questions
 
-- [ ] Media kinds on the linked route. The brief lists images (16 MB), documents (100 MB, configurable), video (64 MB MP4)
+All accepted as suggested by the owner on 2027-01-02.
+
+- [x] Media kinds on the linked route. The brief lists images (16 MB), documents (100 MB, configurable), video (64 MB MP4)
   and audio or voice notes. I suggest all of them, with the limits configurable by staff in the admin app as other
   WhatsApp limits are. Owner: owner.
-- [ ] Thumbnails. Images can use `sharp` that is already in the image. Video thumbnails need `ffmpeg` in the worker
+- [x] Thumbnails. Images can use `sharp` that is already in the image. Video thumbnails need `ffmpeg` in the worker
   image. I suggest adding it, because a video without a thumbnail looks broken. Owner: owner.
-- [ ] A document sent to a channel. I suggest refusing it in the composer with a plain reason, and not turning it into a
+- [x] A document sent to a channel. I suggest refusing it in the composer with a plain reason, and not turning it into a
   link card in this unit. Owner: owner.
-- [ ] Shortener links. I suggest a warning the operator can override, not a hard block, because a short link is not
+- [x] Shortener links. I suggest a warning the operator can override, not a hard block, because a short link is not
   always spam. Owner: owner.
-- [ ] Where the upload cache lives. The brief keeps WhatsApp's upload pointers in Redis for 24 hours under
+- [x] Where the upload cache lives. The brief keeps WhatsApp's upload pointers in Redis for 24 hours under
   `wal:media:{announcement_id}:{org_id}`. I suggest the same, with the key in the linked-phone key list. Owner: owner.
-- [ ] The brief mentions S3, MinIO or local storage and the official route's media. I suggest both are out of scope:
+- [x] The brief mentions S3, MinIO or local storage and the official route's media. I suggest both are out of scope:
   storage stays R2, and the official route keeps today's behaviour. Owner: owner.
 
 ## Acceptance
