@@ -14757,7 +14757,7 @@ Mercury and Resend as references).
 **Headline and positioning**
 
 ```
-Badge:    "Announcements for partner networks"
+Badge:    "Partner communication platform"
 H1:       "One message out. Every response back."
 Sub:      "Write once. Sako sends it to every partner on WhatsApp, Telegram,
            Slack, Discord, email and more, then shows who confirmed."

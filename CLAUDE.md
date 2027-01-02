@@ -287,7 +287,7 @@ The landing page is live at `web/src/app/page.tsx`, built from small components 
 `web/src/components/landing/` and `landing.css` (no Tailwind, no client JavaScript). Full spec: SAAS_PRD.md §46.5.
 
 **Headline:** "One message out. / Every response back."
-**Badge:** "Announcements for partner networks"
+**Badge:** "Partner communication platform"
 
 **Colour palette (locked, ADR 0046):**
 - Background (Paper): `#F7F6F3`

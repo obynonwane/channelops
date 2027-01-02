@@ -17,7 +17,7 @@ export default function Hero() {
     >
       <div className="lp-badge">
         <span className="lp-dot" />
-        Announcements for partner networks
+        Partner communication platform
       </div>
       <h1 className="lp-h1">
         One message out.
